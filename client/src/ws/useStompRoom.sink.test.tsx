@@ -1,7 +1,8 @@
 import { renderHook, act, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RoomEventSink } from './roomEventSink';
 import type { ApplyEventResult } from '@/types/stomp';
+import { ApiError } from '@/api/client';
 
 // ── @stomp/stompjs 가짜 ──────────────────────────────────────────────
 // activate() 시 onConnect 를 즉시 호출하고, subscribe 핸들러를 목적지별로 캡처한다.
@@ -51,7 +52,7 @@ vi.mock('@/api/rooms', () => ({
   },
 }));
 
-import { useStompRoom } from './useStompRoom';
+import { RESYNC_FAILED_TEXT, RESYNC_NOT_AVAILABLE_RETRY_MS, useStompRoom } from './useStompRoom';
 
 const ROOM = 'r-1';
 const TOKEN = 'tok';
@@ -76,6 +77,10 @@ function makeSink(applyResult: ApplyEventResult = 'applied') {
 }
 
 const frame = (body: unknown) => ({ body: JSON.stringify(body) });
+
+/** 서버 오류 봉투 그대로의 REST 실패. */
+const apiError = (status: number, code: string, message: string) =>
+  new ApiError(status, { error: { code, message } } as ConstructorParameters<typeof ApiError>[1]);
 
 /** 공개 토픽에 이벤트 한 건. seq 를 생략하면 JSON 에서 키가 빠진다(서버 `NON_NULL` 과 같다). */
 const publish = (seq: number | undefined, type = 'X') =>
@@ -235,21 +240,47 @@ describe('useStompRoom — RoomEventSink 주입 (D-103)', () => {
       expect(resyncMock.mock.calls.length).toBe(before);
     });
 
-    it('방이 바뀌면 기준점이 0 으로 돌아간다', async () => {
+    it('방이 바뀌면 기준점은 새 방의 스냅샷이 다시 세운다 — 이전 방의 기준점(7)으로 판정하지 않는다', async () => {
       const sink = makeSink();
       const { rerender } = renderHook(({ room }) => useStompRoom(room, TOKEN, sink), {
         initialProps: { room: ROOM },
       });
       await waitFor(() => expect(sink.applySnapshot).toHaveBeenCalled());
-      // 새 방의 resync 는 응답이 오지 않게 붙잡아, 기준점이 리셋값(0)인 구간을 본다.
-      resyncMock.mockImplementation(() => new Promise(() => {}));
+      resyncMock.mockResolvedValue({ ...SNAP, roomId: 'r-2', eventSeq: 0 });
 
       rerender({ room: 'r-2' });
+      await waitFor(() => expect(sink.applySnapshot).toHaveBeenCalledWith(expect.objectContaining({ roomId: 'r-2' })));
       act(() => {
         handlers.get('/topic/room/r-2')!(frame({ type: 'X', seq: 1, payload: {} }));
       });
 
       expect(sink.applyEvent).toHaveBeenCalledTimes(1);
+    });
+
+    /**
+     * D-329 — 스토어는 스냅샷 위에 덧칠하는 리듀서다. 첫 resync 가 404 였던 담바둑 판은 빈 스토어에 이벤트만 쌓여 좌석 색·담 넘기
+     * 남은 수가 비었고, 51수 뒤 "내 차례"인데 고를 돌이 없어 멈췄다(CI E2E). 스냅샷 전에 온 순번 있는 이벤트는 버리고 resync 한다.
+     */
+    it('D-329 — 스냅샷 전에 온 순번 있는 이벤트는 빈 스토어에 적용하지 않고 resync 를 청한다', async () => {
+      const pending: Array<(snap: unknown) => void> = [];
+      resyncMock.mockImplementation(() => new Promise((resolve) => pending.push(resolve)));
+      const sink = makeSink();
+      renderHook(() => useStompRoom(ROOM, TOKEN, sink));
+      await waitFor(() => expect(pending).toHaveLength(2)); // 마운트 + 접속 직후 — 아직 응답 없음
+
+      act(() => {
+        publish(1);
+        publish(undefined, 'PLAYER_DISCONNECTED'); // 순번 없는 메타 이벤트는 그대로 넘긴다
+      });
+
+      expect(sink.applyEvent).toHaveBeenCalledTimes(1);
+      expect(sink.applyEvent).toHaveBeenCalledWith(expect.objectContaining({ type: 'PLAYER_DISCONNECTED' }));
+      expect(pending).toHaveLength(3); // 버린 이벤트까지 담은 스냅샷을 청했다
+
+      // 이벤트 1 을 담은 스냅샷이 기준점을 세우면 그다음부터는 평소처럼 적용한다.
+      await act(async () => pending[2]({ ...SNAP, eventSeq: 1 }));
+      act(() => publish(2));
+      expect(sink.applyEvent).toHaveBeenCalledTimes(2);
     });
   });
 
@@ -276,13 +307,93 @@ describe('useStompRoom — RoomEventSink 주입 (D-103)', () => {
     expect(sink.setError).not.toHaveBeenCalled();
   });
 
-  it('resync 실패는 sink.setError 로 보고된다', async () => {
+  it('resync 실패는 sink.setError 로 보고된다 — 원문 대신 한국어 문구(D-329)', async () => {
     resyncMock.mockRejectedValue(new Error('boom'));
     const sink = makeSink();
     renderHook(() => useStompRoom(ROOM, TOKEN, sink));
 
-    await waitFor(() => expect(sink.setError).toHaveBeenCalledWith('boom'));
+    await waitFor(() => expect(sink.setError).toHaveBeenCalledWith(RESYNC_FAILED_TEXT));
     expect(sink.applySnapshot).not.toHaveBeenCalled();
+  });
+
+  it('서버 오류 코드는 코드별 한국어 문구로 알린다(ROOM_NOT_FOUND)', async () => {
+    resyncMock.mockRejectedValue(apiError(404, 'ROOM_NOT_FOUND', 'Room not found'));
+    const sink = makeSink();
+    renderHook(() => useStompRoom(ROOM, TOKEN, sink));
+
+    await waitFor(() => expect(sink.setError).toHaveBeenCalledWith('방이 없어졌어요'));
+  });
+
+  describe('D-329 — 판 상태가 아직 없다(RESYNC_NOT_AVAILABLE)', () => {
+    const notAvailable = () => apiError(404, 'RESYNC_NOT_AVAILABLE', 'No active game state to resync');
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** 방이 IN_GAME 이 된 뒤·라운드 시작기가 판을 저장하기 전에 닿은 첫 resync(차가운 JVM 에서 자주 그랬다). */
+    it('잠시 뒤 다시 묻는다 — 저장이 끝나면 스냅샷을 받고 오류를 띄우지 않는다', async () => {
+      resyncMock.mockReset();
+      resyncMock
+        .mockRejectedValueOnce(notAvailable()) // 마운트
+        .mockRejectedValueOnce(notAvailable()) // 접속 직후
+        .mockResolvedValue(SNAP);
+      const sink = makeSink();
+      renderHook(() => useStompRoom(ROOM, TOKEN, sink));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+
+      expect(resyncMock).toHaveBeenCalledTimes(2);
+      expect(sink.applySnapshot).not.toHaveBeenCalled();
+      expect(sink.setError).not.toHaveBeenCalled();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(RESYNC_NOT_AVAILABLE_RETRY_MS[0]);
+      });
+
+      expect(resyncMock).toHaveBeenCalledTimes(3); // 두 404 에 다시 묻기는 하나
+      expect(sink.applySnapshot).toHaveBeenCalledWith(SNAP);
+      expect(sink.setError).not.toHaveBeenCalled();
+    });
+
+    it('끝내 없으면 한 번만, 서버 영어 원문이 아니라 한국어 문구로 알린다', async () => {
+      resyncMock.mockReset();
+      resyncMock.mockRejectedValue(notAvailable());
+      const sink = makeSink();
+      renderHook(() => useStompRoom(ROOM, TOKEN, sink));
+      const total = RESYNC_NOT_AVAILABLE_RETRY_MS.reduce((a, b) => a + b, 0);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(total + 100);
+      });
+
+      expect(resyncMock).toHaveBeenCalledTimes(2 + RESYNC_NOT_AVAILABLE_RETRY_MS.length);
+      expect(sink.setError).toHaveBeenCalledTimes(1);
+      expect(sink.setError).toHaveBeenCalledWith(RESYNC_FAILED_TEXT);
+      expect(sink.setError).not.toHaveBeenCalledWith(expect.stringContaining('No active'));
+    });
+
+    it('언마운트하면 걸어 둔 다시 묻기를 거둔다', async () => {
+      resyncMock.mockReset();
+      resyncMock.mockRejectedValue(notAvailable());
+      const sink = makeSink();
+      const { unmount } = renderHook(() => useStompRoom(ROOM, TOKEN, sink));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      const before = resyncMock.mock.calls.length;
+
+      unmount();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_000);
+      });
+
+      expect(resyncMock.mock.calls.length).toBe(before);
+      expect(sink.setError).not.toHaveBeenCalled();
+    });
   });
 
   /** D-79 — 모바일 포그라운드 복귀 시 소켓 재가동 + 즉시 resync (탈주 유예 방어). */

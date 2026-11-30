@@ -463,12 +463,12 @@ public class RoomService {
         // D-82 — 방 단위 테이블 칩: ready 전 계정 잔액 검증 없음(게임 시작 시 전원 동일 칩).
         int code = repository.setReady(roomId, userId, ready);
         Room room = getRoom(roomId);
-        events.publishEvent(RoomChangedEvent.updated(room));
         log.info("Room ready toggle: roomId={} userId={} ready={} started={}",
                 roomId, userId, ready, code == 1);
         if (code == 1) {
-            room = onGameStart(room);
+            return onGameStart(room); // D-329 — IN_GAME 알림(RoomChangedEvent)은 판 상태를 저장한 뒤에 onGameStart 가 낸다
         }
+        events.publishEvent(RoomChangedEvent.updated(room));
         return room;
     }
 
@@ -494,15 +494,20 @@ public class RoomService {
             default -> throw new IllegalStateException("room_start_now.lua returned unexpected: " + code);
         }
         Room started = getRoom(roomId);
-        events.publishEvent(RoomChangedEvent.updated(started));
         log.info("Room started now: roomId={} host={} players={}", roomId, hostUserId, started.playerIds());
-        return onGameStart(started);
+        return onGameStart(started); // D-329 — IN_GAME 알림은 판 상태를 저장한 뒤에(onGameStart)
     }
 
     /**
      * Phase 8C/16 — WAITING→IN_GAME 전이 직후 절차: RANDOM 정책이면 좌석 셔플,
      * GameStartingEvent 발행, metrics. (예전 joinRoom 의 capacity 자동시작
      * 분기에서 추출. 이제 전원 ready 시점에 한 번만 실행.)
+     *
+     * <p>D-329 — 방이 IN_GAME 이 됐다는 알림({@link RoomChangedEvent} → 방 메타 토픽·로비)은 {@code GameStartingEvent} 를
+     * 처리한 **뒤에** 낸다. 그 리스너(게임별 라운드 시작기)가 판 상태를 저장하는데, 알림이 먼저 나가면 그 알림을 받고 게임판을 붙인
+     * 클라의 첫 resync 가 상태 저장 전에 닿아 404(RESYNC_NOT_AVAILABLE)가 됐다 — 차가운 JVM 에서 자주 그랬다(CI 담바둑 E2E 막힘).
+     * 리스너가 던져도 알림은 낸다(예전처럼 IN_GAME 이 화면에 보인다). 이 전에 방 상태를 IN_GAME 으로 보는 길은 REST 조회뿐이고 그
+     * 틈은 클라 resync 가 다시 시도해 메운다.
      */
     private Room onGameStart(Room room) {
         String roomId = room.roomId();
@@ -511,12 +516,15 @@ public class RoomService {
             Collections.shuffle(shuffled, random);
             repository.replacePlayerOrder(roomId, shuffled);
             room = getRoom(roomId);
-            events.publishEvent(RoomChangedEvent.updated(room));
             log.info("Seats shuffled (RANDOM): roomId={} newOrder={}", roomId, shuffled);
         }
-        events.publishEvent(new com.mirboard.domain.game.core.GameStartingEvent(
-                room.roomId(), room.gameType(), room.playerIds(), room.targetScore(),
-                effectiveOptions(games.require(room.gameType()), room)));
+        try {
+            events.publishEvent(new com.mirboard.domain.game.core.GameStartingEvent(
+                    room.roomId(), room.gameType(), room.playerIds(), room.targetScore(),
+                    effectiveOptions(games.require(room.gameType()), room)));
+        } finally {
+            events.publishEvent(RoomChangedEvent.updated(room));
+        }
         metrics.gameStarted(room.gameType());
         log.info("Game starting: roomId={} gameType={} players={}",
                 roomId, room.gameType(), room.playerIds());

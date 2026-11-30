@@ -1,5 +1,7 @@
 import { Client } from '@stomp/stompjs';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ApiError } from '@/api/client';
+import { errorText } from '@/api/errorText';
 import { roomsApi } from '@/api/rooms';
 import { useRoomChatStore } from '@/features/chat/roomChatStore';
 import { useReactionStore } from '@/features/chat/reactionStore';
@@ -14,6 +16,16 @@ interface ChatPayload {
   username: string;
   message: string;
 }
+
+/**
+ * D-329 — 서버가 "판 상태가 아직 없다"(`RESYNC_NOT_AVAILABLE`)고 답하면 이 간격(ms)으로 다시 묻는다. 방이 IN_GAME 이 되는 순간과 라운드
+ * 시작기가 판 상태를 저장하는 순간 사이에 게임판이 붙으면(REST 로 방을 읽은 경우 — 서버는 메타 알림을 저장 뒤로 미뤘다) 첫 resync 가 그
+ * 틈에 닿는다. 다 써도 없으면 그때 알린다.
+ */
+export const RESYNC_NOT_AVAILABLE_RETRY_MS: readonly number[] = [250, 500, 1000, 2000, 4000];
+
+/** resync 가 끝내 실패했을 때의 문구 — 서버 영어 원문(`No active game state to resync`)을 그대로 띄우지 않는다(D-138·D-329). */
+export const RESYNC_FAILED_TEXT = '화면을 다시 불러오지 못했어요';
 
 /**
  * 방의 STOMP 연결 + 이벤트 디스패치. 공개 토픽과 본인 큐를 동시 구독.
@@ -38,6 +50,12 @@ interface ChatPayload {
  * `requestResync` 로 권위 스냅샷을 다시 청할 수 있다(게임 스토어가 "다시 받아야 함"을 표시하면 — 훅은 여전히 스토어를
  * 모른다).
  *
+ * <p><b>D-329 — 스냅샷이 기준점을 세우기 전에는 순번 있는 이벤트를 적용하지 않는다.</b> 게임 스토어는 스냅샷 위에 덧칠하는 리듀서라
+ * 빈 스토어에 이벤트만 쌓으면 스냅샷에만 있는 값(담바둑 좌석 색·담 넘기 남은 수 등)이 비어 판이 어긋난다 — 첫 resync 가 404 였던
+ * 담바둑 판은 51수 뒤 "내 차례"인데 고를 돌이 없어 멈췄다(CI E2E). 그 전에 온 이벤트는 버리고 resync 를 청한다(이벤트 뒤에 읽은
+ * 스냅샷은 그 이벤트를 담는다). `RESYNC_NOT_AVAILABLE` 은 {@link RESYNC_NOT_AVAILABLE_RETRY_MS} 간격으로 다시 묻고, 끝내 실패한
+ * resync 는 한국어 문구로 알린다.
+ *
  * @param sink 게임별 이벤트 싱크. **모듈 상수**를 넘길 것 — 규약은
  *             {@link RoomEventSink} javadoc 참조.
  */
@@ -59,6 +77,13 @@ export function useStompRoom<TTable = unknown, TPrivate = unknown>(
    * 순번 있는 이벤트마다 전진한다.
    */
   const lastSeqRef = useRef(0);
+  /** D-329 — 이 방(세대)에서 스냅샷을 한 번이라도 반영했는가. 그 전에는 순번 있는 이벤트를 적용하지 않는다. */
+  const baselineRef = useRef(false);
+  /** D-329 — `RESYNC_NOT_AVAILABLE` 다시 묻기(걸어 둔 타이머·쓴 횟수). 성공하거나 방이 바뀌면 비운다. */
+  const notAvailableRetryRef = useRef<{ timer: ReturnType<typeof setTimeout> | null; attempts: number }>({
+    timer: null,
+    attempts: 0,
+  });
   /**
    * D-130 — 방 전환(reset)마다 오르는 세대. 그 전에 보낸 resync 의 늦은 응답(이전 방 — 토큰이 바뀌었다면 이전 사용자)을
    * 버린다.
@@ -72,6 +97,14 @@ export function useStompRoom<TTable = unknown, TPrivate = unknown>(
   const chatPanelOpenRef = useRef(false);
   /** D-155 — 음성 신호 받는 쪽(`useVoiceChat`). 방 공지·본인 큐 둘 다 여기로. */
   const voiceHandlers = useRef(new Set<(m: VoiceMessage) => void>());
+
+  /** D-329 — 걸어 둔 다시 묻기를 거두고 횟수를 비운다(성공·방 전환·언마운트). */
+  const clearNotAvailableRetry = useCallback(() => {
+    const retry = notAvailableRetryRef.current;
+    if (retry.timer !== null) clearTimeout(retry.timer);
+    retry.timer = null;
+    retry.attempts = 0;
+  }, []);
 
   const resync = useCallback(async () => {
     if (!token) return;
@@ -89,20 +122,42 @@ export function useStompRoom<TTable = unknown, TPrivate = unknown>(
       sinkRef.current.applySnapshot(snap);
       // 순번 기준점은 스냅샷이 다시 세운다 (D-124).
       lastSeqRef.current = snap.eventSeq;
+      baselineRef.current = true;
+      clearNotAvailableRetry();
     } catch (err) {
       if (epoch !== epochRef.current) return;
-      sinkRef.current.setError((err as Error).message);
+      // D-329 — 판 상태가 아직 없다(방은 IN_GAME 인데 라운드 시작기가 저장하기 전) — 잠시 뒤 다시 묻는다. 이미 걸어 둔 다시 묻기가
+      // 있으면 그것에 맡긴다(마운트·접속 resync 가 함께 404 여도 타이머는 하나).
+      if (err instanceof ApiError && err.code === 'RESYNC_NOT_AVAILABLE') {
+        const retry = notAvailableRetryRef.current;
+        if (retry.timer !== null) return;
+        if (retry.attempts < RESYNC_NOT_AVAILABLE_RETRY_MS.length) {
+          const delay = RESYNC_NOT_AVAILABLE_RETRY_MS[retry.attempts];
+          retry.attempts += 1;
+          retry.timer = setTimeout(() => {
+            retry.timer = null;
+            if (epoch === epochRef.current) void resyncRef.current();
+          }, delay);
+          return;
+        }
+      }
+      sinkRef.current.setError(errorText(err, RESYNC_FAILED_TEXT));
     }
-  }, [token, roomId]);
+  }, [token, roomId, clearNotAvailableRetry]);
+  /** 다시 묻기 타이머가 부를 최신 resync(렌더마다 갈아 끼운다 — 같은 방·토큰이면 같은 함수). */
+  const resyncRef = useRef(resync);
+  resyncRef.current = resync;
 
   useEffect(() => {
     epochRef.current += 1; // resync() 보다 먼저 — 이 앞에 보낸 resync 의 응답은 이제 낡았다
     sinkRef.current.reset(roomId);
     lastSeqRef.current = 0;
+    baselineRef.current = false;
+    clearNotAvailableRetry();
     resetChat(roomId);
     resetReactions();
     resync();
-  }, [roomId, resetChat, resetReactions, resync]);
+  }, [roomId, resetChat, resetReactions, resync, clearNotAvailableRetry]);
 
   useEffect(() => {
     if (!token) return;
@@ -135,6 +190,11 @@ export function useStompRoom<TTable = unknown, TPrivate = unknown>(
           // D-124 — 순번 판정은 여기서만 한다. sink 는 판정이 끝난 이벤트만 받는다.
           const verdict = judgeSeq(lastSeqRef.current, env.seq);
           if (verdict === 'duplicate') return;
+          if (!baselineRef.current && verdict !== 'unsequenced') {
+            // D-329 — 아직 스냅샷이 없다 — 빈 스토어에 덧칠하지 않고 이 이벤트까지 담은 스냅샷을 청한다(기준점은 그대로 0).
+            resync();
+            return;
+          }
           if (verdict === 'gap') {
             // 놓친 이벤트가 있다 — 권위 스냅샷 재취득(기준점도 스냅샷이 다시 세운다).
             resync();
@@ -237,13 +297,14 @@ export function useStompRoom<TTable = unknown, TPrivate = unknown>(
       stopIdleWatch();
       // 언마운트·전환·토큰 변경 — 이미 날아간 resync 의 늦은 응답(언마운트 직전에 보낸 것 포함)도 이제 낡았다.
       epochRef.current += 1;
+      clearNotAvailableRetry();
       document.removeEventListener('visibilitychange', onResume);
       window.removeEventListener('online', onResume);
       client.deactivate();
       clientRef.current = null;
       setConnected(false);
     };
-  }, [token, roomId, resync]);
+  }, [token, roomId, resync, clearNotAvailableRetry]);
 
   const sendAction = useCallback(
     (action: Record<string, unknown>): boolean => {
