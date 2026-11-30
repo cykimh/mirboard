@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StompEnvelope } from '@/types/stomp';
 import { wordTempErrorLabels, wordTempRoomSink, wordTempVoidLabels } from './wordTempRoomSink';
-import { useWordTempStore } from './wordTempStore';
+import { AUTO_BUSY_RETRIES, useWordTempStore } from './wordTempStore';
 import { mine, seedStore, view } from './wordTempTestFixtures';
 
 const playCues = vi.fn();
@@ -182,6 +182,25 @@ describe('wordTempRoomSink (D-103)', () => {
 
   it('LIVE_LIMIT(판당 실시간 채점 한도) 문구', () => {
     expect(wordTempErrorLabels.LIVE_LIMIT).toBe('이번 판의 새 낱말 채점 한도를 다 썼어요 — 미리 채점된 낱말만 받아요');
+  });
+
+  it('자동 제출은 BUSY 를 여러 번 받아도 곧바로 패스가 되지 않고 다시 보낸다(D-327 덧붙임) — 손으로 낸 것은 한 번', () => {
+    seedStore({ phase: 'GUESS' });
+    st().noteSent({ '@action': 'SUBMIT_GUESS', turnNo: 1, attempt: 1, text: '항구' }, true);
+    for (let i = 0; i < AUTO_BUSY_RETRIES; i++) {
+      wordTempRoomSink.applyPrivateEvent(env('ERROR', { code: 'BUSY', message: 'x' }));
+      expect(st().myGuess).toBeNull();
+      expect(st().sending?.busyTries).toBe(i + 1);
+    }
+    // 다 써도 안 받아지면 그때 패스
+    wordTempRoomSink.applyPrivateEvent(env('ERROR', { code: 'BUSY', message: 'x' }));
+    expect(st().myGuess).toBe('');
+    seedStore({ phase: 'GUESS' });
+    st().noteSent({ '@action': 'SUBMIT_GUESS', turnNo: 1, attempt: 1, text: '항구' });
+    wordTempRoomSink.applyPrivateEvent(env('ERROR', { code: 'BUSY', message: 'x' }));
+    expect(st().sending?.retried).toBe(true);
+    wordTempRoomSink.applyPrivateEvent(env('ERROR', { code: 'BUSY', message: 'x' }));
+    expect(st().errorMessage).not.toBeNull();
   });
 
   it('자동 제출한 답의 거절은 문구 없이 패스로 본다 — 손으로 낸 답의 거절은 그대로 문구', () => {

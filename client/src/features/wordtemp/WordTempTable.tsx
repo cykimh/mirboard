@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Tier } from '@/api/users';
 import { GameIcon } from '@/components/GameIcon';
 import { GameMenu } from '@/components/GameMenu';
@@ -148,10 +148,13 @@ export function WordTempTable({
   const retryNonce = s.retryNonce;
   useEffect(() => {
     if (retryNonce === 0) return;
+    // 자동 제출의 재전송은 간격을 흩뜨린다 — 같은 순간에 부딪친 추리자들이 같은 간격으로 다시 부딪치지 않게(D-327 덧붙임).
+    const auto = useWordTempStore.getState().sending?.auto === true;
+    const delay = auto ? 30 + Math.floor(Math.random() * 170) : BUSY_RETRY_DELAY_MS;
     const t = window.setTimeout(() => {
       const sent = useWordTempStore.getState().sending;
       if (sent) sendAction(sent.action);
-    }, BUSY_RETRY_DELAY_MS);
+    }, delay);
     return () => window.clearTimeout(t);
   }, [retryNonce, sendAction]);
 
@@ -319,7 +322,9 @@ export function WordTempTable({
   // 걸린 점수(D-328) — 그 차수에 아무도 못 맞히면 출제자가 얻는 점수(차수 번호 × 라운드, 룰 §3.4). 규칙은 그대로, 보이기만 한다.
   const stakeOf = (a: number) => a * s.round;
   // 추리 마감 직전 자동 제출 시각(D-327) — 서버가 준 남은 시간으로 잰 마감에서 조금 앞.
-  const autoSubmitAt = canGuess && s.clock ? s.clock.since + s.clock.remainingMs - AUTO_SUBMIT_LEAD_MS : null;
+  // 자동 제출 시각은 사람마다 0~400ms 흩뜨린다 — 모두가 같은 순간에 보내 방 락에서 부딪치지 않게(D-327 덧붙임). 차수마다 한 번 정한다.
+  const autoJitter = useMemo(() => Math.floor(Math.random() * 400), [focusKey]);
+  const autoSubmitAt = canGuess && s.clock ? s.clock.since + s.clock.remainingMs - AUTO_SUBMIT_LEAD_MS - autoJitter : null;
   // 추리 칸의 주의 — 이 출제 차례의 공개 힌트, 앞 차수에서 나온 오답(가려진 답은 비교할 수 없다)
   const hintWords = s.hints.map((h) => h.text);
   const wrongWords = s.attempts.flatMap((a) =>

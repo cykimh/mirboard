@@ -45,7 +45,12 @@ export interface SentAction {
   retried: boolean;
   /** 사용자가 누르지 않고 화면이 보낸 것(추리 마감 직전 자동 제출 — D-327). 거절되면 문구 없이 패스로 본다. */
   auto?: boolean;
+  /** 자동 제출의 BUSY 재전송 횟수(D-327 덧붙임 — 추리자들이 같은 순간에 자동 제출해 방 락에서 부딪친다). */
+  busyTries?: number;
 }
+
+/** 자동 제출이 BUSY 를 받으면 마감 전까지 이만큼 다시 보낸다(손으로 낸 것은 한 번). */
+export const AUTO_BUSY_RETRIES = 6;
 
 /** 거절된 내 힌트를 입력란에 되돌려 넣으라는 신호(D-327) — `nonce` 가 오를 때마다 한 번. */
 export interface HintRestore {
@@ -675,7 +680,15 @@ export const useWordTempStore = create<WordTempRoomState & WordTempActions>((set
 
   noteBusy() {
     const { sending, retryNonce } = get();
-    if (!sending || sending.retried || Date.now() - sending.at > BUSY_RETRY_WINDOW_MS) return false;
+    if (!sending || Date.now() - sending.at > BUSY_RETRY_WINDOW_MS) return false;
+    if (sending.auto) {
+      // 자동 제출은 모두가 같은 순간에 보내 방 락에서 부딪치기 쉽다 — 한 번이 아니라 몇 번 더(간격은 게임판이 흩뜨린다).
+      const tries = sending.busyTries ?? 0;
+      if (tries >= AUTO_BUSY_RETRIES) return false;
+      set({ sending: { ...sending, retried: true, busyTries: tries + 1 }, retryNonce: retryNonce + 1 });
+      return true;
+    }
+    if (sending.retried) return false;
     set({ sending: { ...sending, retried: true }, retryNonce: retryNonce + 1 });
     return true;
   },

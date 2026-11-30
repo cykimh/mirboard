@@ -733,6 +733,7 @@ describe('WordTempTable — D-327', () => {
 
   // ── 주인 결정 D4: 추리 마감 직전 자동 제출 ──
   it('추리 마감 1.5초 전, 입력란의 낼 수 있는 낱말을 그대로 낸다 — 안내 줄이 미리 알린다', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0); // 자동 제출 시각 흩뜨림(0~400ms)을 0 으로 — 정확한 시각을 본다
     seedStore({ phase: 'GUESS', phaseRemainingMs: 30_000, hints: HINTS, revealed: [{ attempt: 1, text: '갈매기', temp: 71, floor: 70, floorMet: true }] });
     renderTable();
     const panel = screen.getByRole('region', { name: '정답 맞히기' });
@@ -750,6 +751,7 @@ describe('WordTempTable — D-327', () => {
   });
 
   it('자동 제출이 거절되면(마감이 먼저 닿음) 문구 없이 패스로 본다', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
     seedStore({ phase: 'GUESS', phaseRemainingMs: 30_000 });
     renderTable();
     fireEvent.change(screen.getByRole('textbox', { name: '정답 낱말' }), { target: { value: '바다' } });
