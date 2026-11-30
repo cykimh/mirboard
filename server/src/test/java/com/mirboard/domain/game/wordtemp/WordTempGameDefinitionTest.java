@@ -108,8 +108,8 @@ class WordTempGameDefinitionTest {
         WordTempTuning scaled = WordTempTuning.DEFAULT.scaled(0.01);
         assertThat(scaled.selectMs()).isEqualTo(200);
         assertThat(scaled.guessMs()).isEqualTo(300);
-        assertThat(scaled.resultMs()).isEqualTo(80);   // D-325 — 결과 8초
-        assertThat(scaled.turnEndMs()).isEqualTo(100); // D-325 — 정답 공개 10초
+        assertThat(scaled.resultMs()).isEqualTo(50);   // D-330 — 결과 5초
+        assertThat(scaled.turnEndMs()).isEqualTo(70);  // D-330 — 정답 공개 7초
         assertThat(scaled.botHintMinMs()).isEqualTo(40);
         assertThat(scaled.liveWaitMs()).isEqualTo(8_000);
         assertThat(scaled.floors()).isEqualTo(WordTempTuning.DEFAULT.floors());

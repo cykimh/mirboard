@@ -140,7 +140,7 @@ class WordTempEngineFlowTest {
                 new WordTempEvent.HintInfo(1, "갈매기", 71, true), new WordTempEvent.HintInfo(2, "짠맛", 64, false));
         assertThat(ended.totals()).containsExactly(1, 1, 0, 1);
 
-        assertThat(g.engine.timer(g.state, g.now)).hasValue(10_000); // D-325 — 정답 공개 10초
+        assertThat(g.engine.timer(g.state, g.now)).hasValue(7_000); // D-330 — 정답 공개 7초
         g.timer(); // 10초 → 다음 출제자
         assertThat(g.event(WordTempEvent.TurnStarted.class)).isEqualTo(new WordTempEvent.TurnStarted(2, 1, 1));
         assertThat(g.state.answer().word()).isEqualTo("케이크");

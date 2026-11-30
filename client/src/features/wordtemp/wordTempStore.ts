@@ -93,6 +93,8 @@ export interface WordTempRoomState {
   history: TurnSummary[];
   turnReveal: TurnReveal | null;
   result: MatchResult | null;
+  /** 결과 보기·정답 공개 동안 [다음으로]를 누른 좌석(D-330) — 판에 남은 사람이 모두 누르면 서버가 바로 넘긴다. */
+  skips: number[];
   /** 방금 끝난 차수에 좌석마다 얻은 점수(결과 보기 동안). */
   deltas: Record<number, number>;
 
@@ -217,6 +219,7 @@ const INITIAL: Omit<WordTempRoomState, 'disconnectedSeats' | 'mySeat'> = {
   revealed: [],
   guessSeats: [],
   guessedSeats: [],
+  skips: [],
   attempts: [],
   seats: [],
   order: [],
@@ -301,6 +304,7 @@ export const useWordTempStore = create<WordTempRoomState & WordTempActions>((set
       history: t.history ?? [],
       turnReveal: t.turnReveal ?? null,
       result: t.result ?? null,
+      skips: t.phase === 'ATTEMPT_RESULT' || t.phase === 'TURN_END' ? (t.skips ?? []) : [],
       deltas: t.phase === 'ATTEMPT_RESULT' && last ? attemptDeltas(last, t.setterSeat, t.round) : {},
       // 본인 것 — 관전자·봇·빠진 좌석은 null 이라 전부 비운다.
       candidates: p?.candidates ?? [],
@@ -534,6 +538,17 @@ export const useWordTempStore = create<WordTempRoomState & WordTempActions>((set
         return 'applied';
       }
 
+      case 'WAIT_SKIPPED': {
+        const { seat } = payload as { seat: number };
+        if (state.phase !== 'ATTEMPT_RESULT' && state.phase !== 'TURN_END') return 'applied';
+        const mine = seat === state.mySeat && state.sending?.action['@action'] === 'SKIP_WAIT';
+        set({
+          ...(state.skips.includes(seat) ? {} : { skips: [...state.skips, seat] }),
+          ...(mine ? { sending: null } : {}),
+        });
+        return 'applied';
+      }
+
       case 'GUESSES_REVEALED': {
         const p = payload as GuessesRevealedPayload;
         if (state.attempts.some((a) => a.attempt === p.attempt)) return 'applied';
@@ -542,6 +557,7 @@ export const useWordTempStore = create<WordTempRoomState & WordTempActions>((set
         for (const sc of p.scores) if (sc.delta > 0) deltas[sc.seat] = sc.delta;
         set({
           phase: 'ATTEMPT_RESULT',
+          skips: [],
           attempts: [...state.attempts, { attempt: p.attempt, guesses: p.guesses, setterGain: p.setterGain }],
           seats: state.seats.map((s) => {
             const sc = delta.get(s.seat);
@@ -583,6 +599,7 @@ export const useWordTempStore = create<WordTempRoomState & WordTempActions>((set
         };
         set({
           phase: 'TURN_END',
+          skips: [],
           turnReveal: { answer: p.answer, hints: p.hints },
           // 채점 중이던 힌트는 차례가 끝나면 버려진다(서버가 따로 알리지 않는다 — 출제자 탈주 등) — 판에서도 지운다.
           hints: state.hints.filter((h) => h.status !== 'PENDING'),
@@ -604,6 +621,7 @@ export const useWordTempStore = create<WordTempRoomState & WordTempActions>((set
         set({
           seats: state.seats.map((s) => (s.seat === seat ? { ...s, alive: false } : s)),
           guessSeats: state.guessSeats.filter((x) => x !== seat),
+          skips: state.skips.filter((x) => x !== seat),
         });
         return 'applied';
       }

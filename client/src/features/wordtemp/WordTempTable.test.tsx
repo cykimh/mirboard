@@ -167,26 +167,38 @@ describe('WordTempTable (S3)', () => {
     expect(screen.getByRole('textbox', { name: '정답 낱말' })).toBeInTheDocument();
   });
 
-  it('지난 차수는 한 줄 요약으로 접히고(누르면 펼친다) 지금 차수만 펼쳐 있다 — 힌트가 많아도 읽힌다', () => {
+  it('D-330 — 지난 차수도 접지 않고 다 보인다, 최신이 위(지금 차수가 맨 위, 차수 안에서도 방금 낸 힌트가 위)', () => {
     const many = Array.from({ length: 10 }, (_, i) => ({ text: `낱말${'가나다라마바사아자차'[i]}`, attempt: 1, status: 'SCORED' as const, temp: 40 + i }));
     seedStore({
       attempt: 2,
-      hintCount: 1,
-      hints: [...many, { text: '갈매기', attempt: 2, status: 'SCORED', temp: 71 }],
+      hintCount: 2,
+      hints: [...many, { text: '여름', attempt: 2, status: 'SCORED', temp: 58 }, { text: '갈매기', attempt: 2, status: 'SCORED', temp: 71 }],
       revealed: [{ attempt: 1, text: '낱말차', temp: 49, floor: 70, floorMet: false }],
     });
     renderTable();
     const board = screen.getByRole('region', { name: '힌트' });
-    const past = board.querySelector('[data-attempt="1"] details') as HTMLDetailsElement;
-    expect(past).not.toBeNull();
-    expect(past.open).toBe(false);
-    expect(past.querySelector('summary')).toHaveTextContent('1차기준 70°힌트 10/10못 넘김 · 최고 낱말차 49°');
-    expect(past.querySelectorAll('.wt-hint')).toHaveLength(10);
+    expect(board.querySelector('details')).toBeNull();
+    const rounds = [...board.querySelectorAll('.wt-round')].map((el) => el.getAttribute('data-attempt'));
+    expect(rounds).toEqual(['2', '1']);
+    const past = board.querySelector('[data-attempt="1"]') as HTMLElement;
+    expect(past.querySelector('.wt-round-head')).toHaveTextContent('1차기준 70°힌트 10/10못 넘김 · 최고 낱말차 49°');
+    const pastWords = [...past.querySelectorAll('.wt-hint-word')].map((el) => el.textContent);
+    expect(pastWords).toHaveLength(10);
+    expect(pastWords[0]).toBe('낱말차'); // 마지막에 낸 것이 위
+    expect(pastWords[9]).toBe('낱말가');
     const now = board.querySelector('[data-attempt="2"]') as HTMLElement;
-    expect(now.querySelector('details')).toBeNull();
-    expect(now).toHaveTextContent('2차기준 75°힌트 1/10');
+    expect(now).toHaveTextContent('2차기준 75°힌트 2/10');
+    expect([...now.querySelectorAll('.wt-hint-word')].map((el) => el.textContent)).toEqual(['갈매기', '여름']);
     // 지금 차수의 온도계는 이번 기준(75°)에 선이 그어진다
     expect((now.querySelector('.wt-gauge') as HTMLElement).style.getPropertyValue('--wt-floor')).toBe('0.75');
+  });
+
+  it('D-330 — 출제자 입력 칸이 힌트 판보다 위에 있다(판이 길어져도 입력 칸이 밀려나지 않게)', () => {
+    seedStore({ setterSeat: 0 }, mine({ answer: '바다' }));
+    renderTable();
+    const panel = screen.getByRole('region', { name: '내 문제' });
+    const board = screen.getByRole('region', { name: '힌트' });
+    expect(panel.compareDocumentPosition(board) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   // ── 출제자 ──
@@ -403,6 +415,37 @@ describe('WordTempTable (S3)', () => {
     expect(screen.getByRole('timer', { name: '결과 남은 시간' })).toHaveTextContent('8');
     pub('TURN_ENDED', { turnNo: 1, answer: '바다', reason: 'THREE_ATTEMPTS', totals: [0, 1, 0, 0], hints: [], remainingMs: 10_000 });
     expect(screen.getByRole('timer', { name: '다음 남은 시간' })).toHaveTextContent('10');
+  });
+
+  it('D-330 — [다음으로]: 결과·정답 공개에서 누르면 SKIP_WAIT 한 번, 누른 사람 수(봇 제외)가 보이고 단계가 바뀌면 처음부터', () => {
+    seedStore({ phase: 'GUESS', hints: HINTS, revealed: [{ attempt: 1, text: '갈매기', temp: 71, floor: 70, floorMet: true }] });
+    renderTable();
+    pub('GUESSES_REVEALED', { attempt: 1, setterSeat: 1, setterGain: 0, guesses: [{ seat: 0, text: '바다', pass: false, correct: true, masked: false }], scores: [{ seat: 0, delta: 1, total: 1 }], remainingMs: 5_000 });
+    const result = screen.getByRole('region', { name: '1차 결과' });
+    expect(within(result).getByLabelText('3명 중 0명이 다음으로를 눌렀어요')).toHaveTextContent('0/3');
+    const button = within(result).getByRole('button', { name: '다음으로 ›' });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(sendAction).toHaveBeenCalledTimes(1);
+    expect(sendAction).toHaveBeenCalledWith({ '@action': 'SKIP_WAIT', turnNo: 1, attempt: 1, phase: 'ATTEMPT_RESULT' });
+    expect(within(result).getByRole('button', { name: '다른 사람 기다리는 중' })).toHaveAttribute('aria-pressed', 'true');
+    pub('WAIT_SKIPPED', { seat: 0, count: 1, needed: 3 });
+    pub('WAIT_SKIPPED', { seat: 2, count: 2, needed: 3 });
+    expect(st().sending).toBeNull();
+    expect(within(result).getByLabelText('3명 중 2명이 다음으로를 눌렀어요')).toHaveTextContent('2/3');
+    // 정답 공개 — 새로 센다
+    pub('TURN_ENDED', { turnNo: 1, answer: '바다', reason: 'SOLVED', totals: [1, 0, 0, 0], hints: [], remainingMs: 7_000 });
+    const end = screen.getByRole('region', { name: '차례 끝' });
+    expect(within(end).getByLabelText('3명 중 0명이 다음으로를 눌렀어요')).toBeInTheDocument();
+    expect(within(end).getByRole('button', { name: '다음으로 ›' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('D-330 — [다음으로]는 판에 앉은 사람에게만(관전자에게는 없다)', () => {
+    seedStore({ phase: 'GUESS', revealed: [{ attempt: 1, text: '갈매기', temp: 71, floor: 70, floorMet: true }] });
+    renderTable({ myUserId: 99 });
+    pub('GUESSES_REVEALED', { attempt: 1, setterSeat: 1, setterGain: 1, guesses: [], scores: [], remainingMs: 5_000 });
+    expect(screen.getByRole('region', { name: '1차 결과' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '다음으로 ›' })).not.toBeInTheDocument();
   });
 
   it('기준 온도는 서버가 준 값으로 그린다 — 값이 다르면 그대로, 없으면 눈금·안내 없이', () => {
@@ -819,7 +862,7 @@ describe('WordTempTable — D-327', () => {
       ],
     });
     const { container } = renderTable();
-    expect(container.querySelector('[data-attempt="1"] summary')).toHaveTextContent('오답: 항구 · 패스 1');
+    expect(container.querySelector('[data-attempt="1"] .wt-round-head')).toHaveTextContent('오답: 항구 · 패스 1');
     fireEvent.change(screen.getByRole('textbox', { name: '정답 낱말' }), { target: { value: '항구' } });
     expect(screen.getByText('앞 차수에서 틀린 답이에요')).toBeInTheDocument();
   });

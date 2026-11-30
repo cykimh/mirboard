@@ -117,6 +117,10 @@ export interface WordTempTableView {
   history: TurnSummary[];
   turnReveal: TurnReveal | null;
   result: MatchResult | null;
+  /** 결과 보기·정답 공개 동안 [다음으로]를 누른 좌석(D-330). 옛 서버에는 없다. */
+  skips?: number[];
+  /** 모두 눌렀다고 볼 사람 수(판에 남은 사람 좌석). */
+  skipNeeded?: number;
 }
 
 export interface CandidateInfo {

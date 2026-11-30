@@ -432,9 +432,9 @@ class WordTempGameEngineTest {
         assertThat(h.event(WordTempEvent.TurnEnded.class).reason()).isEqualTo(WordTempState.TurnEndReason.SETTER_OUT);
         assertThat(h.state().phase()).isEqualTo(Phase.TURN_END);
         assertThat(h.state().pendingHint()).as("채점 중이던 힌트는 버린다").isNull();
-        // 뒤늦은 결과 — 타이머는 폴링하지 않고 차례 끝 10초(D-325)를 센다
+        // 뒤늦은 결과 — 타이머는 폴링하지 않고 차례 끝 7초(D-330)를 센다
         h.scorer.deliver("바다", "짠맛", new LiveScore.Scored(64));
-        assertThat(h.adapter.timer(h.state())).hasValue(Duration.ofMillis(10_000));
+        assertThat(h.adapter.timer(h.state())).hasValue(Duration.ofMillis(7_000));
         assertThat(h.desert(0)).as("이미 빠진 좌석").isEqualTo(GameEngine.DesertOutcome.NOT_APPLICABLE);
         assertThat(h.published).isEmpty();
     }

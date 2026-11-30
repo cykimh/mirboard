@@ -24,7 +24,7 @@ function board(over: Partial<React.ComponentProps<typeof HintBoard>> = {}) {
 }
 
 describe('HintBoard (D-327)', () => {
-  it('지난 차수의 머리 줄(접힌 줄)에 그 차수의 오답·패스 수 — 가려진 답은 ···', () => {
+  it('지난 차수의 머리 줄에 그 차수의 오답·패스 수 — 가려진 답은 ···', () => {
     const revealed: Revealed[] = [{ attempt: 1, text: '여름', temp: 58, floor: 60, floorMet: false }];
     const attempts: PublicAttempt[] = [
       {
@@ -39,7 +39,7 @@ describe('HintBoard (D-327)', () => {
       },
     ];
     const { container } = board({ attempt: 2, hints: [H('여름', 1, 58)], revealed, attempts });
-    const head = container.querySelector('[data-attempt="1"] summary') as HTMLElement;
+    const head = container.querySelector('[data-attempt="1"] .wt-round-head') as HTMLElement;
     expect(head.querySelector('.wt-round-wrong')).toHaveTextContent('오답: 당근, 배추, ··· · 패스 1');
     // 지금 차수에는 아직 결과가 없다
     expect(container.querySelector('[data-attempt="2"] .wt-round-wrong')).toBeNull();

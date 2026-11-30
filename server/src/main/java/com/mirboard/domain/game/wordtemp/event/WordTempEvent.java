@@ -37,6 +37,7 @@ import java.util.List;
         @JsonSubTypes.Type(value = WordTempEvent.GuessSubmitted.class, name = "GUESS_SUBMITTED"),
         @JsonSubTypes.Type(value = WordTempEvent.GuessesRevealed.class, name = "GUESSES_REVEALED"),
         @JsonSubTypes.Type(value = WordTempEvent.TurnEnded.class, name = "TURN_ENDED"),
+        @JsonSubTypes.Type(value = WordTempEvent.WaitSkipped.class, name = "WAIT_SKIPPED"),
         @JsonSubTypes.Type(value = WordTempEvent.SeatOut.class, name = "SEAT_OUT"),
         @JsonSubTypes.Type(value = WordTempEvent.MatchEnded.class, name = "MATCH_ENDED"),
         @JsonSubTypes.Type(value = WordTempEvent.WordCandidates.class, name = "WORD_CANDIDATES"),
@@ -60,6 +61,7 @@ public sealed interface WordTempEvent extends GameEvent
                 WordTempEvent.GuessSubmitted,
                 WordTempEvent.GuessesRevealed,
                 WordTempEvent.TurnEnded,
+                WordTempEvent.WaitSkipped,
                 WordTempEvent.SeatOut,
                 WordTempEvent.MatchEnded,
                 WordTempEvent.Private {
@@ -77,6 +79,7 @@ public sealed interface WordTempEvent extends GameEvent
             case GuessSubmitted __ -> "GUESS_SUBMITTED";
             case GuessesRevealed __ -> "GUESSES_REVEALED";
             case TurnEnded __ -> "TURN_ENDED";
+            case WaitSkipped __ -> "WAIT_SKIPPED";
             case SeatOut __ -> "SEAT_OUT";
             case MatchEnded __ -> "MATCH_ENDED";
             case WordCandidates __ -> "WORD_CANDIDATES";
@@ -127,6 +130,13 @@ public sealed interface WordTempEvent extends GameEvent
 
     /** 누가 냈다(내용 없음). */
     record GuessSubmitted(int seat) implements WordTempEvent {
+    }
+
+    /**
+     * [다음으로]를 눌렀다(D-330) — 결과 보기·정답 공개 동안. {@code count}/{@code needed} = 누른 사람 / 판에 남은 사람. 모두 누르면 같은 액션의
+     * 뒤따르는 이벤트로 다음 단계가 바로 시작된다.
+     */
+    record WaitSkipped(int seat, int count, int needed) implements WordTempEvent {
     }
 
     /**

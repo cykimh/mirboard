@@ -40,6 +40,7 @@ import java.util.stream.IntStream;
  * @param floors         이 판의 차수별 기준 온도(D-325) — 판 시작 때 그때 설정(운영 {@code mirboard.wordtemp.floors})을 적어 두고 판 내내
  *                       이 값을 쓴다(개수 = 차수 수). 설정을 바꿔 배포해도 진행 중인 판의 기준은 그대로다. 옛 상태(JSON)에는 없어 빈 목록 —
  *                       그때만 지금 설정을 쓴다({@link #floorsOr})
+ * @param skips          결과 보기·정답 공개 동안 [다음으로]를 누른 좌석(D-330) — 그 두 단계에만 있고 단계가 바뀌면 비운다
  */
 @JsonAutoDetect(isGetterVisibility = Visibility.NONE)
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -62,7 +63,8 @@ public record WordTempState(List<Seat> seats,
                             long seed,
                             MatchResult result,
                             List<String> flags,
-                            List<Integer> floors) implements GameState {
+                            List<Integer> floors,
+                            List<Integer> skips) implements GameState {
 
     public WordTempState {
         seats = List.copyOf(seats);
@@ -75,6 +77,7 @@ public record WordTempState(List<Seat> seats,
         history = history == null ? List.of() : List.copyOf(history);
         flags = flags == null ? List.of() : List.copyOf(flags); // 옛 상태(JSON)에는 없다
         floors = floors == null ? List.of() : List.copyOf(floors); // D-325 — 옛 상태(JSON)에는 없다
+        skips = skips == null ? List.of() : List.copyOf(skips); // D-330 — 옛 상태(JSON)에는 없다
     }
 
     // ---- 값들 ----
@@ -365,6 +368,7 @@ public record WordTempState(List<Seat> seats,
         public long seed;
         public MatchResult result;
         public List<String> flags;
+        public List<Integer> skips;
         /** 판 시작 때 적은 기준 온도 — 엔진은 바꾸지 않는다(시작만 넣는다). */
         public final List<Integer> floors;
 
@@ -389,11 +393,12 @@ public record WordTempState(List<Seat> seats,
             result = s.result;
             flags = new ArrayList<>(s.flags);
             floors = s.floors;
+            skips = new ArrayList<>(s.skips);
         }
 
         public WordTempState build() {
             return new WordTempState(seats, order, round, turnNo, setterSeat, attempt, phase, phaseStartedAt, answer,
-                    hints, revealed, guesses, attempts, botPlan, history, liveRequests, seed, result, flags, floors);
+                    hints, revealed, guesses, attempts, botPlan, history, liveRequests, seed, result, flags, floors, skips);
         }
 
         /** 지금까지 고친 것을 읽기 전용 상태로 — 초안 위에서 상태의 읽기 함수를 쓰려고. */

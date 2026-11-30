@@ -67,7 +67,7 @@ class WordTempRecorderFailureTest {
             g.timer();
         }
         WordTempState lastTurnEnd = g.state;
-        long afterDeadline = g.now + g.engine.config().tuning().turnEndMs(); // 정답 공개 10초(D-325)
+        long afterDeadline = g.now + g.engine.config().tuning().turnEndMs(); // 정답 공개 7초(D-330)
 
         List<Long> players = List.of(10L, 30L, 20L);
         when(roomService.getRoom(ROOM)).thenReturn(new Room(ROOM, "방", "WORD_TEMP", 10L, RoomStatus.IN_GAME, 3, 3,

@@ -642,7 +642,7 @@ seats: [{seat, filled, lines, solved, solvePlace, elapsedMs, points, firsts, des
 `lastPuzzle` 은 방금 끝난 퍼즐(결과 보기·끝)의 `{index, reason, results, grids, solution}`. **`privateHand` = 내 판** `{ puzzleIndex, grid, version, solved, peers: [{seat, grid}] }`
 (준비 단계·봇·관전자는 없음) — 재접속한 클라는 이 버전보다 큰 번호부터 보낸다. `peers` 는 내가 이 퍼즐을 완성했을 때만 아직 푸는 좌석들의 판이고(D-294), 그 밖에는 빈 목록이다.
 
-## 낱말 온도 (gameType=WORD_TEMP, D-310~D-318 — S4 전까지 `DISABLED`)
+## 낱말 온도 (gameType=WORD_TEMP, D-310~D-330 — D-330 공개)
 
 같은 목적지·같은 envelope 를 쓴다. 좌석은 **0 ~ seatCount−1** (3~6). 룰 정본은 `docs/rules-wordtemp.md`(§12 가 표의 정본). 시간은 남은 ms 로 싣는다.
 `round`·`turnNo`·`attempt` 는 늦게 도착한 프레임을 거르는 기준이다(지금과 다르면 `NOT_YOUR_PHASE`).
@@ -656,6 +656,7 @@ seats: [{seat, filled, lines, solved, solvePlace, elapsedMs, points, firsts, des
 | `END_HINTS` | `turnNo`, `attempt` | 출제자, 힌트 1개 이상·채점 중 아님 |
 | `SUBMIT_GUESS` | `turnNo`, `attempt`, `text`(빈 문자열 = 패스) | 추리자, `GUESS`. 한 번만 |
 | `FLAG_TEMP` | `text`(힌트 낱말), `direction?`(`LOW`·`HIGH`·`UNSURE` — 없으면 `UNSURE`) | D-323 "온도가 이상해요" — 판에 앉은 사람, 이 출제 차례에 온도가 확정된 힌트. 판을 바꾸지 않는다. 좌석당 한 판 10번·힌트당 한 번 |
+| `SKIP_WAIT` | `turnNo`, `attempt`, `phase` | D-330 [다음으로] — 판에 앉은 사람, `ATTEMPT_RESULT`·`TURN_END` 동안. 두 번째부터는 무변경(거절 없음). 판에 남은 사람(봇 제외)이 모두 누르면 마감을 기다리지 않고 다음 단계 |
 | `TICK` | `turnNo`, `attempt`, `phase` | 서버 `timeoutAction` 용 — 그 단계의 마감이 지났을 때만 엔진 타이머와 같은 전이, 아니면 무변경(클라가 보내도 해가 없다) |
 
 단계 마감·봇의 힌트와 추리·**실시간 채점 결과 반영**은 서버 엔진 타이머다(클라가 보낼 수 없다).
@@ -676,7 +677,8 @@ seats: [{seat, filled, lines, solved, solvePlace, elapsedMs, points, firsts, des
 | `GUESS_PHASE_STARTED` | `{ attempt, remainingMs, seats }` | 추리 단계, 추리할 좌석들 |
 | `GUESS_SUBMITTED` | `{ seat }` | 냈다(내용 없음) |
 | `GUESSES_REVEALED` | `{ attempt, guesses: [{seat, text, pass, correct, masked}], setterSeat, setterGain, scores: [{seat, delta, total}], remainingMs }` | 동시 공개. 금칙어를 품은 답은 `text` 가 `···`(원문 없음) |
-| `TURN_ENDED` | `{ turnNo, answer, hints: [{attempt, text, temp, revealed}], reason, totals, remainingMs }` | 정답 공개와 그 차례의 확정 힌트 전체(`revealed` = 기준을 넘긴 힌트). `reason`: `SOLVED`·`ALL_ATTEMPTS`(마지막 차수까지 못 맞힘)·`NO_HINTS`(D-325 — 확정 힌트 0개로 힌트 단계가 끝남, 출제자 그 차수 0점)·`SETTER_OUT` — `THREE_ATTEMPTS` 는 옛 판(룰 v1)의 기록에만 남는다. 결과 보기 8초·차례 끝 10초(D-325) |
+| `TURN_ENDED` | `{ turnNo, answer, hints: [{attempt, text, temp, revealed}], reason, totals, remainingMs }` | 정답 공개와 그 차례의 확정 힌트 전체(`revealed` = 기준을 넘긴 힌트). `reason`: `SOLVED`·`ALL_ATTEMPTS`(마지막 차수까지 못 맞힘)·`NO_HINTS`(D-325 — 확정 힌트 0개로 힌트 단계가 끝남, 출제자 그 차수 0점)·`SETTER_OUT` — `THREE_ATTEMPTS` 는 옛 판(룰 v1)의 기록에만 남는다. 결과 보기 5초·차례 끝 7초(D-330, 예전 8·10초) |
+| `WAIT_SKIPPED` | `{ seat, count, needed }` | D-330 — [다음으로]를 눌렀다(`count`/`needed` = 누른 사람 / 판에 남은 사람). 모두 눌렀으면 바로 뒤에 다음 단계 이벤트가 온다. resync 공개 뷰의 `skips`·`skipNeeded` |
 | `SEAT_OUT` | `{ seat }` | 탈주·강퇴 |
 | `MATCH_ENDED` | `{ result: { endReason, standings: [{seat, rank, total, setterPoints, guessPoints, out}], draw } }` | `endReason`: `FINISHED`·`LAST_SEAT`·`NO_HUMANS`. 안 쓴 후보는 없다 |
 

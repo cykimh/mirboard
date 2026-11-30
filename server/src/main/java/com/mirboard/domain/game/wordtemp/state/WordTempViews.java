@@ -41,13 +41,15 @@ public final class WordTempViews {
      * @param history          끝난 출제 차례 요약(정답·공개 힌트·맞힌 좌석)
      * @param turnReveal       출제 차례 끝 동안만 — 방금 끝난 차례의 정답과 힌트 전체. 그 밖에는 null
      * @param result           끝났으면 결과
+     * @param skips            결과 보기·정답 공개 동안 [다음으로]를 누른 좌석(D-330)
+     * @param skipNeeded       모두 눌렀다고 볼 사람 수(판에 남은 사람 좌석)
      */
     public record PublicView(Phase phase, int round, int rounds, int turnNo, int setterSeat, int attempt,
                              long phaseRemainingMs, int hintCount, int maxHints, List<Integer> floors,
                              List<HintView> hints, List<Revealed> revealed,
                              List<Integer> guessedSeats, List<PublicAttempt> attempts, List<SeatView> seats,
                              List<Integer> order, List<TurnSummary> history, TurnReveal turnReveal,
-                             MatchResult result) {
+                             MatchResult result, List<Integer> skips, int skipNeeded) {
     }
 
     /** {@code chosen} = 이번 라운드 낱말을 골랐는가(무엇인지는 없다). */
@@ -92,7 +94,8 @@ public final class WordTempViews {
                 state.attempt(), remaining, state.turnInProgress() ? state.hintCount() : 0,
                 config.tuning().maxHints(), state.floorsOr(config.tuning().floors()), hintViews(state), state.revealed(),
                 state.guesses().stream().map(Guess::seat).sorted().toList(), attempts, seats, state.order(),
-                state.history(), reveal, state.result());
+                state.history(), reveal, state.result(), state.skips(),
+                (int) state.aliveSeats().stream().filter(s -> !config.bot(s)).count());
     }
 
     /** {@code viewer} 의 비공개 뷰. 받을 수 없는 좌석(봇·빠진 좌석·관전자)이면 null. */

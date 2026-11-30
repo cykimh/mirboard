@@ -19,6 +19,7 @@ import com.mirboard.domain.game.wordtemp.state.Phase;
         @JsonSubTypes.Type(value = WordTempAction.EndHints.class, name = "END_HINTS"),
         @JsonSubTypes.Type(value = WordTempAction.SubmitGuess.class, name = "SUBMIT_GUESS"),
         @JsonSubTypes.Type(value = WordTempAction.FlagTemp.class, name = "FLAG_TEMP"),
+        @JsonSubTypes.Type(value = WordTempAction.SkipWait.class, name = "SKIP_WAIT"),
         @JsonSubTypes.Type(value = WordTempAction.Tick.class, name = "TICK")
 })
 public sealed interface WordTempAction extends GameAction
@@ -27,6 +28,7 @@ public sealed interface WordTempAction extends GameAction
                 WordTempAction.EndHints,
                 WordTempAction.SubmitGuess,
                 WordTempAction.FlagTemp,
+                WordTempAction.SkipWait,
                 WordTempAction.Tick {
 
     /** 이번 라운드의 정답 낱말 고르기. {@code index} = 내 후보 번호(0 부터). */
@@ -54,6 +56,14 @@ public sealed interface WordTempAction extends GameAction
         public FlagTemp {
             direction = direction == null ? FlagDirection.UNSURE : direction;
         }
+    }
+
+    /**
+     * [다음으로](D-330) — 차수 결과 보기({@code ATTEMPT_RESULT})·정답 공개({@code TURN_END}) 동안 "다 봤어요". 판에 남은 사람이 모두 누르면 마감을
+     * 기다리지 않고 그 자리에서 다음 단계로 간다(같은 전이 — {@link Tick} 과 같은 결과). {@code turnNo}·{@code attempt}·{@code phase} 는 늦게 온
+     * 프레임 거르기.
+     */
+    record SkipWait(int turnNo, int attempt, Phase phase) implements WordTempAction {
     }
 
     /** 온도가 어느 쪽으로 이상한가. */

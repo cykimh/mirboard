@@ -148,7 +148,7 @@ public final class WordTempEngine {
         }
         // D-325 — 이 판의 기준 온도를 상태에 적는다. 설정을 바꿔 배포해도 진행 중인 판은 끝까지 이 값을 쓴다.
         WordTempState state = new WordTempState(seats, order, 1, 0, -1, 0, Phase.WORD_SELECT, now, null, List.of(),
-                List.of(), List.of(), List.of(), List.of(), List.of(), 0, seed, null, List.of(), tuning.floors());
+                List.of(), List.of(), List.of(), List.of(), List.of(), 0, seed, null, List.of(), tuning.floors(), List.of());
         List<WordTempEvent> events = new ArrayList<>();
         announceSelect(state, events);
         return new Result(state, events);
@@ -196,6 +196,7 @@ public final class WordTempEngine {
             case WordTempAction.EndHints a -> endHints(d, seat, a, now, events);
             case WordTempAction.SubmitGuess a -> submitGuess(d, seat, a, now, events);
             case WordTempAction.FlagTemp a -> flagTemp(d, seat, a, events);
+            case WordTempAction.SkipWait a -> skipWait(d, seat, a, now, events);
             case WordTempAction.Tick a -> {
                 if (a.phase() != state.phase() || a.turnNo() != state.turnNo() || a.attempt() != state.attempt()
                         || state.pendingHint() != null || now < deadline(state)) {
@@ -310,6 +311,33 @@ public final class WordTempEngine {
         events.add(new WordTempEvent.GuessAccepted(seat, text));
         events.add(new WordTempEvent.GuessSubmitted(seat));
         settleGuesses(d, now, events);
+    }
+
+    // ---- [다음으로] (D-330) ----
+
+    /**
+     * 결과 보기·정답 공개 동안 "다 봤어요". 같은 좌석이 두 번 누르면 아무것도 바꾸지 않는다(멱등 — 거절도 없다). 판에 남은 사람이 모두 누르면
+     * 마감 전이({@link #onDeadline})를 그 자리에서 한다 — 엔진 타이머의 마감과 같은 결과다.
+     */
+    private void skipWait(Draft d, int seat, WordTempAction.SkipWait a, long now, List<WordTempEvent> events) {
+        if ((d.phase != Phase.ATTEMPT_RESULT && d.phase != Phase.TURN_END) || a.phase() != d.phase
+                || a.turnNo() != d.turnNo || a.attempt() != d.attempt || !human(d, seat)) {
+            throw reject(RejectionReason.NOT_YOUR_PHASE);
+        }
+        if (d.skips.contains(seat)) {
+            return;
+        }
+        d.skips.add(seat);
+        int needed = skipNeeded(d.peek());
+        events.add(new WordTempEvent.WaitSkipped(seat, d.skips.size(), needed));
+        if (d.skips.size() >= needed) {
+            onDeadline(d, now, events);
+        }
+    }
+
+    /** [다음으로]가 모두 눌렸다고 볼 사람 수 — 판에 남은 사람 좌석(봇·빠진 좌석 제외). */
+    public int skipNeeded(WordTempState state) {
+        return (int) state.aliveSeats().stream().filter(s -> !config.bot(s)).count();
     }
 
     // ---- "온도가 이상해요" (D-323) ----
@@ -556,6 +584,7 @@ public final class WordTempEngine {
         d.attempts.clear();
         d.botPlan.clear();
         d.phase = Phase.WORD_SELECT;
+        d.skips.clear(); // D-330 — [다음으로]는 그 단계 안에서만
         d.phaseStartedAt = now;
         announceSelect(d.peek(), events);
     }
@@ -564,6 +593,7 @@ public final class WordTempEngine {
 
     private void startHint(Draft d, long now, List<WordTempEvent> events) {
         d.phase = Phase.HINT;
+        d.skips.clear(); // D-330 — [다음으로]는 그 단계 안에서만
         d.phaseStartedAt = now;
         d.guesses.clear();
         d.botPlan.clear();
@@ -661,6 +691,7 @@ public final class WordTempEngine {
 
     private void startGuess(Draft d, long now, List<WordTempEvent> events) {
         d.phase = Phase.GUESS;
+        d.skips.clear(); // D-330 — [다음으로]는 그 단계 안에서만
         d.phaseStartedAt = now;
         d.guesses.clear();
         d.botPlan.clear();
@@ -763,6 +794,7 @@ public final class WordTempEngine {
         d.guesses.clear();
         d.botPlan.clear();
         d.phase = Phase.ATTEMPT_RESULT;
+        d.skips.clear(); // D-330 — [다음으로]는 그 단계 안에서만
         d.phaseStartedAt = now;
         List<ScoreChange> scores = new ArrayList<>(d.seats.size());
         for (int seat = 0; seat < d.seats.size(); seat++) {
@@ -788,6 +820,7 @@ public final class WordTempEngine {
         d.history.add(new TurnSummary(d.turnNo, d.round, d.setterSeat, d.answer.word(), d.revealed, solvers, gain,
                 reason));
         d.phase = Phase.TURN_END;
+        d.skips.clear(); // D-330 — [다음으로]는 그 단계 안에서만
         d.phaseStartedAt = now;
         WordTempState s = d.peek();
         events.add(new WordTempEvent.TurnEnded(d.turnNo, d.answer.word(), WordTempViews.hintInfos(s), reason,
@@ -799,6 +832,7 @@ public final class WordTempEngine {
         d.guesses.clear();
         d.botPlan.clear();
         d.phase = Phase.FINISHED;
+        d.skips.clear(); // D-330 — [다음으로]는 그 단계 안에서만
         d.phaseStartedAt = now;
         d.result = MatchRanking.result(d.seats, reason);
         events.add(new WordTempEvent.MatchEnded(d.result));
@@ -833,6 +867,13 @@ public final class WordTempEngine {
             settleGuesses(d, now, events);
         } else if (state.phase() == Phase.WORD_SELECT && allHumansChose(d)) {
             finishSelect(d, now, events);
+        } else if ((state.phase() == Phase.ATTEMPT_RESULT || state.phase() == Phase.TURN_END)
+                && d.phase == state.phase()) {
+            // D-330 — 빠진 사람의 [다음으로]는 지우고, 남은 사람이 이미 모두 눌렀으면 바로 다음 단계로
+            d.skips.remove(Integer.valueOf(seat));
+            if (!d.skips.isEmpty() && d.skips.size() >= skipNeeded(d.peek())) {
+                onDeadline(d, now, events);
+            }
         }
         WordTempState next = d.build();
         return new Desertion(next, next.ended() ? Desertion.Outcome.MATCH_ENDED : Desertion.Outcome.MATCH_CONTINUES,

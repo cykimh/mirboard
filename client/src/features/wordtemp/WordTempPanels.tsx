@@ -342,6 +342,42 @@ export function GuessPanel({
   );
 }
 
+// ───────────────────────── [다음으로] (D-330) ─────────────────────────
+
+export interface SkipControls {
+  /** 내가 이미 눌렀다(보내는 중 포함). */
+  pressed: boolean;
+  /** 누른 사람 / 판에 남은 사람(봇 제외). */
+  count: number;
+  needed: number;
+  onSkip: () => void;
+}
+
+/** 결과 보기·정답 공개를 다 봤으면 누른다 — 판에 남은 사람이 모두 누르면 기다리지 않고 바로 넘어간다. */
+export function SkipButton({ skip }: { skip: SkipControls }) {
+  const solo = skip.needed <= 1;
+  return (
+    <div className="wt-skip">
+      {!solo && (
+        <span className="wt-skip-count" aria-label={`${skip.needed}명 중 ${skip.count}명이 다음으로를 눌렀어요`}>
+          {skip.count}/{skip.needed}
+        </span>
+      )}
+      <button
+        type="button"
+        className="wt-secondary wt-skip-btn"
+        aria-pressed={skip.pressed}
+        aria-disabled={skip.pressed || undefined}
+        onClick={() => {
+          if (!skip.pressed) skip.onSkip();
+        }}
+      >
+        {skip.pressed ? (solo ? '넘어가는 중…' : '다른 사람 기다리는 중') : '다음으로 ›'}
+      </button>
+    </div>
+  );
+}
+
 // ───────────────────────── 차수 결과 ─────────────────────────
 
 interface ResultProps {
@@ -352,13 +388,15 @@ interface ResultProps {
   revealed: Revealed | undefined;
   nameOf: (seat: number) => string;
   fresh: boolean;
+  /** [다음으로](D-330) — 판에 앉은 사람에게만. */
+  skip?: SkipControls;
 }
 
 /**
  * 차수 결과(§3.4) — 모두의 답을 한꺼번에 보여 준다. 오답도 낱말 그대로(가려진 답은 서버가 `···` 로 보낸다), 맞힌 사람과 얻은 점수(×라운드),
  * 아무도 못 맞혔으면 출제자 점수(차수 번호 × 라운드) — 그 차수가 기준 온도를 못 넘겼으면 점수가 없는 이유를 말해 준다(D-320).
  */
-export function AttemptResultPanel({ attempt, round, setterSeat, mySeat, revealed, nameOf, fresh }: ResultProps) {
+export function AttemptResultPanel({ attempt, round, setterSeat, mySeat, revealed, nameOf, fresh, skip }: ResultProps) {
   const solvers = attempt.guesses.filter((g) => g.correct);
   const solved = solvers.length > 0;
   const iSolved = solvers.some((g) => g.seat === mySeat);
@@ -401,6 +439,7 @@ export function AttemptResultPanel({ attempt, round, setterSeat, mySeat, reveale
       <p className="wt-result-summary" role="status">
         {summary}
       </p>
+      {skip && <SkipButton skip={skip} />}
       {/* 정답 축하 — 작은 불꽃 방울들(장식, 눌림 통과). 내가 맞혔으면 더 크게 */}
       {fresh && solved && (
         <span className={`wt-fx-cheer${iSolved ? ' wt-fx-cheer-mine' : ''}`} aria-hidden="true">
@@ -433,6 +472,8 @@ interface TurnEndProps {
   nameOf?: (seat: number) => string;
   /** 다음에 무슨 일이 있나(다음 출제자·다음 라운드·판 끝). */
   next: string;
+  /** [다음으로](D-330) — 판에 앉은 사람에게만. */
+  skip?: SkipControls;
 }
 
 /** 이 출제 차례의 점수 한 줄(D-327) — "나래 정답!" / "출제자 가람 +9점(1·3·5차)" / "이번 차례에는 아무도 점수를 얻지 못했어요". */
@@ -448,7 +489,7 @@ export function turnScoreLine(attempts: PublicAttempt[], setterName: string, nam
 }
 
 /** 차례 끝(§3) — 정답 낱말을 공개한다. 힌트와 온도는 위 온도계 판에 그대로 남아 있다(D-320 — 낼 때부터 공개였다). */
-export function TurnEndPanel({ reveal, reason, setterName, attempts = [], nameOf = (seat) => `#${seat}`, next }: TurnEndProps) {
+export function TurnEndPanel({ reveal, reason, setterName, attempts = [], nameOf = (seat) => `#${seat}`, next, skip }: TurnEndProps) {
   const top = reveal.hints.reduce((m, h) => Math.max(m, h.temp), 0);
   const score = turnScoreLine(attempts, setterName, nameOf);
   return (
@@ -463,6 +504,7 @@ export function TurnEndPanel({ reveal, reason, setterName, attempts = [], nameOf
       </div>
       {score && <p className="wt-turn-score">{score}</p>}
       <p className="wt-turn-next">{next}</p>
+      {skip && <SkipButton skip={skip} />}
     </section>
   );
 }

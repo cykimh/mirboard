@@ -84,8 +84,9 @@ export function verdictText(r: Revealed): string {
 }
 
 /**
- * 온도계 판(D-320) — <b>힌트는 낼 때마다 모두에게 공개된다.</b> 낱말과 온도(온도계 한 줄)를 차수별로 묶어 보여 준다: 지금 차수는 펼쳐서
- * (기준 온도·개수와 함께), 지난 차수는 한 줄 요약으로 접어 둔다(누르면 펼친다 — 한 출제 차례에 힌트가 50개까지 쌓일 수 있다).
+ * 온도계 판(D-320) — <b>힌트는 낼 때마다 모두에게 공개된다.</b> 낱말과 온도(온도계 한 줄)를 차수별로 묶어 보여 준다.
+ * D-330 — <b>최신이 맨 위</b>(지금 차수가 맨 위, 차수 안에서도 방금 낸 힌트가 위)이고 <b>지난 차수도 접지 않는다</b>(힌트가 다 보여야
+ * 추리가 된다 — 예전에는 지난 차수를 한 줄 요약으로 접었다). 지난 차수는 테두리 없는 칸 + 얇은 머리 줄이라 힌트 줄이 눈에 먼저 든다.
  * 온도계 관 위의 세로 선이 그 차수의 기준 온도다. 채점 중인 낱말은 "채점 중…"으로 보인다.
  *
  * <p>온도가 나온 줄에는 작은 [이상해요] 가 있다(D-323) — 누르면 그 줄 아래에 "너무 낮아요 / 너무 높아요 / 그냥 이상해요"가 펼쳐지고,
@@ -108,15 +109,17 @@ export function HintBoard({
 }: Props) {
   // 펼친 줄(낱말) — 한 번에 하나.
   const [asking, setAsking] = useState<string | null>(null);
-  const attempts = Array.from({ length: Math.max(attempt, 0) }, (_, i) => i + 1);
+  // D-330 — 최신 차수가 위(지금 → 1차)
+  const attempts = Array.from({ length: Math.max(attempt, 0) }, (_, i) => attempt - i);
   return (
     <section className="wt-board" aria-label="힌트">
       <h3 className="wt-board-title">
-        힌트 <span className="wt-board-sub">낼 때마다 모두에게 보여요 · 온도가 높을수록 정답에 가까워요</span>
+        힌트 <span className="wt-board-sub">방금 낸 힌트가 맨 위 · 온도가 높을수록 정답에 가까워요</span>
       </h3>
       <ol className="wt-rounds">
         {attempts.map((a) => {
-          const list = hints.filter((h) => h.attempt === a);
+          // D-330 — 차수 안에서도 방금 낸 힌트가 위
+          const list = hints.filter((h) => h.attempt === a).reverse();
           const summary = revealed.find((r) => r.attempt === a);
           const wrong = wrongSummary(results.find((r) => r.attempt === a));
           const floor = floors[a - 1] ?? summary?.floor ?? null;
@@ -213,28 +216,20 @@ export function HintBoard({
           );
           return (
             <li key={a} className={`wt-round${current ? ' wt-round-now' : ' wt-round-past'}`} data-attempt={a}>
-              {current ? (
-                <>
-                  <div className="wt-round-head">{head}</div>
-                  {/* D-328 — 기준을 넘긴 순간의 도장(장식 — 판정은 아래 줄과 딱지가 말한다). 눌림 통과, 연출이 꺼져 있으면 보이지 않는다 */}
-                  {freshPass === a && (
-                    <span className="wt-pass-stamp" aria-hidden="true">
-                      통과!
-                    </span>
-                  )}
-                  {rows}
-                  {summary && (
-                    <p className={`wt-verdict ${summary.floorMet ? 'wt-verdict-met' : 'wt-verdict-miss'}`} role="status">
-                      {verdictText(summary)}
-                    </p>
-                  )}
-                </>
-              ) : (
-                <details className="wt-round-fold">
-                  <summary className="wt-round-head">{head}</summary>
-                  {rows}
-                </details>
+              <div className="wt-round-head">{head}</div>
+              {/* D-328 — 기준을 넘긴 순간의 도장(장식 — 판정은 줄과 딱지가 말한다). 눌림 통과, 연출이 꺼져 있으면 보이지 않는다 */}
+              {current && freshPass === a && (
+                <span className="wt-pass-stamp" aria-hidden="true">
+                  통과!
+                </span>
               )}
+              {/* 판정 한 줄은 힌트 위(D-330 — 최신이 위라 방금 일어난 일이 맨 위에 온다) */}
+              {current && summary && (
+                <p className={`wt-verdict ${summary.floorMet ? 'wt-verdict-met' : 'wt-verdict-miss'}`} role="status">
+                  {verdictText(summary)}
+                </p>
+              )}
+              {rows}
             </li>
           );
         })}

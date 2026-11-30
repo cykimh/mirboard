@@ -1075,6 +1075,30 @@ button.wt-badge {
   }
 }
 
+/* ── [다음으로](D-330) — 결과 보기·정답 공개 칸 맨 아래 오른쪽. 누른 뒤에는 꺼진 모습(aria-disabled)으로 기다린다 ── */
+.wt-skip {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.wt-skip-count {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--wt-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.wt-skip-btn {
+  min-width: 128px;
+}
+
+.wt-skip-btn[aria-pressed='true'] {
+  cursor: default;
+}
+
 /* ── 차례 끝 ── */
 .wt-turn-end-reason,
 .wt-turn-next {
@@ -1264,7 +1288,7 @@ button.wt-badge {
   gap: 8px;
 }
 
-/* ── 온도계 판(D-320) — 힌트는 낼 때마다 모두에게 보인다. 차수별로 묶고, 지난 차수는 한 줄로 접는다 ── */
+/* ── 온도계 판(D-320) — 힌트는 낼 때마다 모두에게 보인다. 차수별로 묶고 최신이 위(D-330 — 지난 차수도 접지 않는다) ── */
 .wt-rounds,
 .wt-hints {
   list-style: none;
@@ -1296,31 +1320,21 @@ button.wt-badge {
   border-color: var(--wt-accent);
 }
 
+/* 지난 차수 — 테두리 없는 칸 + 얇은 머리 줄(D-330). 힌트 줄은 그대로 다 보인다 */
 .wt-round-past {
-  opacity: 0.92;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 2px 2px;
+  border: 0;
+  border-top: 1.5px dashed var(--wt-line);
+  border-radius: 0;
+  background: transparent;
 }
 
-.wt-round-fold > .wt-round-head {
-  padding: 6px 10px;
-  cursor: pointer;
-}
-
-/* 접힌 차수 — 누르면 펼쳐진다는 표시(기본 삼각형은 줄 배치에 가려 직접 그린다) */
-.wt-round-fold > .wt-round-head {
-  list-style: none;
-}
-
-.wt-round-fold > .wt-round-head::before {
-  content: '▸';
+.wt-round-past > .wt-round-head {
+  padding: 0 6px;
   color: var(--wt-muted);
-}
-
-.wt-round-fold[open] > .wt-round-head::before {
-  content: '▾';
-}
-
-.wt-round-fold > .wt-hints {
-  padding: 0 10px 8px;
 }
 
 .wt-round-head {
@@ -1402,7 +1416,7 @@ button.wt-badge {
   flex: 0 0 34%;
   min-width: 0;
   overflow-wrap: anywhere;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
   line-height: 1.2;
 }

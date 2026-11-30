@@ -114,7 +114,7 @@ class WordTempEngineTimerAndDesertionTest {
         }
         g.hint(WordTempFixtures.LOWS.get(4)).timer().passAll();
         assertThat(g.state.phase()).isEqualTo(Phase.ATTEMPT_RESULT);
-        assertThat(g.engine.timer(g.state, g.now)).hasValue(8_000); // D-325 — 결과 보기 8초
+        assertThat(g.engine.timer(g.state, g.now)).hasValue(5_000); // D-330 — 결과 보기 5초
         g.timer();
         assertThat(g.event(WordTempEvent.TurnEnded.class).reason()).isEqualTo(TurnEndReason.ALL_ATTEMPTS);
         assertThat(g.state.history().get(0).revealed()).hasSize(5).noneMatch(r -> r.floorMet());

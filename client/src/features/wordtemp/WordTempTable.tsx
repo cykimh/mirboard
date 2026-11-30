@@ -217,6 +217,19 @@ export function WordTempTable({
   const lastAttempt = s.attempts.length ? s.attempts[s.attempts.length - 1] : null;
   const lastSummary = s.history.length ? s.history[s.history.length - 1] : null;
 
+  // [다음으로](D-330) — 결과 보기·정답 공개 동안, 판에 앉은 사람만. 모두 누르면 서버가 바로 넘긴다(봇은 기다리지 않는다).
+  // 자동 보냄(auto)으로 보낸다 — 마감과 엇갈려 거절돼도 문구를 띄우지 않고, 여럿이 같이 눌러 BUSY 가 나도 흩뜨려 다시 보낸다.
+  const waiting = s.phase === 'ATTEMPT_RESULT' || s.phase === 'TURN_END';
+  const skip =
+    playing && waiting
+      ? {
+          pressed: s.skips.includes(mySeat) || s.sending?.action['@action'] === 'SKIP_WAIT',
+          count: s.skips.length,
+          needed: s.seats.filter((x) => x.alive && !x.bot).length,
+          onSkip: () => send({ '@action': 'SKIP_WAIT', turnNo: s.turnNo, attempt: s.attempt, phase: s.phase }, true),
+        }
+      : undefined;
+
   // 차례 끝 다음에 무슨 일이 있나 — 출제 순서에서 살아 있는 다음 좌석, 없으면 다음 라운드·판 끝.
   let next = '';
   if (s.phase === 'TURN_END') {
@@ -473,6 +486,7 @@ export function WordTempTable({
             revealed={s.revealed.find((r) => r.attempt === lastAttempt.attempt)}
             nameOf={nameOf}
             fresh={s.freshResult === lastAttempt.attempt}
+            skip={skip}
           />
         )}
         {!s.result && s.phase === 'TURN_END' && s.turnReveal && (
@@ -483,34 +497,7 @@ export function WordTempTable({
             attempts={s.attempts}
             nameOf={nameOf}
             next={next}
-          />
-        )}
-
-        {!s.result && inTurn && (
-          <HintBoard
-            phase={s.phase}
-            attempt={s.attempt}
-            floors={s.floors}
-            hints={s.hints}
-            revealed={s.revealed}
-            attempts={s.attempts}
-            maxHints={s.maxHints}
-            setterName={setterName}
-            mine={setter}
-            freshText={s.freshScored}
-            freshSeq={s.freshScoredSeq}
-            freshPass={s.freshPass}
-            // D-323 — "온도가 이상해요"는 판에 앉은 사람만(관전자·빠진 좌석에는 버튼이 없다)
-            flag={
-              playing
-                ? {
-                    flagged: s.hints.filter((h) => s.flagged.includes(flagKey(s.turnNo, h.text))).map((h) => h.text),
-                    left: s.flagsLeft,
-                    busy,
-                    onFlag: (text, direction) => send({ '@action': 'FLAG_TEMP', text, direction }),
-                  }
-                : undefined
-            }
+            skip={skip}
           />
         )}
 
@@ -568,6 +555,35 @@ export function WordTempTable({
           />
         )}
 
+        {/* 힌트 판은 입력 칸 아래(D-330) — 최신 힌트가 판 맨 위라 내가 낸 힌트·지금 차수가 입력 칸 바로 밑에 온다. 지난 차수도 접지 않아
+            판이 길어지므로, 판이 위에 있으면 휴대폰에서 입력 칸이 화면 밖으로 밀렸다. 넓은 화면은 17 의 격자가 왼쪽 칸에 둔다 */}
+        {!s.result && inTurn && (
+          <HintBoard
+            phase={s.phase}
+            attempt={s.attempt}
+            floors={s.floors}
+            hints={s.hints}
+            revealed={s.revealed}
+            attempts={s.attempts}
+            maxHints={s.maxHints}
+            setterName={setterName}
+            mine={setter}
+            freshText={s.freshScored}
+            freshSeq={s.freshScoredSeq}
+            freshPass={s.freshPass}
+            // D-323 — "온도가 이상해요"는 판에 앉은 사람만(관전자·빠진 좌석에는 버튼이 없다)
+            flag={
+              playing
+                ? {
+                    flagged: s.hints.filter((h) => s.flagged.includes(flagKey(s.turnNo, h.text))).map((h) => h.text),
+                    left: s.flagsLeft,
+                    busy,
+                    onFlag: (text, direction) => send({ '@action': 'FLAG_TEMP', text, direction }),
+                  }
+                : undefined
+            }
+          />
+        )}
       </div>
 
       <p className="wt-status" aria-live="polite">

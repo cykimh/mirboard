@@ -503,3 +503,21 @@ describe('wordTempStore — 보내기 막음·BUSY 재전송', () => {
     expect(st().sending).toBeNull();
   });
 });
+
+describe('wordTempStore — [다음으로] (D-330)', () => {
+  it('스냅샷은 결과 보기·정답 공개 때만 누른 좌석을 비춘다, 빠진 좌석은 빼고, 단계가 바뀌면 비운다', () => {
+    seedStore({ phase: 'ATTEMPT_RESULT', skips: [0, 2] });
+    expect(st().skips).toEqual([0, 2]);
+    ev('WAIT_SKIPPED', { seat: 1, count: 3, needed: 4 });
+    ev('WAIT_SKIPPED', { seat: 1, count: 3, needed: 4 });
+    expect(st().skips).toEqual([0, 2, 1]);
+    ev('SEAT_OUT', { seat: 2 });
+    expect(st().skips).toEqual([0, 1]);
+    ev('TURN_ENDED', { turnNo: 1, answer: '바다', reason: 'SOLVED', totals: [0, 0, 0, 0], hints: [], remainingMs: 7_000 });
+    expect(st().skips).toEqual([]);
+    seedStore({ phase: 'HINT', skips: [1] });
+    expect(st().skips).toEqual([]);
+    ev('WAIT_SKIPPED', { seat: 1, count: 1, needed: 4 });
+    expect(st().skips).toEqual([]); // 다른 단계에 늦게 온 것은 버린다
+  });
+});

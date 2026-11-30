@@ -54,10 +54,33 @@ public final class WordTempInvariantChecker {
         checkScores(state, tuning, v);
         checkHistory(state, tuning, v);
         checkPhase(state, config, v);
+        checkSkips(state, config, v);
         return v;
     }
 
     /** 후보 수 = max(3, R+1), 판 전체에서 겹치지 않음, 쓴 후보는 라운드마다 하나 이하·서로 다름. */
+    /** D-330 — [다음으로]는 결과 보기·정답 공개 동안만, 살아 있는 사람 좌석만, 한 번씩. 모두 눌렀으면 이미 다음 단계여야 한다. */
+    private static void checkSkips(WordTempState state, WordTempConfig config, List<String> v) {
+        if (state.skips().isEmpty()) {
+            return;
+        }
+        if (state.phase() != Phase.ATTEMPT_RESULT && state.phase() != Phase.TURN_END) {
+            v.add("skips outside result/turn end: " + state.skips() + " in " + state.phase());
+        }
+        if (state.skips().stream().distinct().count() != state.skips().size()) {
+            v.add("duplicate skips " + state.skips());
+        }
+        for (int seat : state.skips()) {
+            if (!state.alive(seat) || config.bot(seat)) {
+                v.add("skip by non-human or out seat " + seat);
+            }
+        }
+        long humans = state.aliveSeats().stream().filter(s -> !config.bot(s)).count();
+        if (state.skips().size() >= humans) {
+            v.add("everyone skipped but phase did not advance: " + state.skips());
+        }
+    }
+
     private static void checkCandidates(WordTempState state, WordTempConfig config, List<String> v) {
         Set<String> all = new HashSet<>();
         for (int s = 0; s < state.seatCount(); s++) {
