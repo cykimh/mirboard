@@ -52,6 +52,10 @@ test('담바둑 — 봇 둘과 한 판을 끝까지 두고 대기실로 돌아�
   await fillBots(page);
   await page.getByRole('button', { name: '3명으로 시작' }).click();
   await expect(page.locator('.db-table')).toBeVisible();
+  // D-329 — 판은 곧바로 배치 단계로 그려진다. 예전에는 시작 알림이 판 상태 저장보다 먼저 나가 첫 resync 가 404 였고(차가운 JVM),
+  // 게임판은 영어 안내를 띄운 채 빈 스토어에 이벤트만 쌓다 51수쯤 고를 돌이 없는 '내 차례'로 멈췄다.
+  await expect(page.locator('.db-badge', { hasText: '돌 놓기' })).toBeVisible({ timeout: 5_000 });
+  await expect(page.getByText('No active game state')).toHaveCount(0);
 
   const result = page.getByRole('status', { name: '판 결과' });
   let moves = 0;

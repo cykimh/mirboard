@@ -77,6 +77,81 @@ class RoomServiceStartNowTest {
                 .satisfies(e -> assertThat(((GameStartingEvent) e).playerIds()).containsExactly(HOST, 10L, 11L));
     }
 
+    /** 발행된 이벤트를 순서대로 — 시작 알림(RoomChangedEvent)이 GameStartingEvent 뒤에 오는지 본다(D-329). */
+    private List<Object> publishedInOrder() {
+        ArgumentCaptor<Object> published = ArgumentCaptor.forClass(Object.class);
+        verify(events, org.mockito.Mockito.atLeastOnce()).publishEvent(published.capture());
+        return published.getAllValues();
+    }
+
+    @Test
+    @DisplayName("D-329 — IN_GAME 알림(RoomChangedEvent)은 GameStartingEvent(판 상태 저장) 뒤에 한 번만 — 알림을 보고 부른 resync 가 404 가 되지 않게")
+    void start_now_announces_in_game_after_state_is_created() {
+        when(repository.findById(ROOM_ID)).thenReturn(
+                Optional.of(room(RoomStatus.WAITING, 4, HOST, 10L, 11L)),
+                Optional.of(room(RoomStatus.IN_GAME, 3, HOST, 10L, 11L)));
+        when(repository.startNow(ROOM_ID, HOST, 2)).thenReturn(1);
+
+        service.startNow(ROOM_ID, HOST);
+
+        List<Object> published = publishedInOrder();
+        assertThat(published).filteredOn(RoomChangedEvent.class::isInstance).hasSize(1);
+        int starting = indexOf(published, GameStartingEvent.class);
+        int announced = indexOf(published, RoomChangedEvent.class);
+        assertThat(starting).isNotNegative();
+        assertThat(announced).isGreaterThan(starting);
+        assertThat(((RoomChangedEvent) published.get(announced)).currentState().status()).isEqualTo(RoomStatus.IN_GAME);
+    }
+
+    @Test
+    @DisplayName("D-329 — 전원 준비로 시작하는 길(room_ready.lua)도 IN_GAME 알림은 GameStartingEvent 뒤에")
+    void ready_start_announces_in_game_after_state_is_created() {
+        when(repository.findById(ROOM_ID)).thenReturn(
+                Optional.of(room(RoomStatus.WAITING, 3, HOST, 10L, 11L)),
+                Optional.of(room(RoomStatus.IN_GAME, 3, HOST, 10L, 11L)));
+        when(repository.setReady(ROOM_ID, HOST, true)).thenReturn(1);
+
+        service.setReady(ROOM_ID, HOST, true);
+
+        List<Object> published = publishedInOrder();
+        assertThat(published).filteredOn(RoomChangedEvent.class::isInstance).hasSize(1);
+        assertThat(indexOf(published, RoomChangedEvent.class)).isGreaterThan(indexOf(published, GameStartingEvent.class));
+    }
+
+    @Test
+    @DisplayName("D-329 — 시작하지 않은 준비 토글은 예전처럼 메타 갱신만")
+    void ready_toggle_without_start_only_announces() {
+        when(repository.findById(ROOM_ID)).thenReturn(Optional.of(room(RoomStatus.WAITING, 3, HOST, 10L)));
+        when(repository.setReady(ROOM_ID, HOST, true)).thenReturn(0);
+
+        service.setReady(ROOM_ID, HOST, true);
+
+        assertThat(publishedInOrder()).singleElement().isInstanceOf(RoomChangedEvent.class);
+    }
+
+    @Test
+    @DisplayName("D-329 — 라운드 시작기가 던져도 IN_GAME 알림은 낸다(예외는 그대로 올라간다)")
+    void listener_failure_still_announces() {
+        when(repository.findById(ROOM_ID)).thenReturn(
+                Optional.of(room(RoomStatus.WAITING, 4, HOST, 10L)),
+                Optional.of(room(RoomStatus.IN_GAME, 2, HOST, 10L)));
+        when(repository.startNow(ROOM_ID, HOST, 2)).thenReturn(1);
+        org.mockito.Mockito.doThrow(new IllegalStateException("starter failed"))
+                .when(events).publishEvent(any(GameStartingEvent.class));
+
+        assertThatThrownBy(() -> service.startNow(ROOM_ID, HOST)).hasMessage("starter failed");
+        verify(events).publishEvent(any(RoomChangedEvent.class));
+    }
+
+    private static int indexOf(List<Object> published, Class<?> type) {
+        for (int i = 0; i < published.size(); i++) {
+            if (type.isInstance(published.get(i))) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
     @Test
     @DisplayName("방장이 아니면 NOT_HOST — 저장소를 건드리지 않는다")
     void non_host_is_refused() {
