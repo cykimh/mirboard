@@ -418,13 +418,24 @@ flyctl secrets set MIRBOARD_STAR_SQUARE_STATUS=COMING_SOON -a mirboard
 # 다시 열기(시크릿을 지워 코드 기본값 — 공개)
 flyctl secrets unset MIRBOARD_STAR_SQUARE_STATUS -a mirboard
 ```
-## 낱말 온도 — 공개 상태·실시간 채점 (`MIRBOARD_WORD_TEMP_STATUS`·`ANTHROPIC_API_KEY`, D-310·D-316·D-317)
+## 낱말 온도 — 공개 상태·실시간 채점 (`MIRBOARD_WORD_TEMP_STATUS`·`ANTHROPIC_API_KEY`, D-310·D-316·D-317·D-330)
 
-**공개 상태**: 코드 기본값 **`DISABLED`**(S4 공개 전 — 카탈로그에도 없고 새 방 거절. `application.yml` 과 `WordTempGameDefinition` 의 `@Value`,
-테스트가 둘을 대조한다). 공개(S4)는 두 기본값을 `AVAILABLE` 로 바꿔 배포하고, 그 뒤의 되돌리기는 다른 게임과 같다(시크릿
-`MIRBOARD_WORD_TEMP_STATUS=COMING_SOON`). 공개 전에 운영에서만 미리 열어 보려면 시크릿 `MIRBOARD_WORD_TEMP_STATUS=AVAILABLE`.
-매치·캐시 테이블은 `V25__word_temp.sql`(배포 때 Flyway 가 적용), 낱말 자원(은행·표 약 390KB·금칙어·기준문)은 서버 jar 안에 있고 기동 때 읽는다
-(힙 약 1.1MB — 하나라도 없거나 어긋나면 기동 실패). 시간 배율 `mirboard.wordtemp.time-scale` 은 운영 1.0 그대로(통합 테스트 전용).
+**공개 상태**: 코드 기본값 **`AVAILABLE`**(공개, D-330 — 그전까지 `DISABLED`. `application.yml` 과 `WordTempGameDefinition` 의 `@Value`,
+테스트가 둘을 대조한다). 오목·씨앗포·담바둑·별자리 수판과 같은 손잡이다 — 운영에서는 시크릿으로만 덮어쓰고 `fly.toml [env]` 에는 두지 않는다
+(`COMING_SOON` — 카탈로그 "준비 중"·새 방 거절, `DISABLED` — 카탈로그에서도 뺌, 진행 중인 방은 끝까지). 공개 전에 미리 열려고 넣어 둔 운영 시크릿
+`MIRBOARD_WORD_TEMP_STATUS=AVAILABLE` 은 이 기본값이 배포된 뒤에는 지워도 된다(값이 같다).
+
+```bash
+# 공개 배포 뒤 정리(코드 기본값과 같은 시크릿 지우기 — 선택)
+flyctl secrets unset MIRBOARD_WORD_TEMP_STATUS -a mirboard
+# 되돌리기(새 낱말 온도 방 막기)
+flyctl secrets set MIRBOARD_WORD_TEMP_STATUS=COMING_SOON -a mirboard
+# 다시 열기(시크릿을 지워 코드 기본값 — 공개)
+flyctl secrets unset MIRBOARD_WORD_TEMP_STATUS -a mirboard
+```
+
+매치·캐시 테이블은 `V25__word_temp.sql`(배포 때 Flyway 가 적용), 낱말 자원(은행 351·표 v2 약 490KB·금칙어·기준문)은 서버 jar 안에 있고 기동 때 읽는다
+(힙 약 1.4MB — 하나라도 없거나 어긋나면 기동 실패). 시간 배율 `mirboard.wordtemp.time-scale` 은 운영 1.0 그대로(통합 테스트 전용).
 
 **실시간 채점**(표 밖 힌트만 Claude 가 매긴다 — "운영 무료" 원칙의 이 게임 한정 예외, D-312): 두 가지가 **다 있어야** 켜진다.
 

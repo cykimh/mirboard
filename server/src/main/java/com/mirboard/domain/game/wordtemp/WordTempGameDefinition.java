@@ -23,9 +23,9 @@ import org.springframework.stereotype.Component;
  * 이 Bean 등록으로 인게임까지 연결된다.
  *
  * <p><b>공개 상태는 설정이다</b>({@code mirboard.wordtemp.status} = 환경 변수 {@code MIRBOARD_WORD_TEMP_STATUS}, 기본
- * {@code DISABLED} — S4 공개 전까지 카탈로그에도 없고 새 방을 만들 수 없다). 공개는 이 기본값과 {@code application.yml} 의 기본값을 같이
- * {@code AVAILABLE} 로 바꾼다({@code WordTempGameDefinitionTest}). 공개 뒤에는 {@code COMING_SOON}(새 방만 막음, 진행 중인 판은 끝까지)이
- * 운영의 되돌리기 손잡이다({@code docs/deploy.md}).
+ * {@code AVAILABLE} — D-330 공개, 그 전에는 {@code DISABLED}). {@code COMING_SOON} 이면 카탈로그에 "준비 중"으로만 보이고 새 방을 만들 수
+ * 없다(진행 중인 판은 끝까지) — 운영의 되돌리기 손잡이다({@code docs/deploy.md}). 기본값은 {@code application.yml} 과 아래 {@code @Value}
+ * 두 곳에 있고 같아야 한다({@code WordTempGameDefinitionTest}).
  *
  * <p>방 옵션: 판 길이(짧게 1 · 보통 2 · 길게 3라운드)·봇 강도 — 둘 다 기존 상수다. 턴 제한은 <b>힌트 제한</b>(출제자의 힌트 단계 시간)이고
  * 끔이 없다 — 60·90·120·180초, 기본 90.
@@ -69,7 +69,7 @@ public final class WordTempGameDefinition implements GameDefinition {
                                   TempFeedbackWriter feedback,
                                   Clock clock,
                                   ApplicationEventPublisher publisher,
-                                  @Value("${mirboard.wordtemp.status:DISABLED}") GameStatus status,
+                                  @Value("${mirboard.wordtemp.status:AVAILABLE}") GameStatus status,
                                   @Value("${mirboard.wordtemp.live-scoring.per-match-cap:120}") int perMatchLiveCap,
                                   @Value("${mirboard.wordtemp.time-scale:1.0}") double timeScale,
                                   @Value("${mirboard.wordtemp.floors:60,65,70,75,80}") String floors) {
