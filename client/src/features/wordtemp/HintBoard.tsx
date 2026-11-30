@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FlagDirection, HintView, PublicAttempt, Revealed, WordTempPhase } from '@/types/wordtemp';
 import { TempGauge } from './wordTempArt';
 
@@ -25,6 +25,8 @@ interface Props {
    * 돌고, 차수 공개·결과·차례 끝처럼 다른 이벤트에는 줄이 다시 붙지 않는다(예전에는 그때마다 수은주·통과 빛이 다시 돌았다).
    */
   freshSeq: number;
+  /** 방금 기준을 넘긴 차수(D-328) — 그 차수 칸 머리에 '통과!' 도장이 한 번 찍혔다 사라진다. 스냅샷으로 받은 판에는 없다(null). */
+  freshPass?: number | null;
   /** "온도가 이상해요"(D-323) — 판에 앉은 사람에게만 준다(관전자·빠진 좌석은 없다). */
   flag?: FlagControls;
 }
@@ -44,6 +46,26 @@ const FLAG_CHOICES: { direction: FlagDirection; label: string }[] = [
   { direction: 'HIGH', label: '너무 높아요' },
   { direction: 'UNSURE', label: '그냥 이상해요' },
 ];
+
+/** 기준에 이만큼 못 미친 힌트에는 '거의!' 딱지(D-328 — 기준 −5° 이상, 기준 미만). */
+export const NEAR_BELOW_FLOOR = 5;
+/** 채점이 이보다 오래 걸리면 문구를 바꾼다(ms). */
+export const SLOW_SCORING_MS = 4000;
+
+/** 채점 중 문구 — {@link SLOW_SCORING_MS} 가 지나면 "조금 늦어요"로 바뀐다(소리 없음. 줄이 사라지면 타이머도 걷힌다). */
+function ScoringNote() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const t = window.setTimeout(() => setSlow(true), SLOW_SCORING_MS);
+    return () => window.clearTimeout(t);
+  }, []);
+  return (
+    <span className="wt-scoring" role="status">
+      <span className="wt-scoring-dots" aria-hidden="true" />
+      {slow ? '채점이 조금 늦어요…' : '채점 중…'}
+    </span>
+  );
+}
 
 /** 차수 머리 줄의 오답 요약(D-327) — "오답: 당근, 배추 · 패스 1". 가려진 답은 `···`(쉼표로 가른다 — 가운뎃점이면 `···` 와 섞인다). 오답·패스가 없으면 null. */
 export function wrongSummary(attempt: PublicAttempt | undefined): string | null {
@@ -81,6 +103,7 @@ export function HintBoard({
   mine = false,
   freshText,
   freshSeq,
+  freshPass = null,
   flag,
 }: Props) {
   // 펼친 줄(낱말) — 한 번에 하나.
@@ -104,6 +127,8 @@ export function HintBoard({
               {list.map((h) => {
                 const fresh = current && h.status === 'SCORED' && freshText === h.text;
                 const pass = h.status === 'SCORED' && floor !== null && h.temp >= floor;
+                // 아깝게 못 넘겼다 — 통과 딱지 자리에 '거의!'(정적, 소리 없음)
+                const near = h.status === 'SCORED' && floor !== null && h.temp < floor && h.temp >= floor - NEAR_BELOW_FLOOR;
                 return (
                   <li
                     key={fresh ? `${h.text}-${freshSeq}` : h.text}
@@ -111,14 +136,16 @@ export function HintBoard({
                   >
                     <span className="wt-hint-word">{h.text}</span>
                     {h.status === 'PENDING' ? (
-                      <span className="wt-scoring" role="status">
-                        <span className="wt-scoring-dots" aria-hidden="true" />
-                        채점 중…
-                      </span>
+                      <ScoringNote />
                     ) : (
                       <TempGauge temp={h.temp} floor={floor ?? undefined} small fresh={fresh} />
                     )}
                     {pass && <span className="wt-hint-tag">통과</span>}
+                    {near && (
+                      <span className="wt-hint-near" aria-label={`기준 ${floor}도에 아깝게 못 미침`}>
+                        거의!
+                      </span>
+                    )}
                     {flag &&
                       h.status === 'SCORED' &&
                       (flag.flagged.includes(h.text) ? (
@@ -189,6 +216,12 @@ export function HintBoard({
               {current ? (
                 <>
                   <div className="wt-round-head">{head}</div>
+                  {/* D-328 — 기준을 넘긴 순간의 도장(장식 — 판정은 아래 줄과 딱지가 말한다). 눌림 통과, 연출이 꺼져 있으면 보이지 않는다 */}
+                  {freshPass === a && (
+                    <span className="wt-pass-stamp" aria-hidden="true">
+                      통과!
+                    </span>
+                  )}
                   {rows}
                   {summary && (
                     <p className={`wt-verdict ${summary.floorMet ? 'wt-verdict-met' : 'wt-verdict-miss'}`} role="status">

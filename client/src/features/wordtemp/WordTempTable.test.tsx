@@ -409,7 +409,8 @@ describe('WordTempTable (S3)', () => {
     seedStore({ setterSeat: 0, floors: [60, 65, 70], hintCount: 0 }, mine({ answer: '바다' }));
     const { unmount } = renderTable();
     const pills = screen.getByRole('list', { name: '차수 1 / 3' });
-    expect(pills).toHaveTextContent('1차60°2차65°3차70°');
+    // 알약마다 기준 온도 아래에 걸린 점수(D-328 — 아무도 못 맞히면 출제자가 차수 번호 × 라운드)
+    expect(pills).toHaveTextContent('1차60°+12차65°+23차70°+3');
     expect(screen.getByRole('region', { name: '내 문제' })).toHaveTextContent('1차 기준 60°');
     expect(screen.getByRole('heading', { name: '내 문제 · 1/3차 힌트' })).toBeInTheDocument();
     unmount();

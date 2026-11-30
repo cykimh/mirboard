@@ -16,12 +16,14 @@ import { useTutorialGate } from '@/features/tutorial/useTutorialGate';
 import { useStompRoom } from '@/ws/useStompRoom';
 import { HintBoard, verdictText } from './HintBoard';
 import { SeatStrip } from './SeatStrip';
+import { finalCountActive, finalCountKey, useFinalCount, useRemaining } from './WordTempFinalCount';
 import { WordTempMatchEnd } from './WordTempMatchEnd';
 import { AUTO_SUBMIT_LEAD_MS, AttemptResultPanel, GuessPanel, SetterPanel, TurnEndPanel, WordPicker } from './WordTempPanels';
 import { clockText } from './wordTempMath';
 import { wordTempRoomSink } from './wordTempRoomSink';
 import {
   SEND_GUARD_MS,
+  attemptPassed,
   flagKey,
   floorOf,
   iAmPlaying,
@@ -29,7 +31,6 @@ import {
   iAmSetter,
   scoringInProgress,
   useWordTempStore,
-  type PhaseClock,
 } from './wordTempStore';
 import { WORD_TEMP_TOKENS_CLASS } from './wordTempTheme';
 import { WORD_TEMP_TUTORIAL } from './tutorial/wordTempTutorial';
@@ -45,6 +46,8 @@ export const LOAD_RETRY_MS = 1500;
 export const LOAD_RETRY_MAX = 4;
 /** 남은 시간이 이 아래면 시계가 재촉한다(초). */
 const CLOCK_WARN_SEC = 10;
+/** 알림 진동(ms) — 다른 게임의 "내 차례"와 같은 값. iOS 는 진동이 없다 — 알림은 소리와 화면만으로 서야 한다(진동은 덤). */
+const ALERT_VIBRATE_MS = 120;
 
 interface Props {
   roomId: string;
@@ -65,19 +68,6 @@ interface Props {
   /** D-162 — 방장만: 끊긴 사람을 내보낸다. */
   onKick?: (userId: number) => void;
   tiers?: Record<number, Tier>;
-}
-
-/** 지금 단계의 남은 시간 — 서버가 준 남은 ms(공개 뷰 `phaseRemainingMs`·단계 시작 이벤트)를 받은 때부터 줄인다. */
-function useRemaining(clock: PhaseClock | null): number | null {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!clock) return;
-    setNow(Date.now());
-    const t = window.setInterval(() => setNow(Date.now()), 250);
-    return () => window.clearInterval(t);
-  }, [clock]);
-  if (!clock) return null;
-  return Math.max(0, clock.remainingMs - (now - clock.since));
 }
 
 const CLOCK_LABEL: Record<string, string> = {
@@ -127,7 +117,7 @@ export function WordTempTable({
     wordTempRoomSink,
   );
   const [chatOpen, setChatOpen] = useState(false);
-  const { muted, toggleMute } = useSfx();
+  const { muted, toggleMute, playChime } = useSfx();
   const chatLines = useSeatChatLines(playerIds);
   const chatUnread = useRoomChatStore((st) => st.unreadCount);
   const rules = useTutorialGate(WORD_TEMP_TUTORIAL.seenKey, false);
@@ -239,9 +229,7 @@ export function WordTempTable({
   const nowFloor = floorOf(s, s.attempt);
   const nowSummary = s.revealed.find((r) => r.attempt === s.attempt);
   // 이번 차수가 기준을 넘겼는가(D-323) — 넘긴 힌트가 채점됐거나 단계 요약이 그렇게 말한다. 넘겼으면 출제자는 더 못 낸다.
-  const nowPassed =
-    nowSummary?.floorMet === true ||
-    (nowFloor !== null && s.hints.some((h) => h.attempt === s.attempt && h.status === 'SCORED' && h.temp >= nowFloor));
+  const nowPassed = attemptPassed(s);
   let title = '';
   if (s.phase === 'WORD_SELECT') title = `${s.round}라운드 · 낱말 고르기`;
   else if (s.phase === 'HINT') title = `${setter ? '내' : `${setterName} 님의`} 문제 · ${s.attempt}/${attemptTotal}차 힌트`;
@@ -302,6 +290,34 @@ export function WordTempTable({
     const selector = focusKey.startsWith('guess') ? '.wt-guess' : focusKey.startsWith('result') ? '.wt-result' : '.wt-turn-end';
     stageRef.current?.querySelector<HTMLElement>(selector)?.scrollIntoView?.({ block: 'nearest' });
   }, [focusKey]);
+  // D-328 — 내가 출제자가 된 순간: 다른 게임의 "내 차례"와 같은 알림음 + 진동 한 번. 이 세션이 TURN_STARTED 를 받았을 때만(`freshTurn`)
+  // 이라 마운트·다시 붙기(스냅샷)에는 울리지 않는다.
+  const freshTurn = s.freshTurn;
+  const alertedTurn = useRef<number | null>(null);
+  useEffect(() => {
+    if (freshTurn === null || !setter || !playing || alertedTurn.current === freshTurn) return;
+    alertedTurn.current = freshTurn;
+    playChime();
+    if (!muted) navigator.vibrate?.(ALERT_VIBRATE_MS);
+  }, [freshTurn, setter, playing, playChime, muted]);
+  // 추리 시작 — 소리는 sink 의 `temp.call`, 여기서는 진동만(내가 이번 차수 추리자일 때 한 번).
+  const guessAlertKey = canGuess && s.freshGuess === s.attempt ? `${s.turnNo}:${s.attempt}` : null;
+  const alertedGuess = useRef<string | null>(null);
+  useEffect(() => {
+    if (guessAlertKey === null || alertedGuess.current === guessAlertKey) return;
+    alertedGuess.current = guessAlertKey;
+    if (!muted) navigator.vibrate?.(ALERT_VIBRATE_MS);
+  }, [guessAlertKey, muted]);
+  // 마지막 3초 — 지금 해야 할 사람의 시계만 3·2·1 에 맞춰 커지고 "똑" 이 난다(판 위에 큰 숫자를 띄우지 않는다 — 입력란을 가린다).
+  const finalCount = useFinalCount({
+    active: finalCountActive(s, roomFinished),
+    remainingMs: remaining,
+    turnKey: finalCountKey(s),
+    ended: s.result !== null,
+  });
+  const finalClass = finalCount === null ? '' : ` wt-clock-final${finalCount === 1 ? ' wt-clock-final-last' : ''}`;
+  // 걸린 점수(D-328) — 그 차수에 아무도 못 맞히면 출제자가 얻는 점수(차수 번호 × 라운드, 룰 §3.4). 규칙은 그대로, 보이기만 한다.
+  const stakeOf = (a: number) => a * s.round;
   // 추리 마감 직전 자동 제출 시각(D-327) — 서버가 준 남은 시간으로 잰 마감에서 조금 앞.
   const autoSubmitAt = canGuess && s.clock ? s.clock.since + s.clock.remainingMs - AUTO_SUBMIT_LEAD_MS : null;
   // 추리 칸의 주의 — 이 출제 차례의 공개 힌트, 앞 차수에서 나온 오답(가려진 답은 비교할 수 없다)
@@ -322,21 +338,32 @@ export function WordTempTable({
           <GameIcon gameId="WORD_TEMP" size={22} />
           <span className="wt-badge wt-badge-title">낱말 온도</span>
           {s.phase !== null && (
-            <span className="wt-badge" aria-label={`${s.round}라운드, 모두 ${s.rounds}라운드`}>
+            <span
+              className="wt-badge"
+              aria-label={`${s.round}라운드, 모두 ${s.rounds}라운드${s.round > 1 ? `, 점수 ${s.round}배` : ''}`}
+            >
               {s.round}/{s.rounds} 라운드
+              {s.round > 1 && (
+                <span className="wt-mult" aria-hidden="true">
+                  ×{s.round}
+                </span>
+              )}
             </span>
           )}
           {spectator && <span className="wt-badge">👀 관전 중</span>}
         </div>
         {showClock && (
           <div
-            className={`wt-clock${warn ? ' wt-clock-warn' : ''}`}
+            className={`wt-clock${warn ? ' wt-clock-warn' : ''}${finalClass}`}
             role="timer"
             aria-live="off"
             aria-label={`${CLOCK_LABEL[s.phase!] ?? '남은 시간'} 남은 시간`}
           >
             <span className="wt-clock-label">{CLOCK_LABEL[s.phase!] ?? ''}</span>
-            <span className="wt-clock-value">{clockText(remaining!)}</span>
+            {/* 마지막 3초에는 숫자마다 새로 붙여(key) 한 번씩 튄다 — 연출이 꺼져 있으면 크기·색만 바뀐다 */}
+            <span key={finalCount ?? 'clock'} className="wt-clock-value">
+              {clockText(remaining!)}
+            </span>
           </div>
         )}
         <div className="wt-header-actions gm-header-actions">
@@ -363,6 +390,8 @@ export function WordTempTable({
         maxHints={s.maxHints}
         guessSeats={s.guessSeats}
         guessedSeats={s.guessedSeats}
+        freshGuessedSeat={s.freshGuessedSeat}
+        freshSetter={s.freshTurn === s.turnNo}
         deltas={s.deltas}
         playerIds={playerIds}
         nameOf={nameOf}
@@ -391,24 +420,42 @@ export function WordTempTable({
                 {Array.from({ length: attemptTotal }, (_, i) => i + 1).map((a) => {
                   const floor = floorOf(s, a);
                   const state = a < s.attempt ? 'done' : a === s.attempt ? 'now' : 'todo';
+                  // D-328 — 기준을 넘긴 차수는 통과색(정적), 마지막 차수는 뜨거운 색 + '마지막', 방금 넘어온 차수는 한 번 튄다.
+                  const passed = a <= s.attempt && attemptPassed(s, a);
+                  const last = a === attemptTotal && state === 'now';
+                  const fresh = state === 'now' && s.freshAttempt === a;
                   return (
                     <li
                       key={a}
-                      className={`wt-attempt wt-attempt-${state}`}
+                      className={`wt-attempt wt-attempt-${state}${passed ? ' wt-attempt-passed' : ''}${last ? ' wt-attempt-last' : ''}${fresh ? ' wt-attempt-fresh' : ''}`}
                       aria-current={state === 'now' ? 'step' : undefined}
+                      data-attempt={a}
                     >
-                      <span className="wt-attempt-no">{a}차</span>
-                      {floor !== null && (
-                        <span className="wt-attempt-floor" aria-label={`기준 ${floor}도`}>
-                          {floor}°
-                        </span>
-                      )}
+                      <span className="wt-attempt-top">
+                        <span className="wt-attempt-no">{last ? '마지막' : `${a}차`}</span>
+                        {floor !== null && (
+                          <span className="wt-attempt-floor" aria-label={`기준 ${floor}도${passed ? ', 넘김' : ''}`}>
+                            {floor}°
+                          </span>
+                        )}
+                      </span>
+                      <span className="wt-attempt-stake" aria-label={`아무도 못 맞히면 출제자 ${stakeOf(a)}점`}>
+                        +{stakeOf(a)}
+                      </span>
                     </li>
                   );
                 })}
               </ol>
             )}
           </div>
+        )}
+
+        {/* D-328 — 2라운드부터: 점수 배수가 올랐다는 띠(낱말 고르는 동안). 이 세션이 라운드 시작을 봤으면 한 번 튄다 */}
+        {!s.result && s.phase === 'WORD_SELECT' && s.round >= 2 && (
+          <p className={`wt-round-banner${s.freshRound === s.round ? ' wt-round-banner-fresh' : ''}`}>
+            <span className="wt-round-banner-no">{s.round}라운드</span>
+            <span className="wt-round-banner-text">점수 {s.round}배!</span>
+          </p>
         )}
 
         {/* 차수 결과·정답 공개는 차수 알약 바로 아래, 힌트 판보다 먼저(D-327) — 힌트가 많으면 판 아래의 결과가 휴대폰 첫 화면 밖이었다 */}
@@ -447,6 +494,7 @@ export function WordTempTable({
             mine={setter}
             freshText={s.freshScored}
             freshSeq={s.freshScoredSeq}
+            freshPass={s.freshPass}
             // D-323 — "온도가 이상해요"는 판에 앉은 사람만(관전자·빠진 좌석에는 버튼이 없다)
             flag={
               playing
@@ -490,6 +538,9 @@ export function WordTempTable({
             passed={nowPassed}
             busy={busy}
             clock={inlineClock}
+            finalCount={finalCount}
+            stake={stakeOf(s.attempt)}
+            fresh={s.freshTurn === s.turnNo}
             restore={s.hintRestore}
             onHint={(text) => send({ '@action': 'SUBMIT_HINT', turnNo: s.turnNo, attempt: s.attempt, text })}
             onEnd={() => send({ '@action': 'END_HINTS', turnNo: s.turnNo, attempt: s.attempt })}
@@ -502,6 +553,8 @@ export function WordTempTable({
             myGuess={s.myGuess}
             busy={busy}
             clock={inlineClock}
+            finalCount={finalCount}
+            fresh={s.freshGuess === s.attempt}
             hintWords={hintWords}
             wrongWords={wrongWords}
             autoSubmitAt={autoSubmitAt}
@@ -519,6 +572,7 @@ export function WordTempTable({
       {s.result && (
         <WordTempMatchEnd
           result={s.result}
+          fresh={s.freshEnd}
           history={s.history}
           mySeat={mySeat}
           nameOf={nameOf}

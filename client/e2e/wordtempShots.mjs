@@ -7,6 +7,8 @@
 // 온도 이상이면 바로 추리): 1라운드 내 차례의 1차에는 일부러 기준보다 낮은 힌트 10개를 다 내 "기준 못 넘김"과 긴 힌트 목록을, 그 뒤 차수에는
 // 낮은 힌트 둘 + 기준을 넘기는 힌트로 "기준 N° 넘김 → 추리"를 찍는다. 추리는 1차에 엉뚱한 답, 2차부터는 공개된 힌트·온도와 표가 맞는 낱말을
 // 낸다(정답 축하를 찍으려고 — 사람이 하는 방식이 아니다). 찍을 때마다 가로 넘침을 재서 0 이 아니면 적는다.
+// D-328 — 연출 장면도 찍는다: 기준을 넘기는 순간의 '통과!' 도장(09c), 2라운드 "점수 2배" 띠(01-word-select-r2), 마지막 3초에 커진 시계(07e —
+// 첫 추리에서 마감 3초 전까지 기다린다), 판 끝(14). 도장은 1.2초 뒤 사라지므로 힌트를 낸 직후에 찍는다.
 // D-327 — 힌트 10개 + 차수 결과에서 결과 칸이 휴대폰(375×812) 화면 안에 다 들어오는지 단정한다(어기면 끝에 적고 실패로 끝난다).
 import { chromium } from '@playwright/test';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -121,7 +123,8 @@ const state = (p) =>
       role: t?.getAttribute('data-role') ?? '',
       ended: !!document.querySelector('.wt-end[aria-label="판 결과"]'),
       round: Number(/(\d+)\/\d+\s*라운드/.exec(txt('.wt-header-info'))?.[1] ?? 1),
-      attempt: Number(document.querySelector('.wt-attempt-now .wt-attempt-no')?.textContent?.replace('차', '') ?? 1),
+      // 마지막 차수 알약은 글자가 "마지막"이라(D-328) 번호는 data-attempt 로 읽는다
+      attempt: Number(document.querySelector('.wt-attempt-now')?.getAttribute('data-attempt') ?? 1),
       answer: txt('.wt-answer-word'),
       // 공개된 힌트 전부(지난 차수는 접혀 있어도 DOM 에 있다)
       revealed: [...document.querySelectorAll('.wt-board .wt-hint')]
@@ -254,8 +257,11 @@ for (;;) {
         await page.locator('.wt-round-now .wt-flag-done').waitFor({ timeout: 3000 });
         await shot('05e-flag-done', { settle: 300 });
         const pass = pickHint(s.answer, s.floor, s.floor + 6) ?? pickHint(s.answer, s.floor, 100);
-        if (pass) await sendHint(page, pass);
-        else await page.getByRole('button', { name: '그만 내기' }).click({ timeout: 3000 });
+        if (pass) {
+          await sendHint(page, pass);
+          // D-328 — 기준을 넘긴 순간: '통과!' 도장(1.2초 뒤 사라진다) + 통과색 알약
+          if (await page.locator('.wt-pass-stamp').count()) await shot('09c-pass-stamp', { settle: 200 });
+        } else await page.getByRole('button', { name: '그만 내기' }).click({ timeout: 3000 });
       }
     } else if (s.phase === 'HINT' && s.role === 'guesser' && s.pips >= 1) {
       await shot('06-guesser-live-hints', { settle: 300 });
@@ -273,6 +279,12 @@ for (;;) {
       await shot(s.attempt >= 2 ? '07d-guess-later-attempt' : '07-guess-input');
       await variant('07b-guess-keyboard', { size: KEYBOARD_UP, focus: '.wt-guess .wt-input' });
       await variant('07c-guess-wide', { size: WIDE });
+      // D-328 — 마지막 3초: 머리 줄 시계와 입력란 곁 시계가 커진다(첫 추리에서 한 번 — 마감 직전까지 기다렸다가 찍고 바로 낸다)
+      if (!taken.has('07e-guess-final-count')) {
+        await page.locator('.wt-guess .wt-input').fill('우');
+        await page.locator('.wt-inline-clock-final').waitFor({ timeout: 40_000 });
+        await shot('07e-guess-final-count', { settle: 120 });
+      }
       const guess = s.attempt >= 2 ? (infer(s.revealed) ?? '우산') : '우산';
       const input = page.locator('.wt-guess .wt-input');
       await input.fill(guess);

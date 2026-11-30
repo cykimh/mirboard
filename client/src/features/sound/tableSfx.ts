@@ -7,7 +7,7 @@ import { getAudioCtx, isSfxMuted, sfxOut } from './useSfx';
  * 게임 sink 가 **실제 이벤트를 적용한 직후에만** {@link playCues} 를 부른다. resync 스냅샷·첫 렌더는 sink 의 다른 길이라 울리지 않는다.
  *
  * <p>재생 규칙은 여기 한 곳에 있다 — 음소거(`mirboard.sfxMuted`)를 따르고, 같은 소리는 {@link TABLE_SFX_MIN_GAP_MS} 안에 다시 울리지
- * 않으며, 동시에 {@link TABLE_SFX_MAX_VOICES} 개까지만 울린다(봇이 빠르게 둘 때 쌓이지 않게. 판 종료음은 예외). 소리는 연출 끄기·
+ * 않으며, 동시에 {@link TABLE_SFX_MAX_VOICES} 개까지만 울린다(봇이 빠르게 둘 때 쌓이지 않게. 판 종료음과 `priority` 알림은 예외). 소리는 연출 끄기·
  * 동작 줄이기와 무관하다(D-207 과 같다).
  */
 export type TableCue =
@@ -62,18 +62,34 @@ export type TableCue =
   | 'temp.boil'
   | 'temp.correct'
   | 'temp.wrong'
-  | 'temp.answer';
+  | 'temp.answer'
+  // 낱말 온도 연출(D-328) — 기준 통과의 절정, 추리 시작 알림, 출제자 득점, 새 라운드, 다음 차수·마지막 차수, 답이 뒤집히는 박자.
+  | 'temp.pass'
+  | 'temp.call'
+  | 'temp.setter'
+  | 'temp.round'
+  | 'temp.attempt'
+  | 'temp.final'
+  | 'temp.flip';
 
 export interface TableCueCall {
   cue: TableCue;
   /** 크기 배율(기본 1) — 남의 동작은 조금 작게. */
   gain?: number;
-  /** `card.draw` — 먹은 장수(최대 {@link DRAW_REPEAT_MAX} 번 반복). */
+  /** `card.draw` — 먹은 장수(최대 {@link DRAW_REPEAT_MAX} 번 반복). `temp.flip` — 뒤집히는 답 수(최대 {@link FLIP_REPEAT_MAX}). */
   count?: number;
-  /** `card.attack` — 세기 1~3. `star.line` — 새로 이어진 줄 수 1~3. `temp.scored`·`temp.reveal` — 온도 0~100(높을수록 높은 음). */
+  /**
+   * `card.attack` — 세기 1~3. `star.line` — 새로 이어진 줄 수 1~3. `temp.scored`·`temp.reveal`·`temp.pass` — 온도 0~100(높을수록 높은 음).
+   * `temp.setter`·`temp.attempt` — 차수 1~5(높을수록 높은 음).
+   */
   level?: number;
   /** 이만큼 뒤에 울린다(초). */
   delaySec?: number;
+  /**
+   * 놓치면 안 되는 알림(D-328 — 낱말 온도 "추리 시작") — 동시 재생 상한에 걸려도 울린다(세기는 한다, 판 종료음과 같은 대우).
+   * 같은 소리의 최소 간격·음소거는 그대로 따른다. 아껴 쓸 것 — 사람이 지금 무언가를 해야 한다는 신호에만.
+   */
+  priority?: boolean;
 }
 
 /** 같은 소리가 다시 울리기까지의 최소 간격. */
@@ -82,6 +98,9 @@ export const TABLE_SFX_MIN_GAP_MS = 80;
 export const TABLE_SFX_MAX_VOICES = 3;
 /** 여러 장 먹기의 반복 상한. */
 export const DRAW_REPEAT_MAX = 4;
+/** 낱말 온도 — 답이 뒤집히는 "톡"의 반복 상한과 간격(초 — CSS `wt-flip-in` 의 줄 간격 90ms 와 같은 값, D-328). */
+export const FLIP_REPEAT_MAX = 5;
+export const FLIP_STEP_SEC = 0.09;
 /** 전체 크기(D-271 — 0.8 에서 올렸다. 겹칠 때의 꼭대기는 `sfxOut` 의 압축기가 누른다). */
 const MASTER = 1;
 
@@ -368,6 +387,40 @@ const RECIPES: Record<TableCue, Recipe> = {
   },
   // 차례 끝 — 정답 낱말이 드러나는 느린 세 음.
   'temp.answer': (ctx, t, g) => plucks(ctx, t, [523.25, 783.99, 1046.5], 0.11, 0.16, 0.13 * g, 0.4),
+  // 기준 통과(D-328) — 수은주가 그 온도까지 "슈욱" 차오르고, 닿는 곳에서 "딩-딩!"(다섯 도 위) + 높은 반짝임. 온도 음계는 11계단이라
+  // 이웃한 온도가 같은 음일 수 있다 — 통과는 음높이가 아니라 이 모양(미끄럼 + 두 음)으로 알아듣는다.
+  'temp.pass': (ctx, t, g, call) => {
+    const top = tempPitch(call.level);
+    tone(ctx, { f: 392, to: top, glide: 0.18, at: t, dur: 0.2, peak: 0.1 * g });
+    pluck(ctx, t + 0.18, top, 0.16 * g, 0.16);
+    pluck(ctx, t + 0.27, top * 1.5, 0.16 * g, 0.14);
+    tone(ctx, { f: 2637.02, at: t + 0.3, dur: 0.25, peak: 0.04 * g });
+    return 0.55;
+  },
+  // 추리 시작 — "내 차례야" 하고 부르는 맑은 두 음(다섯 도 위로). 휴대폰은 진동이 없을 수 있어(iOS) 이 소리가 알림의 전부다.
+  'temp.call': (ctx, t, g) => plucks(ctx, t, [783.99, 1174.66], 0.08, 0.1, 0.15 * g, 0.17),
+  // 출제자 득점 — 아무도 못 맞혔다: 통통 올라가는 세 음(장3화음). 차수가 높을수록(점수가 클수록) 한 음씩 높다.
+  'temp.setter': (ctx, t, g, call) => {
+    const attempt = Math.max(1, Math.min(5, Math.round(call.level ?? 1)));
+    const base = 523.25 * Math.pow(2, ((attempt - 1) * 2) / 12);
+    return plucks(ctx, t, [base, base * 1.25, base * 1.5], 0.07, 0.1, 0.15 * g, 0.3);
+  },
+  // 새 라운드(점수 배수가 오른다) — 도·미·솔·높은 도.
+  'temp.round': (ctx, t, g) => plucks(ctx, t, [523.25, 659.25, 783.99, 1046.5], 0.08, 0.1, 0.13 * g, 0.35),
+  // 다음 차수 — 작은 "뽁" 하나. 차수가 오를수록 높다.
+  'temp.attempt': (ctx, t, g, call) => {
+    const attempt = Math.max(1, Math.min(5, Math.round(call.level ?? 2)));
+    pop(ctx, t, 523.25 * Math.pow(2, (attempt * 2) / 12), 0.14 * g, 0.1);
+    return 0.1;
+  },
+  // 마지막 차수 — 낮게 내려앉는 두 음(재촉하되 놀라지 않게).
+  'temp.final': (ctx, t, g) => plucks(ctx, t, [659.25, 493.88], 0.2, 0.22, 0.14 * g, 0.4),
+  // 동시 공개 — 답 줄이 하나씩 뒤집히는 작은 "톡"(줄 수만큼, 화면과 같은 간격). 결과음은 이 뒤에 온다.
+  'temp.flip': (ctx, t, g, call) => {
+    const n = Math.max(1, Math.min(FLIP_REPEAT_MAX, Math.round(call.count ?? 1)));
+    for (let i = 0; i < n; i++) pop(ctx, t + i * FLIP_STEP_SEC, 660, 0.06 * g, 0.04);
+    return (n - 1) * FLIP_STEP_SEC + 0.04;
+  },
 };
 
 /** 온도 0~100 → 음 높이: 0° 는 낮은 미(329.63Hz), 100° 는 그 두 옥타브 위. 5음계 계단에 맞춰 어느 온도든 고운 음이 난다. */
@@ -398,7 +451,7 @@ export function playTableSfx(cue: TableCue, opts: Omit<TableCueCall, 'cue'> = {}
   const last = lastAt.get(cue);
   if (last !== undefined && now - last < TABLE_SFX_MIN_GAP_MS) return false;
   voiceEnds = voiceEnds.filter((end) => end > now);
-  if (voiceEnds.length >= TABLE_SFX_MAX_VOICES && !cue.startsWith('match.')) return false;
+  if (voiceEnds.length >= TABLE_SFX_MAX_VOICES && !cue.startsWith('match.') && !opts.priority) return false;
   const ctx = getAudioCtx();
   if (!ctx) return false;
   try {
