@@ -8,12 +8,13 @@ import { gunzipSync } from 'node:zlib';
  * 판이 끝날 때까지 화면으로만 한다 — 낱말은 첫 후보, 내 출제 차례에는 기준보다 낮은 힌트 하나와 기준을 넘기는 힌트 하나(D-320 — 넘기면 바로
  * 추리로, 표에 없으면 [그만 내기]), 남의 차례에는 공개되는 힌트를 보고 [패스]. 끝나면 결과와 [대기실로].
  *
- * <p>공개(S4) 전에는 코드 기본값이 `DISABLED` 라 기본 e2e 에서는 건너뛰고 `E2E_WORD_TEMP=1` 일 때만 돈다 — `.claude/launch.json` 의
- * wordtemp-server·wordtemp-client 스택(`E2E_BASE_URL=http://localhost:5219`). 실시간 채점이 꺼진 로컬에서도 돌게 힌트는 서버 자원의 유사도
- * 표에서 고른다(표 밖 낱말은 `UNKNOWN_WORD` 로 거절된다). 끝까지 가는 배선을 보는 점검이지 실력 점검이 아니다. 제 속도로 5~10분
- * (서버를 `MIRBOARD_WORDTEMP_TIMESCALE=0.5` 로 띄우면 봇 간격·추리·결과 시간이 줄어 2~4분).
+ * <p>D-330 공개 뒤에도 한 판이 길어 선택 실행이다 — 기본 e2e(CI 포함)에서는 건너뛰고 `E2E_WORD_TEMP=1` 일 때만 돈다(게임판이 뜨는지는
+ * `practice.e2e.ts` 가 늘 본다). 띄우는 곳은 `.claude/launch.json` 의 wordtemp-server·wordtemp-client 스택(`E2E_BASE_URL=http://localhost:5219`)
+ * 이나 기본 개발 스택. 실시간 채점이 꺼진 로컬에서도 돌게 힌트는 서버 자원의 유사도 표에서 고른다(표 밖 낱말은 `UNKNOWN_WORD` 로 거절된다).
+ * 끝까지 가는 배선을 보는 점검이지 실력 점검이 아니다. 제 속도로 5~10분(서버를 `MIRBOARD_WORDTEMP_TIMESCALE=0.5` 로 띄우면 봇 간격·추리·결과
+ * 시간이 줄어 2~4분).
  */
-test.skip(process.env.E2E_WORD_TEMP !== '1', '낱말 온도는 공개 전이라 E2E_WORD_TEMP=1 일 때만');
+test.skip(process.env.E2E_WORD_TEMP !== '1', '낱말 온도 한 판은 길어서(5~10분) E2E_WORD_TEMP=1 일 때만');
 test.describe.configure({ mode: 'serial', timeout: 1_500_000 });
 
 /** 판이 끝나기를 기다리는 상한 — 제 속도(배율 1)로 세 출제 차례가 모두 3차까지 가면 10분쯤 걸린다. */
@@ -21,7 +22,7 @@ const MATCH_LIMIT_MS = 1_320_000;
 
 /** 정답 → 힌트 목록(온도 높은 순). */
 function loadTable(): Map<string, Array<[string, number]>> {
-  const path = fileURLToPath(new URL('../../server/src/main/resources/wordtemp/table-v1.tsv.gz', import.meta.url));
+  const path = fileURLToPath(new URL('../../server/src/main/resources/wordtemp/table-v2.tsv.gz', import.meta.url));
   const table = new Map<string, Array<[string, number]>>();
   for (const line of gunzipSync(readFileSync(path)).toString('utf-8').split('\n')) {
     if (!line || line.startsWith('#')) continue;

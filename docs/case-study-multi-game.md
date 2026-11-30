@@ -506,6 +506,53 @@ p99 46.5ms · 최대 노드 88,356.
 `PuzzleBankTest`(자원 재검증·재현) · `StarSquareMatchSimulationTest`(1~4인 각 1,000매치) · `StarSquareBotMatchSimulationIT` · `client/e2e/starsquare.e2e.ts` ·
 `결정:` D-282 · D-283 · D-284 · D-285 · D-286 · D-287 · D-288
 
+## §15 열 번째 게임 — 판정이 규칙이 아니라 감각인 게임 (낱말 온도, D-310~D-330)
+
+**문제** — 출제자가 숨긴 정답 낱말에 힌트를 내면 서버가 "정답과 얼마나 가까운가"를 **온도 0~100** 으로 매겨 모두에게 공개하고, 나머지는 공개된
+힌트와 온도를 보고 정답을 맞히는 3~6인 게임입니다. 지금까지 아홉 게임의 판정은 전부 결정적 규칙(족보·물리·마방진)이었는데, 이번에는 판정 자체가
+언어 모델의 감각입니다 — 한 번 묻는 데 수 초가 걸려 방 락(2초) 안에서 부를 수 없고, 같은 쌍은 늘 같은 온도여야 하고, 비용·장애가 판을 멈추면
+안 됩니다. 숨길 것도 셋(정답 낱말·안 쓴 후보·공개 전 답)입니다.
+
+**선택 — 대부분은 미리, 나머지는 잠금 밖에서.**
+
+- 정답 은행(351낱말)마다 나올 법한 힌트를 Message Batches 로 한 번 매겨 **유사도 표**(110,114쌍, gzip 약 490KB)를 서버 자원으로 싣고, 기동 때
+  정렬 배열로 읽습니다(조회는 이진 탐색·할당 0, 힙 약 1.4MB — `server/build/wordtemp-heap.txt`). 힌트 대부분은 표에서 바로 온도가 나옵니다.
+- 표 밖 힌트만 Claude 가 실시간으로 매깁니다. 엔진은 그 힌트를 "채점 중"으로 상태에 넣고, 실제 호출은 **방 잠금 밖** 가상 스레드 작업(Postgres
+  캐시 → 하루 상한 → 동시 실행 2 → 모델 → 캐시에 먼저 쓴 값이 정본)이 합니다. 결과를 판에 넣는 길은 원카드가 만든 **엔진 타이머**(⑦) 그대로 —
+  어댑터의 `timer` 가 결과함을 엿봐 "와 있으면 0, 아니면 250ms"를 돌려주고, 0 이면 `onTimer` 가 반영합니다(8초 상한이면 무효·개수 반환).
+  포트 문서에는 쓰임 한 단락만 더했습니다.
+- 끄기 스위치(기본 꺼짐)·하루 상한·판 상한 — 어느 것에 걸려도 표 밖 힌트는 거절되고 게임은 **표만으로** 계속됩니다. CI·로컬은 호출 0 입니다.
+- 은닉은 **타입 분리**로(§14 와 같다) — 공개 뷰·이벤트 타입에 정답·후보·공개 전 답 필드가 없고, 전이마다 공개 JSON 에 비밀 문자열이 없는지 3~6인으로
+  검사합니다. 봇의 단서도 표 힌트만이고 실시간 점수 지도는 봇에게 주지 않습니다(정답이 샌다 — D-325).
+
+**포트 확장 0건.** 새 `RoomOption` 0(판 길이·봇 강도 재사용), 시간 줄 이름은 §14 가 만든 `turnLimitLabel`("힌트 제한"). 게임 밖 변경은 `application.yml`,
+마이그레이션 `V25`(매치·실시간 캐시)·`V26`(온도 신고 — 낱말·방향·온도·횟수뿐, 사용자 열 없음), 빌드의 공식 Anthropic Java SDK(저장소의 첫 외부 API
+클라이언트), 그리고 운영자 조회용 **게임 중립 선택 포트** `GameFeedbackSource`(상대 전적·최고 점수 포트와 같은 꼴) + 기존 `AdminController` 의
+`GET /api/admin/games/{gameType}/feedback` 하나입니다. 신고 자체는 REST 가 아니라 게임 액션(`FLAG_TEMP`)으로 받았습니다 — REST 로 받으면 인프라가
+게임 이름을 알거나 "방·좌석 → 이 판의 정답"을 푸는 새 포트가 필요했습니다. 인프라에 게임 이름 0줄
+(`grep -rniE 'wordtemp|word_temp|낱말' …/infra` → **0건**). 낱말 온도 도메인 5,364줄(부록 (8)). 클라(`6c0c41c`, 34파일 +5,636/−5)의 공용 파일은
+`RoomPage`·지연 로딩·튜토리얼 목록·CSS 진입점·반응형 CSS·게임 아이콘·효과음 목록(+테스트) 10개입니다.
+
+**드러난 것.**
+
+- 모델의 온도 감각이 생각보다 짰습니다 — 1차 기준 70° 부터 "아주 밀접한 낱말"만 통과했습니다. 기준 온도를 코드 상수에서 설정
+  (`mirboard.wordtemp.floors`)으로 옮기고(D-321), 기준문을 후하게 고쳐 표를 다시 매긴 뒤 같은 난이도가 되는 60~80 으로 맞췄습니다(D-322·D-324).
+  판을 시작할 때 기준을 상태에 적어 판 도중 설정이 바뀌어도 그 판은 그대로 갑니다(D-325).
+- **시작 틈** — 방이 IN_GAME 이 됐다는 알림이 판 상태 저장보다 먼저 나가, 그 알림을 받고 붙은 게임판의 첫 resync 가 빈손일 수 있었습니다. 낱말 온도는
+  스타터가 저장 뒤 공개 프레임 하나를 내 메웠고(D-319), 같은 틈에 담바둑 E2E 가 막히면서 결국 플랫폼 쪽 순서를 고쳤습니다(D-329 —
+  `RoomService.onGameStart`). 게임 하나가 아니라 플랫폼의 순서 문제였습니다.
+- **다음 판** — 결과를 띄워 둔 채 방장이 다음 판을 시작하면 같은 게임판이 그대로 붙어 있어 reset·resync 가 돌지 않았습니다. 결과를 유지하는
+  게임판 전부의 결함이라 `RoomPage` 가 게임판을 새로 붙이게 고쳤습니다(D-327 — `<Suspense key={boardGen}>`).
+
+**봇** — 출제 봇은 표에서 기준 ~ 기준+5° 힌트로 통과하고 그 앞에 강도별로 낮은 힌트를 섞습니다. 추리 봇은 공개된 모든 힌트·온도와 표가 맞는 정답을
+(아는 은행 안에서) 거꾸로 찾습니다. 차수당 적중률 쉬움 약 2%·보통 약 8%·어려움 약 24%(시뮬레이션). 봇의 행동 시각은 상태에 두고 엔진 타이머가
+실행해 인프라 봇 루프가 끼지 않습니다.
+
+`코드:` `domain/game/wordtemp/`(엔진·`rules/`·`words/PackedSimilarityTable`·`scoring/AsyncLiveHintScorer`·`bot/`·어댑터) · `client/src/features/wordtemp/`
+(유리 온도계 판) · `테스트:` `WordTempMatchSimulationTest` · `WordTempSecrecyTest`·`WordTempAdapterSecrecyTest`(공개 JSON 은닉) · `WordTempEngineLiveScoreTest` ·
+`WordTempRealDataTest`(진짜 표·모든 정답) · `WordTempBotMatchSimulationIT`(봇 3~6인 완주·실시간 채점 전 갈래) · `WordTempRecorderFailureTest` ·
+e2e `wordtemp.e2e.ts`(선택 실행) · `결정:` D-310 ~ D-330
+
 ## 부록 — 재현 명령
 
 ```bash
@@ -540,7 +587,7 @@ for p in glob.glob('server/build/test-results/test/TEST-*.xml'):
     if not re.search(r'(IT|IntegrationTest)$', outer): d += n
 print(f"tests={t} skipped={s} failed={f} dockerfree={d} ({d/t:.0%})")
 EOF
-# → tests=2353 skipped=7 failed=0 dockerfree=2014 (86%)   (D-288 시점 — 아홉 게임, 별자리 수판 도메인 68 / 68. D-281 시점 2302 / 1990 — 여덟 게임, 담바둑 도메인 111 / 106. D-223 시점 1971 / 1690 — 일곱 게임 공개 뒤, 씨앗포 도메인 51 / 49. D-196 시점 1955 / 1679 — 오목 도메인 144 / 138. D-200 시점 1825 / 1567, D-165 시점 1495 / 1253, D-162 시점 1489 / 1248, D-161 시점 1482 / 1242, D-160 시점 1471 / 1233, D-158 시점 1470 / 1233, D-156 시점 1469 / 1233, D-155 시점 1460 / 1224, D-149 시점 1452 / 1221, D-131 시점 1327 / 1121)
+# → tests=2684 skipped=10 failed=0 dockerfree=2308 (86%)   (D-330 시점 — 열 게임, 낱말 온도 도메인 271 / 265. D-288 시점 2353 / 2014 — 아홉 게임, 별자리 수판 도메인 68 / 68. D-281 시점 2302 / 1990 — 여덟 게임, 담바둑 도메인 111 / 106. D-223 시점 1971 / 1690 — 일곱 게임 공개 뒤, 씨앗포 도메인 51 / 49. D-196 시점 1955 / 1679 — 오목 도메인 144 / 138. D-200 시점 1825 / 1567, D-165 시점 1495 / 1253, D-162 시점 1489 / 1248, D-161 시점 1482 / 1242, D-160 시점 1471 / 1233, D-158 시점 1470 / 1233, D-156 시점 1469 / 1233, D-155 시점 1460 / 1224, D-149 시점 1452 / 1221, D-131 시점 1327 / 1121)
 
 # (7) 세 번째 게임(§8) — 인프라가 이름을 아는가 / 서버 통합에서 바뀐 공용 파일 / 클라 통합 규모
 grep -rniE 'onecard|one_card|원카드' server/src/main/java/com/mirboard/infra   # → 0건
@@ -548,10 +595,11 @@ git diff --name-status 36d99e0^1 36d99e0 -- server/src/main/java/com/mirboard/in
 git diff --stat 27910d1^1 27910d1 -- client/src | tail -1
 git diff --name-only 27910d1^1 27910d1 -- client/src | grep -v features/onecard   # 공용 파일(원카드 전용 신규·테스트 포함 목록)
 
-# (8) 포트 뒤 게임별 코드 규모(§8~§14) — main 소스 줄 수
-for d in core tichu skullking onecard yacht omok cloudroute artillery dambaduk starsquare; do echo $d $(find server/src/main/java/com/mirboard/domain/game/$d -name '*.java' | xargs cat | wc -l); done
+# (8) 포트 뒤 게임별 코드 규모(§8~§15) — main 소스 줄 수
+for d in core tichu skullking onecard yacht omok cloudroute artillery dambaduk starsquare wordtemp; do echo $d $(find server/src/main/java/com/mirboard/domain/game/$d -name '*.java' | xargs cat | wc -l); done
 wc -l server/src/main/java/com/mirboard/domain/game/core/GameEngine.java
-# → core 803 · tichu 6048 · skullking 4802 · onecard 2647 · yacht 2518 · omok 3735 · cloudroute 3106 · artillery 4017 · dambaduk 3017 · starsquare 3173, GameEngine.java 204   (D-288 시점 — 아홉 게임 병합 뒤)
+# → core 821 · tichu 6048 · skullking 4803 · onecard 2647 · yacht 2517 · omok 3736 · cloudroute 3106 · artillery 4018 · dambaduk 3018 · starsquare 3258 · wordtemp 5364, GameEngine.java 204   (D-330 시점 — 열 게임 공개)
+# 그 전 → core 803 · tichu 6048 · skullking 4802 · onecard 2647 · yacht 2518 · omok 3735 · cloudroute 3106 · artillery 4017 · dambaduk 3017 · starsquare 3173, GameEngine.java 204   (D-288 시점 — 아홉 게임 병합 뒤)
 # 그 전 → core 782 · tichu 6048 · skullking 4802 · onecard 2647 · yacht 2518 · omok 3735 · cloudroute 3106 · artillery 4017 · dambaduk 3017, GameEngine.java 204   (D-281 시점. D-226 시점 core 733 · skullking 3815 · yacht 2170 · omok 2838 · cloudroute 2840 · artillery 3756, GameEngine.java 184. D-196 시점 — D-214 시점 core 702, D-200 시점 core 684, D-131 시점 core 515 · tichu 6009 · skullking 3766 · onecard 2612)
 
 # (9) 네 번째 게임(§9) — 인프라가 이름을 아는가 / 서버 통합에서 바뀐 공용 파일(요트 S3 커밋) / 클라 공용 파일(요트 S4 커밋)
@@ -587,6 +635,14 @@ npm --prefix client run test -- dambaduk   # → 38건(게임판·스토어·효
 grep -rniE 'starsquare|star_square|별자리' server/src/main/java/com/mirboard/infra   # → 0건
 ./gradlew :server:test --tests 'com.mirboard.domain.game.starsquare.*'   # → 68건(전부 Docker 불필요) + 서버 경로 IT(StarSquareBotMatchSimulationIT)
 npm --prefix client run test -- starsquare   # → 59건 (D-294 시점, D-288 은 52 — 게임판·스토어·보내기·연출 소리·튜토리얼 54 + CSS 네임스페이스 5)
+# (14) 열 번째 게임 낱말 온도(§15) — 인프라가 이름을 아는가 / 서버 통합(S2)·신고(D-323)의 게임 밖 변경 / 클라 통합 규모·공용 파일(S3) / 도메인 테스트 / 클라 테스트
+grep -rniE 'wordtemp|word_temp|낱말' server/src/main/java/com/mirboard/infra   # → 0건
+git diff --name-status 4b277a1^ 4b277a1 -- server/src/main server/build.gradle.kts | grep -v domain/game/wordtemp   # → build.gradle.kts(Anthropic SDK) · application.yml · V25__word_temp.sql · 기준문 자원
+git diff --name-status 2690535^ 2690535 -- server/src/main | grep -v domain/game/wordtemp   # → GameFeedbackSource(게임 중립 선택 포트) · AdminController · V26__word_temp_feedback.sql
+git diff --stat 6c0c41c^ 6c0c41c -- client/src | tail -1   # → 34 files changed, 5636 insertions(+), 5 deletions(-)
+git diff --name-only 6c0c41c^ 6c0c41c -- client/src | grep -vE 'features/wordtemp|types/wordtemp|wordtemp-table|wordtempCss'   # → 공용 10파일
+./gradlew :server:test --tests 'com.mirboard.domain.game.wordtemp.*'   # → 271건(Docker 불필요 265 — Docker 는 WordTempMatchRecorderIT 만) + 서버 경로 IT(WordTempBotMatchSimulationIT)·기록 실패 격리(WordTempRecorderFailureTest)
+npm --prefix client run test -- wordtemp   # → 200건 (D-330 시점)
 ```
 
 관련 문서: [game-port.md](game-port.md)(포트 계약 정본) ·
@@ -597,4 +653,5 @@ npm --prefix client run test -- starsquare   # → 59건 (D-294 시점, D-288 �
 [rules-artillery.md](rules-artillery.md) · [plans/artillery.md](plans/artillery.md)(일곱 번째 게임) ·
 [rules-dambaduk.md](rules-dambaduk.md) · [plans/wall-magic-games.md](plans/wall-magic-games.md)(여덟 번째 게임) ·
 [rules-starsquare.md](rules-starsquare.md) · [plans/wall-magic-games.md](plans/wall-magic-games.md)(별자리 수판) ·
-[decisions.md](decisions.md)(D-97 ~ D-104, D-123 ~ D-131, D-175 ~ D-183, D-190, D-196, D-200, D-220 ~ D-223, D-274 ~ D-281, D-282 ~ D-288)
+[rules-wordtemp.md](rules-wordtemp.md) · [plans/wordtemp.md](plans/wordtemp.md)(열 번째 게임 낱말 온도) ·
+[decisions.md](decisions.md)(D-97 ~ D-104, D-123 ~ D-131, D-175 ~ D-183, D-190, D-196, D-200, D-220 ~ D-223, D-274 ~ D-281, D-282 ~ D-288, D-310 ~ D-330)

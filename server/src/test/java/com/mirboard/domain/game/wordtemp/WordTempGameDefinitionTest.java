@@ -22,7 +22,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.config.YamlPropertiesFactoryBean;
 import org.springframework.core.io.ClassPathResource;
 
-/** D-310·D-316 — 카탈로그 메타데이터, 공개 상태 기본값(S4 전까지 DISABLED), 방 설정 해석, 엔진 팩토리. */
+/** D-310·D-316·D-330 — 카탈로그 메타데이터, 공개 상태 기본값(D-330 AVAILABLE), 방 설정 해석, 엔진 팩토리. */
 class WordTempGameDefinitionTest {
 
     private static final WordTempWords WORDS = new WordTempWords();
@@ -51,20 +51,20 @@ class WordTempGameDefinitionTest {
         assertThat(def.newEngine(new GameContext("r", List.of(1L, 2L, 3L)))).isInstanceOf(WordTempGameEngine.class);
     }
 
-    /** S4 공개 전 — 설정 없이 띄우면 카탈로그에 없다. 두 기본값(@Value·application.yml)이 같아야 한다. 실시간 채점은 기본 꺼짐. */
+    /** D-330 — 공개. 설정 없이 띄우면 카탈로그에 보인다(되돌리기는 환경 변수). 두 기본값(@Value·application.yml)이 같아야 한다. 실시간 채점은 기본 꺼짐. */
     @Test
-    void the_status_defaults_to_disabled_and_live_scoring_defaults_to_off() {
+    void the_status_defaults_to_available_and_live_scoring_defaults_to_off() {
         // 스프링이 쓰는 생성자(@Autowired — D-321 로 생성자가 둘이 됐다)
         java.lang.reflect.Constructor<?> springCtor = Arrays.stream(WordTempGameDefinition.class.getConstructors())
                 .filter(c -> c.isAnnotationPresent(org.springframework.beans.factory.annotation.Autowired.class))
                 .findFirst().orElseThrow();
         Parameter status = Arrays.stream(springCtor.getParameters())
                 .filter(p -> p.getType() == GameStatus.class).findFirst().orElseThrow();
-        assertThat(status.getAnnotation(Value.class).value()).isEqualTo("${mirboard.wordtemp.status:DISABLED}");
+        assertThat(status.getAnnotation(Value.class).value()).isEqualTo("${mirboard.wordtemp.status:AVAILABLE}");
         YamlPropertiesFactoryBean yaml = new YamlPropertiesFactoryBean();
         yaml.setResources(new ClassPathResource("application.yml"));
         Properties props = yaml.getObject();
-        assertThat(props.getProperty("mirboard.wordtemp.status")).isEqualTo("${MIRBOARD_WORD_TEMP_STATUS:DISABLED}");
+        assertThat(props.getProperty("mirboard.wordtemp.status")).isEqualTo("${MIRBOARD_WORD_TEMP_STATUS:AVAILABLE}");
         assertThat(props.getProperty("mirboard.wordtemp.time-scale")).isEqualTo("1.0");
         assertThat(props.getProperty("mirboard.wordtemp.model")).isEqualTo("${MIRBOARD_WORD_TEMP_MODEL:claude-sonnet-5-5}");
         assertThat(props.getProperty("mirboard.wordtemp.live-scoring.enabled"))

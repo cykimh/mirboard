@@ -1,6 +1,6 @@
 # 낱말 온도 — 열 번째 게임 설계 (S0)
 
-> 상태: **룰 v2 (D-320, 2026-11-27) — 5차·기준 70/75/80/85/90·힌트 즉시 공개, 엔진·봇·클라·시뮬레이션 반영** · **S3 클라까지(D-319 — 사용자 검토 대기), 다음 S4 시험판·공개** · S2 서버 연결(D-316~D-318) · 작성 2026-11-25 · 사용자 승인 전(Phase Gate) — main 병합·푸시 안 함
+> 상태: **S4 공개 (D-330, 2026-12-01) — 코드 기본값 `AVAILABLE`, 되돌리기 `MIRBOARD_WORD_TEMP_STATUS=COMING_SOON`** · **룰 v2 (D-320, 2026-11-27) — 5차·기준 70/75/80/85/90·힌트 즉시 공개, 엔진·봇·클라·시뮬레이션 반영** · **S3 클라까지(D-319 — 사용자 검토 대기), 다음 S4 시험판·공개** · S2 서버 연결(D-316~D-318) · 작성 2026-11-25 · 사용자 승인 전(Phase Gate) — main 병합·푸시 안 함
 > 결정: D-310(채택·자원 예약) · D-311(룰 v1) · D-312(채점 방식). 룰 정본 `docs/rules-wordtemp.md`.
 > 근거: 검토 `docs/plans/word-temperature-review.md`(비평가 정정·추가 위험 포함) · 포트 계약 `docs/game-port.md` ·
 > 선례 별자리 수판(자원 은행·엔진 타이머·은닉 함수 D-294)·얏추(차례 전체 마감 D-183)·원카드(엔진 타이머 D-128).
@@ -31,7 +31,7 @@
 | CSS | `client/src/styles/parts/29-wordtemp-table.css`, 접두 **`.wt-`** | 지금 접두 `.sk .oc .yt .om .cr .ar .tc .db .sq .gm .game-` — `.wt-` 0건, 28 다음 번호 |
 | Flyway | **V25** `V25__word_temp.sql` | 지금 마지막 V24 |
 | 결정 번호 | D-310~D-319 | 지금 D-312 까지 씀 |
-| 공개 설정 | `mirboard.wordtemp.status` = `MIRBOARD_WORD_TEMP_STATUS`, S4 전까지 `DISABLED` | 담바둑·별자리 수판과 같은 방식(setter `@Value`, 빈 값이면 기동 실패) |
+| 공개 설정 | `mirboard.wordtemp.status` = `MIRBOARD_WORD_TEMP_STATUS`, S4 전까지 `DISABLED` → D-330 공개로 기본 `AVAILABLE` | 담바둑·별자리 수판과 같은 방식(setter `@Value`, 빈 값이면 기동 실패) |
 | 서버 자원 | `server/src/main/resources/wordtemp/` | |
 | 데이터 도구 | `scripts/wordtemp-data/` | |
 | 문서 | `docs/rules-wordtemp.md` · `docs/plans/wordtemp.md` | |

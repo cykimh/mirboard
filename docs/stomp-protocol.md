@@ -642,7 +642,7 @@ seats: [{seat, filled, lines, solved, solvePlace, elapsedMs, points, firsts, des
 `lastPuzzle` 은 방금 끝난 퍼즐(결과 보기·끝)의 `{index, reason, results, grids, solution}`. **`privateHand` = 내 판** `{ puzzleIndex, grid, version, solved, peers: [{seat, grid}] }`
 (준비 단계·봇·관전자는 없음) — 재접속한 클라는 이 버전보다 큰 번호부터 보낸다. `peers` 는 내가 이 퍼즐을 완성했을 때만 아직 푸는 좌석들의 판이고(D-294), 그 밖에는 빈 목록이다.
 
-## 낱말 온도 (gameType=WORD_TEMP, D-310~D-318 — S4 전까지 `DISABLED`)
+## 낱말 온도 (gameType=WORD_TEMP, D-310~D-318 — D-330 공개, 되돌리기 `MIRBOARD_WORD_TEMP_STATUS`)
 
 같은 목적지·같은 envelope 를 쓴다. 좌석은 **0 ~ seatCount−1** (3~6). 룰 정본은 `docs/rules-wordtemp.md`(§12 가 표의 정본). 시간은 남은 ms 로 싣는다.
 `round`·`turnNo`·`attempt` 는 늦게 도착한 프레임을 거르는 기준이다(지금과 다르면 `NOT_YOUR_PHASE`).
