@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { FlagDirection, HintView, Revealed, WordTempPhase } from '@/types/wordtemp';
+import type { FlagDirection, HintView, PublicAttempt, Revealed, WordTempPhase } from '@/types/wordtemp';
 import { TempGauge } from './wordTempArt';
 
 interface Props {
@@ -12,14 +12,19 @@ interface Props {
   hints: HintView[];
   /** 끝난 힌트 단계의 요약(기준을 넘겼는지). */
   revealed: Revealed[];
+  /** 공개된 차수 결과 — 차수 머리 줄에 그 차수의 오답·패스 수를 붙인다(D-327 — 결과 칸은 몇 초 뒤 사라진다). */
+  attempts?: PublicAttempt[];
   maxHints: number;
   setterName: string;
   /** 내가 출제자인가 — 빈 판의 문구만 다르다. */
   mine?: boolean;
   /** 방금 채점된 힌트 — 그 줄의 수은주가 차오른다. */
   freshText: string | null;
-  /** 연출 열쇠 — 같은 줄을 다시 그려도 연출이 처음부터 돌게. */
-  fxSeq: number;
+  /**
+   * 방금 채점된 줄의 연출 열쇠 — 스토어의 `freshScoredSeq`(`HINT_SCORED` 때만 오른다, D-327). 같은 낱말이 다시 채점돼도 연출이 처음부터
+   * 돌고, 차수 공개·결과·차례 끝처럼 다른 이벤트에는 줄이 다시 붙지 않는다(예전에는 그때마다 수은주·통과 빛이 다시 돌았다).
+   */
+  freshSeq: number;
   /** "온도가 이상해요"(D-323) — 판에 앉은 사람에게만 준다(관전자·빠진 좌석은 없다). */
   flag?: FlagControls;
 }
@@ -40,6 +45,17 @@ const FLAG_CHOICES: { direction: FlagDirection; label: string }[] = [
   { direction: 'UNSURE', label: '그냥 이상해요' },
 ];
 
+/** 차수 머리 줄의 오답 요약(D-327) — "오답: 당근, 배추 · 패스 1". 가려진 답은 `···`(쉼표로 가른다 — 가운뎃점이면 `···` 와 섞인다). 오답·패스가 없으면 null. */
+export function wrongSummary(attempt: PublicAttempt | undefined): string | null {
+  if (!attempt) return null;
+  const wrong = attempt.guesses.filter((g) => !g.correct && !g.pass).map((g) => (g.masked ? '···' : (g.text ?? '···')));
+  const passes = attempt.guesses.filter((g) => g.pass).length;
+  const parts: string[] = [];
+  if (wrong.length > 0) parts.push(`오답: ${wrong.join(', ')}`);
+  if (passes > 0) parts.push(`패스 ${passes}`);
+  return parts.length > 0 ? parts.join(' · ') : null;
+}
+
 /** 차수 하나의 판정 문구 — 기준을 넘겼는지(D-320). */
 export function verdictText(r: Revealed): string {
   return r.floorMet ? `기준 ${r.floor}° 넘김 → 추리` : '기준 못 넘김 — 맞히는 사람이 없어도 이번 차수 점수 없음';
@@ -59,11 +75,12 @@ export function HintBoard({
   floors,
   hints,
   revealed,
+  attempts: results = [],
   maxHints,
   setterName,
   mine = false,
   freshText,
-  fxSeq,
+  freshSeq,
   flag,
 }: Props) {
   // 펼친 줄(낱말) — 한 번에 하나.
@@ -78,6 +95,7 @@ export function HintBoard({
         {attempts.map((a) => {
           const list = hints.filter((h) => h.attempt === a);
           const summary = revealed.find((r) => r.attempt === a);
+          const wrong = wrongSummary(results.find((r) => r.attempt === a));
           const floor = floors[a - 1] ?? summary?.floor ?? null;
           const current = a === attempt;
           const hinting = current && phase === 'HINT' && !summary;
@@ -88,7 +106,7 @@ export function HintBoard({
                 const pass = h.status === 'SCORED' && floor !== null && h.temp >= floor;
                 return (
                   <li
-                    key={fresh ? `${h.text}-${fxSeq}` : h.text}
+                    key={fresh ? `${h.text}-${freshSeq}` : h.text}
                     className={`wt-hint${h.status === 'PENDING' ? ' wt-hint-pending' : ''}${pass ? ' wt-hint-pass' : ''}${fresh ? ' wt-hint-fresh' : ''}`}
                   >
                     <span className="wt-hint-word">{h.text}</span>
@@ -163,6 +181,7 @@ export function HintBoard({
                   {summary.text !== null ? ` · 최고 ${summary.text} ${summary.temp}°` : ''}
                 </span>
               )}
+              {wrong && <span className="wt-round-wrong">{wrong}</span>}
             </>
           );
           return (

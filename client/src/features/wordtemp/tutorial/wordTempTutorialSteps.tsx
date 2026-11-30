@@ -1,5 +1,6 @@
 import type { TutorialStep } from '@/features/tutorial/types';
 import { TempGauge } from '../wordTempArt';
+import { useWordTempStore } from '../wordTempStore';
 
 /**
  * 낱말 온도 튜토리얼 — 콘텐츠 출처 `docs/rules-wordtemp.md`. 룰을 바꾸면 같은 커밋으로 여기를 고친다 — `wordTempTutorial.test` 가
@@ -8,9 +9,65 @@ import { TempGauge } from '../wordTempArt';
 const LIST = { lineHeight: 1.7, paddingLeft: 18 } as const;
 
 /**
- * 튜토리얼 글에 적는 차수별 기준 온도(룰 §3.4 의 값 — 판에서는 서버가 준 `floors` 로 그린다). 룰 수치를 바꾸면 같이 고친다.
+ * 튜토리얼 글에 적는 차수별 기준 온도의 기본값(룰 §3.4 의 운영값). 판을 받은 뒤에는 서버가 준 `floors`(스토어)를 쓴다 — 대기실에서 처음 열면
+ * 아직 판이 없어 이 값으로 그린다(D-327). 운영값(`MIRBOARD_WORD_TEMP_FLOORS`)을 바꾸면 같이 고친다.
  */
 export const TUTORIAL_FLOORS: readonly number[] = [60, 65, 70, 75, 80];
+
+/** 튜토리얼이 보일 기준 온도 — 스토어에 판의 값이 있으면 그것, 없으면 {@link TUTORIAL_FLOORS}(D-327). */
+export function useTutorialFloors(): readonly number[] {
+  const floors = useWordTempStore((s) => s.floors);
+  return floors.length > 0 ? floors : TUTORIAL_FLOORS;
+}
+
+/** 차수 수 — "최대 N차". */
+function AttemptCount() {
+  return <>{useTutorialFloors().length}차</>;
+}
+
+/** 마지막 차수의 출제 점수 — "N차 +N점". */
+function LastAttemptGain() {
+  const n = useTutorialFloors().length;
+  return (
+    <>
+      {n}차 +{n}점
+    </>
+  );
+}
+
+/** 기준 온도 단계 본문 — 판의 기준 온도로 그린다. */
+function FloorsStep() {
+  const floors = useTutorialFloors();
+  return (
+    <>
+      <p>
+        차수가 올라갈수록 기준도 올라가요 — <strong>{floors.map((f, i) => `${i + 1}차 ${f}°`).join(' · ')}</strong>.
+      </p>
+      <ol className="wt-hints wt-tutorial-samples">
+        <Sample word="기준 넘김" temp={floors[0] + 2} floor={floors[0]} />
+        <Sample word="기준 못 넘김" temp={floors[0] - 9} floor={floors[0]} />
+      </ol>
+      <ul style={LIST}>
+        <li>온도계의 세로 선이 이번 차수의 기준이에요.</li>
+        <li>
+          <strong>기준을 넘기면</strong> 바로 추리 — 아무도 못 맞히면 출제자 점수, <strong>누가 맞히면</strong> 출제자는 그 차수 0점.
+        </li>
+        <li>
+          <strong>기준을 못 넘기면</strong>(시간 끝·10개 다 냄) 추리는 하지만 <strong>이번 차수 점수는 없어요</strong>.
+        </li>
+        <li>
+          힌트를 <strong>하나도 안 내면</strong> 그 출제 차례가 바로 끝나요.
+        </li>
+        <li>
+          추리는 <strong>30초</strong> — 써 둔 낱말은 시간이 끝날 때 그대로 나가요.
+        </li>
+        <li>
+          온도가 이상하면 힌트 줄의 <strong>[이상해요]</strong>(판에는 영향 없음).
+        </li>
+      </ul>
+    </>
+  );
+}
 
 /** 온도계 보기 한 줄 — 낱말 + 온도계. */
 function Sample({ word, temp, floor }: { word: string; temp: number; floor?: number }) {
@@ -59,7 +116,11 @@ export const WORD_TEMP_TUTORIAL_STEPS: TutorialStep[] = [
           한 라운드에 <strong>모두가 한 번씩 출제자</strong>가 돼요. 내 차례가 오면 고른 낱말이 정답입니다.
         </li>
         <li>
-          한 출제 차례는 <strong>힌트 → 추리</strong>를 최대 <strong>{TUTORIAL_FLOORS.length}차</strong>까지 합니다. 누가 맞히면 거기서 끝나요.
+          한 출제 차례는 <strong>힌트 → 추리</strong>를 최대{' '}
+          <strong>
+            <AttemptCount />
+          </strong>
+          까지 합니다. 누가 맞히면 거기서 끝나요.
         </li>
       </ul>
     ),
@@ -88,26 +149,7 @@ export const WORD_TEMP_TUTORIAL_STEPS: TutorialStep[] = [
   },
   {
     title: '기준 온도',
-    body: (
-      <>
-        <p>
-          차수가 올라갈수록 기준도 올라가요 — <strong>{TUTORIAL_FLOORS.map((f, i) => `${i + 1}차 ${f}°`).join(' · ')}</strong>.
-        </p>
-        <ol className="wt-hints wt-tutorial-samples">
-          <Sample word="기준 넘김" temp={TUTORIAL_FLOORS[0] + 2} floor={TUTORIAL_FLOORS[0]} />
-          <Sample word="기준 못 넘김" temp={TUTORIAL_FLOORS[0] - 9} floor={TUTORIAL_FLOORS[0]} />
-        </ol>
-        <ul style={LIST}>
-          <li>온도계의 세로 선이 이번 차수의 기준이에요.</li>
-          <li>
-            <strong>기준을 넘기면</strong>: 바로 추리 — 아무도 못 맞히면 출제자가 점수를 받아요.
-          </li>
-          <li>
-            <strong>기준을 못 넘기면</strong>(시간 끝·10개 다 냄): 그래도 추리는 하지만, 아무도 못 맞혀도 <strong>이번 차수 점수는 없어요</strong>.
-          </li>
-        </ul>
-      </>
-    ),
+    body: <FloorsStep />,
     source: '§3.2·§3.4',
   },
   {
@@ -124,8 +166,8 @@ export const WORD_TEMP_TUTORIAL_STEPS: TutorialStep[] = [
           맞힌 사람은 <strong>+1점</strong>, 그 출제 차례는 끝나요.
         </li>
         <li>
-          아무도 못 맞히면 출제자가 <strong>차수 번호만큼</strong>(1차 +1 … {TUTORIAL_FLOORS.length}차 +{TUTORIAL_FLOORS.length}점) 받고 다음
-          차수로 갑니다 — 그 차수의 기준을 넘겼을 때만요.
+          아무도 못 맞히면 출제자가 <strong>차수 번호만큼</strong>(1차 +1 … <LastAttemptGain />) 받고 다음 차수로 갑니다 — 그 차수의
+          기준을 넘겼을 때만요.
         </li>
         <li>
           점수는 <strong>라운드 번호만큼 곱해져요</strong> — 2라운드는 ×2, 3라운드는 ×3.

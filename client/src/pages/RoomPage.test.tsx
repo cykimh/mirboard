@@ -1617,6 +1617,56 @@ describe('RoomPage — 다음 판: 대기실 복귀 뒤 결과 화면 유지 (D-
     expect(last.playerIds).toEqual([2, 3]);
   });
 
+  // D-327 — [대기실로]를 누르기 전에 방장이 다음 판을 시작했다. 유지를 풀고 게임판을 새로 붙인다(같은 게임판이 남으면 소켓 훅의
+  // reset·resync 가 돌지 않아 화면이 지난 결과에 멈췄다 — 진짜 게임판·훅으로는 RoomPage.nextMatch.test).
+  it.each([
+    ['ONE_CARD', 'onecard-table', () => oneCardProps],
+    ['SKULL_KING', 'skullking-table', () => skullProps],
+    ['TICHU', 'tichu-table', () => tichuProps],
+  ] as const)('%s — 결과 유지 중 다시 IN_GAME 이 되면 유지를 풀고 게임판을 새로 붙인다', async (gameType, testId, props) => {
+    loadGame.mockResolvedValue(game(gameType, []));
+    const inGame = { ...ROOM, gameType, status: 'IN_GAME', playerIds: [1, 2], playerCount: 2 } as Room;
+    renderRoom(inGame);
+    const first = await screen.findByTestId(testId);
+    act(() => {
+      metaCallback()({ ...inGame, status: 'WAITING', capacity: 6 } as Room);
+    });
+    expect(screen.getByTestId(testId)).toBe(first); // 결과 유지 — 같은 게임판
+    act(() => {
+      metaCallback()({ ...inGame, status: 'IN_GAME' } as Room);
+    });
+    const next = await screen.findByTestId(testId);
+    expect(next).not.toBe(first);
+    expect(props().at(-1)!.roomFinished).toBe(false);
+    expect(props().at(-1)!.onBackToRoom).toBeUndefined();
+  });
+
+  it('관전하다 대기실에서 자동으로 앉은 사람 — 다음 판이 시작되면 관전자가 아니라 앉은 사람으로 그린다(D-327)', async () => {
+    loadGame.mockResolvedValue(game('ONE_CARD', []));
+    const watching = {
+      ...ROOM,
+      gameType: 'ONE_CARD',
+      status: 'IN_GAME',
+      playerIds: [2, 3],
+      playerCount: 2,
+      spectatorIds: [1],
+    } as unknown as Room;
+    renderRoom(watching, 'SPECTATING');
+    await screen.findByTestId('onecard-table');
+    const seated = { ...watching, playerIds: [2, 3, 1], playerCount: 3, spectatorIds: [] } as unknown as Room;
+    act(() => {
+      metaCallback()({ ...seated, status: 'WAITING' } as Room);
+    });
+    expect(oneCardProps.at(-1)!.spectator).toBe(true); // 지난 판의 결과는 관전자로 본다(D-153)
+    await act(async () => {
+      metaCallback()({ ...seated, status: 'IN_GAME' } as Room);
+    });
+    const last = oneCardProps.at(-1)!;
+    expect(last.spectator).toBe(false);
+    expect(last.playerIds).toEqual([2, 3, 1]);
+    expect(last.roomFinished).toBe(false);
+  });
+
   it('처음부터 WAITING 으로 들어오면(새로고침) 대기실', async () => {
     loadGame.mockResolvedValue(game('ONE_CARD', []));
     renderRoom({ gameType: 'ONE_CARD', status: 'WAITING' });

@@ -3,7 +3,10 @@
 export type WordTempPhase = 'WORD_SELECT' | 'HINT' | 'GUESS' | 'ATTEMPT_RESULT' | 'TURN_END' | 'FINISHED';
 export type HintStatus = 'SCORED' | 'PENDING' | 'VOID';
 export type VoidReason = 'NOT_A_NOUN' | 'SCORING_FAILED';
-/** `THREE_ATTEMPTS`·`NO_HINTS` 는 옛 판(룰 v1)의 기록에만 남는다 — D-320 뒤로는 `ALL_ATTEMPTS`. */
+/**
+ * `THREE_ATTEMPTS` 는 옛 판(룰 v1)의 기록에만 남는다 — D-320 뒤로는 `ALL_ATTEMPTS`. `NO_HINTS` 는 다시 쓴다(주인 결정 D2 — 서버 D-325·D-326 묶음):
+ * 힌트를 하나도 내지 않은 채 힌트 시간이 끝나면 추리 없이 그 출제 차례가 끝난다.
+ */
 export type TurnEndReason = 'SOLVED' | 'ALL_ATTEMPTS' | 'THREE_ATTEMPTS' | 'NO_HINTS' | 'SETTER_OUT';
 export type EndReason = 'FINISHED' | 'LAST_SEAT' | 'NO_HUMANS';
 

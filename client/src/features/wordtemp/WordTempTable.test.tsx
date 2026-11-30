@@ -70,8 +70,9 @@ describe('WordTempTable (S3)', () => {
     renderTable();
     const picker = screen.getByRole('region', { name: '낱말 고르기' });
     expect(within(picker).getByRole('button', { name: /자연\s*바다/ })).toBeInTheDocument();
-    // 범주 이름은 서버가 준 그대로. 뜻풀이는 보이지 않는다(D-320)
-    expect(within(picker).queryByText('소금물이 넓게 고여 있는 곳')).not.toBeInTheDocument();
+    // 범주 이름은 서버가 준 그대로. 뜻풀이 한 줄이 다시 보인다(D-327 — 채점이 이 뜻으로 고정된다). 뜻풀이가 없는 후보는 줄이 없다
+    expect(within(picker).getByText('소금물이 넓게 고여 있는 곳')).toHaveClass('wt-cand-gloss');
+    expect(within(picker).getByRole('button', { name: /김밥/ }).querySelector('.wt-cand-gloss')).toBeNull();
     expect(screen.getByRole('timer')).toHaveTextContent('20');
     // 남의 상태 — 내용 없이 "고르는 중 / 골랐어요", 봇은 "생각 중…"
     const seats = screen.getByRole('list', { name: '좌석' });
@@ -239,13 +240,22 @@ describe('WordTempTable (S3)', () => {
     expect(sendAction).toHaveBeenCalledWith({ '@action': 'SUBMIT_HINT', turnNo: 1, attempt: 1, text: '갈매기' });
   });
 
-  it('출제자 — 채점 중에는 입력·[그만 내기]가 잠기고, 무효가 되면 풀리며 이유를 알려 준다', () => {
+  it('출제자 — 채점 중에는 보내기·[그만 내기]가 잠기고(입력란은 켜 둔다 — 자판이 내려가지 않게, D-327), 무효가 되면 풀리며 이유를 알려 준다', () => {
     seedStore({ setterSeat: 0 }, mine({ answer: '바다' }));
     renderTable();
     pub('HINT_SCORED', { seat: 0, text: '여름', temp: 58, count: 1 });
+    const input = screen.getByRole('textbox', { name: '힌트 낱말' }) as HTMLInputElement;
+    input.focus();
     pub('HINT_PENDING', { seat: 0, text: '짠맛' });
     const panel = screen.getByRole('region', { name: '내 문제' });
-    expect(within(panel).getByRole('textbox', { name: '힌트 낱말' })).toBeDisabled();
+    // 입력란은 켜져 있고 포커스도 그대로 — 다음 낱말을 미리 쓸 수 있다. 보내기만 막힌다
+    expect(within(panel).getByRole('textbox', { name: '힌트 낱말' })).toBeEnabled();
+    expect(document.activeElement).toBe(input);
+    fireEvent.change(input, { target: { value: '갈매기' } });
+    expect(within(panel).getByRole('button', { name: '힌트 내기' })).toBeDisabled();
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(sendAction).not.toHaveBeenCalled();
+    expect(input.value).toBe('갈매기');
     expect(within(panel).getByRole('button', { name: '그만 내기' })).toBeDisabled();
     expect(screen.getByText('힌트를 채점하는 중…')).toBeInTheDocument();
     // D-323 — 잠긴 까닭이 입력란 아래에 보인다
@@ -253,9 +263,12 @@ describe('WordTempTable (S3)', () => {
 
     pub('HINT_VOID', { seat: 0, text: '짠맛', reason: 'NOT_A_NOUN', count: 1 });
     expect(within(panel).getByRole('textbox', { name: '힌트 낱말' })).toBeEnabled();
-    // D-323 — "명사가 아니에요"가 아니다(명사도, 고유 명사도 무효가 될 수 있고 그 반대도 있다)
-    expect(screen.getByText('채점기가 이 낱말은 힌트로 쓸 수 없다고 봤어요. 개수는 돌려드렸으니 다른 낱말로 내 주세요.')).toBeInTheDocument();
+    // D-323 — "명사가 아니에요"가 아니다(명사도, 고유 명사도 무효가 될 수 있고 그 반대도 있다). D-327 — 어느 낱말인지 앞에 붙인다
+    expect(screen.getByText("'짠맛' — 채점기가 이 낱말은 힌트로 쓸 수 없다고 봤어요. 개수는 돌려드렸으니 다른 낱말로 내 주세요.")).toBeInTheDocument();
     expect(document.body.textContent).not.toContain('명사');
+    // 미리 써 둔 낱말은 그대로 — 이제 낼 수 있다(쓸 수 없다고 본 낱말은 되돌려 넣지 않는다)
+    expect(input.value).toBe('갈매기');
+    expect(within(panel).getByRole('button', { name: '힌트 내기' })).toBeEnabled();
   });
 
   it('출제자 — 10개를 다 내면 입력이 잠긴다', () => {
@@ -385,10 +398,11 @@ describe('WordTempTable (S3)', () => {
   it('결과 보기·차례 끝에도 시계가 돈다 — 이벤트가 남은 시간을 싣는다(D-319)', () => {
     seedStore({ phase: 'GUESS', revealed: [{ attempt: 1, text: '갈매기', temp: 71, floor: 70, floorMet: true }] });
     renderTable();
-    pub('GUESSES_REVEALED', { attempt: 1, setterSeat: 1, setterGain: 1, guesses: [], scores: [], remainingMs: 5_000 });
-    expect(screen.getByRole('timer', { name: '결과 남은 시간' })).toHaveTextContent('5');
-    pub('TURN_ENDED', { turnNo: 1, answer: '바다', reason: 'THREE_ATTEMPTS', totals: [0, 1, 0, 0], hints: [], remainingMs: 6_000 });
-    expect(screen.getByRole('timer', { name: '다음 남은 시간' })).toHaveTextContent('6');
+    // 시간은 서버가 정한다(주인 결정 D4 — 결과 8초·정답 공개 10초) — 화면은 받은 값 그대로
+    pub('GUESSES_REVEALED', { attempt: 1, setterSeat: 1, setterGain: 1, guesses: [], scores: [], remainingMs: 8_000 });
+    expect(screen.getByRole('timer', { name: '결과 남은 시간' })).toHaveTextContent('8');
+    pub('TURN_ENDED', { turnNo: 1, answer: '바다', reason: 'THREE_ATTEMPTS', totals: [0, 1, 0, 0], hints: [], remainingMs: 10_000 });
+    expect(screen.getByRole('timer', { name: '다음 남은 시간' })).toHaveTextContent('10');
   });
 
   it('기준 온도는 서버가 준 값으로 그린다 — 값이 다르면 그대로, 없으면 눈금·안내 없이', () => {
@@ -608,5 +622,303 @@ describe('WordTempTable (S3)', () => {
     seedStore({ hintCount: 2, hints: HINTS }, null, -1);
     renderTable({ spectator: true, myUserId: 99 });
     expect(screen.queryByRole('button', { name: /온도가 이상해요/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('WordTempTable — D-327', () => {
+  const scroll = vi.fn();
+  beforeEach(() => {
+    vi.useFakeTimers();
+    sendAction.mockClear();
+    sendAction.mockImplementation(() => true);
+    requestResync.mockClear();
+    socketConnected = true;
+    scroll.mockClear();
+    // jsdom 에는 scrollIntoView 가 없다
+    Element.prototype.scrollIntoView = scroll as unknown as Element['scrollIntoView'];
+    useAuthStore.setState({ token: 't' } as never);
+    useCardAnimStore.setState({ enabled: true, forced: false });
+    useToastStore.setState({ toasts: [] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  });
+
+  const RESULT = {
+    attempt: 1,
+    setterSeat: 1,
+    setterGain: 1,
+    guesses: [{ seat: 0, text: '항구', pass: false, correct: false, masked: false }],
+    scores: [{ seat: 1, delta: 1, total: 1 }],
+    remainingMs: 8_000,
+  };
+  const before = (a: Element, b: Element) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+  // ── 로직 3: 결과·정답 공개가 휴대폰 첫 화면 안에 ──
+  it('차수 결과·정답 공개는 DOM 에서 힌트 판보다 앞이다(휴대폰 첫 화면) — 힌트가 10개여도', () => {
+    const many = Array.from({ length: 10 }, (_, i) => ({ text: `낱말${'가나다라마바사아자차'[i]}`, attempt: 1, status: 'SCORED' as const, temp: 40 + i }));
+    seedStore({ phase: 'GUESS', hints: many, hintCount: 10, revealed: [{ attempt: 1, text: '낱말차', temp: 49, floor: 70, floorMet: false }] });
+    const { container } = renderTable();
+    pub('GUESSES_REVEALED', RESULT);
+    const board = container.querySelector('.wt-board')!;
+    expect(before(container.querySelector('.wt-result')!, board)).toBe(true);
+    expect(before(container.querySelector('.wt-phase')!, container.querySelector('.wt-result')!)).toBe(true);
+    pub('TURN_ENDED', { turnNo: 1, answer: '바다', reason: 'ALL_ATTEMPTS', totals: [0, 1, 0, 0], hints: [], remainingMs: 10_000 });
+    expect(before(container.querySelector('.wt-turn-end')!, container.querySelector('.wt-board')!)).toBe(true);
+  });
+
+  /** 화면 안으로 끌어온 칸들 — scrollIntoView 를 부른 요소의 칸 이름(클래스). */
+  const scrolled = () => scroll.mock.contexts.map((el) => [...(el as Element).classList].find((c) => /^wt-(guess|result|turn-end)$/.test(c)));
+
+  it('추리가 시작되면 추리 칸을 그 차수에 한 번 화면 안으로 끌어온다(포커스는 주지 않는다) — 결과·정답 공개도 한 번씩', () => {
+    seedStore({ revealed: [] });
+    renderTable();
+    const focused = document.activeElement;
+    pub('HINT_REVEALED', { attempt: 1, text: '갈매기', temp: 71, floor: 70, floorMet: true });
+    pub('GUESS_PHASE_STARTED', { attempt: 1, remainingMs: 30_000, seats: [0, 2, 3] });
+    expect(scrolled()).toEqual(['wt-guess']);
+    expect(scroll).toHaveBeenCalledWith({ block: 'nearest' });
+    expect(document.activeElement).toBe(focused);
+    // 다시 그려도 그 차수에는 또 하지 않는다
+    pub('GUESS_SUBMITTED', { seat: 2 });
+    act(() => vi.advanceTimersByTime(1_000));
+    expect(scrolled()).toEqual(['wt-guess']);
+    // 결과 보기 — 차수 결과를 한 번
+    pub('GUESSES_REVEALED', { ...RESULT, setterGain: 0, scores: [] });
+    expect(scrolled()).toEqual(['wt-guess', 'wt-result']);
+    // 다음 차수 추리에 한 번 더
+    pub('HINT_PHASE_STARTED', { turnNo: 1, attempt: 2, remainingMs: 90_000 });
+    pub('HINT_REVEALED', { attempt: 2, text: null, temp: -1, floor: 75, floorMet: false });
+    pub('GUESS_PHASE_STARTED', { attempt: 2, remainingMs: 30_000, seats: [0, 2, 3] });
+    expect(scrolled()).toEqual(['wt-guess', 'wt-result', 'wt-guess']);
+    pub('GUESSES_REVEALED', { ...RESULT, attempt: 2, setterGain: 0, scores: [] });
+    pub('TURN_ENDED', { turnNo: 1, answer: '바다', reason: 'ALL_ATTEMPTS', totals: [0, 0, 0, 0], hints: [], remainingMs: 10_000 });
+    expect(scrolled()).toEqual(['wt-guess', 'wt-result', 'wt-guess', 'wt-result', 'wt-turn-end']);
+    expect(document.activeElement).toBe(focused);
+  });
+
+  it('추리 칸 끌어오기 — 출제자·관전자에게는 없다(결과·정답 공개는 모두에게)', () => {
+    seedStore({ phase: 'GUESS', setterSeat: 0, phaseRemainingMs: 30_000 }, mine({ answer: '바다' }));
+    const { unmount } = renderTable();
+    expect(scroll).not.toHaveBeenCalled();
+    unmount();
+    seedStore({ phase: 'GUESS', phaseRemainingMs: 30_000 }, null, -1);
+    renderTable({ spectator: true, myUserId: 99 });
+    expect(scroll).not.toHaveBeenCalled();
+    pub('GUESSES_REVEALED', RESULT);
+    expect(scrolled()).toEqual(['wt-result']);
+  });
+
+  // ── 로직 1 ③: 결과 화면의 [메인으로] ──
+  it('방은 아직 게임 중인데 결과가 남아 있으면(다음 판이 시작됐다) [메인으로]가 확인을 받는다 — 방이 끝났으면 바로 나간다', () => {
+    const result = { endReason: 'FINISHED' as const, draw: false, standings: [{ seat: 0, rank: 1, total: 3, setterPoints: 3, guessPoints: 0, out: false }] };
+    seedStore({ phase: 'FINISHED', result });
+    const onExit = vi.fn();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const { unmount } = renderTable({ onExit });
+    fireEvent.click(within(screen.getByRole('status', { name: '판 결과' })).getByRole('button', { name: '메인으로' }));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(onExit).not.toHaveBeenCalled();
+    unmount();
+    confirm.mockClear();
+    seedStore({ phase: 'FINISHED', result });
+    renderTable({ onExit, roomFinished: true });
+    fireEvent.click(within(screen.getByRole('status', { name: '판 결과' })).getByRole('button', { name: '메인으로' }));
+    expect(confirm).not.toHaveBeenCalled();
+    expect(onExit).toHaveBeenCalledTimes(1);
+  });
+
+  // ── 주인 결정 D4: 추리 마감 직전 자동 제출 ──
+  it('추리 마감 1.5초 전, 입력란의 낼 수 있는 낱말을 그대로 낸다 — 안내 줄이 미리 알린다', () => {
+    seedStore({ phase: 'GUESS', phaseRemainingMs: 30_000, hints: HINTS, revealed: [{ attempt: 1, text: '갈매기', temp: 71, floor: 70, floorMet: true }] });
+    renderTable();
+    const panel = screen.getByRole('region', { name: '정답 맞히기' });
+    expect(within(panel).getByText('시간이 끝나면 쓴 낱말이 그대로 나가요')).toBeInTheDocument();
+    fireEvent.change(within(panel).getByRole('textbox', { name: '정답 낱말' }), { target: { value: '바다' } });
+    act(() => vi.advanceTimersByTime(30_000 - 1_500 - 1));
+    expect(sendAction).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(1));
+    expect(sendAction).toHaveBeenCalledTimes(1);
+    expect(sendAction).toHaveBeenCalledWith({ '@action': 'SUBMIT_GUESS', turnNo: 1, attempt: 1, text: '바다' });
+    priv('GUESS_ACCEPTED', { seat: 0, text: '바다' });
+    expect(screen.getByText('답을 냈어요')).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(5_000));
+    expect(sendAction).toHaveBeenCalledTimes(1);
+  });
+
+  it('자동 제출이 거절되면(마감이 먼저 닿음) 문구 없이 패스로 본다', () => {
+    seedStore({ phase: 'GUESS', phaseRemainingMs: 30_000 });
+    renderTable();
+    fireEvent.change(screen.getByRole('textbox', { name: '정답 낱말' }), { target: { value: '바다' } });
+    act(() => vi.advanceTimersByTime(30_000 - 1_500));
+    expect(sendAction).toHaveBeenCalledTimes(1);
+    priv('ERROR', { code: 'NOT_YOUR_PHASE', message: 'x' });
+    expect(screen.queryByText('지금은 낼 수 없어요.')).not.toBeInTheDocument();
+    expect(st().errorMessage).toBeNull();
+    expect(screen.getByText('패스했어요')).toBeInTheDocument();
+  });
+
+  it('자동 제출은 빈 값·못 보내는 꼴·이미 낸 뒤에는 하지 않는다', () => {
+    seedStore({ phase: 'GUESS', phaseRemainingMs: 30_000 });
+    const { unmount } = renderTable();
+    act(() => vi.advanceTimersByTime(30_000));
+    expect(sendAction).not.toHaveBeenCalled();
+    unmount();
+
+    seedStore({ phase: 'GUESS', phaseRemainingMs: 30_000 });
+    const second = renderTable();
+    fireEvent.change(screen.getByRole('textbox', { name: '정답 낱말' }), { target: { value: 'sea' } });
+    act(() => vi.advanceTimersByTime(30_000));
+    expect(sendAction).not.toHaveBeenCalled();
+    second.unmount();
+
+    seedStore({ phase: 'GUESS', phaseRemainingMs: 30_000 });
+    renderTable();
+    const input = screen.getByRole('textbox', { name: '정답 낱말' });
+    fireEvent.change(input, { target: { value: '항구' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(sendAction).toHaveBeenCalledTimes(1);
+    act(() => vi.advanceTimersByTime(2_000));
+    priv('GUESS_ACCEPTED', { seat: 0, text: '항구' });
+    act(() => vi.advanceTimersByTime(30_000));
+    expect(sendAction).toHaveBeenCalledTimes(1);
+  });
+
+  it('추리 — 공개 힌트와 같은 답을 쓰면 "이미 나온 힌트예요" 주의(버튼은 켜져 있다)', () => {
+    seedStore({ phase: 'GUESS', phaseRemainingMs: 30_000, hints: HINTS, revealed: [{ attempt: 1, text: '갈매기', temp: 71, floor: 70, floorMet: true }] });
+    renderTable();
+    const panel = screen.getByRole('region', { name: '정답 맞히기' });
+    fireEvent.change(within(panel).getByRole('textbox', { name: '정답 낱말' }), { target: { value: '갈매기' } });
+    expect(within(panel).getByText('이미 나온 힌트예요 — 정답이 될 수 없어요')).toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: '답 내기' })).toBeEnabled();
+  });
+
+  it('지난 차수의 오답이 차수 머리 줄에 남고, 다음 차수 추리에서 같은 답을 쓰면 주의', () => {
+    seedStore({
+      phase: 'GUESS',
+      attempt: 2,
+      phaseRemainingMs: 30_000,
+      revealed: [
+        { attempt: 1, text: '여름', temp: 58, floor: 70, floorMet: false },
+        { attempt: 2, text: '갈매기', temp: 76, floor: 75, floorMet: true },
+      ],
+      attempts: [
+        {
+          attempt: 1,
+          setterGain: 0,
+          guesses: [
+            { seat: 2, text: '항구', pass: false, correct: false, masked: false },
+            { seat: 3, text: null, pass: true, correct: false, masked: false },
+          ],
+        },
+      ],
+    });
+    const { container } = renderTable();
+    expect(container.querySelector('[data-attempt="1"] summary')).toHaveTextContent('오답: 항구 · 패스 1');
+    fireEvent.change(screen.getByRole('textbox', { name: '정답 낱말' }), { target: { value: '항구' } });
+    expect(screen.getByText('앞 차수에서 틀린 답이에요')).toBeInTheDocument();
+  });
+
+  // ── 로직 7 ──
+  it('출제자 — 판정받지 못한 힌트(UNKNOWN_WORD)는 입력란에 되돌려 넣는다, 거절 문구는 그대로', () => {
+    seedStore({ setterSeat: 0 }, mine({ answer: '바다' }));
+    renderTable();
+    const input = screen.getByRole('textbox', { name: '힌트 낱말' }) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '쇼팽' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(input.value).toBe('');
+    priv('ERROR', { code: 'UNKNOWN_WORD', message: 'x' });
+    expect(input.value).toBe('쇼팽');
+    expect(screen.getByText('아직 모르는 낱말이에요. 다른 낱말로 내 주세요.')).toBeInTheDocument();
+    // 정답이 든 낱말은 되돌려 넣지 않는다
+    fireEvent.change(input, { target: { value: '바닷가' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    priv('ERROR', { code: 'HINT_IS_ANSWER', message: 'x' });
+    expect(input.value).toBe('');
+  });
+
+  it('출제자 — 판당 실시간 채점 한도(LIVE_LIMIT) 문구, 낱말은 되돌려 넣는다', () => {
+    seedStore({ setterSeat: 0 }, mine({ answer: '바다' }));
+    renderTable();
+    const input = screen.getByRole('textbox', { name: '힌트 낱말' }) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '쇼팽' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    priv('ERROR', { code: 'LIVE_LIMIT', message: 'x' });
+    expect(screen.getByText('이번 판의 새 낱말 채점 한도를 다 썼어요 — 미리 채점된 낱말만 받아요')).toBeInTheDocument();
+    expect(input.value).toBe('쇼팽');
+  });
+
+  it('출제자 — 채점이 늦어 무효가 된 힌트는 낱말을 넣어 안내하고 입력란에 되돌려 넣는다', () => {
+    seedStore({ setterSeat: 0 }, mine({ answer: '바다' }));
+    renderTable();
+    const input = screen.getByRole('textbox', { name: '힌트 낱말' }) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '쇼팽' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    pub('HINT_PENDING', { seat: 0, text: '쇼팽' });
+    pub('HINT_VOID', { seat: 0, text: '쇼팽', reason: 'SCORING_FAILED', count: 0 });
+    expect(screen.getByText("'쇼팽' — 채점이 늦어졌어요. 다시 내 주세요.")).toBeInTheDocument();
+    expect(input.value).toBe('쇼팽');
+  });
+
+  it('출제자 — 마지막 차수(5/5)의 추리 단계 문구', () => {
+    seedStore(
+      { phase: 'GUESS', setterSeat: 0, attempt: 5, phaseRemainingMs: 30_000, revealed: [{ attempt: 5, text: '파도', temp: 90, floor: 88, floorMet: true }] },
+      mine({ answer: '바다' }),
+    );
+    renderTable();
+    expect(within(screen.getByRole('region', { name: '내 문제' })).getByRole('status')).toHaveTextContent(
+      '마지막 차수예요 — 아무도 못 맞히면 정답이 공개돼요.',
+    );
+  });
+
+  it('출제자 — 정답 옆 (i) 로 정답의 뜻풀이를 본다(내 후보의 뜻풀이)', () => {
+    seedStore({ setterSeat: 0 }, mine({ answer: '바다', chosen: 0 }));
+    renderTable();
+    fireEvent.click(screen.getByRole('button', { name: '바다 뜻풀이' }));
+    expect(within(screen.getByRole('region', { name: '내 문제' })).getByText('소금물이 넓게 고여 있는 곳')).toBeInTheDocument();
+  });
+
+  // ── 주인 결정 D2 ──
+  it('힌트가 없어 차례가 끝나면(NO_HINTS) 정답 공개 칸과 상태 줄이 그렇게 말한다', () => {
+    seedStore();
+    renderTable();
+    pub('TURN_ENDED', { turnNo: 1, answer: '바다', reason: 'NO_HINTS', totals: [0, 0, 0, 0], hints: [], remainingMs: 10_000 });
+    const end = screen.getByRole('region', { name: '차례 끝' });
+    expect(within(end).getByText('힌트가 없어 차례가 끝났어요.')).toBeInTheDocument();
+    expect(within(end).getByText('바다')).toBeInTheDocument();
+    expect(screen.getByText('힌트가 없어 차례가 끝났어요 — 정답이 공개됐어요')).toBeInTheDocument();
+    expect(screen.getByRole('timer', { name: '다음 남은 시간' })).toHaveTextContent('10');
+  });
+
+  // ── 로직 6 ④ ──
+  it('차례 끝 — 이 차례의 점수 한 줄(출제자가 얻은 점수와 차수)', () => {
+    seedStore({ phase: 'GUESS', revealed: [{ attempt: 1, text: '갈매기', temp: 71, floor: 70, floorMet: true }] });
+    renderTable();
+    pub('GUESSES_REVEALED', RESULT);
+    pub('TURN_ENDED', { turnNo: 1, answer: '바다', reason: 'SETTER_OUT', totals: [0, 1, 0, 0], hints: [], remainingMs: 10_000 });
+    expect(within(screen.getByRole('region', { name: '차례 끝' })).getByText('출제자 나래 +1점(1차)')).toBeInTheDocument();
+  });
+
+  // ── 연출 1: 마지막 힌트 줄의 연출이 다시 돌지 않는다 ──
+  it('기준을 넘긴 줄 — 공개·결과·차례 끝에 다시 붙지 않고(연출이 처음부터 다시 돌지 않는다), 결과부터는 연출 표시가 빠진다', () => {
+    seedStore({ hintCount: 1, hints: [HINTS[0]] });
+    const { container } = renderTable();
+    pub('HINT_SCORED', { seat: 1, text: '갈매기', temp: 71, count: 2 });
+    const row = () => [...container.querySelectorAll('.wt-board .wt-hint')].find((li) => li.textContent?.includes('갈매기'))!;
+    const scored = row();
+    expect(scored).toHaveClass('wt-hint-fresh');
+    pub('HINT_REVEALED', { attempt: 1, text: '갈매기', temp: 71, floor: 70, floorMet: true });
+    pub('GUESS_PHASE_STARTED', { attempt: 1, remainingMs: 30_000, seats: [0, 2, 3] });
+    expect(row()).toBe(scored);
+    expect(row()).toHaveClass('wt-hint-fresh');
+    pub('GUESSES_REVEALED', RESULT);
+    expect(row()).not.toHaveClass('wt-hint-fresh');
+    expect(container.querySelector('.wt-board .wt-gauge-fresh')).toBeNull();
+    const settled = row();
+    pub('TURN_ENDED', { turnNo: 1, answer: '바다', reason: 'ALL_ATTEMPTS', totals: [0, 1, 0, 0], hints: [], remainingMs: 10_000 });
+    expect(row()).toBe(settled);
+    expect(container.querySelector('.wt-board .wt-hint-fresh')).toBeNull();
   });
 });

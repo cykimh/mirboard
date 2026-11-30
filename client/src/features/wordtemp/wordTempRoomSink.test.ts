@@ -71,18 +71,23 @@ describe('wordTempRoomSink (D-103)', () => {
     const seq = st().errorSeq;
     wordTempRoomSink.applyEvent({ type: 'HINT_VOID', payload: { seat: 0, text: '달려', reason: 'NOT_A_NOUN', count: 0 } });
     expect(st().hints).toEqual([]);
-    expect(st().errorMessage).toBe(wordTempVoidLabels.NOT_A_NOUN);
+    // D-327 — 어느 낱말인지 앞에 붙인다(여러 개를 이어 냈으면 헷갈렸다). 쓸 수 없다고 본 낱말은 입력란에 되돌려 넣지 않는다
+    expect(st().errorMessage).toBe(`'달려' — ${wordTempVoidLabels.NOT_A_NOUN}`);
     expect(st().errorSeq).toBe(seq + 1);
     expect(st().errorSticky).toBe(false);
+    expect(st().hintRestore).toBeNull();
     wordTempRoomSink.applyEvent({ type: 'HINT_PENDING', payload: { seat: 0, text: '짠맛' } });
     wordTempRoomSink.applyEvent({ type: 'HINT_VOID', payload: { seat: 0, text: '짠맛', reason: 'SCORING_FAILED', count: 0 } });
-    expect(st().errorMessage).toBe('채점이 늦어졌어요. 다시 내 주세요.');
+    expect(st().errorMessage).toBe("'짠맛' — 채점이 늦어졌어요. 다시 내 주세요.");
+    // 채점이 늦은 것은 낱말 탓이 아니다 — 입력란에 되돌려 넣는다
+    expect(st().hintRestore?.text).toBe('짠맛');
     // 추리자에게는 줄만 사라지고 안내는 없다
     seedStore();
     wordTempRoomSink.applyEvent({ type: 'HINT_PENDING', payload: { seat: 1, text: '달려' } });
     wordTempRoomSink.applyEvent({ type: 'HINT_VOID', payload: { seat: 1, text: '달려', reason: 'NOT_A_NOUN', count: 0 } });
     expect(st().hints).toEqual([]);
     expect(st().errorMessage).toBeNull();
+    expect(st().hintRestore).toBeNull();
   });
 
   it('거절 — 게임 문구로 보이고 보내기 막음이 풀린다', () => {
@@ -98,7 +103,7 @@ describe('wordTempRoomSink (D-103)', () => {
     for (const code of [
       'MATCH_OVER', 'NOT_YOUR_PHASE', 'BAD_CHOICE', 'ALREADY_CHOSEN', 'HINT_FORMAT', 'HINT_IS_ANSWER', 'HINT_INSIDE_ANSWER',
       'HINT_BLOCKED', 'HINT_DUPLICATE', 'HINT_LIMIT', 'SCORING_IN_PROGRESS', 'UNKNOWN_WORD', 'NO_HINTS_YET', 'GUESS_FORMAT', 'ALREADY_GUESSED',
-      'FLAG_UNKNOWN_HINT', 'FLAG_DUPLICATE', 'FLAG_LIMIT',
+      'FLAG_UNKNOWN_HINT', 'FLAG_DUPLICATE', 'FLAG_LIMIT', 'LIVE_LIMIT',
     ]) {
       expect(wordTempErrorLabels[code], code).toBeTruthy();
     }
@@ -132,6 +137,59 @@ describe('wordTempRoomSink (D-103)', () => {
     wordTempRoomSink.applyPrivateEvent(env('ERROR', { code: 'BUSY', message: 'x' }));
     expect(st().errorMessage).toContain('다른 처리가 진행 중');
     expect(st().sending).toBeNull();
+  });
+
+  // ── D-327 ──
+  it('판정받지 못한 힌트 거절(UNKNOWN_WORD·LIVE_LIMIT·SCORING_IN_PROGRESS·BUSY 끝) — 보낸 낱말을 입력란에 되돌려 넣으라고 신호한다', () => {
+    for (const code of ['UNKNOWN_WORD', 'LIVE_LIMIT', 'SCORING_IN_PROGRESS']) {
+      st().noteSent({ '@action': 'SUBMIT_HINT', turnNo: 1, attempt: 1, text: '쇼팽' });
+      const before = st().hintRestore?.nonce ?? 0;
+      wordTempRoomSink.applyPrivateEvent(env('ERROR', { code, message: 'x' }));
+      expect(st().hintRestore, code).toEqual({ text: '쇼팽', nonce: expect.any(Number) });
+      expect(st().hintRestore!.nonce, code).toBeGreaterThan(before);
+      expect(st().errorMessage, code).toBe(wordTempErrorLabels[code]);
+      expect(st().sending, code).toBeNull();
+    }
+    // BUSY 는 한 번 다시 보내고, 두 번째에야 되돌려 넣는다
+    st().noteSent({ '@action': 'SUBMIT_HINT', turnNo: 1, attempt: 1, text: '건반' });
+    const n = st().hintRestore!.nonce;
+    wordTempRoomSink.applyPrivateEvent(env('ERROR', { code: 'BUSY', message: 'x' }));
+    expect(st().hintRestore!.nonce).toBe(n);
+    wordTempRoomSink.applyPrivateEvent(env('ERROR', { code: 'BUSY', message: 'x' }));
+    expect(st().hintRestore).toMatchObject({ text: '건반' });
+    expect(st().hintRestore!.nonce).toBeGreaterThan(n);
+  });
+
+  it('그 낱말이 안 되는 거절(정답이 듦·중복·금칙어)이나 힌트가 아닌 액션의 거절은 되돌려 넣지 않는다', () => {
+    for (const code of ['HINT_IS_ANSWER', 'HINT_DUPLICATE', 'HINT_BLOCKED', 'HINT_INSIDE_ANSWER']) {
+      st().noteSent({ '@action': 'SUBMIT_HINT', turnNo: 1, attempt: 1, text: '수영장' });
+      wordTempRoomSink.applyPrivateEvent(env('ERROR', { code, message: 'x' }));
+      expect(st().hintRestore, code).toBeNull();
+    }
+    // 마지막으로 보낸 것이 [그만 내기]면 앞의 힌트를 되살리지 않는다
+    st().noteSent({ '@action': 'SUBMIT_HINT', turnNo: 1, attempt: 1, text: '여름' });
+    wordTempRoomSink.applyEvent({ type: 'HINT_SCORED', payload: { seat: 0, text: '여름', temp: 58, count: 1 } });
+    st().noteSent({ '@action': 'END_HINTS', turnNo: 1, attempt: 1 });
+    wordTempRoomSink.applyPrivateEvent(env('ERROR', { code: 'SCORING_IN_PROGRESS', message: 'x' }));
+    expect(st().hintRestore).toBeNull();
+  });
+
+  it('LIVE_LIMIT(판당 실시간 채점 한도) 문구', () => {
+    expect(wordTempErrorLabels.LIVE_LIMIT).toBe('이번 판의 새 낱말 채점 한도를 다 썼어요 — 미리 채점된 낱말만 받아요');
+  });
+
+  it('자동 제출한 답의 거절은 문구 없이 패스로 본다 — 손으로 낸 답의 거절은 그대로 문구', () => {
+    seedStore({ phase: 'GUESS' });
+    st().noteSent({ '@action': 'SUBMIT_GUESS', turnNo: 1, attempt: 1, text: '항구' }, true);
+    wordTempRoomSink.applyPrivateEvent(env('ERROR', { code: 'NOT_YOUR_PHASE', message: 'x' }));
+    expect(st().errorMessage).toBeNull();
+    expect(st().sending).toBeNull();
+    expect(st().myGuess).toBe('');
+    seedStore({ phase: 'GUESS' });
+    st().noteSent({ '@action': 'SUBMIT_GUESS', turnNo: 1, attempt: 1, text: '항구' });
+    wordTempRoomSink.applyPrivateEvent(env('ERROR', { code: 'NOT_YOUR_PHASE', message: 'x' }));
+    expect(st().errorMessage).toBe(wordTempErrorLabels.NOT_YOUR_PHASE);
+    expect(st().myGuess).toBeNull();
   });
 
   it('resync 실패는 저절로 닫히지 않는 안내', () => {

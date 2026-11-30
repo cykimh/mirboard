@@ -3,10 +3,11 @@
 // 계정 둘(찍는 사람 + 친구)과 봇 둘이 보통(2라운드) 한 판을 끝까지 하면서, 단계가 바뀔 때마다 찍는 사람의 화면을 375×812 로
 // client/e2e/wordtemp-shots/ 에 찍는다. 친구는 한 박자 늦게 움직인다 — "골랐어요/냈어요, 기다리는 중" 화면이 남게(사람이 하나뿐이면 내가
 // 내는 순간 단계가 넘어간다).
-// 실시간 채점이 꺼진 로컬에서도 돌게 힌트는 서버 자원의 유사도 표(table-v1.tsv.gz)에서 고른다. 룰 v2(D-320 — 힌트는 낼 때마다 공개, 기준
+// 실시간 채점이 꺼진 로컬에서도 돌게 힌트는 서버 자원의 유사도 표(table-v2.tsv.gz — D-322)에서 고른다. 룰 v2(D-320 — 힌트는 낼 때마다 공개, 기준
 // 온도 이상이면 바로 추리): 1라운드 내 차례의 1차에는 일부러 기준보다 낮은 힌트 10개를 다 내 "기준 못 넘김"과 긴 힌트 목록을, 그 뒤 차수에는
 // 낮은 힌트 둘 + 기준을 넘기는 힌트로 "기준 N° 넘김 → 추리"를 찍는다. 추리는 1차에 엉뚱한 답, 2차부터는 공개된 힌트·온도와 표가 맞는 낱말을
 // 낸다(정답 축하를 찍으려고 — 사람이 하는 방식이 아니다). 찍을 때마다 가로 넘침을 재서 0 이 아니면 적는다.
+// D-327 — 힌트 10개 + 차수 결과에서 결과 칸이 휴대폰(375×812) 화면 안에 다 들어오는지 단정한다(어기면 끝에 적고 실패로 끝난다).
 import { chromium } from '@playwright/test';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +16,7 @@ import { gunzipSync } from 'node:zlib';
 const base = process.env.SHOT_BASE_URL ?? 'http://localhost:5173';
 const api = process.env.SHOT_API_URL ?? 'http://localhost:8080';
 const out = fileURLToPath(new URL('./wordtemp-shots/', import.meta.url));
-const tablePath = fileURLToPath(new URL('../../server/src/main/resources/wordtemp/table-v1.tsv.gz', import.meta.url));
+const tablePath = fileURLToPath(new URL('../../server/src/main/resources/wordtemp/table-v2.tsv.gz', import.meta.url));
 const PHONE = { width: 375, height: 812 };
 /** 휴대폰 자판이 올라온 높이 어림(812 − 자판 약 330). */
 const KEYBOARD_UP = { width: 375, height: 480 };
@@ -81,6 +82,8 @@ await other.locator('.wt-table').waitFor();
 
 const taken = new Set();
 const overflow = [];
+/** D-327 — 화면 배치 단정이 어긋난 것. */
+const layoutFails = [];
 /** 이름마다 한 번만 찍는다. */
 async function shot(name, { settle = 700, fullPage = false } = {}) {
   if (taken.has(name)) return false;
@@ -117,7 +120,7 @@ const state = (p) =>
       phase: t?.getAttribute('data-phase') ?? '',
       role: t?.getAttribute('data-role') ?? '',
       ended: !!document.querySelector('.wt-end[aria-label="판 결과"]'),
-      round: Number(/(\d+)\/\d+R/.exec(txt('.wt-header-info'))?.[1] ?? 1),
+      round: Number(/(\d+)\/\d+\s*라운드/.exec(txt('.wt-header-info'))?.[1] ?? 1),
       attempt: Number(document.querySelector('.wt-attempt-now .wt-attempt-no')?.textContent?.replace('차', '') ?? 1),
       answer: txt('.wt-answer-word'),
       // 공개된 힌트 전부(지난 차수는 접혀 있어도 DOM 에 있다)
@@ -282,7 +285,21 @@ for (;;) {
     } else if (s.phase === 'ATTEMPT_RESULT') {
       const solved = await page.locator('.wt-result-solved').count();
       const zero = await page.locator('.wt-result-summary', { hasText: '점수가 없어요' }).count();
-      await shot(solved ? '10-result-solved' : zero ? '11-result-floor-missed' : '11b-result-setter-scores', { settle: 1100 });
+      const name = solved ? '10-result-solved' : zero ? '11-result-floor-missed' : '11b-result-setter-scores';
+      const fresh = await shot(name, { settle: 1100 });
+      // D-327 — 힌트가 10개여도 차수 결과가 휴대폰 첫 화면 안에(판보다 먼저 그리고, 화면 안으로 끌어온다)
+      if (fresh && s.pips >= 10) {
+        const box = await page.locator('.wt-result').boundingBox();
+        const bottom = box ? Math.round(box.y + box.height) : -1;
+        console.log(`  ${name}: 힌트 ${s.pips}개, 결과 칸 y=${Math.round(box?.y ?? -1)}..${bottom} (화면 ${PHONE.height})`);
+        if (!box || box.y < 0 || bottom > PHONE.height) layoutFails.push(`${name}: 결과 칸이 화면 밖(${box ? `${Math.round(box.y)}..${bottom}` : '없음'})`);
+        // 맨 위(첫 화면)에서도 — 결과 칸이 판보다 먼저라 스크롤 없이 다 보여야 한다
+        await page.evaluate(() => window.scrollTo(0, 0));
+        const top = await page.locator('.wt-result').boundingBox();
+        const topBottom = top ? Math.round(top.y + top.height) : -1;
+        if (!top || topBottom > PHONE.height) layoutFails.push(`${name}: 첫 화면에서 결과 칸이 잘림(..${topBottom})`);
+        await shot('11c-result-ten-hints-top', { settle: 200 });
+      }
       if (solved) await variant('10b-result-solved-dark', { dark: true });
     } else if (s.phase === 'TURN_END') {
       await shot('12-turn-end', { settle: 500 });
@@ -304,3 +321,7 @@ await browser.close();
 console.log(`끝 — ${taken.size}장, ${out}`);
 if (overflow.length) console.log(overflow.join('\n'));
 else console.log('가로 넘침 없음');
+if (layoutFails.length) {
+  console.log(layoutFails.join('\n'));
+  process.exitCode = 1;
+} else console.log('결과 칸 배치 단정 통과');

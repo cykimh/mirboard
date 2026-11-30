@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { BUSY_RETRY_WINDOW_MS, floorOf, iAmPlaying, iAmSetter, scoringInProgress, useWordTempStore } from './wordTempStore';
+import { BUSY_RETRY_WINDOW_MS, floorOf, iAmPlaying, iAmSeatedLive, iAmSetter, scoringInProgress, useWordTempStore } from './wordTempStore';
 import { mine, seat, seedStore, view } from './wordTempTestFixtures';
 
 const st = () => useWordTempStore.getState();
@@ -335,6 +335,107 @@ describe('wordTempStore — 공개 이벤트', () => {
 
   it('모르는 타입은 ignored', () => {
     expect(ev('SOMETHING_NEW')).toBe('ignored');
+  });
+
+  // ── D-327 ──
+  it('결과를 쥔 채 새 판의 시작이 오면 unhandled(권위 스냅샷으로 새 판을 받는다) — 그 밖의 프레임은 그대로 버린다', () => {
+    ev('MATCH_ENDED', { result: { endReason: 'FINISHED', draw: false, standings: [] } });
+    expect(ev('HINT_COUNT', { count: 1, max: 10 })).toBe('ignored');
+    expect(ev('WORD_SELECT_STARTED', { round: 1, remainingMs: 20_000 })).toBe('unhandled');
+    // 결과는 스냅샷이 바꾼다(스토어가 스스로 새 판을 지어내지 않는다)
+    expect(st().result).not.toBeNull();
+    st().applySnapshot({ roomId: 'r1', phase: 'WORD_SELECT', eventSeq: 1, tableView: view({ phase: 'WORD_SELECT', setterSeat: -1 }), privateHand: mine({ chosen: -1 }) });
+    expect(st().result).toBeNull();
+    expect(st().phase).toBe('WORD_SELECT');
+  });
+
+  it('방금 채점된 줄의 연출 열쇠(freshScoredSeq)는 HINT_SCORED 때만 오른다 — 공개·결과·차례 끝에는 오르지 않고, 결과·차례 끝은 연출을 지운다', () => {
+    ev('HINT_SCORED', { seat: 1, text: '갈매기', temp: 71, count: 1 });
+    const seq = st().freshScoredSeq;
+    expect(st().freshScored).toBe('갈매기');
+    // 기준을 넘긴 순간의 연출은 유지한다(공개는 같은 액션의 뒤따름)
+    ev('HINT_REVEALED', { attempt: 1, text: '갈매기', temp: 71, floor: 70, floorMet: true });
+    expect(st()).toMatchObject({ freshScored: '갈매기', freshScoredSeq: seq });
+    ev('GUESS_PHASE_STARTED', { attempt: 1, remainingMs: 30_000, seats: [0, 2, 3] });
+    expect(st()).toMatchObject({ freshScored: '갈매기', freshScoredSeq: seq });
+    ev('GUESSES_REVEALED', { attempt: 1, setterSeat: 1, setterGain: 1, guesses: [], scores: [], remainingMs: 8_000 });
+    expect(st()).toMatchObject({ freshScored: null, freshScoredSeq: seq });
+    ev('HINT_PHASE_STARTED', { turnNo: 1, attempt: 2, remainingMs: 90_000 });
+    ev('HINT_SCORED', { seat: 1, text: '파도', temp: 90, count: 1 });
+    expect(st()).toMatchObject({ freshScored: '파도', freshScoredSeq: seq + 1 });
+    ev('TURN_ENDED', { turnNo: 1, answer: '바다', reason: 'SOLVED', totals: [1, 0, 0, 0], hints: [], remainingMs: 10_000 });
+    expect(st()).toMatchObject({ freshScored: null, freshScoredSeq: seq + 1 });
+  });
+
+  it('힌트 0개로 차례가 끝나면(NO_HINTS — 주인 결정 D2) 추리 없이 차례 끝으로 — 기록에 사유가 남는다', () => {
+    ev('TURN_ENDED', { turnNo: 1, answer: '바다', reason: 'NO_HINTS', totals: [0, 0, 0, 0], hints: [], remainingMs: 10_000 });
+    expect(st().phase).toBe('TURN_END');
+    expect(st().history.at(-1)).toMatchObject({ reason: 'NO_HINTS', solvers: [], setterGain: 0 });
+    expect(st().clock?.remainingMs).toBe(10_000);
+  });
+
+  it('판에 살아 앉아 있는가(iAmSeatedLive) — 결과가 있어도 true(나가기 확인용), 관전자·빠진 좌석은 false', () => {
+    ev('MATCH_ENDED', { result: { endReason: 'FINISHED', draw: false, standings: [] } });
+    expect(iAmPlaying(st())).toBe(false);
+    expect(iAmSeatedLive(st())).toBe(true);
+    seedStore({ seats: [seat(0, { alive: false }), seat(1), seat(2), seat(3)] });
+    expect(iAmSeatedLive(st())).toBe(false);
+    seedStore({}, null, -1);
+    expect(iAmSeatedLive(st())).toBe(false);
+  });
+});
+
+describe('wordTempStore — 거절된 힌트 되돌려 넣기·자동 제출(D-327)', () => {
+  beforeEach(() => seedStore({ setterSeat: 0 }, mine({ answer: '바다' })));
+
+  it('보낸 힌트를 기억했다가 restoreHint 로 되돌려 넣으라고 신호한다(번호는 늘 오른다)', () => {
+    st().noteSent({ '@action': 'SUBMIT_HINT', turnNo: 1, attempt: 1, text: '쇼팽' });
+    expect(st().lastSentHint).toBe('쇼팽');
+    st().restoreHint();
+    const first = st().hintRestore!;
+    expect(first.text).toBe('쇼팽');
+    expect(st().lastSentHint).toBeNull();
+    // 한 번 되돌린 뒤에는 또 되돌리지 않는다(보낸 힌트가 없다)
+    st().restoreHint();
+    expect(st().hintRestore).toBe(first);
+    // 스냅샷이 신호를 비워도 다음 번호는 앞보다 크다(입력란은 본 번호를 기억한다)
+    seedStore({ setterSeat: 0 }, mine({ answer: '바다' }));
+    expect(st().hintRestore).toBeNull();
+    st().restoreHint('짠맛');
+    expect(st().hintRestore!.nonce).toBeGreaterThan(first.nonce);
+  });
+
+  it('받아들여진 힌트(채점 중·채점됨)와 힌트가 아닌 액션은 되돌릴 것이 없다', () => {
+    st().noteSent({ '@action': 'SUBMIT_HINT', turnNo: 1, attempt: 1, text: '쇼팽' });
+    ev('HINT_PENDING', { seat: 0, text: '쇼팽' });
+    expect(st().lastSentHint).toBeNull();
+    st().noteSent({ '@action': 'SUBMIT_HINT', turnNo: 1, attempt: 1, text: '여름' });
+    ev('HINT_SCORED', { seat: 0, text: '여름', temp: 58, count: 1 });
+    expect(st().lastSentHint).toBeNull();
+    st().noteSent({ '@action': 'SUBMIT_HINT', turnNo: 1, attempt: 1, text: '파도' });
+    st().noteSent({ '@action': 'END_HINTS', turnNo: 1, attempt: 1 });
+    expect(st().lastSentHint).toBeNull();
+    st().restoreHint();
+    expect(st().hintRestore).toBeNull();
+  });
+
+  it('새 차수가 시작되면 지난 차수의 되돌려 넣기 신호를 비운다', () => {
+    st().noteSent({ '@action': 'SUBMIT_HINT', turnNo: 1, attempt: 1, text: '쇼팽' });
+    st().restoreHint();
+    ev('HINT_PHASE_STARTED', { turnNo: 1, attempt: 2, remainingMs: 90_000 });
+    expect(st()).toMatchObject({ hintRestore: null, lastSentHint: null });
+  });
+
+  it('자동 제출한 답이 거절되면 패스한 것으로 — 추리 단계가 이미 지났으면 고치지 않는다', () => {
+    seedStore({ phase: 'GUESS' });
+    st().noteSent({ '@action': 'SUBMIT_GUESS', turnNo: 1, attempt: 1, text: '항구' }, true);
+    expect(st().sending?.auto).toBe(true);
+    st().autoGuessRejected();
+    expect(st()).toMatchObject({ sending: null, myGuess: '' });
+    seedStore({ phase: 'ATTEMPT_RESULT' });
+    st().noteSent({ '@action': 'SUBMIT_GUESS', turnNo: 1, attempt: 1, text: '항구' }, true);
+    st().autoGuessRejected();
+    expect(st()).toMatchObject({ sending: null, myGuess: null });
   });
 });
 
