@@ -73,7 +73,8 @@ public final class WordTempAdapterHarness {
             stored.set(i.getArgument(1));
             return null;
         }).when(store).save(eq(ROOM), any());
-        this.adapter = new WordTempGameEngine(ctx, config, table, "test-table", scorer, feedback, store, clock,
+        this.adapter = new WordTempGameEngine(ctx, config, table, "test-table", scorer,
+                com.mirboard.domain.game.wordtemp.feedback.TempFeedbackWriter.direct(feedback), store, clock,
                 publisher != null ? publisher : published::add);
     }
 

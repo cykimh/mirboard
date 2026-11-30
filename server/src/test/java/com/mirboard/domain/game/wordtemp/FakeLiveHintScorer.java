@@ -6,6 +6,7 @@ import com.mirboard.domain.game.wordtemp.words.AnswerEntry;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -22,6 +23,10 @@ public final class FakeLiveHintScorer implements LiveHintScorer {
     public final List<String> glosses = new CopyOnWriteArrayList<>();
     private final Map<String, LiveScore> results = new ConcurrentHashMap<>();
     private final Map<String, LiveScore> canned = new ConcurrentHashMap<>();
+    /** D-325 — 이미 매긴 쌍의 메모리 지도("정답/힌트" → 온도). */
+    private final Map<String, Integer> known = new ConcurrentHashMap<>();
+    /** {@link #warm} 이 불린 횟수. */
+    public final java.util.concurrent.atomic.AtomicInteger warms = new java.util.concurrent.atomic.AtomicInteger();
 
     private static String key(String answer, String hint) {
         return answer + "/" + hint;
@@ -36,6 +41,28 @@ public final class FakeLiveHintScorer implements LiveHintScorer {
     /** 채점이 끝났다 — 결과함에 넣는다. */
     public void deliver(String answer, String hint, LiveScore score) {
         results.put(key(answer, hint), score);
+    }
+
+    /** 이 쌍은 이미 매겨져 메모리 지도에 있다(D-325). */
+    public FakeLiveHintScorer know(String answer, String hint, int temp) {
+        known.put(key(answer, hint), temp);
+        return this;
+    }
+
+    @Override
+    public OptionalInt known(String answer, String hint) {
+        Integer temp = known.get(key(answer, hint));
+        return temp == null ? OptionalInt.empty() : OptionalInt.of(temp);
+    }
+
+    @Override
+    public void warm() {
+        warms.incrementAndGet();
+    }
+
+    @Override
+    public String promptVersion() {
+        return "score-v3";
     }
 
     /** 결과함·기록을 잃는다(서버 재시작 흉내). */

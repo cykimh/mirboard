@@ -13,8 +13,20 @@ public interface HintJudge {
      */
     Verdict judge(AnswerEntry answer, String hint);
 
-    /** @param reason 모델의 한 줄 까닭 — 로그·검수용이고 화면에 쓰지 않는다 */
-    record Verdict(boolean validNoun, int score, String reason) {
+    /** 호출 없이 준비만 한다(D-325 — SDK 클라이언트 예열). 기본은 할 일 없음. */
+    default void warm() {
+    }
+
+    /**
+     * @param reason           모델의 한 줄 까닭 — 로그·검수용이고 화면에 쓰지 않는다
+     * @param cacheReadTokens  프롬프트 캐시에서 읽은 입력 토큰(D-325 — 적중률 점검용 로그)
+     * @param cacheWriteTokens 프롬프트 캐시에 새로 쓴 입력 토큰
+     */
+    record Verdict(boolean validNoun, int score, String reason, long cacheReadTokens, long cacheWriteTokens) {
+
+        public Verdict(boolean validNoun, int score, String reason) {
+            this(validNoun, score, reason, 0L, 0L);
+        }
     }
 
     final class JudgeException extends RuntimeException {

@@ -433,7 +433,7 @@ flyctl secrets unset MIRBOARD_STAR_SQUARE_STATUS -a mirboard
 | 끄기 스위치 | `fly.toml [env]` `MIRBOARD_WORD_TEMP_LIVE_SCORING` | `"true"`(저장소에 들어 있다). 코드 기본값은 false — 로컬·테스트는 호출 0 |
 | API 키 | **Fly 시크릿** `ANTHROPIC_API_KEY` | 운영자가 넣는다. 저장소·로그·문서에 값을 남기지 않는다 |
 | 모델 | `MIRBOARD_WORD_TEMP_MODEL`(선택) | 기본 `claude-sonnet-5-5`. 바꾸면 캐시 키가 갈려 새로 매긴다 |
-| 하루 상한 | `MIRBOARD_WORD_TEMP_DAILY_CAP`(선택) | 기본 500회(Asia/Seoul 하루, 최악 약 $1.1) — 닿으면 그날은 표만으로 |
+| 하루 상한 | `MIRBOARD_WORD_TEMP_DAILY_CAP`(선택) | 기본 600회(Asia/Seoul 하루, 최악 약 $1.3) — 닿으면 그날 새 낱말은 표만으로(이미 매긴 낱말은 계속, D-325) |
 
 ```bash
 # 켜기 — 키만 넣으면 된다(스위치는 fly.toml 에 이미 true)
@@ -445,7 +445,9 @@ flyctl secrets unset MIRBOARD_WORD_TEMP_LIVE_SCORING -a mirboard
 flyctl secrets unset ANTHROPIC_API_KEY -a mirboard
 ```
 
-- 꺼져 있거나 키가 없거나 상한에 닿으면 표 밖 힌트는 "아직 모르는 낱말이에요"(`UNKNOWN_WORD`)로 거절되고 **게임은 표만으로 계속된다**.
+- 꺼져 있거나 키가 없거나 하루 상한에 닿으면 표 밖 힌트는 "아직 모르는 낱말이에요"(`UNKNOWN_WORD`), 판 상한(120)에 닿으면 `LIVE_LIMIT` 으로
+  거절되고 **게임은 표만으로 계속된다**. 한 번 유효하게 매긴 쌍은 메모리 지도(판에서 처음 표 밖 힌트가 나올 때 캐시 표를 한 번 읽는다 — 로그
+  `Word temperature live scores loaded into memory: N pairs`)로 바로 같은 온도가 나온다 — 꺼짐·상한과 상관없다(D-325).
   기동 로그 한 줄이 상태를 말한다: `Word temperature live scoring is ON …` / `… is OFF …` / `… enabled but ANTHROPIC_API_KEY is not set`.
 - 키가 틀리거나(401) 모델 이름이 틀리면(400·404) ERROR `Word temperature live scoring SUSPENDED on this instance` 뒤 그 인스턴스는 표만으로
   돈다 — 고친 뒤 재배포·재시작하면 풀린다.
@@ -458,6 +460,12 @@ flyctl secrets unset ANTHROPIC_API_KEY -a mirboard
 - 로컬에서 실제 키로 한 번 확인(약 $0.02, CI 에서는 돌지 않는다):
   `MIRBOARD_WORDTEMP_LIVE_SMOKE=1 ANTHROPIC_API_KEY=… ./gradlew :server:test --rerun --tests "com.mirboard.domain.game.wordtemp.scoring.ClaudeHintJudgeLiveSmokeTest"`
 - 서버 jar 는 SDK 때문에 약 47MB 늘었다(82MB → 130MB).
+- **무효 판정은 캐시하지 않는다(D-325)** — 예전에 쓴 `valid=false` 행은 읽을 때 없는 것으로 보고, 다시 유효로 매기면 그 행을 올린다. 그래서
+  지울 필요는 없지만, 표를 정리하고 싶으면 운영자가 한 번(배포로 자동 실행하지 않는다):
+  `DELETE FROM mirboard.word_temp_live_scores WHERE valid = false;`
+- **기준문 프롬프트 캐시(D-325)** — 로그 줄 `Word temperature live score: … cacheRead=N cacheWrite=M` 으로 적중을 본다. 1~2주 뒤 `cacheRead` 가
+  거의 늘 0 이면(표 밖 힌트가 5분보다 드물게 나와 매번 쓰기만 하면 25% 더 비싸다) `ClaudeHintJudge.params` 의 캐시 표식을 걷는다.
+- 판이 시작될 때 실시간 채점이 켜져 있으면 SDK 클라이언트를 미리 만든다(API 호출 0 — 콜드 스타트 뒤 첫 표 밖 힌트가 8초 상한에 덜 걸리게).
 
 ## 운영 Redis (D-171)
 

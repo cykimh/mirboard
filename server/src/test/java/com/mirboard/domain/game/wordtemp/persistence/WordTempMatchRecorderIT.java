@@ -246,6 +246,21 @@ class WordTempMatchRecorderIT {
         assertThat(liveScores.createdSince(before)).isEqualTo(already + 2);
         assertThat(liveScores.createdSince(Instant.now().plus(1, ChronoUnit.HOURS))).isZero();
 
+        // D-325 — 무효 행(예전에 굳은 오판)은 읽을 때 없는 것이고, 새 유효 판정이 그 행을 올린다(먼저 쓴 유효 값은 그대로)
+        Key beethoven = new Key(answer, "베토벤", "claude-sonnet-5-5", "score-v2");
+        assertThat(liveScores.findAndTouch(beethoven)).isEmpty();
+        assertThat(liveScores.insertFirst(beethoven, new Stored(true, 70))).isEqualTo(new Stored(true, 70));
+        assertThat(liveScores.insertFirst(beethoven, new Stored(true, 20))).as("올린 뒤에는 유효 값이 정본")
+                .isEqualTo(new Stored(true, 70));
+        assertThat(liveScores.findAndTouch(beethoven)).contains(new Stored(true, 70));
+        assertThat(liveScores.createdSince(before)).as("행 수는 그대로 — 올린 행은 오늘 다시 부른 것").isEqualTo(already + 2);
+        // 메모리 지도 — 이 모델·기준문의 유효 행만
+        assertThat(liveScores.recentValid("claude-sonnet-5-5", "score-v2", 20_000).stream()
+                .filter(k -> k.answer().equals(answer)).map(k -> k.hint() + ":" + k.score()))
+                .containsExactlyInAnyOrder("짠맛:64", "베토벤:70");
+        assertThat(liveScores.recentValid("claude-sonnet-5-5", "score-v1", 20_000).stream()
+                .filter(k -> k.answer().equals(answer))).isEmpty();
+
         // 낱말과 횟수뿐 — 사용자·방을 가리키는 열이 없다
         assertThat(jdbc.queryForList("SELECT column_name FROM information_schema.columns"
                 + " WHERE table_name = 'word_temp_live_scores'", String.class))

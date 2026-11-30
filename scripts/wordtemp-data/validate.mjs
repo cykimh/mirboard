@@ -74,11 +74,13 @@ for (const line of lines.slice(1)) {
     if (!/^\d{1,3}$/.test(raw) || score > 100) fail(`표: ${answer}·${hint} 온도 '${raw}' 범위 밖`);
     if (prevHint !== null && byCodeUnit(prevHint, hint) >= 0) fail(`표: ${answer} 의 힌트 정렬·중복 위반 '${prevHint}' → '${hint}'`);
     prevHint = hint;
-    // 룰 §5.2: 정답·같은 말과 같거나 포함(HINT_IS_ANSWER), 2자 이상인데 정답 안에 있음(HINT_INSIDE_ANSWER)
+    // 룰 §5.2(D-325): 정답 낱말·같은 말(2자 이상)을 포함하거나 1자 같은 말과 같음(HINT_IS_ANSWER), 2자 이상인데 정답 낱말 안에 있음
+    // (HINT_INSIDE_ANSWER — 같은 말 안에 든 낱말은 허용)
     for (const a of answers) {
-      if (hint.includes(a)) fail(`표: ${answer} 의 힌트 '${hint}' 가 정답·같은 말 '${a}' 를 포함`);
-      else if (hint.length >= 2 && a.includes(hint)) fail(`표: ${answer} 의 힌트 '${hint}' 가 '${a}' 안에 있음`);
+      const blocks = a === answer || a.length >= 2 ? hint.includes(a) : hint === a;
+      if (blocks) fail(`표: ${answer} 의 힌트 '${hint}' 가 정답·같은 말 '${a}' 를 포함`);
     }
+    if (hint.length >= 2 && answer.includes(hint)) fail(`표: ${answer} 의 힌트 '${hint}' 가 정답 안에 있음`);
     if (blocked.some((b) => hint.includes(b))) fail(`표: ${answer} 의 힌트 '${hint}' 가 금칙어`);
     if (flagged.has(hint) && !bank.has(hint)) fail(`표: ${answer} 의 힌트 '${hint}' 는 어휘 청소에서 뺀 낱말`);
     if (MUST_NOT_APPEAR.includes(hint)) fail(`표: ${answer} 의 힌트 '${hint}' 는 비하 표현`);

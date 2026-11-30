@@ -10,6 +10,7 @@ import com.mirboard.domain.game.wordtemp.bot.WordTempBotLevel;
 import com.mirboard.domain.game.wordtemp.event.WordTempEvent;
 import com.mirboard.domain.game.wordtemp.persistence.WordTempStateStore;
 import com.mirboard.domain.game.wordtemp.rules.CandidateDealer;
+import com.mirboard.domain.game.wordtemp.scoring.LiveHintScorer;
 import com.mirboard.domain.game.wordtemp.state.WordTempState;
 import com.mirboard.domain.game.wordtemp.words.AnswerEntry;
 import com.mirboard.domain.game.wordtemp.words.WordTempWords;
@@ -34,6 +35,9 @@ import org.springframework.stereotype.Component;
  * 하게 한다(그때는 상태가 반드시 있다). 내 후보는 그 resync 의 비공개 뷰로 간다 — 시작 때 비공개 이벤트는 보내지 않는다(여기서는 봇 좌석을
  * 몰라 "봇에게는 보내지 않는다"를 지킬 수 없다). 그 뒤의 라운드부터는 엔진이 {@code WORD_SELECT_STARTED}·{@code WORD_CANDIDATES} 를 낸다.
  * 저장·방송 뒤 턴·엔진 타이머를 건다(낱말 고르기 마감).
+ *
+ * <p>D-325 — 판의 기준 온도는 <b>운영 설정</b>({@link WordTempGameDefinition#tuning()})으로 시작해 상태에 적힌다(엔진 규칙 기준값이 아니다).
+ * 실시간 채점이 켜져 있으면 SDK 클라이언트를 미리 만들어 둔다(API 호출 0 — 512MB 머신의 첫 표 밖 힌트가 SDK 적재 때문에 8초 상한에 걸리지 않게).
  */
 @Component
 public class WordTempRoundStarter {
@@ -42,6 +46,8 @@ public class WordTempRoundStarter {
 
     private final WordTempStateStore stateStore;
     private final WordTempWords words;
+    private final WordTempGameDefinition definition;
+    private final LiveHintScorer scorer;
     private final Clock clock;
     private final com.mirboard.infra.bot.BotScheduler botScheduler;
     private final com.mirboard.infra.bot.TurnTimeoutScheduler turnTimeout;
@@ -50,12 +56,16 @@ public class WordTempRoundStarter {
 
     public WordTempRoundStarter(WordTempStateStore stateStore,
                                 WordTempWords words,
+                                WordTempGameDefinition definition,
+                                LiveHintScorer scorer,
                                 Clock clock,
                                 @Lazy com.mirboard.infra.bot.BotScheduler botScheduler,
                                 @Lazy com.mirboard.infra.bot.TurnTimeoutScheduler turnTimeout,
                                 @Lazy com.mirboard.infra.ws.GameEventBroadcaster broadcaster) {
         this.stateStore = stateStore;
         this.words = words;
+        this.definition = definition;
+        this.scorer = scorer;
         this.clock = clock;
         this.botScheduler = botScheduler;
         this.turnTimeout = turnTimeout;
@@ -72,10 +82,11 @@ public class WordTempRoundStarter {
             log.warn("Word temperature needs 3~6 players, got {} — skipping room={}", seatCount, event.roomId());
             return;
         }
-        // 시작에는 좌석 수·라운드 수만 쓴다(봇 좌석·힌트 제한·판 상한·금칙어는 어댑터가 방 설정으로 — 시작 이벤트는 방송하지 않는다)
+        // 시작에는 좌석 수·라운드 수·운영 수치(기준 온도 — 상태에 적힌다, D-325)만 쓴다(봇 좌석·힌트 제한·판 상한·금칙어는 어댑터가 방 설정으로)
         int rounds = WordTempSettings.roundsFor(event.option(RoomOption.MATCH_LENGTH));
         WordTempEngine engine = new WordTempEngine(WordTempConfig.of(seatCount, Set.of(), rounds,
-                WordTempConfig.DEFAULT_HINT_SECONDS, WordTempBotLevel.NORMAL), words.table());
+                WordTempConfig.DEFAULT_HINT_SECONDS, WordTempBotLevel.NORMAL)
+                .withTuning(definition.tuning().scaled(definition.timeScale())), words.table());
         long seed = random.nextLong();
         List<List<AnswerEntry>> candidates = CandidateDealer.deal(words.bank(), seatCount, rounds,
                 new SplittableRandom(seed));
@@ -90,8 +101,13 @@ public class WordTempRoundStarter {
             log.error("Word temperature start announce failed: room={}", event.roomId(), e);
         }
 
-        log.info("Word temperature match started: room={} seats={} rounds={} table={}", event.roomId(), seatCount,
-                rounds, words.table().version());
+        log.info("Word temperature match started: room={} seats={} rounds={} table={} floors={}", event.roomId(),
+                seatCount, rounds, words.table().version(), started.newState().floors());
+        try {
+            scorer.warm(); // 바로 돌아온다(가상 스레드)
+        } catch (RuntimeException e) {
+            log.warn("Word temperature live scorer warm-up failed: {}", e.toString());
+        }
         botScheduler.scheduleBots(event.roomId());
         turnTimeout.onTurnAdvanced(event.roomId());
     }

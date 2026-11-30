@@ -143,8 +143,8 @@ class WordTempBotMatchSimulationIT {
     }
 
     /**
-     * 사람은 손을 놓고 봇 둘이 논다 — 사람의 낱말은 무작위로 정해지고, 사람의 출제 차례는 힌트 0개로 5차까지 흘러(D-320 — 힌트가 없어도
-     * 추리로 간다, 단서가 없는 봇은 패스) 출제 점수 없이 끝나며, 전적은 남고 ELO 는 1/4.
+     * 사람은 손을 놓고 봇 둘이 논다 — 사람의 낱말은 무작위로 정해지고, 사람의 출제 차례는 1차 힌트 제한이 힌트 0개로 끝나는 순간 끝나며
+     * (D-325 {@code NO_HINTS} — 정답 공개, 출제 점수 없음), 전적은 남고 ELO 는 1/4.
      */
     @Test
     void an_idle_human_with_bots_is_carried_to_the_end_by_the_engine_timer() {
@@ -157,11 +157,13 @@ class WordTempBotMatchSimulationIT {
         assertThat(ended.result().endReason()).isEqualTo(EndReason.FINISHED);
         assertThat(ended.history()).hasSize(6); // 3인 × 보통 2라운드
         assertThat(ended.history()).filteredOn(t -> t.setterSeat() == 0).hasSize(2)
-                .allMatch(t -> t.reason() == TurnEndReason.ALL_ATTEMPTS && t.setterGain() == 0
-                        && t.revealed().size() == 5
+                .allMatch(t -> t.reason() == TurnEndReason.NO_HINTS && t.setterGain() == 0
+                        && t.revealed().size() == 1
                         && t.revealed().stream().allMatch(r -> r.text() == null && !r.floorMet()));
-        assertThat(ended.history()).noneMatch(t -> t.reason() == TurnEndReason.NO_HINTS
-                || t.reason() == TurnEndReason.THREE_ATTEMPTS);
+        // 봇 출제자는 늘 표 안의 힌트를 낸다 — 힌트 0개로 끝난 차례가 없다
+        assertThat(ended.history()).filteredOn(t -> t.setterSeat() != 0)
+                .noneMatch(t -> t.reason() == TurnEndReason.NO_HINTS);
+        assertThat(ended.history()).noneMatch(t -> t.reason() == TurnEndReason.THREE_ATTEMPTS);
         assertThat(scorer.requests).isEmpty();
         assertRecorded(room.roomId(), 3);
         GameStats humanStats = stats.get(human, WordTempGameDefinition.ID);
@@ -191,7 +193,7 @@ class WordTempBotMatchSimulationIT {
         List<Long> players = room.playerIds();
         assertThat(players).hasSize(3);
 
-        // 낱말 고르기 — 셋 다 고르면 바로 첫 출제 차례
+        // 낱말 고르기 — 셋 다 고르면 바로 첫 출제 차례(BUSY 로 하나가 빠져도 낱말 고르기 마감이 무작위로 정해 준다)
         for (long user : players) {
             act(roomId, user, Map.of("@action", "SELECT_WORD", "round", 1, "index", 0));
         }
@@ -202,7 +204,8 @@ class WordTempBotMatchSimulationIT {
         assertThat(hinting.answer().gloss()).as("진짜 은행의 뜻풀이가 상태에 있다").isNotBlank();
 
         // ① 표 밖 힌트 — 채점 중으로 저장되고 채점기에 (정답, 힌트)만 간다
-        act(roomId, setterUser, hint(hinting, "가나다라마"));
+        // 엔진 타이머·턴 타임아웃과 방 락이 겹치면 액션이 BUSY 로 조용히 거절된다 — 받아들여질 때까지 다시 보낸다
+        actUntil(roomId, setterUser, hint(hinting, "가나다라마"), s -> s.pendingHint() != null);
         WordTempState pending = stateStore.load(roomId).orElseThrow();
         assertThat(pending.pendingHint()).isNotNull();
         assertThat(pending.pendingHint().text()).isEqualTo("가나다라마");
@@ -248,10 +251,8 @@ class WordTempBotMatchSimulationIT {
         String tableHint = tableHintFor(answer, voided);
         // 엔진 타이머(250ms 폴링)가 방 락을 쥔 순간과 겹치면 액션이 BUSY 로 조용히 거절된다 — 받아들여질 때까지 다시 보낸다
         // (클라도 BUSY 를 한 번 다시 보낸다). 그대로 두면 이 걸음이 가끔 실패했다.
-        for (int tries = 0; tries < 10 && stateStore.load(roomId).orElseThrow().equals(voided); tries++) {
-            act(roomId, setterUser, hint(hinting, tableHint));
-            sleep(60);
-        }
+        actUntil(roomId, setterUser, hint(hinting, tableHint),
+                s -> s.hints().stream().anyMatch(h -> h.text().equals(tableHint)));
         WordTempState withTable = stateStore.load(roomId).orElseThrow();
         assertThat(withTable.hints()).last().satisfies(h -> {
             assertThat(h.source()).isEqualTo(HintSource.TABLE);
@@ -261,7 +262,7 @@ class WordTempBotMatchSimulationIT {
 
         // ⑥ 채점 중 출제자 탈주 — 차례가 그 자리에서 끝나고 채점 중이던 힌트는 버린다. 판은 둘이서 계속.
         scorer.available = true;
-        act(roomId, setterUser, hint(hinting, "카타파하가"));
+        actUntil(roomId, setterUser, hint(hinting, "카타파하가"), s -> s.pendingHint() != null);
         assertThat(stateStore.load(roomId).orElseThrow().pendingHint()).isNotNull();
         assertThat(desertion.processDesertion(roomId, setterUser)).isTrue();
         WordTempState afterLeave = stateStore.load(roomId).orElseThrow();

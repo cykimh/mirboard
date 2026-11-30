@@ -210,19 +210,21 @@ class WordTempGameEngineTest {
     }
 
     @Test
-    void the_only_hint_voided_after_the_limit_goes_to_guessing_with_no_hint() {
+    void the_only_hint_voided_after_the_limit_ends_the_turn_with_no_hints() {
         WordTempAdapterHarness h = WordTempAdapterHarness.hinting();
         h.after(89_500).hint("짠맛");
-        h.fire(); // 8초 뒤 무효 → 힌트 0개 → 그래도 추리로(D-320)
+        h.fire(); // 8초 뒤 무효 → 확정 힌트 0개 → 차례 끝(D-325 — 추리 없이 정답 공개)
         assertThat(h.event(WordTempEvent.HintVoid.class).reason()).isEqualTo(VoidReason.SCORING_FAILED);
         assertThat(h.event(WordTempEvent.HintRevealed.class))
                 .isEqualTo(new WordTempEvent.HintRevealed(1, null, -1, 70, false));
-        assertThat(h.state().phase()).isEqualTo(Phase.GUESS);
-        assertThat(h.has(WordTempEvent.TurnEnded.class)).isFalse();
+        assertThat(h.state().phase()).isEqualTo(Phase.TURN_END);
+        assertThat(h.has(WordTempEvent.GuessPhaseStarted.class)).isFalse();
+        assertThat(h.event(WordTempEvent.TurnEnded.class).reason()).isEqualTo(WordTempState.TurnEndReason.NO_HINTS);
     }
 
+    /** D-325 (주인 결정 D2 = B) — 화면을 켜 둔 채 자리를 비운 출제자: 1차 힌트 제한이 0개로 끝나면 그 출제 차례가 바로 끝난다. */
     @Test
-    void a_setter_who_gives_no_hint_at_all_is_walked_through_five_attempts_by_the_timer() {
+    void a_setter_who_gives_no_hint_at_all_loses_the_turn_when_the_first_hint_limit_runs_out() {
         WordTempAdapterHarness h = WordTempAdapterHarness.hinting();
         List<GameEvent> all = new ArrayList<>();
         while (h.state().phase() != Phase.TURN_END) {
@@ -230,10 +232,20 @@ class WordTempGameEngineTest {
             all.addAll(h.events);
         }
         assertThat(all.stream().filter(WordTempEvent.HintRevealed.class::isInstance)
-                .map(e -> ((WordTempEvent.HintRevealed) e).floor())).containsExactly(70, 75, 80, 85, 88);
-        assertThat(h.event(WordTempEvent.TurnEnded.class).reason())
-                .isEqualTo(WordTempState.TurnEndReason.ALL_ATTEMPTS);
+                .map(e -> ((WordTempEvent.HintRevealed) e).floor())).containsExactly(70);
+        assertThat(all).noneMatch(WordTempEvent.GuessPhaseStarted.class::isInstance);
+        WordTempEvent.TurnEnded ended = h.event(WordTempEvent.TurnEnded.class);
+        assertThat(ended.reason()).isEqualTo(WordTempState.TurnEndReason.NO_HINTS);
+        assertThat(ended.answer()).as("정답은 공개된다").isEqualTo("바다");
+        assertThat(h.state().history()).singleElement().satisfies(t -> {
+            assertThat(t.setterGain()).isZero();
+            assertThat(t.revealed()).singleElement().satisfies(r -> assertThat(r.text()).isNull());
+        });
         assertThat(h.state().totals()).containsOnly(0);
+        // 그리고 다음 출제자로 넘어간다(정답 공개 10초 뒤)
+        h.fire();
+        assertThat(h.state().setterSeat()).isNotZero();
+        assertThat(h.state().phase()).isEqualTo(Phase.HINT);
     }
 
     // ---- 끄기 스위치·상한 — 깨끗한 거절, 게임은 계속 ----
@@ -254,7 +266,9 @@ class WordTempGameEngineTest {
     void the_per_match_cap_rejects_further_out_of_table_hints() {
         WordTempAdapterHarness h = new WordTempAdapterHarness(4, Set.of(), 1, WordTempFixtures.table(), null);
         WordTempGameEngine capped = new WordTempGameEngine(h.adapter.context(), h.config.withLiveCap(1),
-                WordTempFixtures.table(), "t", h.scorer, h.feedback, h.store, java.time.Clock.systemUTC(), h.published::add);
+                WordTempFixtures.table(), "t", h.scorer,
+                com.mirboard.domain.game.wordtemp.feedback.TempFeedbackWriter.direct(h.feedback), h.store,
+                java.time.Clock.systemUTC(), h.published::add);
         WordTempState s = capped.rules().start(WordTempFixtures.candidates(4, 1), WordTempFixtures.seedStartingAt(4, 0),
                 System.currentTimeMillis()).newState();
         for (int seat = 0; seat < 4; seat++) {
@@ -263,9 +277,47 @@ class WordTempGameEngineTest {
         s = (WordTempState) capped.apply(s, 0, new WordTempAction.SubmitHint(1, 1, "짠맛")).newState();
         s = capped.rules().applyScore(s, "짠맛", new LiveScore.Scored(64), System.currentTimeMillis()).newState();
         WordTempState after = s;
+        // D-325 — 판 상한은 꺼짐·하루 상한(UNKNOWN_WORD)과 다른 코드다
         org.assertj.core.api.Assertions.assertThatThrownBy(
                         () -> capped.apply(after, 0, new WordTempAction.SubmitHint(1, 1, "소금물")))
-                .hasMessageContaining("UNKNOWN_WORD");
+                .isInstanceOf(com.mirboard.domain.game.core.GameActionRejectedException.class)
+                .satisfies(e -> assertThat(((com.mirboard.domain.game.core.GameActionRejectedException) e).code())
+                        .isEqualTo("LIVE_LIMIT"));
+        // 이미 매긴 쌍(메모리 지도)은 판 상한과 상관없이 받는다 — 채점 중 없이 확정, 상한을 쓰지 않는다
+        h.scorer.know("바다", "소금물", 66);
+        WordTempState known = (WordTempState) capped.apply(after, 0, new WordTempAction.SubmitHint(1, 1, "소금물"))
+                .newState();
+        assertThat(known.hints()).last().satisfies(hint -> {
+            assertThat(hint.status()).isEqualTo(WordTempState.HintStatus.SCORED);
+            assertThat(hint.temp()).isEqualTo(66);
+            assertThat(hint.source()).isEqualTo(WordTempState.HintSource.LIVE);
+        });
+        assertThat(known.liveRequests()).isEqualTo(1);
+        // 끄기 스위치·하루 상한이 걸려도 그대로다
+        h.scorer.available = false;
+        assertThat(((WordTempState) capped.apply(after, 0, new WordTempAction.SubmitHint(1, 1, "소금물")).newState())
+                .pendingHint()).isNull();
+    }
+
+    /**
+     * D-325 — 실시간 채점으로 이미 매긴 쌍은 메모리 지도에서 바로 같은 온도로 확정된다: "채점 중"이 없고(HINT_PENDING 없음) 채점기에 맡기지
+     * 않으며 판 상한을 쓰지 않는다. 출처는 LIVE 라 봇의 단서에서 빠지고, 신고 버전은 실시간 기준문이다.
+     */
+    @Test
+    void a_pair_already_scored_live_is_taken_from_memory_without_pending_or_the_match_cap() {
+        WordTempAdapterHarness h = WordTempAdapterHarness.hinting();
+        h.scorer.available = false; // 끄기·하루 상한이어도
+        h.scorer.know("바다", "짠맛", 64);
+        h.hint("짠맛");
+        assertThat(h.has(WordTempEvent.HintPending.class)).isFalse();
+        assertThat(h.event(WordTempEvent.HintScored.class).temp()).isEqualTo(64);
+        assertThat(h.state().pendingHint()).isNull();
+        assertThat(h.state().liveRequests()).isZero();
+        assertThat(h.scorer.requests).isEmpty();
+        assertThat(h.state().hints()).singleElement()
+                .satisfies(hint -> assertThat(hint.source()).isEqualTo(WordTempState.HintSource.LIVE));
+        h.act(1, new WordTempAction.FlagTemp("짠맛", WordTempAction.FlagDirection.LOW));
+        assertThat(h.feedback.records).containsExactly("바다/짠맛/LOW/64/live:score-v3");
     }
 
     @Test
@@ -380,9 +432,9 @@ class WordTempGameEngineTest {
         assertThat(h.event(WordTempEvent.TurnEnded.class).reason()).isEqualTo(WordTempState.TurnEndReason.SETTER_OUT);
         assertThat(h.state().phase()).isEqualTo(Phase.TURN_END);
         assertThat(h.state().pendingHint()).as("채점 중이던 힌트는 버린다").isNull();
-        // 뒤늦은 결과 — 타이머는 폴링하지 않고 차례 끝 6초를 센다
+        // 뒤늦은 결과 — 타이머는 폴링하지 않고 차례 끝 10초(D-325)를 센다
         h.scorer.deliver("바다", "짠맛", new LiveScore.Scored(64));
-        assertThat(h.adapter.timer(h.state())).hasValue(Duration.ofMillis(6_000));
+        assertThat(h.adapter.timer(h.state())).hasValue(Duration.ofMillis(10_000));
         assertThat(h.desert(0)).as("이미 빠진 좌석").isEqualTo(GameEngine.DesertOutcome.NOT_APPLICABLE);
         assertThat(h.published).isEmpty();
     }
@@ -456,6 +508,31 @@ class WordTempGameEngineTest {
         h.scorer.answerWith("짠맛", new LiveScore.Scored(64));
         h.hint("짠맛").fire();
         h.act(1, new WordTempAction.FlagTemp("짠맛", WordTempAction.FlagDirection.HIGH));
-        assertThat(h.feedback.records).containsExactly("바다/짠맛/HIGH/64/live");
+        assertThat(h.feedback.records).containsExactly("바다/짠맛/HIGH/64/live:score-v3"); // D-325 — 기준문 버전까지
+    }
+
+    /**
+     * D-325 — 신고 저장은 방 잠금 안(apply)에서 DB 를 기다리지 않는다. 운영의 가상 스레드 저장기 + 3초 걸리는 가짜 저장소로 신고를 보내도 apply 는
+     * 바로 돌아오고, 저장은 뒤에 끝난다.
+     */
+    @Test
+    void a_slow_feedback_store_does_not_hold_the_room_lock() {
+        WordTempAdapterHarness h = WordTempAdapterHarness.hinting();
+        h.hint("여름");
+        FakeTempFeedbackStore slow = new FakeTempFeedbackStore();
+        slow.delayMs = 3_000;
+        com.mirboard.domain.game.wordtemp.feedback.TempFeedbackWriter writer =
+                new com.mirboard.domain.game.wordtemp.feedback.TempFeedbackWriter(slow);
+        WordTempGameEngine adapter = new WordTempGameEngine(h.adapter.context(), h.config, WordTempFixtures.table(),
+                "test-table", h.scorer, writer, h.store, java.time.Clock.systemUTC(), h.published::add);
+        long started = System.nanoTime();
+        var result = adapter.apply(h.state(), 1, new WordTempAction.FlagTemp("여름", WordTempAction.FlagDirection.LOW));
+        long tookMs = (System.nanoTime() - started) / 1_000_000;
+        assertThat(tookMs).as("apply 는 저장을 기다리지 않는다").isLessThan(1_000);
+        assertThat(result.events()).anyMatch(WordTempEvent.FlagAccepted.class::isInstance);
+        assertThat(slow.records).as("아직 쓰는 중").isEmpty();
+        org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(10))
+                .until(() -> slow.records.size() == 1);
+        assertThat(slow.records).containsExactly("바다/여름/LOW/58/test-table");
     }
 }

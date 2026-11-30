@@ -115,7 +115,8 @@ public final class WordTempInvariantChecker {
 
     /** 한 차례 출제자 ≤ 차수 합 × r(5차면 15r), 추리자는 차례당 한 번만 맞힌다, 차수 ≤ 상한. */
     private static void checkHistory(WordTempState state, WordTempTuning tuning, List<String> v) {
-        int maxGain = tuning.maxAttempts() * (tuning.maxAttempts() + 1) / 2;
+        int attempts = state.floorsOr(tuning.floors()).size(); // D-325 — 이 판의 기준 온도 개수
+        int maxGain = attempts * (attempts + 1) / 2;
         int lastTurn = 0;
         for (TurnSummary t : state.history()) {
             if (t.turnNo() <= lastTurn) {
@@ -125,13 +126,13 @@ public final class WordTempInvariantChecker {
             if (t.setterGain() < 0 || t.setterGain() > maxGain * t.round()) {
                 v.add("turn " + t.turnNo() + " setter gain " + t.setterGain() + " > " + maxGain + "r");
             }
-            if (!t.solvers().isEmpty() && t.setterGain() > (maxGain - tuning.maxAttempts()) * t.round()) {
+            if (!t.solvers().isEmpty() && t.setterGain() > (maxGain - attempts) * t.round()) {
                 v.add("turn " + t.turnNo() + " was solved but the setter got all attempts");
             }
             if (new HashSet<>(t.solvers()).size() != t.solvers().size() || t.solvers().contains(t.setterSeat())) {
                 v.add("turn " + t.turnNo() + " solvers " + t.solvers());
             }
-            if (t.revealed().size() > tuning.maxAttempts()) {
+            if (t.revealed().size() > attempts) {
                 v.add("turn " + t.turnNo() + " revealed " + t.revealed().size() + " hints");
             }
         }
@@ -142,6 +143,8 @@ public final class WordTempInvariantChecker {
 
     private static void checkPhase(WordTempState state, WordTempConfig config, List<String> v) {
         WordTempTuning tuning = config.tuning();
+        List<Integer> floors = state.floorsOr(tuning.floors()); // D-325 — 판 시작 때 적은 기준 온도
+        int maxAttempts = floors.size();
         Phase phase = state.phase();
         if ((state.result() != null) != state.ended()) {
             v.add("result/phase mismatch: " + phase);
@@ -184,12 +187,12 @@ public final class WordTempInvariantChecker {
         if (state.turnInProgress() && !setter.alive()) {
             v.add("turn in progress with an out setter");
         }
-        if (state.attempt() < 1 || state.attempt() > tuning.maxAttempts()) {
+        if (state.attempt() < 1 || state.attempt() > maxAttempts) {
             v.add("attempt out of range: " + state.attempt());
         }
         int pending = 0;
         Set<String> live = new HashSet<>();
-        for (int a = 1; a <= tuning.maxAttempts(); a++) {
+        for (int a = 1; a <= maxAttempts; a++) {
             int attempt = a;
             long count = state.hints().stream()
                     .filter(h -> h.attempt() == attempt && h.status() != HintStatus.VOID).count();
@@ -233,15 +236,16 @@ public final class WordTempInvariantChecker {
             int top = state.hints().stream().filter(h -> h.attempt() == r.attempt()
                     && h.status() == HintStatus.SCORED).mapToInt(Hint::temp).max().orElse(-1);
             boolean none = top < 0;
-            if (r.temp() != top || (r.text() == null) != none || r.floor() != tuning.floor(r.attempt())
+            if (r.temp() != top || (r.text() == null) != none || r.floor() != WordTempState.floorAt(floors, r.attempt())
                     || r.floorMet() != (top >= r.floor())) {
                 v.add("attempt summary of attempt " + r.attempt() + " does not match its hints");
             }
         }
-        for (int a = 1; a <= tuning.maxAttempts(); a++) {
+        for (int a = 1; a <= maxAttempts; a++) {
             int attempt = a;
+            int floor = WordTempState.floorAt(floors, attempt);
             long passing = state.hints().stream().filter(h -> h.attempt() == attempt
-                    && h.status() == HintStatus.SCORED && h.temp() >= tuning.floor(attempt)).count();
+                    && h.status() == HintStatus.SCORED && h.temp() >= floor).count();
             if (passing > 1) {
                 v.add("attempt " + a + " has " + passing + " hints at or above the floor");
             }

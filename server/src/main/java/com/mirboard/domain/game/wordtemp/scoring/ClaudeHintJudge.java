@@ -12,8 +12,11 @@ import com.anthropic.errors.PermissionDeniedException;
 import com.anthropic.errors.RateLimitException;
 import com.anthropic.errors.UnauthorizedException;
 import com.anthropic.models.beta.AnthropicBeta;
+import com.anthropic.models.beta.messages.BetaCacheControlEphemeral;
 import com.anthropic.models.beta.messages.BetaOutputConfig;
 import com.anthropic.models.beta.messages.BetaStopReason;
+import com.anthropic.models.beta.messages.BetaTextBlockParam;
+import com.anthropic.models.beta.messages.BetaUsage;
 import com.anthropic.models.beta.messages.MessageCreateParams;
 import com.anthropic.models.beta.messages.StructuredContentBlock;
 import com.anthropic.models.beta.messages.StructuredMessage;
@@ -29,6 +32,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -42,7 +46,12 @@ import java.util.Map;
  *   <li>거절 대비 서버 쪽 fallbacks({@code "default"} 꼴, 베타 {@code server-side-fallback-2026-07-01}). 그래도
  *       {@code stop_reason} 이 {@code refusal} 이면 실패(무효·개수 반환)다 — 내용을 읽기 전에 먼저 본다.</li>
  *   <li>SDK 시간 제한 {@code timeout}(기본 5초)·재시도 0 — 엔진 쪽 기다림 상한 8초 안에 끝나야 한다.</li>
- *   <li>클라이언트는 <b>처음 부를 때</b> 만든다 — 실시간 채점을 쓰지 않는 서버는 SDK 클래스를 올리지 않는다(512MB 머신).</li>
+ *   <li>클라이언트는 <b>처음 부를 때</b>(또는 판 시작의 {@link #warm})에 만든다 — 실시간 채점을 쓰지 않는 서버는 SDK 클래스를 올리지 않는다
+ *       (512MB 머신). 예열은 클라이언트만 만들고 API 를 부르지 않는다(D-325).</li>
+ *   <li><b>기준문은 프롬프트 캐시에 올린다</b>(D-325) — 시스템 블록 하나에 {@code cache_control: ephemeral}(5분). 기준문(약 5.7KB)은 Sonnet 5.5 의
+ *       최소 캐시 길이(512토큰)보다 길고, 한 판 안의 표 밖 힌트는 수십 초 간격이라 5분 캐시가 맞는다(읽기 0.05배·쓰기 1.25배). 판과 판 사이의
+ *       첫 호출은 늘 쓰기라, 표 밖 힌트가 5분보다 드물면 오히려 25% 비싸다 — 로그의 {@code cacheRead}/{@code cacheWrite} 로 1~2주 적중률을 보고
+ *       낮으면 되돌린다. 출력이 바뀌지 않아 기준문 버전은 올리지 않는다.</li>
  * </ul>
  */
 public final class ClaudeHintJudge implements HintJudge {
@@ -83,9 +92,15 @@ public final class ClaudeHintJudge implements HintJudge {
         public String reason;
     }
 
+    /** 판 시작(D-325) — SDK 클라이언트만 만든다. API 호출은 없다. */
     @Override
-    public Verdict judge(AnswerEntry answer, String hint) {
-        StructuredMessageCreateParams<HintVerdict> params = MessageCreateParams.builder()
+    public void warm() {
+        client();
+    }
+
+    /** 한 쌍의 요청 — 기준문(시스템 블록, 캐시 표식) + 낱말 JSON(사용자). 네트워크 없이 만들 수 있어 단위 테스트가 꼴을 본다. */
+    StructuredMessageCreateParams<HintVerdict> params(AnswerEntry answer, String hint) {
+        return MessageCreateParams.builder()
                 .model(model)
                 .maxTokens(MAX_TOKENS)
                 .outputConfig(StructuredOutputConfig.<HintVerdict>builder()
@@ -94,9 +109,18 @@ public final class ClaudeHintJudge implements HintJudge {
                         .build())
                 .addBeta(AnthropicBeta.SERVER_SIDE_FALLBACK_2026_07_01)
                 .fallbacksDefault()
-                .system(prompt)
+                // D-325 — `.system(String)` 은 캐시 표식을 달 수 없다. 베타 경로라 블록도 Beta 타입이다(SDK 3.3.0 jar 로 확인).
+                .systemOfBetaTextBlockParams(List.of(BetaTextBlockParam.builder()
+                        .text(prompt)
+                        .cacheControl(BetaCacheControlEphemeral.builder().build())
+                        .build()))
                 .addUserMessage(userMessage(answer, hint))
                 .build();
+    }
+
+    @Override
+    public Verdict judge(AnswerEntry answer, String hint) {
+        StructuredMessageCreateParams<HintVerdict> params = params(answer, hint);
         StructuredMessage<HintVerdict> message;
         try {
             message = client().beta().messages().create(params);
@@ -123,7 +147,9 @@ public final class ClaudeHintJudge implements HintJudge {
             for (StructuredContentBlock<HintVerdict> block : message.content()) {
                 if (block.isText()) {
                     HintVerdict verdict = block.asText().text();
-                    return new Verdict(verdict.isValidNoun, verdict.similarityScore, verdict.reason);
+                    BetaUsage usage = message.usage();
+                    return new Verdict(verdict.isValidNoun, verdict.similarityScore, verdict.reason,
+                            usage.cacheReadInputTokens().orElse(0L), usage.cacheCreationInputTokens().orElse(0L));
                 }
             }
         } catch (AnthropicException e) {

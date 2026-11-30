@@ -3,7 +3,8 @@ package com.mirboard.domain.game.wordtemp.action;
 /**
  * 액션 거절 사유(`docs/rules-wordtemp.md` §5.2·§5.3). 이름이 그대로 STOMP {@code ERROR} 의 {@code code} 가 된다.
  * 힌트 판정 순서(D-315): {@code NOT_YOUR_PHASE} → {@code SCORING_IN_PROGRESS} → {@code HINT_LIMIT} → {@code HINT_FORMAT} → {@code HINT_BLOCKED} →
- * {@code HINT_IS_ANSWER} → {@code HINT_INSIDE_ANSWER} → {@code HINT_DUPLICATE} → (표 조회) {@code UNKNOWN_WORD}.
+ * {@code HINT_IS_ANSWER} → {@code HINT_INSIDE_ANSWER} → {@code HINT_DUPLICATE} → (표 조회 → 이미 매긴 실시간 점수) {@code UNKNOWN_WORD} →
+ * {@code LIVE_LIMIT}(D-325).
  */
 public enum RejectionReason {
     MATCH_OVER,
@@ -22,7 +23,10 @@ public enum RejectionReason {
     HINT_DUPLICATE,
     HINT_LIMIT,
     SCORING_IN_PROGRESS,
+    /** 표에 없는 낱말인데 실시간 채점을 맡길 수 없다 — 꺼짐·API 키 없음·하루 상한·일시 중지. */
     UNKNOWN_WORD,
+    /** 표에 없는 낱말인데 이 판의 실시간 채점 한도(판 상한)를 다 썼다(D-325 — 예전에는 {@code UNKNOWN_WORD}). 이미 매긴 낱말은 받는다. */
+    LIVE_LIMIT,
     NO_HINTS_YET,
     GUESS_FORMAT,
     ALREADY_GUESSED,

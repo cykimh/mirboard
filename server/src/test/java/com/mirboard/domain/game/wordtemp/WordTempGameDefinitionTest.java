@@ -29,7 +29,8 @@ class WordTempGameDefinitionTest {
 
     private static WordTempGameDefinition definition(GameStatus status) {
         return new WordTempGameDefinition(mock(WordTempStateStore.class), WORDS, LiveHintScorer.OFF,
-                new FakeTempFeedbackStore(), Clock.systemUTC(),
+                com.mirboard.domain.game.wordtemp.feedback.TempFeedbackWriter.direct(new FakeTempFeedbackStore()),
+                Clock.systemUTC(),
                 event -> { }, status, 60, 1.0);
     }
 
@@ -107,8 +108,8 @@ class WordTempGameDefinitionTest {
         WordTempTuning scaled = WordTempTuning.DEFAULT.scaled(0.01);
         assertThat(scaled.selectMs()).isEqualTo(200);
         assertThat(scaled.guessMs()).isEqualTo(300);
-        assertThat(scaled.resultMs()).isEqualTo(50);
-        assertThat(scaled.turnEndMs()).isEqualTo(60);
+        assertThat(scaled.resultMs()).isEqualTo(80);   // D-325 — 결과 8초
+        assertThat(scaled.turnEndMs()).isEqualTo(100); // D-325 — 정답 공개 10초
         assertThat(scaled.botHintMinMs()).isEqualTo(40);
         assertThat(scaled.liveWaitMs()).isEqualTo(8_000);
         assertThat(scaled.floors()).isEqualTo(WordTempTuning.DEFAULT.floors());
@@ -123,5 +124,19 @@ class WordTempGameDefinitionTest {
         org.assertj.core.api.Assertions.assertThat(WordTempGameDefinition.parseFloors("")).isEqualTo(WordTempTuning.DEFAULT);
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> WordTempGameDefinition.parseFloors("50,120"))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    /** D-325 — 개수 1~5·단조 비감소를 어기면 기동 실패(잘못된 값으로 뜨면 판이 멈추거나 뒤 차수가 쉬워진다). 같은 값이 이어지는 것은 된다. */
+    @Test
+    void floors_must_be_one_to_five_non_decreasing_integers() {
+        assertThatThrownBy(() -> WordTempGameDefinition.parseFloors("80,70")).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("낮을 수 없다");
+        assertThatThrownBy(() -> WordTempGameDefinition.parseFloors("1,2,3,4,5,6"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("1~5");
+        assertThatThrownBy(() -> WordTempGameDefinition.parseFloors("60,육십")).isInstanceOf(IllegalArgumentException.class);
+        assertThat(WordTempGameDefinition.parseFloors("70,70,75").floors()).containsExactly(70, 70, 75);
+        assertThat(WordTempGameDefinition.parseFloors("65").maxAttempts()).isEqualTo(1);
+        // 운영 기본값(@Value·application.yml)이 검사를 통과한다
+        assertThat(WordTempGameDefinition.parseFloors("60,65,70,75,80").floors()).containsExactly(60, 65, 70, 75, 80);
     }
 }

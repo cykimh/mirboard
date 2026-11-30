@@ -35,9 +35,13 @@ public record WordTempTuning(List<Integer> floors,
                              long botGuessMaxMs,
                              long botQuickMs) {
 
-    /** 룰 v2 의 값(D-320) — 차수 5번·기준 70/75/80/85/88(5차 90 → 88, 관제 조정)·차수당 힌트 10개. 예전 v1(D-311)은 3번·50/60/70·5개·96 이상 조기 종료. */
+    /**
+     * 룰 v2 의 값(D-320) — 차수 5번·기준 70/75/80/85/88(5차 90 → 88, 관제 조정)·차수당 힌트 10개. 예전 v1(D-311)은 3번·50/60/70·5개·96 이상
+     * 조기 종료. <b>기준 온도 70~88 은 엔진 규칙의 예시값(단위 테스트가 기댄다)</b>이고 운영은 설정 {@code mirboard.wordtemp.floors}(60·65·70·75·80,
+     * D-324)를 {@link #withFloors} 로 얹는다. 차수 결과 보기 8초·정답 공개 10초(D-325 — 휴대폰에서 읽을 시간, 예전 5·6초).
+     */
     public static final WordTempTuning DEFAULT = new WordTempTuning(List.of(70, 75, 80, 85, 88), 10, 5,
-            20_000L, 30_000L, 5_000L, 6_000L, 8_000L, 4_000L, 9_000L, 5_000L, 20_000L, 1_500L);
+            20_000L, 30_000L, 8_000L, 10_000L, 8_000L, 4_000L, 9_000L, 5_000L, 20_000L, 1_500L);
 
     public WordTempTuning {
         floors = List.copyOf(floors);

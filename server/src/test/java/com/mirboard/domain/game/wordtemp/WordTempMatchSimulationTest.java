@@ -60,11 +60,12 @@ import org.junit.jupiter.params.provider.CsvSource;
 /**
  * `docs/rules-wordtemp.md` §17 — 사람 흉내와 봇을 섞고 실시간 채점(가짜 채점기)·잘못된 입력·낡은 TICK·탈주를 넣은 매치가 3~6인 × 판 길이 3종
  * 각 2,000판 모두 끝나고, 매 전이 뒤 불변식을 지키며, 공개 이벤트만 듣는 클라가 그린 판(힌트 목록 포함)이 엔진의 공개 뷰와 같고, 공개 출력에
- * 비밀 문자열이 없다. 통계는 {@code server/build/wordtemp-sim-stats.txt}. 룰 v2(D-320): 차수 5번·기준 70/75/80/85/90·차수당 힌트 10개,
- * 힌트는 낼 때마다 공개, 기준을 넘긴 힌트가 나오면 그 자리에서 추리.
+ * 비밀 문자열이 없다. 통계는 {@code server/build/wordtemp-sim-stats.txt}. 룰 v2(D-320): 차수 5번·차수당 힌트 10개, 힌트는 낼 때마다 공개,
+ * 기준을 넘긴 힌트가 나오면 그 자리에서 추리. D-325: [1] 격자는 <b>운영 기준 온도</b>(설정 {@code mirboard.wordtemp.floors} 의 기본값 —
+ * {@code application.yml} 에서 읽는다)로 돌고, 머리글의 수치는 그 실행의 수치에서 찍는다. 힌트 0개로 힌트 단계가 끝나면 차례 끝({@code NO_HINTS}).
  *
- * <p><b>표는 진짜 표</b>(v1, 정답 324개)다 — 기준 온도를 넘길 힌트가 정답마다 얼마나 있는지가 v2 의 핵심 수치라 합성 표로는 볼 수 없다
- * (진짜 표의 정답 3분의 1 은 90° 이상 쌍이 없다). 조회가 빠르도록 메모리 표로 옮겨 쓴다(내용·순서는 같다).
+ * <p><b>표는 진짜 표</b>(실린 표 — 지금 v2, 정답 351개)다 — 기준 온도를 넘길 힌트가 정답마다 얼마나 있는지가 v2 의 핵심 수치라 합성 표로는
+ * 볼 수 없다. 조회가 빠르도록 메모리 표로 옮겨 쓴다(내용·순서는 같다).
  *
  * <p><b>사람은 모형이다 — 아래는 전부 가정</b>이고, 그래서 판 길이·점수 몫·기준 세트 비교는 <b>상대적인 방향</b>을 보는 재료다(절대값은 시험판으로).
  * <ul>
@@ -73,7 +74,9 @@ import org.junit.jupiter.params.provider.CsvSource;
  *       (띠가 비면 안 낸 아무 낱말). 힌트의 약 20% 는 표 밖 낱말이다(실시간 채점이 켜져 있으면 채점 중 → 결과, 꺼져 있으면
  *       {@code UNKNOWN_WORD} 거절) — 그 온도는 기준 −35° ~ 기준 +4° 에서 고르게 나온다고 본다(12.5% 가 기준 이상).
  *       기준을 넘기거나, 10개를 다 쓰거나, 시간이 끝날 때까지 계속 낸다. 힌트 단계의 5% 는 3개 이상 낸 뒤 [힌트 끝]을 누르고,
- *       2% 는 자리를 비워 힌트를 하나도 내지 않는다. 가끔 잘못된 입력(형식·정답 포함·중복)으로 거절당한다.</li>
+ *       2% 는 자리를 비워 힌트를 하나도 내지 않는다(D-325 — 그 출제 차례는 바로 끝난다). 가끔 잘못된 입력(형식·정답 포함·중복)으로 거절당한다.
+ *       [3] 은 출제 전략을 바꿔 본다: 정직(위 모형) · 기준 바로 위(넘기는 낱말을 고를 때 기준 이상 중 가장 낮은 것) · 1차 버리기(1차에 가장
+ *       차가운 표 낱말 하나 + [그만 내기], 2차부터 정직).</li>
  *   <li><b>추리자</b>가 한 차수에 맞힐 확률은 {@link #hitChance} — 그 출제 차례에 공개된 힌트 중 <b>가장 뜨거운 것의 온도</b>와
  *       <b>공개된 힌트의 개수</b>로 어림한다(뜨거울수록·많을수록 높다). 4~26초에 답하고 6% 는 30초를 넘겨 패스가 된다.</li>
  *   <li>봇 섞기(좌석마다 30%)·탈주(행동마다 0.2%)·힌트 제한(90초가 70%, 나머지 60/120/180)·실시간 채점 켠 판 80% 는 v1 시뮬레이션 그대로.</li>
@@ -97,10 +100,21 @@ class WordTempMatchSimulationTest {
     private static final Map<String, String> REPORT = new TreeMap<>();
     private static final int[][] GRID_CELLS = {{3, 1}, {3, 2}, {3, 3}, {4, 1}, {4, 2}, {4, 3}, {5, 1}, {5, 2}, {5, 3},
             {6, 1}, {6, 2}, {6, 3}};
-    /** [2] 에서 견주는 기준 세트 — 첫 줄이 기본값. */
+    /** 운영 기준 온도(D-324) — {@code application.yml} 의 {@code mirboard.wordtemp.floors} 기본값을 읽는다(코드와 시뮬이 같은 값을 본다). */
+    private static final WordTempTuning PRODUCTION = productionTuning();
+    /** [2] 에서 견주는 기준 세트 — 첫 줄은 처음 정한 값, 둘째 줄이 엔진 규칙 기준값(DEFAULT), 넷째 줄이 운영 값. */
     private static final Integer[][] FLOOR_SETS = {{70, 75, 80, 85, 90}, {70, 75, 80, 85, 88}, {65, 70, 75, 80, 85},
             {60, 65, 70, 75, 80}, {70, 70, 75, 80, 85}, {50, 60, 70}};
     private static Map<String, Object> grid;
+
+    private static WordTempTuning productionTuning() {
+        org.springframework.beans.factory.config.YamlPropertiesFactoryBean yaml =
+                new org.springframework.beans.factory.config.YamlPropertiesFactoryBean();
+        yaml.setResources(new org.springframework.core.io.ClassPathResource("application.yml"));
+        String raw = yaml.getObject().getProperty("mirboard.wordtemp.floors"); // ${MIRBOARD_WORD_TEMP_FLOORS:60,65,70,75,80}
+        String defaults = raw.substring(raw.indexOf(':') + 1, raw.lastIndexOf('}'));
+        return WordTempGameDefinition.parseFloors(defaults);
+    }
 
     private static InMemorySimilarityTable copyOfRealTable() {
         InMemorySimilarityTable copy = new InMemorySimilarityTable();
@@ -143,7 +157,8 @@ class WordTempMatchSimulationTest {
                  long[] cleanDurations, long[] humanOnlyDurations, long[] phaseMs,
                  int livePending, int liveScored, int liveVoid, int liveTimeout, int livePassed, int lateLiveClose,
                  int[] botGuessesBy, int[] botHitsBy, int[] botAttemptGuesses, int[] botAttemptHits, int[] botTurnsBy,
-                 int[] botTurnHitsBy, int scoredTurns, double setterGainPerRound, long solverCount, int maxScore) {
+                 int[] botTurnHitsBy, int scoredTurns, double setterGainPerRound, long solverCount, int maxScore,
+                 int tiedFirst) {
 
         @Override
         public boolean equals(Object o) {
@@ -163,21 +178,30 @@ class WordTempMatchSimulationTest {
                     + Arrays.toString(floorMet) + " " + Arrays.toString(hintsGiven) + " " + setterPoints + " "
                     + guessPoints + " " + draws + " " + Arrays.toString(cleanDurations).hashCode() + " "
                     + Arrays.toString(phaseMs) + " " + livePending + " " + liveScored + " " + liveVoid + " "
-                    + Arrays.toString(botGuessesBy) + " " + Arrays.toString(botHitsBy) + " " + setterGainPerRound;
+                    + Arrays.toString(botGuessesBy) + " " + Arrays.toString(botHitsBy) + " " + setterGainPerRound + " "
+                    + tiedFirst;
         }
     }
 
+    /** 사람 출제자의 전략([3], D-325) — 정직 · 기준 바로 위 · 1차 버리기. */
+    enum Strategy { HONEST, JUST_ABOVE, THROW_FIRST }
+
     /** 실행 조건. */
     record Options(double botRate, double desertRate, double liveRate, WordTempTuning tuning, int fixedHintSeconds,
-                   int secrecyMatches) {
+                   int secrecyMatches, Strategy strategy) {
 
+        /** [1] — 운영 기준 온도(D-325). */
         static Options mixed() {
-            return new Options(0.3, 0.002, 0.8, WordTempTuning.DEFAULT, 0, 25);
+            return new Options(0.3, 0.002, 0.8, PRODUCTION, 0, 25, Strategy.HONEST);
         }
 
         /** 사람만·탈주 없음·힌트 90초 — 기준 세트 비교용. */
         static Options humansOnly(WordTempTuning tuning) {
-            return new Options(0.0, 0.0, 0.8, tuning, 90, 0);
+            return humansOnly(tuning, Strategy.HONEST);
+        }
+
+        static Options humansOnly(WordTempTuning tuning, Strategy strategy) {
+            return new Options(0.0, 0.0, 0.8, tuning, 90, 0, strategy);
         }
     }
 
@@ -213,11 +237,12 @@ class WordTempMatchSimulationTest {
         assertThat(s.matches()).isEqualTo(MATCHES);
         assertThat(s.reasons().values().stream().mapToInt(Integer::intValue).sum()).isEqualTo(MATCHES);
         assertThat(s.reasons().getOrDefault(EndReason.FINISHED, 0)).isGreaterThan(MATCHES * 7 / 10);
-        // 모든 갈래가 실제로 밟혔다 — v2 에서 나오는 끝은 셋, 옛 값 둘은 나오지 않는다
-        for (TurnEndReason reason : List.of(TurnEndReason.SOLVED, TurnEndReason.ALL_ATTEMPTS, TurnEndReason.SETTER_OUT)) {
+        // 모든 갈래가 실제로 밟혔다 — v2 에서 나오는 끝은 넷(D-325 로 힌트 0개면 NO_HINTS), 옛 THREE_ATTEMPTS 는 나오지 않는다
+        for (TurnEndReason reason : List.of(TurnEndReason.SOLVED, TurnEndReason.ALL_ATTEMPTS, TurnEndReason.SETTER_OUT,
+                TurnEndReason.NO_HINTS)) {
             assertThat(s.turnEnds().getOrDefault(reason, 0)).as("turn end %s", reason).isPositive();
         }
-        assertThat(s.turnEnds()).doesNotContainKeys(TurnEndReason.NO_HINTS, TurnEndReason.THREE_ATTEMPTS);
+        assertThat(s.turnEnds()).doesNotContainKeys(TurnEndReason.THREE_ATTEMPTS);
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             assertThat(s.solvedAtAttempt()[attempt]).as("solved at attempt %d", attempt).isPositive();
             assertThat(s.hintPhases()[attempt]).isPositive();
@@ -228,7 +253,9 @@ class WordTempMatchSimulationTest {
         assertThat(s.reachedLast()).isPositive();
         assertThat(s.floorDenied()).as("전원 오답인데 기준 미달이라 출제자 0점").isPositive();
         assertThat(s.allWrongAttempts()).as("전원 오답이고 기준을 넘겨 출제자가 점수를 받음").isGreaterThan(s.floorDenied());
-        assertThat(s.zeroHintPhases()).as("힌트 0개로 추리에 간 차수").isPositive();
+        assertThat(s.zeroHintPhases()).as("힌트 0개로 끝난 힌트 단계").isPositive();
+        // D-325 — 힌트 0개로 끝난 힌트 단계는 모두 그 자리에서 차례 끝(NO_HINTS)이다
+        assertThat(s.turnEnds().get(TurnEndReason.NO_HINTS)).isEqualTo(s.zeroHintPhases());
         assertThat(s.fullHintPhases()).as("10개를 다 쓰고도 기준 미달").isPositive();
         assertThat(s.endedEarly()).as("[힌트 끝]").isPositive();
         assertThat(s.livePending()).isPositive();
@@ -294,7 +321,8 @@ class WordTempMatchSimulationTest {
                 assertThat(s.hintPhases()[a]).as("세트의 차수 수를 넘는 차수는 없다").isZero();
             }
         }
-        assertThat(WordTempTuning.DEFAULT.withFloors(FLOOR_SETS[1])).isEqualTo(WordTempTuning.DEFAULT); // 지금 값 = 88 (D-320 덧붙임)
+        assertThat(WordTempTuning.DEFAULT.withFloors(FLOOR_SETS[1])).isEqualTo(WordTempTuning.DEFAULT); // 규칙 기준값 = 88 (D-320 덧붙임)
+        assertThat(WordTempTuning.DEFAULT.withFloors(FLOOR_SETS[3])).as("넷째 줄 = 운영 값").isEqualTo(PRODUCTION);
         Stats base = bySet.get(0);
         Stats lower = bySet.get(3); // 60/65/70/75/80
         // 1~3차는 두 세트 모두 넘길 낱말이 거의 늘 있어 차이가 잡음 수준이다 — 넘길 낱말이 드문 4·5차에서 본다
@@ -307,10 +335,52 @@ class WordTempMatchSimulationTest {
         REPORT.put("2-floors", out.toString());
     }
 
+    /**
+     * [3] 출제 전략 비교(D-325, 주인 결정 1 의 근거) — 사람 4명·2라운드·운영 기준·같은 씨앗, 출제자만 전략을 바꾼다. 1차 버리기는 1차를 반드시
+     * 못 넘긴다(가장 차가운 낱말 하나). 수치는 방향만 본다(사람 모형).
+     */
+    @Test
+    @Timeout(600)
+    @Order(4)
+    void setter_strategies_compare_honest_just_above_the_floor_and_throwing_the_first_attempt() {
+        Map<Strategy, Stats> by = new ConcurrentHashMap<>();
+        Arrays.stream(Strategy.values()).parallel().forEach(st ->
+                by.put(st, run(4, 2, MATCHES, 0x5EEDL, Options.humansOnly(PRODUCTION, st))));
+        String[] names = {"정직", "기준 바로 위", "1차 버리기"};
+        StringBuilder out = new StringBuilder();
+        for (Strategy st : Strategy.values()) {
+            Stats s = by.get(st);
+            assertThat(s.reasons()).containsOnlyKeys(EndReason.FINISHED);
+            out.append(String.format(Locale.ROOT,
+                    "  %-8s | 출제자 차례당 %.2f점 · 추리자 합 %.2f점 (÷ 라운드 배수) | 출제 몫 %4.1f%% | 기준 도달(차수별) %s%%"
+                            + " | 맞힘 1~5차 %s%% | 차례당 차수 %.2f | 판 길이 %s | 1위 공동 %.1f%% · 무승부 %.1f%%%n",
+                    names[st.ordinal()], s.setterGainPerRound() / s.scoredTurns(),
+                    (double) s.solverCount() / s.scoredTurns(),
+                    100.0 * s.setterPoints() / (s.setterPoints() + s.guessPoints()),
+                    perAttempt(s.floorMet(), s.hintPhases()), perAttempt(s.solvedAtAttempt(), filled(s.turns())),
+                    (double) s.attempts() / s.turns(), minutes(s.cleanDurations()),
+                    100.0 * s.tiedFirst() / s.matches(), 100.0 * s.draws() / s.matches()));
+        }
+        Stats thrown = by.get(Strategy.THROW_FIRST);
+        assertThat(thrown.floorMet()[1]).as("1차 버리기 — 1차는 넘기지 않는다").isZero();
+        REPORT.put("3-strategies", out.toString());
+    }
+
+    private static int[] filled(int value) {
+        int[] a = new int[MAX_ATTEMPTS + 1];
+        Arrays.fill(a, value);
+        return a;
+    }
+
     @AfterAll
     static void writeStats() throws IOException {
         StringBuilder out = new StringBuilder();
-        out.append("낱말 온도 시뮬레이션 — 룰 v2(D-320): 차수 5번·기준 70/75/80/85/90·차수당 힌트 10개 (씨앗 고정 — 진짜 표 ")
+        WordTempTuning t = PRODUCTION;
+        out.append(String.format(Locale.ROOT, "낱말 온도 시뮬레이션 — 룰 v2(D-320)·D-325: 차수 %d번·기준 %s(운영 설정)·차수당 힌트 %d개·"
+                        + "낱말 고르기 %d초·추리 %d초·결과 %d초·정답 공개 %d초·힌트 0개면 차례 끝",
+                t.maxAttempts(), t.floors().stream().map(String::valueOf).reduce((a, b) -> a + "/" + b).orElse(""),
+                t.maxHints(), t.selectMs() / 1000, t.guessMs() / 1000, t.resultMs() / 1000, t.turnEndMs() / 1000))
+                .append(" (씨앗 고정 — 진짜 표 ")
                 .append(REAL.table().version()).append(" · 정답 ").append(BANK.size()).append("개, 사람은 모형)\n")
                 .append("한계: 사람 출제자·추리자는 가정이다(WordTempMatchSimulationTest 의 클래스 설명·hitChance). 절대값이 아니라 방향을 본다.\n")
                 .append("  출제자: 힌트 하나 5~14초, 솜씨(0.20~0.45)의 확률로 기준 이상 낱말·아니면 기준−25°~기준−1°, 20% 는 표 밖 낱말, 5% 는 3개 뒤 [힌트 끝], 2% 는 힌트 없음\n")
@@ -318,7 +388,8 @@ class WordTempMatchSimulationTest {
                 .append("[1] 인원 × 판 길이 각 ").append(MATCHES)
                 .append("판 — 봇 30% 섞음·힌트 제한 60/90/120/180(90 이 70%)·탈주 0.2%/행동·실시간 채점 켠 판 80%\n")
                 .append("    판 길이 = 탈주 없이 끝까지 간 판의 분(평균 / 중앙 / 90% / 최대), 괄호는 사람만의 판 평균\n")
-                .append("    기준 도달 = 그 차수의 힌트 단계 중 기준을 넘긴 비율(봇 출제 포함). 봇 추리 적중은 차수당(1~5차)과 출제 차례 누적\n");
+                .append("    기준 도달 = 그 차수의 힌트 단계 중 기준을 넘긴 비율(봇 출제 포함). 봇 추리 적중은 차수당(1~5차)과 출제 차례 누적\n")
+                .append("    1위 공동 = 빠지지 않은 좌석 둘 이상이 1위 점수를 나눈 판(무승부 포함)\n");
         REPORT.forEach((key, line) -> {
             if (key.startsWith("1-")) {
                 out.append(line);
@@ -326,6 +397,9 @@ class WordTempMatchSimulationTest {
         });
         out.append("\n[2] 기준 세트 비교 — 사람 4명·2라운드·힌트 90초·").append(MATCHES).append("판(같은 씨앗), 봇·탈주 없음\n")
                 .append(REPORT.getOrDefault("2-floors", "  (이 실행에서는 돌지 않음)\n"));
+        out.append("\n[3] 출제 전략 비교 — 사람 4명·2라운드·힌트 90초·운영 기준·").append(MATCHES)
+                .append("판(같은 씨앗), 출제자만 전략을 바꾼다 — 정직 / 넘기는 낱말을 기준 바로 위로 / 1차에 차가운 낱말 하나 + [그만 내기]\n")
+                .append(REPORT.getOrDefault("3-strategies", "  (이 실행에서는 돌지 않음)\n"));
         Path file = Path.of("build", "wordtemp-sim-stats.txt");
         Files.createDirectories(file.getParent());
         Files.writeString(file, out.toString());
@@ -372,7 +446,7 @@ class WordTempMatchSimulationTest {
         }
         return String.format(Locale.ROOT,
                 "  %d인 %d라운드 | 판 길이 %s (사람만 %s) | 끝 %s%n"
-                        + "              점수: 출제 몫 %.1f%% · 추리 몫 %.1f%% · 1등 평균 %.1f · 최고 %d · 무승부 %.1f%%"
+                        + "              점수: 출제 몫 %.1f%% · 추리 몫 %.1f%% · 1등 평균 %.1f · 최고 %d · 1위 공동 %.1f%% · 무승부 %.1f%%"
                         + " | 차례당 차수 %.2f · 5차까지 %.1f%% · 맞힘 1~5차 %s%% · 끝 %s%n"
                         + "              기준 도달 1~5차 %s%% · 차수당 힌트 %.1f개(1~5차 %s) · 힌트 0개 %.1f%% · 10개 다 쓰고 미달 %.1f%% · [힌트 끝] %.1f%%"
                         + " · 전원 오답 차수 중 출제자 0점 %.1f%%%n"
@@ -380,7 +454,8 @@ class WordTempMatchSimulationTest {
                         + "              봇 추리 적중:%s | 전이 %d · 거절 %d %s%n",
                 seats, rounds, minutes(s.cleanDurations()), average(s.humanOnlyDurations()), s.reasons(),
                 100.0 * s.setterPoints() / total, 100.0 * s.guessPoints() / total,
-                (double) s.winnerPoints() / s.matches(), s.maxScore(), 100.0 * s.draws() / s.matches(),
+                (double) s.winnerPoints() / s.matches(), s.maxScore(), 100.0 * s.tiedFirst() / s.matches(),
+                100.0 * s.draws() / s.matches(),
                 (double) s.attempts() / s.turns(), 100.0 * s.reachedLast() / s.turns(), solved, s.turnEnds(),
                 perAttempt(s.floorMet(), s.hintPhases()), (double) allHints / Math.max(1, allPhases), hints,
                 100.0 * s.zeroHintPhases() / Math.max(1, allPhases), 100.0 * s.fullHintPhases() / Math.max(1, allPhases),
@@ -495,6 +570,7 @@ class WordTempMatchSimulationTest {
         double setterGainPerRound = 0;
         long solverCount = 0;
         int maxScore = 0;
+        int tiedFirst = 0;
 
         for (int m = 0; m < matches; m++) {
             Set<Integer> bots = new HashSet<>();
@@ -568,7 +644,7 @@ class WordTempMatchSimulationTest {
                         assertThat(engine.desert(state, actor, now).outcome())
                                 .isEqualTo(WordTempEngine.Desertion.Outcome.NOT_APPLICABLE);
                     } else {
-                        WordTempAction action = decide(h, actor, state, tuning, now, rng);
+                        WordTempAction action = decide(h, actor, state, tuning, now, rng, options.strategy());
                         if (action == null) {
                             continue;
                         }
@@ -596,8 +672,9 @@ class WordTempMatchSimulationTest {
                     state = r.newState();
                     job = null;
                     if (afterDeadline) {
-                        // 마감 뒤에 온 결과는 확정이든 무효든 그 자리에서 힌트 단계를 닫는다(§6.2)
-                        assertThat(state.phase()).as("late live result closes the hint phase").isEqualTo(Phase.GUESS);
+                        // 마감 뒤에 온 결과는 확정이든 무효든 그 자리에서 힌트 단계를 닫는다(§6.2) — 확정 힌트가 0개면 차례 끝(D-325)
+                        assertThat(state.phase()).as("late live result closes the hint phase")
+                                .isIn(Phase.GUESS, Phase.TURN_END);
                         lateLiveClose++;
                     }
                 } else {
@@ -736,6 +813,9 @@ class WordTempMatchSimulationTest {
             }
             winnerPoints += top;
             draws += state.result().draw() ? 1 : 0;
+            int topTotal = top;
+            tiedFirst += state.result().standings().stream().filter(st -> !st.out() && st.total() == topTotal).count() >= 2
+                    ? 1 : 0;
             if (!deserted && state.result().endReason() == EndReason.FINISHED) {
                 clean.add(now - startedAt);
                 if (bots.isEmpty()) {
@@ -750,7 +830,7 @@ class WordTempMatchSimulationTest {
                 clean.stream().mapToLong(Long::longValue).toArray(),
                 humanOnly.stream().mapToLong(Long::longValue).toArray(), phaseMs, livePending, liveScored, liveVoid,
                 liveTimeout, livePassed, lateLiveClose, botGuessesBy, botHitsBy, botAttemptGuesses, botAttemptHits,
-                botTurnsBy, botTurnHitsBy, scoredTurns, setterGainPerRound, solverCount, maxScore);
+                botTurnsBy, botTurnHitsBy, scoredTurns, setterGainPerRound, solverCount, maxScore, tiedFirst);
     }
 
     /** 단계가 바뀌었으면 이 사람의 다음 행동 시각을 새로 잡는다(입력에 걸리는 시간 — 가정). */
@@ -786,7 +866,8 @@ class WordTempMatchSimulationTest {
     }
 
     /** 사람 출제자의 다음 힌트 낱말(클래스 설명의 모형). */
-    private static String nextHumanHint(Human h, WordTempState state, WordTempTuning tuning, SplittableRandom rng) {
+    private static String nextHumanHint(Human h, WordTempState state, WordTempTuning tuning, SplittableRandom rng,
+                                        Strategy strategy) {
         if (rng.nextInt(100) < 20) {
             return NONSENSE.get(2 + rng.nextInt(NONSENSE.size() - 2)); // 표 밖 낱말
         }
@@ -800,7 +881,10 @@ class WordTempMatchSimulationTest {
         }
         List<Neighbor> passing = unused.stream().filter(n -> n.temp() >= floor).toList();
         if (!passing.isEmpty() && rng.nextDouble() < h.setterSkill) {
-            return passing.get(rng.nextInt(passing.size())).hint();
+            int pick = rng.nextInt(passing.size()); // 전략이 달라도 난수 흐름은 같게
+            return strategy == Strategy.JUST_ABOVE
+                    ? passing.stream().min(java.util.Comparator.comparingInt(Neighbor::temp)).orElseThrow().hint()
+                    : passing.get(pick).hint();
         }
         List<Neighbor> band = unused.stream().filter(n -> n.temp() < floor && n.temp() >= floor - 25).toList();
         List<Neighbor> from = band.isEmpty() ? unused : band;
@@ -809,7 +893,7 @@ class WordTempMatchSimulationTest {
 
     /** 이 사람이 지금 보낼 액션. 보낼 것이 없으면 null. */
     private static WordTempAction decide(Human h, int seat, WordTempState state, WordTempTuning tuning, long now,
-                                         SplittableRandom rng) {
+                                         SplittableRandom rng, Strategy strategy) {
         switch (state.phase()) {
             case WORD_SELECT -> {
                 Seat me = state.seat(seat);
@@ -846,10 +930,20 @@ class WordTempMatchSimulationTest {
                 if (h.willEnd && state.hintCount() >= 3) {
                     return new WordTempAction.EndHints(state.turnNo(), state.attempt());
                 }
+                if (strategy == Strategy.THROW_FIRST && state.attempt() == 1) {
+                    // 1차 버리기 — 가장 차가운 표 낱말 하나를 내고 [그만 내기](그 차수는 0점이지만 단서가 거의 없다)
+                    if (state.hintCount() > 0) {
+                        return new WordTempAction.EndHints(state.turnNo(), state.attempt());
+                    }
+                    h.nextAt = now + typing(rng);
+                    return new WordTempAction.SubmitHint(state.turnNo(), state.attempt(),
+                            LEGAL.get(state.answer().word()).stream().min(java.util.Comparator.comparingInt(Neighbor::temp))
+                                    .orElseThrow().hint());
+                }
                 // 기준을 넘기거나 10개를 다 쓰거나 시간이 끝날 때까지 계속 낸다 — 넘겼는지는 서버가 알려 준다(단계가 끝난다)
                 h.nextAt = now + typing(rng);
                 return new WordTempAction.SubmitHint(state.turnNo(), state.attempt(),
-                        " " + nextHumanHint(h, state, tuning, rng) + (rng.nextBoolean() ? "" : "!"));
+                        " " + nextHumanHint(h, state, tuning, rng, strategy) + (rng.nextBoolean() ? "" : "!"));
             }
             case GUESS -> {
                 if (!h.fumbled && rng.nextInt(100) < 3) {

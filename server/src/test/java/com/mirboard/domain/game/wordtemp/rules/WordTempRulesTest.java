@@ -80,8 +80,31 @@ class WordTempRulesTest {
         assertThat(HintRules.containment(snowman, "눈사")).contains(RejectionReason.HINT_INSIDE_ANSWER);
         assertThat(HintRules.containment(snowman, "눈")).isEmpty();
         assertThat(HintRules.containment(snowman, "람")).isEmpty();
-        assertThat(HintRules.containment(AnswerEntry.of("휴대폰", "물건", "핸드폰"), "핸드"))
+        // D-325 — 같은 말 안에 든 낱말은 막지 않는다(정답 낱말 쪽만): 휴대폰·같은 말 핸드폰 → 핸드 ○
+        assertThat(HintRules.containment(AnswerEntry.of("휴대폰", "물건", "핸드폰"), "핸드")).isEmpty();
+        assertThat(HintRules.containment(AnswerEntry.of("휴대폰", "물건", "핸드폰"), "대폰"))
                 .contains(RejectionReason.HINT_INSIDE_ANSWER);
+    }
+
+    /**
+     * D-325 (주인 결정 D3) — 포함 규칙의 같은 말 쪽: 힌트가 같은 말을 <b>품으면</b> 금지(2자 이상), 1자 같은 말은 <b>똑같을 때만</b> 금지, 같은 말
+     * <b>안에 든</b> 힌트는 허용. 룰 §15 #3 의 뜻(수영장·사람 같은 빤한 쪼개기만 막는다)대로.
+     */
+    @Test
+    void synonyms_block_hints_that_contain_them_but_not_hints_inside_them() {
+        AnswerEntry chuseok = AnswerEntry.of("추석", "명절", "한가위");
+        assertThat(HintRules.containment(chuseok, "가위")).as("한가위 안의 가위").isEmpty();
+        assertThat(HintRules.containment(chuseok, "한가위")).contains(RejectionReason.HINT_IS_ANSWER);
+        assertThat(HintRules.containment(chuseok, "한가위날")).contains(RejectionReason.HINT_IS_ANSWER);
+        AnswerEntry sunglasses = AnswerEntry.of("선글라스", "물건", "색안경");
+        assertThat(HintRules.containment(sunglasses, "안경")).isEmpty();
+        assertThat(HintRules.containment(sunglasses, "글라스")).as("정답 낱말 안은 여전히 금지")
+                .contains(RejectionReason.HINT_INSIDE_ANSWER);
+        AnswerEntry tiger = AnswerEntry.of("호랑이", "동물", "범");
+        assertThat(HintRules.containment(tiger, "범")).as("1자 같은 말 — 똑같으면 금지").contains(RejectionReason.HINT_IS_ANSWER);
+        assertThat(HintRules.containment(tiger, "범죄")).as("1자 같은 말을 품은 낱말은 허용").isEmpty();
+        assertThat(HintRules.containment(tiger, "호랑")).contains(RejectionReason.HINT_INSIDE_ANSWER);
+        assertThat(HintRules.containment(tiger, "호랑이굴")).contains(RejectionReason.HINT_IS_ANSWER);
     }
 
     // ---- §7 정답 판정 표 ----

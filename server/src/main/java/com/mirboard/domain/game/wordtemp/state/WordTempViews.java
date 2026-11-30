@@ -32,7 +32,8 @@ public final class WordTempViews {
      *
      * @param phaseRemainingMs 단계 마감까지 남은 시간(엔진 계산 — 화면은 바깥 {@code turnRemainingMs} 가 아니라 이것을 쓴다, §9)
      * @param hintCount        이번 차수 힌트 개수(확정 + 채점 중)
-     * @param floors           차수별 최저 온도(1·2·3차) — 비밀이 아니다. 화면이 공개 전에도 눈금을 그린다(§3.4, D-319)
+     * @param floors           차수별 기준 온도(개수 = 차수 수) — 비밀이 아니다. 화면이 공개 전에도 눈금을 그린다(§3.4, D-319). 판 시작 때
+     *                         상태에 적은 값이다(D-325 — 옛 상태면 지금 설정)
      * @param hints            이 출제 차례의 힌트 전부(확정 + 채점 중, 무효 제외) — 낼 때마다 모두에게 공개된다(D-320)
      * @param revealed         끝난 힌트 단계마다 하나 — 그 차수의 가장 높은 힌트와 기준을 넘겼는지(힌트가 없었으면 낱말 null)
      * @param guessedSeats     이번 차수에 추리를 낸 좌석(내용 없음)
@@ -89,7 +90,7 @@ public final class WordTempViews {
         long remaining = state.ended() ? 0 : Math.max(0, state.phaseStartedAt() + config.phaseMs(state.phase()) - now);
         return new PublicView(state.phase(), state.round(), config.rounds(), state.turnNo(), state.setterSeat(),
                 state.attempt(), remaining, state.turnInProgress() ? state.hintCount() : 0,
-                config.tuning().maxHints(), config.tuning().floors(), hintViews(state), state.revealed(),
+                config.tuning().maxHints(), state.floorsOr(config.tuning().floors()), hintViews(state), state.revealed(),
                 state.guesses().stream().map(Guess::seat).sorted().toList(), attempts, seats, state.order(),
                 state.history(), reveal, state.result());
     }

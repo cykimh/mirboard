@@ -7,6 +7,7 @@ import com.mirboard.domain.game.wordtemp.WordTempEngine.LiveScore;
 import com.mirboard.domain.game.wordtemp.scoring.HintJudge.JudgeException;
 import com.mirboard.domain.game.wordtemp.scoring.HintJudge.Verdict;
 import com.mirboard.domain.game.wordtemp.scoring.LiveScoreStore.Key;
+import com.mirboard.domain.game.wordtemp.scoring.LiveScoreStore.Known;
 import com.mirboard.domain.game.wordtemp.scoring.LiveScoreStore.Stored;
 import com.mirboard.domain.game.wordtemp.words.AnswerEntry;
 import java.time.Duration;
@@ -38,6 +39,12 @@ class AsyncLiveHintScorerTest {
 
     private AsyncLiveHintScorer scorer(boolean enabled, int dailyCap, HintJudge judge) {
         scorer = new AsyncLiveHintScorer(enabled, "model-x", "score-v2", dailyCap, 2, judge, store, clock);
+        return scorer;
+    }
+
+    /** 표 어휘를 아는 채점기(D-325 — 어휘에 있는 낱말이 무효로 오면 한 번 더 묻는다). */
+    private AsyncLiveHintScorer scorerKnowing(java.util.Set<String> tableWords, HintJudge judge) {
+        scorer = new AsyncLiveHintScorer(true, "model-x", "score-v2", 500, 2, judge, store, clock, tableWords::contains);
         return scorer;
     }
 
@@ -104,16 +111,131 @@ class AsyncLiveHintScorerTest {
         assertThat(await(s, "짠맛")).isEqualTo(new LiveScore.Scored(70));
     }
 
+    /** D-325 — 무효 판정은 캐시에 쓰지 않는다(한 번의 오판이 그 쌍을 영영 무효로 굳히지 않게). 다시 내면 다시 묻는다. */
     @Test
-    void a_non_noun_is_cached_as_invalid_and_out_of_range_scores_are_clamped() {
-        AsyncLiveHintScorer s = scorer(true, 500, judge.say("베토벤", new Verdict(false, 55, "사람 이름"))
+    void an_invalid_verdict_is_never_cached_and_out_of_range_scores_are_clamped() {
+        AsyncLiveHintScorer s = scorer(true, 500, judge.say("달리는", new Verdict(false, 0, "활용형"))
                 .say("파도", new Verdict(true, 140, "")));
-        s.request(SEA, "베토벤");
+        s.request(SEA, "달리는");
         s.request(SEA, "파도");
-        assertThat(await(s, "베토벤")).isEqualTo(new LiveScore.NotANoun());
+        assertThat(await(s, "달리는")).isEqualTo(new LiveScore.NotANoun());
         assertThat(await(s, "파도")).isEqualTo(new LiveScore.Scored(100));
-        assertThat(store.rows.get(new Key("바다", "베토벤", "model-x", "score-v2"))).isEqualTo(new Stored(false, 0));
+        assertThat(store.rows).doesNotContainKey(new Key("바다", "달리는", "model-x", "score-v2"));
+        assertThat(store.inserts).as("무효는 insertFirst 를 부르지 않는다").containsExactly("파도");
         assertThat(store.rows.get(new Key("바다", "파도", "model-x", "score-v2"))).isEqualTo(new Stored(true, 100));
+        // 같은 낱말을 다시 내면(무효를 붙잡는 짧은 시간 뒤) 모델에 다시 묻는다
+        clock.advance(AsyncLiveHintScorer.FAILED_HOLD_MS + 1);
+        s.request(SEA, "달리는");
+        Awaitility.await().atMost(Duration.ofSeconds(5)).until(() -> judge.calls.stream()
+                .filter(c -> c.endsWith("|달리는")).count() == 2);
+    }
+
+    /** D-325 — 표 어휘(두세 번 채점에서 "쓸 수 있다"로 판정된 낱말)가 무효로 오면 같은 작업에서 한 번 더 묻는다. 둘째 답이 정본이다. */
+    @Test
+    void a_table_word_judged_invalid_is_asked_once_more() {
+        AtomicInteger calls = new AtomicInteger();
+        AsyncLiveHintScorer s = scorerKnowing(java.util.Set.of("쇼팽"), (answer, hint) ->
+                calls.incrementAndGet() == 1 ? new Verdict(false, 0, "사람 이름") : new Verdict(true, 72, "연상"));
+        s.request(SEA, "쇼팽");
+        assertThat(await(s, "쇼팽")).isEqualTo(new LiveScore.Scored(72));
+        assertThat(calls).hasValue(2);
+        assertThat(s.callsToday()).as("한 번 더 묻기도 하루 상한에 센다").isEqualTo(2);
+        assertThat(store.rows.get(new Key("바다", "쇼팽", "model-x", "score-v2"))).isEqualTo(new Stored(true, 72));
+
+        // 그래도 무효면 무효 — 캐시하지 않는다. 어휘에 없는 낱말은 한 번만 묻는다.
+        AtomicInteger twice = new AtomicInteger();
+        AsyncLiveHintScorer stubborn = scorerKnowing(java.util.Set.of("모래성"), (answer, hint) -> {
+            twice.incrementAndGet();
+            return new Verdict(false, 0, "");
+        });
+        stubborn.request(SEA, "모래성");
+        stubborn.request(SEA, "가나다");
+        assertThat(await(stubborn, "모래성")).isEqualTo(new LiveScore.NotANoun());
+        assertThat(await(stubborn, "가나다")).isEqualTo(new LiveScore.NotANoun());
+        assertThat(twice).hasValue(3);
+        assertThat(store.rows).doesNotContainKeys(new Key("바다", "모래성", "model-x", "score-v2"),
+                new Key("바다", "가나다", "model-x", "score-v2"));
+    }
+
+    /** D-325 — 예전에 굳은 무효 행(valid=false)만 있으면 없는 것으로 보고 다시 묻고, 새 유효 판정이 그 행을 올린다. */
+    @Test
+    void an_old_invalid_row_is_read_as_missing_and_upgraded_by_a_valid_verdict() {
+        Key key = new Key("바다", "등대", "model-x", "score-v2");
+        store.rows.put(key, new Stored(false, 0));
+        AsyncLiveHintScorer s = scorer(true, 500, judge.say("등대", new Verdict(true, 81, "바닷가의 상징")));
+        s.request(SEA, "등대");
+        assertThat(await(s, "등대")).isEqualTo(new LiveScore.Scored(81));
+        assertThat(judge.calls).containsExactly("바다|짠물이 넓게 고인 곳|등대");
+        assertThat(store.rows.get(key)).isEqualTo(new Stored(true, 81));
+        assertThat(s.known("바다", "등대")).hasValue(81);
+    }
+
+    /**
+     * D-325 — 이미 매긴 쌍의 메모리 지도: 처음 조회 때 가상 스레드에서 (지금 모델·기준문·유효) 행을 읽고, 다 읽기 전에는 빈 값(예전 길),
+     * 다 읽은 뒤에는 바로 그 온도다. 새로 매긴 값도 들어간다. 꺼져 있어도 지도는 쓴다(새로 묻지 않으니까).
+     */
+    @Test
+    void the_memory_map_of_scored_pairs_loads_once_in_the_background_and_learns_new_scores() throws Exception {
+        store.rows.put(new Key("바다", "소금물", "model-x", "score-v2"), new Stored(true, 77));
+        store.rows.put(new Key("바다", "등대", "model-x", "score-v2"), new Stored(false, 0)); // 무효는 지도에 없다
+        store.rows.put(new Key("바다", "모래", "model-x", "score-v1"), new Stored(true, 60)); // 다른 기준문
+        CountDownLatch release = new CountDownLatch(1);
+        store.loadGate = release;
+        AsyncLiveHintScorer s = scorer(false, 500, judge);
+        assertThat(s.known("바다", "소금물")).as("아직 읽는 중 — 예전 길로").isEmpty();
+        release.countDown();
+        Awaitility.await().atMost(Duration.ofSeconds(5)).until(s::knownLoaded);
+        assertThat(s.known("바다", "소금물")).hasValue(77);
+        assertThat(s.known("바다", "등대")).isEmpty();
+        assertThat(s.known("바다", "모래")).isEmpty();
+        assertThat(store.loads).as("한 번만 읽는다").hasValue(1);
+        assertThat(judge.calls).isEmpty();
+
+        AsyncLiveHintScorer on = scorer(true, 500, judge.say("짠맛", new Verdict(true, 64, "")));
+        on.request(SEA, "짠맛");
+        await(on, "짠맛");
+        assertThat(on.known("바다", "짠맛")).as("새로 매긴 값").hasValue(64);
+    }
+
+    /** D-325 — 판 시작 예열: SDK 클라이언트만(채점기의 warm) — 모델 호출·DB 읽기 0, 꺼져 있으면 아무것도 안 한다. */
+    @Test
+    void warm_up_builds_the_client_without_calling_the_model_or_the_store() {
+        AtomicInteger warms = new AtomicInteger();
+        HintJudge warmable = new HintJudge() {
+            @Override
+            public Verdict judge(AnswerEntry answer, String hint) {
+                throw new AssertionError("warm-up must not call the model");
+            }
+
+            @Override
+            public void warm() {
+                warms.incrementAndGet();
+            }
+        };
+        AsyncLiveHintScorer s = scorer(true, 500, warmable);
+        s.warm();
+        s.warm(); // 두 번째는 할 일 없음
+        Awaitility.await().atMost(Duration.ofSeconds(5)).until(() -> warms.get() == 1);
+        assertThat(store.touched).as("저장소를 부르지 않는다").hasValue(0);
+        assertThat(store.loads).hasValue(0);
+        assertThat(s.callsToday()).isZero();
+        assertThat(s.promptVersion()).isEqualTo("score-v2");
+
+        AtomicInteger offWarms = new AtomicInteger();
+        AsyncLiveHintScorer off = new AsyncLiveHintScorer(false, "model-x", "score-v2", 500, 2, new HintJudge() {
+            @Override
+            public Verdict judge(AnswerEntry answer, String hint) {
+                throw new AssertionError();
+            }
+
+            @Override
+            public void warm() {
+                offWarms.incrementAndGet();
+            }
+        }, store, clock);
+        off.warm();
+        off.shutdown();
+        assertThat(offWarms).hasValue(0);
     }
 
     @Test
@@ -271,31 +393,58 @@ class AsyncLiveHintScorerTest {
         }
     }
 
+    /** 메모리 캐시 — 운영 {@code JdbcLiveScoreStore} 와 같은 뜻(D-325: 무효 행은 없는 것, 무효 행은 새 값으로 올린다). */
     private static final class MemoryStore implements LiveScoreStore {
         final Map<Key, Stored> rows = new ConcurrentHashMap<>();
         final Map<Key, AtomicInteger> hits = new ConcurrentHashMap<>();
+        final List<String> inserts = new CopyOnWriteArrayList<>();
+        final AtomicInteger touched = new AtomicInteger();
+        final AtomicInteger loads = new AtomicInteger();
         volatile int createdToday;
         volatile boolean broken;
+        volatile CountDownLatch loadGate;
 
         @Override
         public Optional<Stored> findAndTouch(Key key) {
+            touched.incrementAndGet();
             if (broken) {
                 throw new IllegalStateException("db down");
             }
             Stored stored = rows.get(key);
-            if (stored != null) {
-                hits.computeIfAbsent(key, k -> new AtomicInteger()).incrementAndGet();
+            if (stored == null || !stored.valid()) {
+                return Optional.empty();
             }
-            return Optional.ofNullable(stored);
+            hits.computeIfAbsent(key, k -> new AtomicInteger()).incrementAndGet();
+            return Optional.of(stored);
         }
 
         @Override
         public Stored insertFirst(Key key, Stored value) {
+            touched.incrementAndGet();
             if (broken) {
                 throw new IllegalStateException("db down");
             }
-            Stored first = rows.putIfAbsent(key, value);
-            return first == null ? value : first;
+            inserts.add(key.hint());
+            Stored now = rows.merge(key, value, (old, fresh) -> old.valid() ? old : fresh);
+            return now;
+        }
+
+        @Override
+        public List<Known> recentValid(String model, String promptVersion, int limit) {
+            loads.incrementAndGet();
+            CountDownLatch gate = loadGate;
+            if (gate != null) {
+                try {
+                    gate.await(5, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+            return rows.entrySet().stream()
+                    .filter(e -> e.getValue().valid() && e.getKey().model().equals(model)
+                            && e.getKey().promptVersion().equals(promptVersion))
+                    .limit(limit)
+                    .map(e -> new Known(e.getKey().answer(), e.getKey().hint(), e.getValue().score())).toList();
         }
 
         @Override
