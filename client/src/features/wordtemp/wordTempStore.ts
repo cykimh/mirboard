@@ -43,6 +43,14 @@ export interface SentAction {
   action: Record<string, unknown>;
   at: number;
   retried: boolean;
+  /** 사용자가 누르지 않고 화면이 보낸 것(추리 마감 직전 자동 제출 — D-327). 거절되면 문구 없이 패스로 본다. */
+  auto?: boolean;
+}
+
+/** 거절된 내 힌트를 입력란에 되돌려 넣으라는 신호(D-327) — `nonce` 가 오를 때마다 한 번. */
+export interface HintRestore {
+  text: string;
+  nonce: number;
 }
 
 /** 응답을 기다리는 상한(ms) — 소식이 없으면 게임판이 막음을 푼다(얏추 D-270 과 같은 생각). */
@@ -99,8 +107,14 @@ export interface WordTempRoomState {
   freshReveal: number | null;
   /** 방금 동시 공개된 차수(답이 뒤집힌다). */
   freshResult: number | null;
-  /** 방금 채점된 내 힌트. */
+  /** 방금 채점된 힌트(누구 것이든) — 그 줄의 수은주가 차오른다. 결과 공개·차례 끝에서 지운다(D-327). */
   freshScored: string | null;
+  /**
+   * `HINT_SCORED` 때만 오르는 연출 열쇠(D-327) — 방금 채점된 줄의 `key` 가 이 값에 묶인다. 예전에는 `fxSeq` 에 묶여 결과 공개·차례 끝처럼
+   * 다른 이벤트에도 그 줄이 다시 붙어 수은주·통과 빛이 처음부터 다시 돌았다.
+   */
+  freshScoredSeq: number;
+  /** 공개 연출 이벤트(채점·공개·결과·차례 끝)마다 오르는 값 — 연출을 걸 이벤트가 왔다는 표시. 줄 `key` 에는 쓰지 않는다. */
   fxSeq: number;
 
   // ── "온도가 이상해요"(D-323) — 이 세션이 알린 것만 기억한다(다시 받기로 지워지지 않는다. 서버가 정본 — 겹치면 거절 문구) ──
@@ -114,6 +128,10 @@ export interface WordTempRoomState {
   retryNonce: number;
   /** 보낸 후보 번호 — 내 `WORD_SELECTED` 가 오면 `chosen` 이 된다. */
   pickSent: number | null;
+  /** 마지막으로 보낸 내 힌트 낱말 — 다른 액션을 보내거나 받아들여지면 지운다. 거절되면 입력란에 되돌려 넣을 값(D-327). */
+  lastSentHint: string | null;
+  /** 거절된 힌트를 입력란에 다시 넣으라는 신호(D-327). */
+  hintRestore: HintRestore | null;
   /** 다시 받기 신호 — 게임판이 이 값의 변화를 보고 훅의 `requestResync` 를 부른다. */
   resyncNonce: number;
 
@@ -131,8 +149,12 @@ export interface WordTempActions {
   applyEvent: (envelope: { type: string; seq?: number; payload: unknown }) => ApplyEventResult;
   applyPrivate: (type: string, payload: unknown) => void;
   setError: (message: string | null, sticky?: boolean) => void;
-  /** 액션을 보냈다 — 응답 전까지 입력을 막는다. */
-  noteSent: (action: Record<string, unknown>) => void;
+  /** 액션을 보냈다 — 응답 전까지 입력을 막는다. `auto` = 화면이 스스로 보낸 것(추리 자동 제출, D-327). */
+  noteSent: (action: Record<string, unknown>, auto?: boolean) => void;
+  /** 마지막으로 보낸 힌트가 받아들여지지 않았다(채점 못 함·한도) — 입력란에 되돌려 넣는다(D-327). 보낸 힌트가 없으면 아무것도 안 한다. */
+  restoreHint: (text?: string) => void;
+  /** 자동 제출한 답이 거절됐다 — 문구 없이 패스로 본다(D-327). */
+  autoGuessRejected: () => void;
   /** `BUSY` 를 받았다 — 다시 보낼 것이 있으면 신호를 올리고 true(오류를 보이지 않는다). */
   noteBusy: () => boolean;
   /** 보내기 막음을 푼다 — `id` 를 주면 그 보냄만(안전 타이머). */
@@ -148,6 +170,8 @@ const NO_PRIVATE = {
 };
 
 const NO_FX = { freshReveal: null, freshResult: null, freshScored: null } as const;
+/** 힌트 단계가 바뀌면 지난 보낸 힌트·되돌려 넣기 신호를 비운다. */
+const NO_HINT_SENT = { lastSentHint: null, hintRestore: null } as const;
 
 const INITIAL: Omit<WordTempRoomState, 'disconnectedSeats' | 'mySeat'> = {
   roomId: null,
@@ -174,12 +198,14 @@ const INITIAL: Omit<WordTempRoomState, 'disconnectedSeats' | 'mySeat'> = {
   deltas: {},
   ...NO_PRIVATE,
   ...NO_FX,
+  freshScoredSeq: 0,
   fxSeq: 0,
   flagged: [],
   flagsLeft: null,
   sending: null,
   retryNonce: 0,
   pickSent: null,
+  ...NO_HINT_SENT,
   resyncNonce: 0,
   errorMessage: null,
   errorSeq: 0,
@@ -187,6 +213,8 @@ const INITIAL: Omit<WordTempRoomState, 'disconnectedSeats' | 'mySeat'> = {
 };
 
 let sendSeq = 0;
+/** 되돌려 넣기 신호의 번호 — 스냅샷이 신호를 비워도 줄지 않게 모듈에 둔다(입력란은 본 번호를 기억한다). */
+let restoreSeq = 0;
 
 /** 단계 시작 이벤트가 실어 온 남은 시간 → 시계. */
 const clockOf = (remainingMs: number | undefined): PhaseClock | null =>
@@ -252,6 +280,7 @@ export const useWordTempStore = create<WordTempRoomState & WordTempActions>((set
       ...NO_FX,
       sending: null,
       pickSent: null,
+      ...NO_HINT_SENT,
       disconnectedSeats: new Set(snap.disconnectedSeats ?? []),
       errorMessage: null,
     });
@@ -268,7 +297,10 @@ export const useWordTempStore = create<WordTempRoomState & WordTempActions>((set
       set({ disconnectedSeats: next });
       return 'applied';
     }
-    if (state.result) return 'ignored';
+    // 끝난 판의 결과를 보이는 동안 뒤따르는 프레임은 버린다. 다만 새 판의 시작(`WORD_SELECT_STARTED`)이 오면 권위 스냅샷으로 새 판을
+    // 받는다(D-327) — 결과를 띄워 둔 채 다음 판이 시작되면 예전에는 새 판의 이벤트를 전부 버려 화면이 지난 결과에 멈췄다. 정본 수정은
+    // RoomPage 가 새 판에 게임판을 다시 붙이는 것이고(reset + resync), 이것은 메타보다 게임 프레임이 먼저 닿았을 때의 방어다.
+    if (state.result) return type === 'WORD_SELECT_STARTED' ? 'unhandled' : 'ignored';
     // 첫 스냅샷 전에 온 프레임 — 좌석을 모르니 권위 스냅샷으로.
     if (state.phase === null) return 'unhandled';
 
@@ -299,6 +331,7 @@ export const useWordTempStore = create<WordTempRoomState & WordTempActions>((set
           hints: [],
           myGuess: null,
           ...NO_FX,
+          ...NO_HINT_SENT,
           sending: null,
           pickSent: null,
         });
@@ -345,6 +378,7 @@ export const useWordTempStore = create<WordTempRoomState & WordTempActions>((set
           hints: [],
           myGuess: null,
           ...NO_FX,
+          ...NO_HINT_SENT,
           sending: null,
           // 내가 출제자인데 정답을 모른다(서버가 대신 고른 판을 아직 못 받았다) — 다시 받는다.
           resyncNonce: mine && answer === null ? state.resyncNonce + 1 : state.resyncNonce,
@@ -365,6 +399,7 @@ export const useWordTempStore = create<WordTempRoomState & WordTempActions>((set
           deltas: {},
           myGuess: null,
           ...NO_FX,
+          ...NO_HINT_SENT,
           sending: null,
         });
         return 'applied';
@@ -383,6 +418,8 @@ export const useWordTempStore = create<WordTempRoomState & WordTempActions>((set
         set({
           hints: [...state.hints, { text: p.text, attempt: state.attempt, status: 'PENDING', temp: -1 }],
           sending: null,
+          // 받아들여졌다 — 채점 결과가 무효로 오면 그때 그 낱말(이벤트에 실려 온다)로 되돌려 넣는다
+          ...(p.text === state.lastSentHint ? { lastSentHint: null } : {}),
         });
         return 'applied';
       }
@@ -395,8 +432,10 @@ export const useWordTempStore = create<WordTempRoomState & WordTempActions>((set
           hints: at >= 0 ? state.hints.map((h, i) => (i === at ? scored : h)) : [...state.hints, scored],
           hintCount: p.count,
           freshScored: p.text,
+          freshScoredSeq: state.freshScoredSeq + 1,
           fxSeq: state.fxSeq + 1,
           sending: null,
+          ...(p.text === state.lastSentHint ? { lastSentHint: null } : {}),
         });
         return 'applied';
       }
@@ -469,6 +508,8 @@ export const useWordTempStore = create<WordTempRoomState & WordTempActions>((set
           deltas,
           freshResult: p.attempt,
           freshReveal: null,
+          // 결과를 보일 때는 힌트 줄의 연출을 다시 돌리지 않는다(D-327 — 줄의 key 는 freshScoredSeq 에 묶였다)
+          freshScored: null,
           fxSeq: state.fxSeq + 1,
           clock: clockOf(p.remainingMs),
           sending: null,
@@ -504,8 +545,10 @@ export const useWordTempStore = create<WordTempRoomState & WordTempActions>((set
           clock: clockOf(p.remainingMs),
           freshReveal: null,
           freshResult: null,
+          freshScored: null,
           fxSeq: state.fxSeq + 1,
           sending: null,
+          ...NO_HINT_SENT,
         });
         return 'applied';
       }
@@ -568,11 +611,25 @@ export const useWordTempStore = create<WordTempRoomState & WordTempActions>((set
     set((s) => ({ ...errorNoticePatch(s, message, sticky), ...(message !== null ? { sending: null, pickSent: null } : {}) }));
   },
 
-  noteSent(action) {
+  noteSent(action, auto = false) {
+    const hint = action['@action'] === 'SUBMIT_HINT' && typeof action.text === 'string' ? action.text : null;
     set({
-      sending: { id: ++sendSeq, action, at: Date.now(), retried: false },
+      sending: { id: ++sendSeq, action, at: Date.now(), retried: false, ...(auto ? { auto: true } : {}) },
       ...(action['@action'] === 'SELECT_WORD' ? { pickSent: action.index as number } : {}),
+      lastSentHint: hint,
     });
+  },
+
+  restoreHint(text) {
+    const word = text ?? get().lastSentHint;
+    if (!word) return;
+    set({ hintRestore: { text: word, nonce: ++restoreSeq }, lastSentHint: null });
+  },
+
+  autoGuessRejected() {
+    const { sending, phase, myGuess } = get();
+    // 그 사이 단계가 넘어갔으면 고칠 것이 없다(서버가 이미 패스로 셌다). 아직 추리 중이면 패스한 것으로 보인다.
+    set({ sending: null, ...(sending?.auto && phase === 'GUESS' && myGuess === null ? { myGuess: '' } : {}) });
   },
 
   noteBusy() {
@@ -594,9 +651,17 @@ export function flagKey(turnNo: number, text: string): string {
   return `${turnNo}:${text}`;
 }
 
-/** 살아 있는 내 좌석인가(입력할 수 있는 사람). */
+/** 살아 있는 내 좌석인가(입력할 수 있는 사람). 결과가 나온 판에서는 false. */
 export function iAmPlaying(s: Pick<WordTempRoomState, 'mySeat' | 'seats' | 'result'>): boolean {
   return s.mySeat >= 0 && s.result === null && s.seats[s.mySeat]?.alive === true;
+}
+
+/**
+ * 판에 살아 앉아 있는가 — 결과 유무와 상관없이(D-327). 나가기 확인 창이 쓴다: 방은 아직 게임 중인데 화면에 지난 판의 결과가 남아 있으면
+ * (다음 판이 시작됐다) [메인으로]가 곧 탈주다. {@link iAmPlaying} 은 결과가 있으면 false 라 이 경우를 가리지 못한다.
+ */
+export function iAmSeatedLive(s: Pick<WordTempRoomState, 'mySeat' | 'seats'>): boolean {
+  return s.mySeat >= 0 && s.seats[s.mySeat]?.alive === true;
 }
 
 /** 이번 출제 차례의 출제자가 나인가. */
@@ -604,12 +669,12 @@ export function iAmSetter(s: Pick<WordTempRoomState, 'mySeat' | 'setterSeat'>): 
   return s.mySeat >= 0 && s.mySeat === s.setterSeat;
 }
 
-/** 채점 중인 힌트가 있는가 — 풀릴 때까지 새 힌트·[힌트 끝]을 받지 않는다(§6.2). */
 /** 그 차수의 기준 온도 — 서버가 주지 않았으면 null(눈금을 그리지 않는다). */
 export function floorOf(s: Pick<WordTempRoomState, 'floors'>, attempt: number): number | null {
   return s.floors[attempt - 1] ?? null;
 }
 
+/** 채점 중인 힌트가 있는가 — 풀릴 때까지 새 힌트·[힌트 끝]을 받지 않는다(§6.2). */
 export function scoringInProgress(s: Pick<WordTempRoomState, 'hints'>): boolean {
   return s.hints.some((h) => h.status === 'PENDING');
 }

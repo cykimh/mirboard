@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import type { CandidateInfo, PublicAttempt, Revealed, TurnEndReason, TurnReveal } from '@/types/wordtemp';
 import { ThermometerArt } from './wordTempArt';
 import { WordInput } from './WordInput';
+import type { HintRestore } from './wordTempStore';
 
 // ───────────────────────── 낱말 고르기 ─────────────────────────
 
@@ -12,7 +14,10 @@ interface PickerProps {
   onPick: (index: number) => void;
 }
 
-/** 낱말 고르기(§3.1) — 내 후보(본인만 본다) 가운데 이번 라운드에 낼 정답 하나. 한 번 고르면 못 바꾼다. */
+/**
+ * 낱말 고르기(§3.1) — 내 후보(본인만 본다) 가운데 이번 라운드에 낼 정답 하나. 한 번 고르면 못 바꾼다. 후보마다 은행의 뜻풀이 한 줄(D-327 —
+ * 채점이 이 뜻으로 고정되니 출제자가 알아야 한다. 두 줄이 넘으면 말줄임).
+ */
 export function WordPicker({ round, candidates, chosen, busy, onPick }: PickerProps) {
   const picked = chosen >= 0;
   return (
@@ -39,6 +44,7 @@ export function WordPicker({ round, candidates, chosen, busy, onPick }: PickerPr
               >
                 <span className="wt-cand-category">{c.category}</span>
                 <span className="wt-cand-word">{c.word}</span>
+                {c.gloss && <span className="wt-cand-gloss">{c.gloss}</span>}
                 {mine && <span className="wt-cand-tag">고름</span>}
                 {off && <span className="wt-cand-tag">이미 냄</span>}
               </button>
@@ -54,7 +60,11 @@ export function WordPicker({ round, candidates, chosen, busy, onPick }: PickerPr
 
 interface SetterProps {
   answer: string | null;
+  /** 정답의 뜻풀이(은행) — 있으면 정답 옆 (i) 로 펼친다(D-327). */
+  gloss?: string;
   attempt: number;
+  /** 이 출제 차례의 차수 수(서버가 준 기준 온도의 개수) — 마지막 차수의 문구가 다르다(D-327). */
+  attemptTotal?: number;
   /** 이번 차수의 기준 온도(서버가 준 값) — 없으면 안내에서 뺀다. */
   floor: number | null;
   /** 이번 차수에 낸 힌트 개수(확정 + 채점 중). */
@@ -69,6 +79,8 @@ interface SetterProps {
   busy: boolean;
   /** 남은 시간 글자 — 자판이 올라와 머리 줄이 가려져도 입력란 곁에서 보이게. */
   clock?: string | null;
+  /** 거절된 힌트를 입력란에 되돌려 넣으라는 신호(D-327). */
+  restore?: HintRestore | null;
   onHint: (text: string) => boolean;
   onEnd: () => void;
 }
@@ -79,7 +91,9 @@ interface SetterProps {
  */
 export function SetterPanel({
   answer,
+  gloss = '',
   attempt,
+  attemptTotal = 5,
   floor,
   hintCount,
   maxHints,
@@ -88,10 +102,13 @@ export function SetterPanel({
   passed = false,
   busy,
   clock = null,
+  restore = null,
   onHint,
   onEnd,
 }: SetterProps) {
+  const [showGloss, setShowGloss] = useState(false);
   const full = hintCount >= maxHints;
+  const last = attempt >= attemptTotal;
   // 입력이 잠긴 까닭 — 앞의 것이 먼저다(D-323: 버튼이 꺼져 있으면 왜인지 늘 보인다).
   const lockedReason = passed
     ? '기준을 넘겼어요 — 추리 차례'
@@ -107,6 +124,18 @@ export function SetterPanel({
         <span className="wt-answer">
           <span className="wt-answer-label">정답</span>
           <span className="wt-answer-word">{answer ?? '…'}</span>
+          {answer && gloss && (
+            <button
+              type="button"
+              className="wt-gloss-toggle"
+              aria-expanded={showGloss}
+              aria-label={`${answer} 뜻풀이`}
+              onPointerDown={(e) => e.preventDefault()}
+              onClick={() => setShowGloss((v) => !v)}
+            >
+              i
+            </button>
+          )}
         </span>
         <span className="wt-setter-meta">
           <span className="wt-count" aria-label={`힌트 ${hintCount}개, 최대 ${maxHints}개`}>
@@ -119,6 +148,11 @@ export function SetterPanel({
           )}
         </span>
       </div>
+      {answer && gloss && showGloss && (
+        <p className="wt-answer-gloss">
+          <span className="wt-answer-label">뜻</span> {gloss}
+        </p>
+      )}
       {hinting && (
         <p className="wt-panel-help">
           {floor !== null ? (
@@ -139,8 +173,11 @@ export function SetterPanel({
           placeholder={floor !== null ? `한글 낱말 · 기준 ${floor}°` : '한글 낱말'}
           submitLabel="힌트 내기"
           locked={lockedReason !== null}
+          // 채점 중에는 입력란을 켜 둔다(D-327 — 끄면 휴대폰 자판이 내려간다). 다음 낱말을 미리 써 둘 수 있고, 보내기만 막는다.
+          inputLocked={passed || full}
           lockedReason={lockedReason}
           busy={busy}
+          restore={restore}
           onSubmit={onHint}
         >
           <button
@@ -160,12 +197,18 @@ export function SetterPanel({
       )}
       {!hinting && (
         <p className="wt-panel-help" role="status">
-          {passed ? '기준을 넘겼어요 — 지금은 추리 차례예요.' : '지금은 추리 차례예요. 힌트는 다음 차수에 다시 낼 수 있어요.'}
+          {last
+            ? '마지막 차수예요 — 아무도 못 맞히면 정답이 공개돼요.'
+            : passed
+              ? '기준을 넘겼어요 — 지금은 추리 차례예요.'
+              : '지금은 추리 차례예요. 힌트는 다음 차수에 다시 낼 수 있어요.'}
         </p>
       )}
       {hinting && (
         <p className="wt-setter-note">
-          시간이 끝나거나 {maxHints}개를 다 내도록 기준을 못 넘기면, 아무도 못 맞혀도 이번 차수 점수가 없어요.
+          {hintCount === 0 && !scoring
+            ? '힌트를 하나도 내지 않고 시간이 끝나면 이 차례가 바로 끝나요(정답 공개).'
+            : `시간이 끝나거나 ${maxHints}개를 다 내도록 기준을 못 넘기면, 아무도 못 맞혀도 이번 차수 점수가 없어요.`}
         </p>
       )}
     </section>
@@ -180,11 +223,44 @@ interface GuessProps {
   busy: boolean;
   /** 남은 시간 글자 — 자판이 올라와 머리 줄이 가려져도 입력란 곁에서 보이게. */
   clock?: string | null;
+  /** 이 출제 차례에 공개된 힌트 낱말 — 같은 답은 정답일 수 없다(힌트는 정답·같은 말을 품을 수 없다, §5.2). 쓰면 주의를 띄운다(D-327). */
+  hintWords?: readonly string[];
+  /** 앞 차수에서 누군가 낸 오답 — 같은 답을 쓰면 주의를 띄운다(D-327). */
+  wrongWords?: readonly string[];
+  /** 이 시각(epoch ms)에 써 둔 낱말을 스스로 낸다(D-327 — 추리 마감 직전). */
+  autoSubmitAt?: number | null;
   onGuess: (text: string) => boolean;
+  /** 자동 제출로 보낸다(거절되면 문구 없이 패스). 없으면 `onGuess`. */
+  onAutoGuess?: (text: string) => boolean;
 }
 
-/** 추리 칸(§3.3) — 답 하나(또는 패스). 한 번 내면 바꿀 수 없고, 공개 전에는 내 답만 보인다. */
-export function GuessPanel({ attempt, myGuess, busy, clock = null, onGuess }: GuessProps) {
+/** 써 둔 답이 공개 힌트·앞 차수 오답과 같으면 주의 한 줄(버튼은 막지 않는다 — 판정은 서버). */
+export function guessWarning(text: string, hintWords: readonly string[], wrongWords: readonly string[]): string | null {
+  if (hintWords.includes(text)) return '이미 나온 힌트예요 — 정답이 될 수 없어요';
+  if (wrongWords.includes(text)) return '앞 차수에서 틀린 답이에요';
+  return null;
+}
+
+/** 마감 몇 ms 전에 써 둔 답을 스스로 내는가(D-327) — 휴대폰 망 지연에도 서버 마감 전에 닿게(서버는 마감이 지나면 거절한다). */
+export const AUTO_SUBMIT_LEAD_MS = 1500;
+/** 자동 제출을 알리는 안내 — 입력란 아래 줄이 비었을 때. */
+export const AUTO_SUBMIT_NOTE = '시간이 끝나면 쓴 낱말이 그대로 나가요';
+
+/**
+ * 추리 칸(§3.3) — 답 하나(또는 패스). 한 번 내면 바꿀 수 없고, 공개 전에는 내 답만 보인다. 마감 {@link AUTO_SUBMIT_LEAD_MS} 전에 입력란에
+ * 낼 수 있는 꼴의 낱말이 있으면 그대로 낸다(D-327 — 다 써 놓고 Enter 를 못 눌러 패스가 되던 억울함. 오답 벌점이 없어 손해가 없다).
+ */
+export function GuessPanel({
+  attempt,
+  myGuess,
+  busy,
+  clock = null,
+  hintWords = [],
+  wrongWords = [],
+  autoSubmitAt = null,
+  onGuess,
+  onAutoGuess,
+}: GuessProps) {
   if (myGuess !== null) {
     return (
       <section className="wt-panel wt-guess" aria-label="내 답">
@@ -210,7 +286,17 @@ export function GuessPanel({ attempt, myGuess, busy, clock = null, onGuess }: Gu
         )}
       </h3>
       <p className="wt-panel-help">답은 한 번만 낼 수 있어요. 모르겠으면 패스!</p>
-      <WordInput label="정답 낱말" placeholder="한글 낱말" submitLabel="답 내기" busy={busy} onSubmit={onGuess}>
+      <WordInput
+        label="정답 낱말"
+        placeholder="한글 낱말"
+        submitLabel="답 내기"
+        busy={busy}
+        onSubmit={onGuess}
+        warn={(text) => guessWarning(text, hintWords, wrongWords)}
+        note={autoSubmitAt !== null ? AUTO_SUBMIT_NOTE : null}
+        autoSubmitAt={autoSubmitAt}
+        onAutoSubmit={onAutoGuess}
+      >
         <button
           type="button"
           className="wt-secondary"
@@ -298,10 +384,11 @@ export function AttemptResultPanel({ attempt, round, setterSeat, mySeat, reveale
 
 // ───────────────────────── 차례 끝 ─────────────────────────
 
-const END_TEXT: Record<TurnEndReason, string> = {
+export const END_TEXT: Record<TurnEndReason, string> = {
   SOLVED: '정답을 맞혔어요!',
   ALL_ATTEMPTS: '마지막 차수까지 아무도 못 맞혔어요.',
   THREE_ATTEMPTS: '마지막 차수까지 아무도 못 맞혔어요.',
+  // 주인 결정 D2 — 힌트 0개로 힌트 시간이 끝나면 추리 없이 차례가 끝난다(그 차수 출제 점수 없음).
   NO_HINTS: '힌트가 없어 차례가 끝났어요.',
   SETTER_OUT: '출제자가 나가 차례가 끝났어요.',
 };
@@ -310,13 +397,29 @@ interface TurnEndProps {
   reveal: TurnReveal;
   reason: TurnEndReason | null;
   setterName: string;
+  /** 이 출제 차례의 차수 결과(공개된 것) — 누가 맞혔는지·출제자가 몇 점을 어느 차수에 얻었는지 한 줄(D-327). */
+  attempts?: PublicAttempt[];
+  nameOf?: (seat: number) => string;
   /** 다음에 무슨 일이 있나(다음 출제자·다음 라운드·판 끝). */
   next: string;
 }
 
+/** 이 출제 차례의 점수 한 줄(D-327) — "나래 정답!" / "출제자 가람 +9점(1·3·5차)" / "이번 차례에는 아무도 점수를 얻지 못했어요". */
+export function turnScoreLine(attempts: PublicAttempt[], setterName: string, nameOf: (seat: number) => string): string | null {
+  if (attempts.length === 0) return null;
+  const solvers = attempts.flatMap((a) => a.guesses.filter((g) => g.correct).map((g) => g.seat));
+  const setterGain = attempts.reduce((sum, a) => sum + a.setterGain, 0);
+  const paid = attempts.filter((a) => a.setterGain > 0).map((a) => a.attempt);
+  const parts: string[] = [];
+  if (solvers.length > 0) parts.push(`${solvers.map(nameOf).join(' · ')} 정답!`);
+  if (setterGain > 0) parts.push(`출제자 ${setterName} +${setterGain}점(${paid.join('·')}차)`);
+  return parts.length > 0 ? parts.join(' · ') : '이번 차례에는 아무도 점수를 얻지 못했어요';
+}
+
 /** 차례 끝(§3) — 정답 낱말을 공개한다. 힌트와 온도는 위 온도계 판에 그대로 남아 있다(D-320 — 낼 때부터 공개였다). */
-export function TurnEndPanel({ reveal, reason, setterName, next }: TurnEndProps) {
+export function TurnEndPanel({ reveal, reason, setterName, attempts = [], nameOf = (seat) => `#${seat}`, next }: TurnEndProps) {
   const top = reveal.hints.reduce((m, h) => Math.max(m, h.temp), 0);
+  const score = turnScoreLine(attempts, setterName, nameOf);
   return (
     <section className="wt-panel wt-turn-end" aria-label="차례 끝">
       <p className="wt-turn-end-reason">{reason ? END_TEXT[reason] : '차례가 끝났어요.'}</p>
@@ -327,6 +430,7 @@ export function TurnEndPanel({ reveal, reason, setterName, next }: TurnEndProps)
           <span className="wt-turn-answer-word">{reveal.answer}</span>
         </span>
       </div>
+      {score && <p className="wt-turn-score">{score}</p>}
       <p className="wt-turn-next">{next}</p>
     </section>
   );

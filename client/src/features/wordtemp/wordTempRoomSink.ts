@@ -26,6 +26,8 @@ const ERROR_LABEL: Record<string, string> = {
   HINT_LIMIT: '이번 차수의 힌트를 다 냈어요.',
   SCORING_IN_PROGRESS: '앞 힌트를 채점하는 중이에요. 잠깐만요.',
   UNKNOWN_WORD: '아직 모르는 낱말이에요. 다른 낱말로 내 주세요.',
+  // 판당 실시간 채점 한도(서버 D-325·D-326 쪽 새 사유) — 표에 있는 낱말은 계속 받는다.
+  LIVE_LIMIT: '이번 판의 새 낱말 채점 한도를 다 썼어요 — 미리 채점된 낱말만 받아요',
   NO_HINTS_YET: '힌트를 하나 이상 내야 끝낼 수 있어요.',
   GUESS_FORMAT: '답은 한글 낱말 1~10자로 내 주세요.',
   ALREADY_GUESSED: '이번 차수에는 이미 답을 냈어요.',
@@ -34,7 +36,13 @@ const ERROR_LABEL: Record<string, string> = {
   FLAG_LIMIT: '이번 판에 알릴 수 있는 횟수를 다 썼어요.',
 };
 
-/** 채점 결과로 무효가 된 힌트(§6.2) — 거절이 아니라 안내다. 개수는 서버가 돌려줬다. */
+/**
+ * 거절돼도 낱말 자체는 아직 판정받지 못한 사유 — 보낸 힌트를 입력란에 되돌려 넣는다(D-327, 보낼 때 입력란이 비워진다). 채점기가 쓸 수
+ * 없다고 본 낱말(`NOT_A_NOUN`)·정답과 겹침·중복처럼 그 낱말이 안 되는 사유는 되돌리지 않는다(그대로 다시 내면 또 안 된다).
+ */
+const RESTORE_HINT_CODES: ReadonlySet<string> = new Set(['UNKNOWN_WORD', 'LIVE_LIMIT', 'SCORING_IN_PROGRESS', 'BUSY']);
+
+/** 채점 결과로 무효가 된 힌트(§6.2) — 거절이 아니라 안내다. 개수는 서버가 돌려줬다. 앞에 그 낱말을 붙여 보인다(D-327). */
 const VOID_LABEL: Record<VoidReason, string> = {
   // 코드 이름은 옛 이름 그대로지만 "명사가 아니다"는 뜻이 아니다(D-323) — 채점기가 힌트로 쓸 수 없다고 본 낱말 전부다.
   NOT_A_NOUN: '채점기가 이 낱말은 힌트로 쓸 수 없다고 봤어요. 개수는 돌려드렸으니 다른 낱말로 내 주세요.',
@@ -68,10 +76,12 @@ export const wordTempRoomSink: RoomEventSink<WordTempTableView, WordTempPrivateV
       const now = useWordTempStore.getState();
       if (now.mySeat >= 0 && p.seat === now.mySeat) {
         useWordTempStore.setState((st) => ({
-          errorMessage: VOID_LABEL[p.reason] ?? VOID_LABEL.SCORING_FAILED,
+          errorMessage: voidNotice(p),
           errorSeq: st.errorSeq + 1,
           errorSticky: false,
         }));
+        // 채점이 늦어 무효가 된 낱말은 그 낱말 탓이 아니다 — 입력란에 되돌려 넣어 바로 다시 낼 수 있게(D-327).
+        if (p.reason === 'SCORING_FAILED') now.restoreHint(p.text);
       }
     }
     return result;
@@ -82,6 +92,13 @@ export const wordTempRoomSink: RoomEventSink<WordTempTableView, WordTempPrivateV
     if (envelope.type === 'ERROR') {
       const p = envelope.payload as ErrorPayload;
       if (p.code === 'BUSY' && store.noteBusy()) return;
+      // D-327 — 화면이 마감 직전에 스스로 낸 답이 거절됐다(대개 마감이 먼저 닿았다) — 문구 없이 패스로 본다.
+      if (store.sending?.auto) {
+        store.autoGuessRejected();
+        return;
+      }
+      // 보낸 힌트가 판정받지 못하고 거절됐다 — 입력란에 되돌려 넣는다(문구는 그대로 띄운다).
+      if (RESTORE_HINT_CODES.has(p.code) && store.sending?.action['@action'] === 'SUBMIT_HINT') store.restoreHint();
       store.setError(errorText(p.code, p.message, ERROR_LABEL));
       return;
     }
@@ -100,4 +117,9 @@ export const wordTempRoomSink: RoomEventSink<WordTempTableView, WordTempPrivateV
   },
 };
 
-export { ERROR_LABEL as wordTempErrorLabels, VOID_LABEL as wordTempVoidLabels };
+/** 무효 안내 — "'짠맛' — 채점이 늦어졌어요. …"(D-327: 어느 낱말인지 말한다 — 여러 개를 이어 냈으면 헷갈렸다). */
+function voidNotice(p: HintVoidPayload): string {
+  return `'${p.text}' — ${VOID_LABEL[p.reason] ?? VOID_LABEL.SCORING_FAILED}`;
+}
+
+export { ERROR_LABEL as wordTempErrorLabels, VOID_LABEL as wordTempVoidLabels, voidNotice as wordTempVoidNotice };

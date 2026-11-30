@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Tier } from '@/api/users';
 import { GameIcon } from '@/components/GameIcon';
 import { GameMenu } from '@/components/GameMenu';
@@ -17,7 +17,7 @@ import { useStompRoom } from '@/ws/useStompRoom';
 import { HintBoard, verdictText } from './HintBoard';
 import { SeatStrip } from './SeatStrip';
 import { WordTempMatchEnd } from './WordTempMatchEnd';
-import { AttemptResultPanel, GuessPanel, SetterPanel, TurnEndPanel, WordPicker } from './WordTempPanels';
+import { AUTO_SUBMIT_LEAD_MS, AttemptResultPanel, GuessPanel, SetterPanel, TurnEndPanel, WordPicker } from './WordTempPanels';
 import { clockText } from './wordTempMath';
 import { wordTempRoomSink } from './wordTempRoomSink';
 import {
@@ -25,6 +25,7 @@ import {
   flagKey,
   floorOf,
   iAmPlaying,
+  iAmSeatedLive,
   iAmSetter,
   scoringInProgress,
   useWordTempStore,
@@ -90,9 +91,10 @@ const CLOCK_LABEL: Record<string, string> = {
 /**
  * 낱말 온도 게임판 조립 루트(D-319, `docs/rules-wordtemp.md`). 다른 게임판처럼 자기 소켓을 소유하고 자기 sink 를 주입한다(D-103).
  *
- * <p>화면은 위에서 아래로: 머리 줄(라운드·단계 시계, 붙박이) → 좌석 띠(누가 출제자인지·누가 냈는지) → <b>온도계 판</b>(모두에게 공개된 힌트와
- * 온도) → 내 칸(낱말 고르기 / 출제자: 정답·내 힌트와 온도·입력 / 추리자: 답 입력) → 결과. 입력란이 공개 힌트 바로 아래라 휴대폰 자판이
- * 올라와도 힌트와 시계가 같이 보인다.
+ * <p>화면은 위에서 아래로: 머리 줄(라운드·단계 시계, 붙박이) → 좌석 띠(누가 출제자인지·누가 냈는지) → 차수 알약 → (결과 보기·차례 끝이면
+ * 차수 결과·정답 공개 — 힌트 판보다 먼저, D-327) → <b>온도계 판</b>(모두에게 공개된 힌트와 온도) → 내 칸(낱말 고르기 / 출제자: 정답·입력 /
+ * 추리자: 답 입력). 입력란이 공개 힌트 바로 아래라 휴대폰 자판이 올라와도 힌트와 시계가 같이 보인다. 넓은 화면(17 의 900px 블록)은 힌트 판이
+ * 왼쪽 칸, 결과·내 칸이 오른쪽 칸이다.
  *
  * <p><b>비밀</b> — 출제자의 힌트·온도, 남의 후보, 공개 전 답은 서버가 보내지 않는다. 화면도 한 번 더 지킨다: 출제자 칸은 내가 출제자일 때만
  * 그리고, 관전자·빠진 좌석에게는 입력 칸이 없다.
@@ -176,16 +178,17 @@ export function WordTempTable({
     return () => window.clearTimeout(t);
   }, [sendingId, requestResync]);
 
-  /** 액션 하나를 보낸다. 응답을 기다리는 동안에는 또 보내지 않는다. */
+  /** 액션 하나를 보낸다. 응답을 기다리는 동안에는 또 보내지 않는다. `auto` = 화면이 스스로 낸 답(거절되면 문구 없이 패스 — D-327). */
   const send = useCallback(
-    (action: Record<string, unknown>): boolean => {
+    (action: Record<string, unknown>, auto = false): boolean => {
       const st = useWordTempStore.getState();
       if (st.sending) return false;
       if (!sendAction(action)) {
-        st.setError('연결이 끊겨 보내지 못했어요. 잠시 뒤 다시 해 주세요.');
+        // 자동 제출이 끊김에 막혔으면 조용히 둔다 — 곧 마감이고 서버가 패스로 센다.
+        if (!auto) st.setError('연결이 끊겨 보내지 못했어요. 잠시 뒤 다시 해 주세요.');
         return false;
       }
-      st.noteSent(action);
+      st.noteSent(action, auto);
       playTableSfx('temp.send');
       return true;
     },
@@ -201,9 +204,13 @@ export function WordTempTable({
     [playerIds, botSeats, usernames],
   );
 
+  // 나가기 확인은 "지금 진행 중인 판에 살아 앉아 있는가"로 묻는다 — 결과 유무와 상관없이(D-327). 방은 게임 중인데 화면에 지난 판의 결과가
+  // 남아 있으면(다음 판이 이미 시작됐다) 결과 화면의 [메인으로]가 곧 탈주였다. 정본 수정은 RoomPage 가 새 판에 게임판을 다시 붙이는 것이고,
+  // 이 확인은 그 사이를 지키는 보조 장치다. 방이 끝났으면(roomFinished) 묻지 않는다.
+  const seatedLive = iAmSeatedLive(s) && !roomFinished;
   const exit = () => {
     if (!onExit) return;
-    if (s.result === null && !roomFinished && iAmPlaying(s)) {
+    if (seatedLive) {
       if (!window.confirm('판 도중에 나가면 최하위가 됩니다. 나갈까요?')) return;
     }
     onExit();
@@ -266,11 +273,43 @@ export function WordTempTable({
         ? '모두가 내면 한꺼번에 공개돼요'
         : '힌트와 온도를 보고 정답을 맞혀 보세요');
   else if (s.phase === 'ATTEMPT_RESULT') status = '모두의 추리를 공개했어요';
+  // 주인 결정 D2 — 힌트 0개로 힌트 시간이 끝나 차례가 끝났다(추리 없음).
+  else if (lastSummary?.turnNo === s.turnNo && lastSummary.reason === 'NO_HINTS') status = '힌트가 없어 차례가 끝났어요 — 정답이 공개됐어요';
   else status = '정답이 공개됐어요';
 
   const showClock = remaining !== null && s.phase !== null && s.phase !== 'FINISHED';
   const inlineClock = showClock ? clockText(remaining!) : null;
   const warn = showClock && (s.phase === 'HINT' || s.phase === 'GUESS') && remaining! <= CLOCK_WARN_SEC * 1000;
+
+  // 지금 봐야 할 칸을 그 단계에 한 번 화면 안으로 끌어온다(D-327) — 추리할 수 있는 동안(내가 이번 차수 추리자이고 아직 안 냄)은 추리 칸,
+  // 결과 보기는 차수 결과, 차례 끝은 정답 공개. 힌트가 많으면 이 칸들이 휴대폰 첫 화면 밖이었고, 결과·정답 공개는 판 위로 옮겼어도 입력하던
+  // 사람의 화면은 아래로 내려가 있다. `block: 'nearest'` 라 이미 보이면 움직이지 않고, 머리 줄(붙박이)에 가리지 않게 칸에 scroll-margin 이
+  // 있다(29). 포커스는 주지 않는다(자판이 갑자기 올라오지 않게).
+  const canGuess = playing && !setter && s.phase === 'GUESS' && s.guessSeats.includes(mySeat) && s.myGuess === null;
+  const live = !s.result && !roomFinished;
+  const focusKey = canGuess
+    ? `guess:${s.turnNo}:${s.attempt}`
+    : live && s.phase === 'ATTEMPT_RESULT'
+      ? `result:${s.turnNo}:${s.attempt}`
+      : live && s.phase === 'TURN_END'
+        ? `end:${s.turnNo}`
+        : null;
+  const stageRef = useRef<HTMLDivElement>(null);
+  const shownKey = useRef<string | null>(null);
+  useEffect(() => {
+    if (focusKey === null || shownKey.current === focusKey) return;
+    shownKey.current = focusKey;
+    const selector = focusKey.startsWith('guess') ? '.wt-guess' : focusKey.startsWith('result') ? '.wt-result' : '.wt-turn-end';
+    stageRef.current?.querySelector<HTMLElement>(selector)?.scrollIntoView?.({ block: 'nearest' });
+  }, [focusKey]);
+  // 추리 마감 직전 자동 제출 시각(D-327) — 서버가 준 남은 시간으로 잰 마감에서 조금 앞.
+  const autoSubmitAt = canGuess && s.clock ? s.clock.since + s.clock.remainingMs - AUTO_SUBMIT_LEAD_MS : null;
+  // 추리 칸의 주의 — 이 출제 차례의 공개 힌트, 앞 차수에서 나온 오답(가려진 답은 비교할 수 없다)
+  const hintWords = s.hints.map((h) => h.text);
+  const wrongWords = s.attempts.flatMap((a) =>
+    a.guesses.filter((g) => !g.correct && !g.pass && !g.masked && g.text).map((g) => g.text as string),
+  );
+  const answerGloss = setter ? (s.candidates.find((c) => c.index === s.chosen)?.gloss ?? '') : '';
 
   return (
     <div
@@ -333,7 +372,7 @@ export function WordTempTable({
         onKick={onKick && !roomFinished ? onKick : undefined}
       />
 
-      <div className="wt-stage">
+      <div className="wt-stage" ref={stageRef}>
         {/* D-269 — 끊김·거절 안내는 화면 위에 뜬다(흐름에 끼우지 않는다). */}
         <ReconnectBanner connected={connected} />
         {/* 첫 판을 다시 청하는 동안의 "아직 없음"은 띄우지 않는다 — 끝내 못 받았을 때만 알린다 */}
@@ -372,6 +411,29 @@ export function WordTempTable({
           </div>
         )}
 
+        {/* 차수 결과·정답 공개는 차수 알약 바로 아래, 힌트 판보다 먼저(D-327) — 힌트가 많으면 판 아래의 결과가 휴대폰 첫 화면 밖이었다 */}
+        {!s.result && s.phase === 'ATTEMPT_RESULT' && lastAttempt && (
+          <AttemptResultPanel
+            attempt={lastAttempt}
+            round={s.round}
+            setterSeat={s.setterSeat}
+            mySeat={mySeat}
+            revealed={s.revealed.find((r) => r.attempt === lastAttempt.attempt)}
+            nameOf={nameOf}
+            fresh={s.freshResult === lastAttempt.attempt}
+          />
+        )}
+        {!s.result && s.phase === 'TURN_END' && s.turnReveal && (
+          <TurnEndPanel
+            reveal={s.turnReveal}
+            reason={lastSummary && lastSummary.turnNo === s.turnNo ? lastSummary.reason : null}
+            setterName={setterName}
+            attempts={s.attempts}
+            nameOf={nameOf}
+            next={next}
+          />
+        )}
+
         {!s.result && inTurn && (
           <HintBoard
             phase={s.phase}
@@ -379,11 +441,12 @@ export function WordTempTable({
             floors={s.floors}
             hints={s.hints}
             revealed={s.revealed}
+            attempts={s.attempts}
             maxHints={s.maxHints}
             setterName={setterName}
             mine={setter}
             freshText={s.freshScored}
-            fxSeq={s.fxSeq}
+            freshSeq={s.freshScoredSeq}
             // D-323 — "온도가 이상해요"는 판에 앉은 사람만(관전자·빠진 좌석에는 버튼이 없다)
             flag={
               playing
@@ -412,24 +475,13 @@ export function WordTempTable({
           <p className="wt-wait">모두가 이번 라운드에 낼 낱말을 고르고 있어요.</p>
         )}
 
-        {/* 차수 결과는 판 바로 아래 — 출제자에게도 내 힌트보다 먼저 보인다 */}
-        {!s.result && s.phase === 'ATTEMPT_RESULT' && lastAttempt && (
-          <AttemptResultPanel
-            attempt={lastAttempt}
-            round={s.round}
-            setterSeat={s.setterSeat}
-            mySeat={mySeat}
-            revealed={s.revealed.find((r) => r.attempt === lastAttempt.attempt)}
-            nameOf={nameOf}
-            fresh={s.freshResult === lastAttempt.attempt}
-          />
-        )}
-
         {/* 출제자 칸 — 내가 출제자일 때만(정답은 나만 안다. 힌트와 온도는 위 판에 모두와 같이 보인다) */}
         {!s.result && playing && setter && (s.phase === 'HINT' || s.phase === 'GUESS') && (
           <SetterPanel
             answer={s.answer}
+            gloss={answerGloss}
             attempt={s.attempt}
+            attemptTotal={attemptTotal}
             floor={floorOf(s, s.attempt)}
             hintCount={s.hintCount}
             maxHints={s.maxHints}
@@ -438,6 +490,7 @@ export function WordTempTable({
             passed={nowPassed}
             busy={busy}
             clock={inlineClock}
+            restore={s.hintRestore}
             onHint={(text) => send({ '@action': 'SUBMIT_HINT', turnNo: s.turnNo, attempt: s.attempt, text })}
             onEnd={() => send({ '@action': 'END_HINTS', turnNo: s.turnNo, attempt: s.attempt })}
           />
@@ -449,18 +502,14 @@ export function WordTempTable({
             myGuess={s.myGuess}
             busy={busy}
             clock={inlineClock}
+            hintWords={hintWords}
+            wrongWords={wrongWords}
+            autoSubmitAt={autoSubmitAt}
             onGuess={(text) => send({ '@action': 'SUBMIT_GUESS', turnNo: s.turnNo, attempt: s.attempt, text })}
+            onAutoGuess={(text) => send({ '@action': 'SUBMIT_GUESS', turnNo: s.turnNo, attempt: s.attempt, text }, true)}
           />
         )}
 
-        {!s.result && s.phase === 'TURN_END' && s.turnReveal && (
-          <TurnEndPanel
-            reveal={s.turnReveal}
-            reason={lastSummary && lastSummary.turnNo === s.turnNo ? lastSummary.reason : null}
-            setterName={setterName}
-            next={next}
-          />
-        )}
       </div>
 
       <p className="wt-status" aria-live="polite">
@@ -473,7 +522,8 @@ export function WordTempTable({
           history={s.history}
           mySeat={mySeat}
           nameOf={nameOf}
-          onExit={onExit}
+          // 확인 창을 거치는 exit(D-327) — 방이 이미 다음 판이면 이 [메인으로]가 탈주다
+          onExit={onExit ? exit : undefined}
           onBackToRoom={onBackToRoom}
         />
       )}

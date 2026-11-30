@@ -1447,9 +1447,12 @@
   .wt-table {
     max-width: 980px;
   }
+  /* D-327 — 차수 결과가 DOM 에서 힌트 판보다 앞에 온다(휴대폰 첫 화면). 넓은 화면은 칸을 정해 두고 dense 로 채운다: 힌트 판은 왼쪽,
+     결과·내 칸은 오른쪽(예전 모습 그대로), 정답 공개(차례 끝)는 판 위 전체 폭. 무대에 새 직계 자식을 넣으면 칸을 정해 줄 것. */
   .wt-stage {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-auto-flow: row dense;
     align-items: start;
     gap: 12px;
   }
@@ -1460,6 +1463,14 @@
   .wt-stage > .wt-wait,
   .wt-stage > .wt-turn-end {
     grid-column: 1 / -1;
+  }
+  .wt-stage > .wt-board {
+    grid-column: 1;
+  }
+  .wt-stage > .wt-result,
+  .wt-stage > .wt-setter,
+  .wt-stage > .wt-guess {
+    grid-column: 2;
   }
 }
 

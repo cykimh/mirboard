@@ -1556,3 +1556,76 @@ button.wt-badge {
 .wt-tutorial-samples {
   margin: 8px 0;
 }
+
+/* ── D-327 — 출제·추리 정보 보강(정적, 움직임 없음) ── */
+/* 후보 뜻풀이 — 채점이 이 뜻으로 고정된다. 두 줄이 넘으면 말줄임 */
+.wt-cand-gloss {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.35;
+  opacity: 0.85;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+/* 출제자 정답 옆 (i) — 누르면 뜻풀이가 아래에 펼쳐진다 */
+.wt-gloss-toggle {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-left: 2px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1.5px solid currentColor;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  font-style: italic;
+  line-height: 1;
+  opacity: 0.75;
+  cursor: pointer;
+  align-self: center;
+}
+
+.wt-gloss-toggle[aria-expanded='true'] {
+  opacity: 1;
+}
+
+.wt-answer-gloss {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--wt-ink);
+  word-break: keep-all;
+}
+
+/* 차수 머리 줄의 오답 요약 — 결과 칸이 사라진 뒤에도 남는다 */
+.wt-round-wrong {
+  flex-basis: 100%;
+  min-width: 0;
+  color: var(--wt-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+/* 차례 끝 — 이 차례의 점수 한 줄 */
+.wt-turn-score {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--wt-ink);
+  word-break: keep-all;
+}
+
+/* 화면 안으로 끌어올 때(D-327 — scrollIntoView) 붙박이 머리 줄 아래에 오게 */
+.wt-guess,
+.wt-result,
+.wt-turn-end {
+  scroll-margin-top: 64px;
+  scroll-margin-bottom: 12px;
+}

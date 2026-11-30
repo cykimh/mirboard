@@ -229,6 +229,22 @@ export function RoomPage() {
   // (나)·봇 표시가 한 칸씩 밀렸다. 서버도 FINISHED 방의 좌석을 더는 당기지 않지만(D-122),
   // 게임판이 라이브 메타의 좌석 목록에 기대지 않게 하는 심층 방어다. null = 유지 안 함.
   const [heldSeats, setHeldSeats] = useState<HeldSeats | null>(null);
+  // D-327 — 결과를 유지하는 동안(대기실 복귀 뒤 [대기실로]를 누르기 전) 방장이 다음 판을 시작하면 방이 다시 IN_GAME 이 된다. 그때 유지를
+  // 풀고 게임판을 **새로 붙인다**(아래 `<Suspense key={boardGen}>`) — 같은 게임판이 그대로 붙어 있으면 소켓 훅의 reset·resync 가 돌지 않아
+  // 게임 스토어가 지난 판의 결과를 쥔 채 새 판의 이벤트를 버렸고(화면이 멈춤), 결과 화면의 [메인으로]가 확인 없이 진행 중인 판을 나가
+  // 탈주가 됐다. 또 얼린 좌석으로 그려 대기실에서 자동으로 앉은 관전자(D-153)가 새 판에서도 관전자로 보였다. 상태 전이는 소켓 메타·재동기화·
+  // 버튼 응답 어느 길로든 오므로 렌더 중에 직전 상태와 견준다(React 의 "이전 렌더의 값 기억" 꼴 — 커밋 전에 다시 그린다). 새 판의 게임판은
+  // 대기실에서 시작한 판과 똑같이 새로 붙으므로 방 채팅 기록도 그때 비워진다(정상 흐름과 같다).
+  const [boardGen, setBoardGen] = useState(0);
+  const [seenStatus, setSeenStatus] = useState<Room['status'] | null>(null);
+  const roomStatus = room?.status ?? null;
+  if (roomStatus !== seenStatus) {
+    setSeenStatus(roomStatus);
+    if (seenStatus !== null && seenStatus !== 'IN_GAME' && roomStatus === 'IN_GAME') {
+      setHeldSeats(null);
+      setBoardGen((g) => g + 1);
+    }
+  }
   const boardHeld = heldSeats !== null;
   const roomRef = useRef<Room | null>(null);
   roomRef.current = room;
@@ -775,7 +791,7 @@ export function RoomPage() {
     return withLiveRegion(
       <main className="room-page game-surface">
         {notice}
-        <Suspense fallback={<TableLoading />}>
+        <Suspense key={boardGen} fallback={<TableLoading />}>
           {room.gameType === 'ONE_CARD' ? (
             <OneCardTable
               {...board}
@@ -809,7 +825,7 @@ export function RoomPage() {
     return withLiveRegion(
       <main className="room-page game-surface">
         {notice}
-        <Suspense fallback={<TableLoading />}>
+        <Suspense key={boardGen} fallback={<TableLoading />}>
           <GameTable
             roomId={room.roomId}
             playerIds={seats.playerIds}
