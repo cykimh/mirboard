@@ -240,7 +240,8 @@ export function RoomPage() {
   const roomStatus = room?.status ?? null;
   if (roomStatus !== seenStatus) {
     setSeenStatus(roomStatus);
-    if (seenStatus !== null && seenStatus !== 'IN_GAME' && roomStatus === 'IN_GAME') {
+    // 결과를 쥐고 있을 때(heldSeats)만 — 진행 중인 판에서 상태가 잠깐 흔들려도(시작 직후 늦은 응답 등) 게임판을 다시 붙이지 않는다.
+    if (heldSeats !== null && seenStatus !== null && seenStatus !== 'IN_GAME' && roomStatus === 'IN_GAME') {
       setHeldSeats(null);
       setBoardGen((g) => g + 1);
     }
