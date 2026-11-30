@@ -11,7 +11,11 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.mirboard.domain.game.core.GameEvent;
 import com.mirboard.domain.game.core.GameStartingEvent;
+import com.mirboard.domain.game.core.GameStatus;
+import com.mirboard.domain.game.wordtemp.FakeLiveHintScorer;
+import com.mirboard.domain.game.wordtemp.FakeTempFeedbackStore;
 import com.mirboard.domain.game.wordtemp.WordTempGameDefinition;
+import com.mirboard.domain.game.wordtemp.feedback.TempFeedbackWriter;
 import com.mirboard.domain.game.wordtemp.event.WordTempEvent;
 import com.mirboard.domain.game.wordtemp.persistence.WordTempStateStore;
 import com.mirboard.domain.game.wordtemp.state.Phase;
@@ -42,7 +46,12 @@ class WordTempRoundStarterTest {
     private final BotScheduler bots = mock(BotScheduler.class);
     private final TurnTimeoutScheduler timeouts = mock(TurnTimeoutScheduler.class);
     private final GameEventBroadcaster broadcaster = mock(GameEventBroadcaster.class);
-    private final WordTempRoundStarter starter = new WordTempRoundStarter(store, WORDS,
+    private final FakeLiveHintScorer scorer = new FakeLiveHintScorer();
+    /** 운영 기준 온도(D-324) — 엔진 규칙 기준값(70~88)과 다르다. 판은 이 값으로 시작해 상태에 적힌다(D-325). */
+    private final WordTempGameDefinition definition = new WordTempGameDefinition(mock(WordTempStateStore.class), WORDS,
+            scorer, TempFeedbackWriter.direct(new FakeTempFeedbackStore()), Clock.systemUTC(), event -> { },
+            GameStatus.AVAILABLE, 120, 1.0, "60,65,70,75,80");
+    private final WordTempRoundStarter starter = new WordTempRoundStarter(store, WORDS, definition, scorer,
             Clock.fixed(Instant.parse("2026-11-26T00:00:00Z"), ZoneOffset.UTC), bots, timeouts, broadcaster);
 
     private static GameStartingEvent starting(String gameType) {
@@ -72,6 +81,10 @@ class WordTempRoundStarterTest {
         assertThat(event.sequenced()).isTrue();
         assertThat(((WordTempEvent.WordSelectStarted) event).round()).isEqualTo(1);
         assertThat(((WordTempEvent.WordSelectStarted) event).remainingMs()).isPositive();
+        // D-325 — 운영 기준 온도가 상태에 적힌다(설정을 바꿔 배포해도 이 판은 이 값으로 끝까지 간다)
+        assertThat(saved.getValue().floors()).containsExactly(60, 65, 70, 75, 80);
+        // 실시간 채점기 예열(API 호출 0)
+        assertThat(scorer.warms).hasValue(1);
     }
 
     @Test
@@ -90,5 +103,6 @@ class WordTempRoundStarterTest {
         starter.onGameStarting(starting("TICHU"));
 
         verifyNoInteractions(store, broadcaster, bots, timeouts);
+        assertThat(scorer.warms).hasValue(0);
     }
 }

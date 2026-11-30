@@ -3,6 +3,7 @@ package com.mirboard.domain.game.wordtemp.scoring;
 import com.mirboard.domain.game.wordtemp.WordTempEngine.LiveScore;
 import com.mirboard.domain.game.wordtemp.words.AnswerEntry;
 import java.util.Optional;
+import java.util.OptionalInt;
 
 /**
  * 표 밖 힌트의 실시간 채점기(D-312·D-317, 룰 §6.2) — 방 잠금 <b>밖</b>에서 일하고, 포트 어댑터는 잠금 안에서 이 세 함수만 부른다.
@@ -24,6 +25,24 @@ public interface LiveHintScorer {
      * (엔진 타이머가 {@code timer} 와 {@code onTimer} 에서 두 번 묻는다).
      */
     Optional<LiveScore> poll(AnswerEntry answer, String hint);
+
+    /**
+     * 실시간 채점으로 <b>이미 매긴</b> 쌍의 온도(메모리 지도, D-325) — 엔진이 표 다음으로 본다. 있으면 그 힌트는 "채점 중" 없이 바로 확정되고
+     * (출처 LIVE) 판 상한을 쓰지 않는다. 켜짐·하루 상한·일시 중지와 상관없다(새로 묻지 않으니까). 지도를 아직 다 읽지 못했으면 빈 값 —
+     * 그때는 예전 길(채점 중 → DB 캐시 → 모델)로 간다. 잠금 안 — 메모리만.
+     */
+    default OptionalInt known(String answer, String hint) {
+        return OptionalInt.empty();
+    }
+
+    /** 판이 시작됐다(D-325) — 실시간 채점이 켜져 있으면 SDK 클라이언트를 미리 만든다(API 호출 0). 바로 돌아온다. */
+    default void warm() {
+    }
+
+    /** 채점 기준문 버전(예: {@code score-v3}) — 실시간 힌트의 온도 신고는 {@code live:}+이 값으로 남는다(D-325). */
+    default String promptVersion() {
+        return "unknown";
+    }
 
     /** 꺼진 채점기 — 표만으로 진행한다. 맡길 수 없고, 남아 있는 채점 중 힌트는 실패로 푼다. */
     LiveHintScorer OFF = new LiveHintScorer() {

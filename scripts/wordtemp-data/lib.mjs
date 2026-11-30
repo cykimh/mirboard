@@ -46,9 +46,16 @@ export function normalizeWord(raw) {
 }
 export const isHangulWord = (w, min = 1, max = 10) => new RegExp(`^[가-힣]{${min},${max}}$`).test(w);
 
-/** 힌트가 정답(또는 같은 말)과 같거나 포함하거나, 2자 이상인데 그 안에 들어 있으면 낼 수 없다. */
+/**
+ * 룰 §5.2 포함 규칙(D-325 — 서버 HintRules 와 같은 뜻). {@code answers} = [정답 낱말, ...같은 말].
+ * - 힌트가 정답 낱말을 품으면 금지, 같은 말(2자 이상)을 품어도 금지. 1자 같은 말은 힌트가 그것과 똑같을 때만 금지(호랑이·범 → 범죄 ○).
+ * - 2자 이상 힌트가 정답 낱말 안에 들어 있으면 금지. 같은 말 안에 든 낱말은 막지 않는다(추석·한가위 → 가위 ○).
+ */
 export function hintBlockedByAnswer(hint, answers) {
-  return answers.some((a) => hint.includes(a) || (hint.length >= 2 && a.includes(hint)));
+  const [word, ...aliases] = answers;
+  if (hint.includes(word)) return true;
+  if (aliases.some((a) => (a.length >= 2 ? hint.includes(a) : hint === a))) return true;
+  return hint.length >= 2 && word.includes(hint);
 }
 
 const listFile = (name) =>

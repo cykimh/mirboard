@@ -107,13 +107,14 @@ class WordTempEngineTimerAndDesertionTest {
     void the_fifth_attempt_result_times_out_into_the_turn_end() {
         Game g = game().selectAll(0);
         for (int attempt = 1; attempt <= 4; attempt++) {
-            g.timer().passAll().timer(); // 힌트 0개 → 추리 → 결과 → 다음 차수
+            // 기준 아래 힌트 하나 → 시간 끝 → 추리 → 결과 → 다음 차수(힌트 0개면 차례가 끝난다 — D-325)
+            g.hint(WordTempFixtures.LOWS.get(attempt - 1)).timer().passAll().timer();
             assertThat(g.state.attempt()).isEqualTo(attempt + 1);
             assertThat(g.state.phase()).isEqualTo(Phase.HINT);
         }
-        g.timer().passAll();
+        g.hint(WordTempFixtures.LOWS.get(4)).timer().passAll();
         assertThat(g.state.phase()).isEqualTo(Phase.ATTEMPT_RESULT);
-        assertThat(g.engine.timer(g.state, g.now)).hasValue(5_000);
+        assertThat(g.engine.timer(g.state, g.now)).hasValue(8_000); // D-325 — 결과 보기 8초
         g.timer();
         assertThat(g.event(WordTempEvent.TurnEnded.class).reason()).isEqualTo(TurnEndReason.ALL_ATTEMPTS);
         assertThat(g.state.history().get(0).revealed()).hasSize(5).noneMatch(r -> r.floorMet());

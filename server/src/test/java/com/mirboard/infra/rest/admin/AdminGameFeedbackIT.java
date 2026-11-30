@@ -123,6 +123,18 @@ class AdminGameFeedbackIT {
                 "answer", "hint", "direction", "temp", "version", "count", "firstSeen", "lastSeen");
     }
 
+    /** D-325 — 실시간 채점 힌트의 신고는 {@code live:}+기준문 버전으로 갈린다. 같은 키를 두 번 넣으면 횟수만 오르고 온도는 그대로다. */
+    @Test
+    void live_scored_flags_are_kept_per_prompt_version() {
+        jdbc.update("DELETE FROM word_temp_feedback");
+        flag("피아노", "쇼팽", "LOW", 72, "live:score-v3");
+        flag("피아노", "쇼팽", "LOW", 72, "live:score-v3");
+        flag("피아노", "쇼팽", "LOW", 72, "live"); // D-325 전의 옛 버전 이름은 다른 줄
+        assertThat(jdbc.queryForList("SELECT table_version || '/' || count || '/' || temp FROM word_temp_feedback"
+                + " WHERE answer = '피아노' ORDER BY table_version", String.class))
+                .containsExactly("live/1/72", "live:score-v3/2/72");
+    }
+
     @Test
     void non_admin_is_refused_and_a_game_without_feedback_reads_empty() throws Exception {
         User user = newUser("fbuser");

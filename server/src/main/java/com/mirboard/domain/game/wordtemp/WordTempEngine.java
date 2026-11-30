@@ -31,6 +31,7 @@ import com.mirboard.domain.game.wordtemp.state.WordTempState.VoidReason;
 import com.mirboard.domain.game.wordtemp.state.WordTempViews;
 import com.mirboard.domain.game.wordtemp.state.WordTempVisibility;
 import com.mirboard.domain.game.wordtemp.words.AnswerEntry;
+import com.mirboard.domain.game.wordtemp.words.KnownLiveScores;
 import com.mirboard.domain.game.wordtemp.words.SimilarityTable;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -145,8 +146,9 @@ public final class WordTempEngine {
             order.add((first + i) % n);
             seats.add(new Seat(true, 0, 0, candidates.get(i), List.of(), -1));
         }
+        // D-325 — 이 판의 기준 온도를 상태에 적는다. 설정을 바꿔 배포해도 진행 중인 판은 끝까지 이 값을 쓴다.
         WordTempState state = new WordTempState(seats, order, 1, 0, -1, 0, Phase.WORD_SELECT, now, null, List.of(),
-                List.of(), List.of(), List.of(), List.of(), List.of(), 0, seed, null, List.of());
+                List.of(), List.of(), List.of(), List.of(), List.of(), 0, seed, null, List.of(), tuning.floors());
         List<WordTempEvent> events = new ArrayList<>();
         announceSelect(state, events);
         return new Result(state, events);
@@ -167,10 +169,18 @@ public final class WordTempEngine {
         return apply(state, seat, action, now, false);
     }
 
+    /** 실시간 채점으로 이미 매긴 쌍을 모를 때 — {@link #apply(WordTempState, int, WordTempAction, long, boolean, KnownLiveScores)}. */
+    public Result apply(WordTempState state, int seat, WordTempAction action, long now, boolean liveAvailable) {
+        return apply(state, seat, action, now, liveAvailable, KnownLiveScores.NONE);
+    }
+
     /**
      * @param liveAvailable 지금 실시간 채점을 요청할 수 있는가(켜짐·하루 상한 — 어댑터가 판단). 판 상한은 엔진이 상태로 센다
+     * @param known         실시간 채점으로 이미 매긴 쌍(메모리, D-325) — 표에 없는 힌트가 여기 있으면 "채점 중" 없이 바로 확정하고(출처 LIVE)
+     *                      판 상한을 쓰지 않는다. 실시간 채점이 꺼져 있거나 하루 상한에 닿아도 같다. 봇은 이것을 보지 않는다
      */
-    public Result apply(WordTempState state, int seat, WordTempAction action, long now, boolean liveAvailable) {
+    public Result apply(WordTempState state, int seat, WordTempAction action, long now, boolean liveAvailable,
+                        KnownLiveScores known) {
         if (state.ended()) {
             throw reject(RejectionReason.MATCH_OVER);
         }
@@ -181,7 +191,8 @@ public final class WordTempEngine {
         List<WordTempEvent> events = new ArrayList<>();
         switch (action) {
             case WordTempAction.SelectWord a -> selectWord(d, seat, a, now, events);
-            case WordTempAction.SubmitHint a -> submitHint(d, seat, a, now, liveAvailable, events);
+            case WordTempAction.SubmitHint a -> submitHint(d, seat, a, now, liveAvailable,
+                    known == null ? KnownLiveScores.NONE : known, events);
             case WordTempAction.EndHints a -> endHints(d, seat, a, now, events);
             case WordTempAction.SubmitGuess a -> submitGuess(d, seat, a, now, events);
             case WordTempAction.FlagTemp a -> flagTemp(d, seat, a, events);
@@ -215,7 +226,7 @@ public final class WordTempEngine {
     }
 
     private void submitHint(Draft d, int seat, WordTempAction.SubmitHint a, long now, boolean liveAvailable,
-                            List<WordTempEvent> events) {
+                            KnownLiveScores known, List<WordTempEvent> events) {
         requireSetter(d, seat, a.turnNo(), a.attempt(), now);
         WordTempState s = d.peek();
         if (s.pendingHint() != null) {
@@ -236,20 +247,29 @@ public final class WordTempEngine {
             throw reject(RejectionReason.HINT_DUPLICATE);
         }
         OptionalInt temp = table.lookup(d.answer.word(), text);
+        HintSource source = HintSource.TABLE;
+        if (temp.isEmpty()) {
+            // D-325 — 실시간 채점으로 이미 매긴 쌍(메모리 지도): 바로 확정. 출처는 LIVE(표가 아니다 — 봇의 단서에서 빠진다).
+            temp = known.lookup(d.answer.word(), text);
+            source = HintSource.LIVE;
+        }
         if (temp.isPresent()) {
             int t = clamp(temp.getAsInt());
-            d.hints.add(new Hint(text, d.attempt, HintStatus.SCORED, t, HintSource.TABLE, 0L));
+            d.hints.add(new Hint(text, d.attempt, HintStatus.SCORED, t, source, 0L));
             int count = d.peek().hintCount();
             events.add(new WordTempEvent.HintScored(seat, text, t, count));
             events.add(new WordTempEvent.HintCount(count, tuning.maxHints()));
             // D-320 — 기준 온도를 넘긴 힌트가 나오면 그 자리에서 추리로("통과"). 10개를 다 써도 추리로 간다.
-            if (t >= tuning.floor(d.attempt) || count >= tuning.maxHints()) {
+            if (t >= floor(d) || count >= tuning.maxHints()) {
                 closeHint(d, now, events);
             }
             return;
         }
-        if (!liveAvailable || d.liveRequests >= config.liveCap()) {
-            throw reject(RejectionReason.UNKNOWN_WORD);
+        if (!liveAvailable) {
+            throw reject(RejectionReason.UNKNOWN_WORD); // 꺼짐·키 없음·하루 상한·일시 중지
+        }
+        if (d.liveRequests >= config.liveCap()) {
+            throw reject(RejectionReason.LIVE_LIMIT); // D-325 — 이 판의 새 낱말 채점 한도
         }
         d.hints.add(new Hint(text, d.attempt, HintStatus.PENDING, -1, HintSource.LIVE, now));
         d.liveRequests++;
@@ -353,7 +373,7 @@ public final class WordTempEngine {
             d.hints.set(index, pending.scored(t));
             int count = d.peek().hintCount();
             events.add(new WordTempEvent.HintScored(d.setterSeat, pending.text(), t, count));
-            if (closing || t >= tuning.floor(d.attempt) || count >= tuning.maxHints()) {
+            if (closing || t >= floor(d) || count >= tuning.maxHints()) {
                 closeHint(d, now, events);
             }
         } else {
@@ -451,7 +471,7 @@ public final class WordTempEngine {
             case ATTEMPT_RESULT -> {
                 if (d.peek().solvedThisAttempt()) {
                     endTurn(d, TurnEndReason.SOLVED, now, events);
-                } else if (d.attempt >= tuning.maxAttempts()) {
+                } else if (d.attempt >= floorsOf(d).size()) {
                     endTurn(d, TurnEndReason.ALL_ATTEMPTS, now, events);
                 } else {
                     d.attempt++;
@@ -553,23 +573,45 @@ public final class WordTempEngine {
         }
     }
 
+    /** 지금 차수의 기준 온도 — 판 시작 때 상태에 적은 값(D-325), 옛 상태면 지금 설정. */
+    private int floor(Draft d) {
+        return WordTempState.floorAt(floorsOf(d), d.attempt);
+    }
+
+    private List<Integer> floorsOf(Draft d) {
+        return d.floors.isEmpty() ? tuning.floors() : d.floors;
+    }
+
+    /** 이 판의 기준 온도(차수 수 = 개수) — 공개 뷰·불변식이 같은 값을 본다. */
+    public List<Integer> floors(WordTempState state) {
+        return state.floorsOr(tuning.floors());
+    }
+
     private long hintDelay(Draft d, int nth) {
         return between(rng(d, d.setterSeat, 0x100 + nth), tuning.botHintMinMs(), tuning.botHintMaxMs());
     }
 
     /**
      * 힌트 단계 끝 → 추리(D-320). 힌트는 낼 때마다 이미 모두에게 공개됐다 — 여기서는 이 차수가 <b>기준 온도를 넘겼는지</b>만 정해 알린다
-     * (가장 높은 힌트 ≥ 기준). 못 넘겼으면(시간 초과·10개 소진·힌트 0개) 그래도 추리로 가되, 아무도 못 맞혀도 출제자는 이 차수 점수가 없다.
+     * (가장 높은 힌트 ≥ 기준). 못 넘겼으면(시간 초과·10개 소진·[그만 내기]) 그래도 추리로 가되, 아무도 못 맞혀도 출제자는 이 차수 점수가 없다.
+     *
+     * <p><b>확정 힌트가 0개면 추리 없이 그 출제 차례를 끝낸다</b>(D-325, {@code NO_HINTS} — 정답 공개, 이 차수 0점, 다음 출제자). 화면을 켜 둔 채
+     * 자리를 비운 출제자 때문에 한 차례가 5 × (힌트 제한 + 추리 + 결과)만큼 늘어나지 않게 한다. 일부러 0개를 내는 이득은 없다(앞 차수 점수는 유지,
+     * [그만 내기]는 1개 이상부터).
      */
     private void closeHint(Draft d, long now, List<WordTempEvent> events) {
         d.botPlan.clear();
         Hint best = d.peek().bestHint();
-        int floor = tuning.floor(d.attempt);
+        int floor = floor(d);
         boolean floorMet = best != null && best.temp() >= floor;
         String text = best == null ? null : best.text();
         int temp = best == null ? -1 : best.temp();
         d.revealed.add(new Revealed(d.attempt, text, temp, floor, floorMet));
         events.add(new WordTempEvent.HintRevealed(d.attempt, text, temp, floor, floorMet));
+        if (best == null) {
+            endTurn(d, TurnEndReason.NO_HINTS, now, events);
+            return;
+        }
         startGuess(d, now, events);
     }
 
@@ -584,7 +626,7 @@ public final class WordTempEngine {
         }
         Optional<String> next;
         try {
-            next = botPolicy.nextHint(new WordTempBotPolicy.SetterView(d.answer, tuning.floor(d.attempt),
+            next = botPolicy.nextHint(new WordTempBotPolicy.SetterView(d.answer, floor(d),
                     tuning.maxHints(), usedEarlier, s.hintCount(), config.botLevel(),
                     seedOf(d, d.setterSeat, 0x200)));
         } catch (RuntimeException policyFault) {
@@ -602,7 +644,7 @@ public final class WordTempEngine {
         int count = d.peek().hintCount();
         events.add(new WordTempEvent.HintCount(count, tuning.maxHints()));
         events.add(new WordTempEvent.HintScored(d.setterSeat, next.get(), t, count));
-        if (t >= tuning.floor(d.attempt) || count >= tuning.maxHints()) {
+        if (t >= floor(d) || count >= tuning.maxHints()) {
             closeHint(d, now, events);
         } else {
             d.botPlan.add(new BotMove(d.setterSeat, now + hintDelay(d, count), BotMoveKind.HINT));
@@ -637,8 +679,11 @@ public final class WordTempEngine {
 
     /** 봇 추리자의 답 — 공개 정보(공개 힌트·온도, 공개된 틀린 답)와 표만 본다. 정책이 예외·비합법 답을 내면 패스(§11). */
     private void botGuess(Draft d, int seat, List<WordTempEvent> events) {
-        // D-320 — 힌트는 전부 공개다: 이 출제 차례의 확정 힌트 모두가 단서다.
-        List<WordTempBotPolicy.Clue> clues = d.hints.stream().filter(h -> h.status() == HintStatus.SCORED)
+        // D-320 — 힌트는 전부 공개다: 이 출제 차례의 확정 힌트가 단서다. D-325 — 단, <b>표에서 온 힌트만</b>. 실시간 채점 힌트는 (정답, 힌트)
+        // 쌍이 표에 없어서 채점된 것이라 봇이 후보마다 표로 견줄 수 없다(표에 없는 쌍을 20° 로 쳐 진짜 정답을 거꾸로 밀어냈다). 실시간 힌트만
+        // 있는 차수는 단서가 없어 봇이 패스한다.
+        List<WordTempBotPolicy.Clue> clues = d.hints.stream()
+                .filter(h -> h.status() == HintStatus.SCORED && h.source() == HintSource.TABLE)
                 .map(h -> new WordTempBotPolicy.Clue(h.text(), h.temp())).toList();
         Set<String> ruledOut = new LinkedHashSet<>();
         for (AttemptResult a : d.attempts) {

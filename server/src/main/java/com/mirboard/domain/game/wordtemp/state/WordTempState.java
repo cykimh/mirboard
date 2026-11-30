@@ -23,7 +23,7 @@ import java.util.stream.IntStream;
  * @param round          지금 라운드(1 부터)
  * @param turnNo         판 전체 출제 차례 일련번호(1 부터, 첫 낱말 고르기 동안은 0)
  * @param setterSeat     이번 출제자, 낱말 고르기 동안은 −1
- * @param attempt        차수 1~3, 낱말 고르기 동안은 0
+ * @param attempt        차수 1~(기준 온도 개수, 운영 5), 낱말 고르기 동안은 0
  * @param phase          단계
  * @param phaseStartedAt 지금 단계가 시작된 시각
  * @param answer         이번 출제 차례의 정답(낱말 자체 — 표 인덱스가 아니다). 낱말 고르기 동안은 null
@@ -37,6 +37,9 @@ import java.util.stream.IntStream;
  * @param seed           씨앗 — 출제 순서·무작위 고르기·봇의 결정이 여기서 나온다
  * @param result         끝났으면 결과, 아니면 null
  * @param flags          이 판에서 받은 온도 신고(D-323) — {@code "좌석:힌트"}. 좌석당 횟수 제한·같은 힌트 두 번 막기에만 쓴다
+ * @param floors         이 판의 차수별 기준 온도(D-325) — 판 시작 때 그때 설정(운영 {@code mirboard.wordtemp.floors})을 적어 두고 판 내내
+ *                       이 값을 쓴다(개수 = 차수 수). 설정을 바꿔 배포해도 진행 중인 판의 기준은 그대로다. 옛 상태(JSON)에는 없어 빈 목록 —
+ *                       그때만 지금 설정을 쓴다({@link #floorsOr})
  */
 @JsonAutoDetect(isGetterVisibility = Visibility.NONE)
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -58,7 +61,8 @@ public record WordTempState(List<Seat> seats,
                             int liveRequests,
                             long seed,
                             MatchResult result,
-                            List<String> flags) implements GameState {
+                            List<String> flags,
+                            List<Integer> floors) implements GameState {
 
     public WordTempState {
         seats = List.copyOf(seats);
@@ -70,6 +74,7 @@ public record WordTempState(List<Seat> seats,
         botPlan = botPlan == null ? List.of() : List.copyOf(botPlan);
         history = history == null ? List.of() : List.copyOf(history);
         flags = flags == null ? List.of() : List.copyOf(flags); // 옛 상태(JSON)에는 없다
+        floors = floors == null ? List.of() : List.copyOf(floors); // D-325 — 옛 상태(JSON)에는 없다
     }
 
     // ---- 값들 ----
@@ -90,7 +95,10 @@ public record WordTempState(List<Seat> seats,
         ALL_ATTEMPTS,
         /** 옛 판(룰 v1)의 기록에만 남는다 — 새로 만들지 않는다. */
         THREE_ATTEMPTS,
-        /** 〃 (v2 에서는 힌트 0개여도 추리로 간다). */
+        /**
+         * 확정 힌트 0개로 힌트 단계가 끝났다(자리를 비운 출제자) — 추리 없이 그 출제 차례를 끝낸다(D-325, 룰 §3.2). v1 에 있던 값을 다시 쓴다
+         * (D-320 에서 잠시 "힌트 0개여도 추리로"였다).
+         */
         NO_HINTS,
         SETTER_OUT
     }
@@ -241,6 +249,16 @@ public record WordTempState(List<Seat> seats,
 
     // ---- 읽기 ----
 
+    /** 이 판의 기준 온도 — 시작 때 적어 둔 값. 옛 상태(기록 없음)면 {@code configured}(지금 설정). */
+    public List<Integer> floorsOr(List<Integer> configured) {
+        return floors.isEmpty() ? configured : floors;
+    }
+
+    /** {@code floors} 에서 차수(1 부터)의 기준 온도. 범위 밖이면 가장 가까운 차수(옛 상태가 지금 설정보다 뒤 차수에 있을 때도 멈추지 않게). */
+    public static int floorAt(List<Integer> floors, int attempt) {
+        return floors.get(Math.max(0, Math.min(attempt, floors.size()) - 1));
+    }
+
     public int seatCount() {
         return seats.size();
     }
@@ -347,6 +365,8 @@ public record WordTempState(List<Seat> seats,
         public long seed;
         public MatchResult result;
         public List<String> flags;
+        /** 판 시작 때 적은 기준 온도 — 엔진은 바꾸지 않는다(시작만 넣는다). */
+        public final List<Integer> floors;
 
         private Draft(WordTempState s) {
             seats = new ArrayList<>(s.seats);
@@ -368,11 +388,12 @@ public record WordTempState(List<Seat> seats,
             seed = s.seed;
             result = s.result;
             flags = new ArrayList<>(s.flags);
+            floors = s.floors;
         }
 
         public WordTempState build() {
             return new WordTempState(seats, order, round, turnNo, setterSeat, attempt, phase, phaseStartedAt, answer,
-                    hints, revealed, guesses, attempts, botPlan, history, liveRequests, seed, result, flags);
+                    hints, revealed, guesses, attempts, botPlan, history, liveRequests, seed, result, flags, floors);
         }
 
         /** 지금까지 고친 것을 읽기 전용 상태로 — 초안 위에서 상태의 읽기 함수를 쓰려고. */

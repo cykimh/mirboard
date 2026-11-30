@@ -37,7 +37,8 @@ class WordTempRealDataTest {
         PackedSimilarityTable table = WORDS.table();
         assertThat(table.version()).isEqualTo("v2");
         assertThat(table.answers()).hasSize(351).isSorted();
-        assertThat(table.pairCount()).isEqualTo(110_236);
+        // D-325 — 같은 말 96개를 은행에 올려 그 낱말(과 그것을 품은 힌트) 122쌍이 표에서 빠졌다(110,236 → 110,114, 다시 채점 없음)
+        assertThat(table.pairCount()).isEqualTo(110_114);
         assertThat(WORDS.bank()).hasSize(351);
         assertThat(WORDS.bank().stream().map(AnswerEntry::word)).containsExactlyInAnyOrderElementsOf(table.answers());
         assertThat(WORDS.bank()).allSatisfy(e -> {
@@ -46,6 +47,28 @@ class WordTempRealDataTest {
             assertThat(e.gloss()).isNotBlank();
         });
         assertThat(WORDS.blockedWords()).isNotEmpty().allSatisfy(w -> assertThat(w).isNotBlank());
+    }
+
+    /**
+     * D-325 (주인 결정 D3) — 진짜 은행에서: 새로 올린 같은 말은 추리 정답이고 힌트로는 낼 수 없다. 같은 말 <b>안에 든</b> 낱말은 힌트로 낼 수
+     * 있고(추석·한가위 → 가위), 1자 같은 말을 품은 낱말도 된다(호랑이·범 → 범죄).
+     */
+    @Test
+    void the_real_bank_synonyms_count_as_answers_and_only_block_hints_that_contain_them() {
+        java.util.Map<String, AnswerEntry> bank = new java.util.HashMap<>();
+        WORDS.bank().forEach(e -> bank.put(e.word(), e));
+        assertThat(com.mirboard.domain.game.wordtemp.rules.AnswerJudge.correct(bank.get("기차"), "열차")).isTrue();
+        assertThat(com.mirboard.domain.game.wordtemp.rules.AnswerJudge.correct(bank.get("당근"), "홍당무요")).isTrue();
+        assertThat(HintRules.containment(bank.get("기차"), "열차")).isPresent();
+        assertThat(HintRules.containment(bank.get("기차"), "고속열차")).isPresent();
+        assertThat(HintRules.containment(bank.get("추석"), "가위")).isEmpty();
+        assertThat(HintRules.containment(bank.get("선글라스"), "안경")).isEmpty();
+        assertThat(HintRules.containment(bank.get("호랑이"), "범죄")).isEmpty();
+        assertThat(HintRules.containment(bank.get("호랑이"), "범")).isPresent();
+        // 96° 이상 "거의 정답" 쌍이 133 → 36 으로 줄었다(나머지는 오기·더 넓은 말 — 룰 §15.1)
+        long near = WORDS.bank().stream().mapToLong(e -> WORDS.table().neighbors(e.word()).stream()
+                .filter(n -> n.temp() >= 96).count()).sum();
+        assertThat(near).isEqualTo(36);
     }
 
     /** 배열 조회가 파일을 그대로 읽은 값과 같다 — 전 쌍. */
@@ -193,7 +216,8 @@ class WordTempRealDataTest {
     void the_setter_policy_walks_a_legal_plan_for_every_answer_level_and_attempt_on_the_real_table() {
         PackedSimilarityTable table = WORDS.table();
         WordTempBotPolicy policy = new WordTempBotPolicy(table);
-        WordTempTuning tuning = WordTempTuning.DEFAULT;
+        // 엔진 규칙 기준값(70~88)과 운영 기준 온도(D-324 — 60~80) 둘 다 걷는다(룰 §11 의 수치)
+        for (WordTempTuning tuning : List.of(WordTempTuning.DEFAULT, WordTempTuning.DEFAULT.withFloors(60, 65, 70, 75, 80)))
         for (WordTempBotLevel level : WordTempBotLevel.values()) {
             int[] met = new int[tuning.maxAttempts() + 1];
             for (AnswerEntry answer : WORDS.bank()) {
@@ -242,8 +266,8 @@ class WordTempRealDataTest {
                     used.addAll(given);
                 }
             }
-            System.out.println("[wordtemp] bot " + level + " 출제 — 기준을 넘긴 정답 수(1~5차, 은행 " + WORDS.bank().size()
-                    + "): " + java.util.Arrays.toString(java.util.Arrays.copyOfRange(met, 1, met.length)));
+            System.out.println("[wordtemp] bot " + level + " 출제 " + tuning.floors() + " — 기준을 넘긴 정답 수(1~5차, 은행 "
+                    + WORDS.bank().size() + "): " + java.util.Arrays.toString(java.util.Arrays.copyOfRange(met, 1, met.length)));
             assertThat(met[1]).isEqualTo(WORDS.bank().size());
         }
     }

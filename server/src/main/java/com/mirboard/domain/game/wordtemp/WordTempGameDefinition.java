@@ -5,7 +5,7 @@ import com.mirboard.domain.game.core.GameDefinition;
 import com.mirboard.domain.game.core.GameEngine;
 import com.mirboard.domain.game.core.GameStatus;
 import com.mirboard.domain.game.core.RoomOption;
-import com.mirboard.domain.game.wordtemp.feedback.TempFeedbackStore;
+import com.mirboard.domain.game.wordtemp.feedback.TempFeedbackWriter;
 import com.mirboard.domain.game.wordtemp.persistence.WordTempStateStore;
 import com.mirboard.domain.game.wordtemp.scoring.LiveHintScorer;
 import com.mirboard.domain.game.wordtemp.words.WordTempWords;
@@ -38,7 +38,7 @@ public final class WordTempGameDefinition implements GameDefinition {
     private final WordTempStateStore stateStore;
     private final WordTempWords words;
     private final LiveHintScorer scorer;
-    private final TempFeedbackStore feedback;
+    private final TempFeedbackWriter feedback;
     private final Clock clock;
     private final ApplicationEventPublisher publisher;
     private final GameStatus status;
@@ -50,7 +50,7 @@ public final class WordTempGameDefinition implements GameDefinition {
     public WordTempGameDefinition(WordTempStateStore stateStore,
                                   WordTempWords words,
                                   LiveHintScorer scorer,
-                                  TempFeedbackStore feedback,
+                                  TempFeedbackWriter feedback,
                                   Clock clock,
                                   ApplicationEventPublisher publisher,
                                   GameStatus status,
@@ -66,7 +66,7 @@ public final class WordTempGameDefinition implements GameDefinition {
     public WordTempGameDefinition(WordTempStateStore stateStore,
                                   WordTempWords words,
                                   LiveHintScorer scorer,
-                                  TempFeedbackStore feedback,
+                                  TempFeedbackWriter feedback,
                                   Clock clock,
                                   ApplicationEventPublisher publisher,
                                   @Value("${mirboard.wordtemp.status:DISABLED}") GameStatus status,
@@ -164,25 +164,45 @@ public final class WordTempGameDefinition implements GameDefinition {
         return perMatchLiveCap;
     }
 
-    /** "50,55,60,65,70" → 그 기준 온도의 수치(차수 수 = 개수). 비거나 잘못되면 규칙 기준값. */
+    /**
+     * "60,65,70,75,80" → 그 기준 온도의 수치(차수 수 = 개수). 비면 규칙 기준값. 개수 1~5·값 0~100·뒤 차수가 앞 차수보다 낮지 않음(단조 비감소)을
+     * 어기면 기동을 실패시킨다(D-325 — 잘못된 값으로 뜨면 판이 멈추거나 뒤 차수가 쉬워진다).
+     */
     static WordTempTuning parseFloors(String floors) {
         if (floors == null || floors.isBlank()) {
             return WordTempTuning.DEFAULT;
         }
-        Integer[] values = java.util.Arrays.stream(floors.split(","))
-                .map(String::strip).filter(x -> !x.isEmpty()).map(Integer::valueOf).toArray(Integer[]::new);
+        Integer[] values;
+        try {
+            values = java.util.Arrays.stream(floors.split(","))
+                    .map(String::strip).filter(x -> !x.isEmpty()).map(Integer::valueOf).toArray(Integer[]::new);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("mirboard.wordtemp.floors 는 쉼표로 가른 정수여야 한다: " + floors, e);
+        }
         if (values.length == 0) {
             return WordTempTuning.DEFAULT;
         }
-        for (int v : values) {
+        if (values.length > MAX_FLOORS) {
+            throw new IllegalArgumentException("mirboard.wordtemp.floors 는 1~" + MAX_FLOORS + "개여야 한다(개수 = 차수 수): "
+                    + floors);
+        }
+        for (int i = 0; i < values.length; i++) {
+            int v = values[i];
             if (v < 0 || v > 100) {
                 throw new IllegalArgumentException("mirboard.wordtemp.floors 는 0~100 이어야 한다: " + floors);
+            }
+            if (i > 0 && v < values[i - 1]) {
+                throw new IllegalArgumentException("mirboard.wordtemp.floors 는 뒤 차수가 앞 차수보다 낮을 수 없다: " + floors);
             }
         }
         return WordTempTuning.DEFAULT.withFloors(values);
     }
 
-    WordTempTuning tuning() {
+    /** 기준 온도 개수(= 차수 수)의 상한 — 룰 v2 의 5차(D-320). 점수 표·화면·불변식이 5차까지를 전제한다. */
+    static final int MAX_FLOORS = 5;
+
+    /** 운영 수치(기준 온도는 설정 — 시간 배율 전). 판을 시작할 때 이 기준 온도를 상태에 적는다(D-325). */
+    public WordTempTuning tuning() {
         return tuning;
     }
 }

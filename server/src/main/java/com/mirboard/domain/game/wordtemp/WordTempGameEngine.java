@@ -8,7 +8,7 @@ import com.mirboard.domain.game.core.GameState;
 import com.mirboard.domain.game.wordtemp.WordTempEngine.LiveScore;
 import com.mirboard.domain.game.wordtemp.action.WordTempAction;
 import com.mirboard.domain.game.wordtemp.event.WordTempEvent;
-import com.mirboard.domain.game.wordtemp.feedback.TempFeedbackStore;
+import com.mirboard.domain.game.wordtemp.feedback.TempFeedbackWriter;
 import com.mirboard.domain.game.wordtemp.event.WordTempMatchCompleted;
 import com.mirboard.domain.game.wordtemp.persistence.WordTempStateStore;
 import com.mirboard.domain.game.wordtemp.scoring.LiveHintScorer;
@@ -17,6 +17,7 @@ import com.mirboard.domain.game.wordtemp.state.WordTempState;
 import com.mirboard.domain.game.wordtemp.state.WordTempState.Hint;
 import com.mirboard.domain.game.wordtemp.state.WordTempState.HintSource;
 import com.mirboard.domain.game.wordtemp.state.WordTempViews;
+import com.mirboard.domain.game.wordtemp.words.KnownLiveScores;
 import com.mirboard.domain.game.wordtemp.words.SimilarityTable;
 import java.time.Clock;
 import java.time.Duration;
@@ -61,14 +62,18 @@ public final class WordTempGameEngine implements GameEngine {
     private final WordTempStateStore stateStore;
     private final Clock clock;
     private final ApplicationEventPublisher publisher;
-    private final TempFeedbackStore feedback;
+    private final TempFeedbackWriter feedback;
 
+    /**
+     * @param table    진짜 표 — 엔진과 봇 정책이 본다. 실시간 채점으로 이미 매긴 쌍은 {@code scorer.known} 으로 따로 넘긴다(봇은 모른다, D-325)
+     * @param feedback 온도 신고 저장 — 잠금 밖(가상 스레드)에서 쓴다(D-325)
+     */
     public WordTempGameEngine(GameContext context,
                               WordTempConfig config,
                               SimilarityTable table,
                               String tableVersion,
                               LiveHintScorer scorer,
-                              TempFeedbackStore feedback,
+                              TempFeedbackWriter feedback,
                               WordTempStateStore stateStore,
                               Clock clock,
                               ApplicationEventPublisher publisher) {
@@ -114,15 +119,19 @@ public final class WordTempGameEngine implements GameEngine {
     }
 
     /**
-     * 표 조회는 메모리에서 끝난다. 표 밖 힌트는 실시간 채점을 맡길 수 있을 때만 <b>채점 중</b>으로 들어가고(아니면 {@code UNKNOWN_WORD} —
-     * 개수 유지), 그때 채점기에 쌍을 맡기고 바로 돌아온다 — 호출 결과는 엔진 타이머가 가져온다.
+     * 표 조회는 메모리에서 끝난다. 표에 없으면 실시간 채점으로 이미 매긴 쌍(채점기의 메모리 지도)을 보고(D-325 — 있으면 바로 확정, 출처 LIVE),
+     * 그것도 없으면 실시간 채점을 맡길 수 있을 때만 <b>채점 중</b>으로 들어간다(아니면 {@code UNKNOWN_WORD}·판 상한이면 {@code LIVE_LIMIT} —
+     * 개수 유지). 그때 채점기에 쌍을 맡기고 바로 돌아온다 — 호출 결과는 엔진 타이머가 가져온다. 잠금 안에서 DB·네트워크를 기다리지 않는다
+     * (온도 신고 저장도 잠금 밖 — {@link TempFeedbackWriter}).
      */
     @Override
     public Result apply(GameState state, int seat, GameAction action) {
         WordTempState before = wState(state);
         WordTempAction wAction = wAction(action);
-        boolean liveAvailable = wAction instanceof WordTempAction.SubmitHint && scorer.available();
-        WordTempEngine.Result result = rules.apply(before, seat, wAction, clock.millis(), liveAvailable);
+        boolean hint = wAction instanceof WordTempAction.SubmitHint;
+        boolean liveAvailable = hint && scorer.available();
+        WordTempEngine.Result result = rules.apply(before, seat, wAction, clock.millis(), liveAvailable,
+                hint ? scorer::known : KnownLiveScores.NONE);
         Hint pending = result.newState().pendingHint();
         if (pending != null && before.pendingHint() == null) {
             // 상태 저장이 실패해도 요청만 나간 것 — 결과는 캐시에 남아 다음에 쓰인다(설계서 §4.4)
@@ -134,20 +143,19 @@ public final class WordTempGameEngine implements GameEngine {
 
     /**
      * 받아들인 "온도가 이상해요"(D-323)를 낱말만 남긴다 — (정답, 힌트, 방향, 온도, 버전). 누가·어느 방에서 냈는지는 넘기지 않는다.
-     * 저장 실패는 판을 막지 않는다(신고는 부가 기능이다).
+     * 버전은 표 힌트면 표 버전, 실시간 힌트면 {@code live:}+기준문 버전(D-325 — 기준문이 바뀌면 신고도 갈린다). 저장은 잠금 밖
+     * ({@link TempFeedbackWriter} — 가상 스레드)이고 실패는 판을 막지 않는다(신고는 부가 기능이다).
      */
     private void recordFlags(WordTempState before, List<WordTempEvent> events) {
         for (WordTempEvent event : events) {
             if (!(event instanceof WordTempEvent.FlagAccepted flag) || before.answer() == null) {
                 continue;
             }
-            try {
-                String version = before.hints().stream().filter(h -> h.text().equals(flag.text())).findFirst()
-                        .filter(h -> h.source() == HintSource.LIVE).map(h -> "live").orElse(tableVersion);
-                feedback.record(before.answer().word(), flag.text(), flag.direction().name(), flag.temp(), version);
-            } catch (RuntimeException e) {
-                log.error("Word temperature feedback not recorded: room={}", context.roomId(), e);
-            }
+            String version = before.hints().stream()
+                    .filter(h -> h.status() == WordTempState.HintStatus.SCORED && h.text().equals(flag.text())).findFirst()
+                    .filter(h -> h.source() == HintSource.LIVE).map(h -> "live:" + scorer.promptVersion())
+                    .orElse(tableVersion);
+            feedback.record(before.answer().word(), flag.text(), flag.direction().name(), flag.temp(), version);
         }
     }
 

@@ -61,20 +61,21 @@ class WordTempRecorderFailureTest {
 
     @Test
     void the_last_transition_reaches_everyone_and_the_room_goes_back_to_waiting_even_if_recording_fails() {
-        // 사람 셋·1라운드 — 출제자마다 힌트 0개로 차례가 끝나 마지막(세 번째) 차례의 "차례 끝"에 와 있다
+        // 사람 셋·1라운드 — 출제자마다 힌트 0개로 차례가 끝나(D-325 NO_HINTS) 마지막(세 번째) 차례의 "차례 끝"에 와 있다
         Game g = WordTempFixtures.game(3, Set.of(), 1).selectAll(0);
         while (!(g.state.phase() == Phase.TURN_END && g.state.history().size() == 3)) {
             g.timer();
         }
         WordTempState lastTurnEnd = g.state;
-        long afterDeadline = g.now + 6_000;
+        long afterDeadline = g.now + g.engine.config().tuning().turnEndMs(); // 정답 공개 10초(D-325)
 
         List<Long> players = List.of(10L, 30L, 20L);
         when(roomService.getRoom(ROOM)).thenReturn(new Room(ROOM, "방", "WORD_TEMP", 10L, RoomStatus.IN_GAME, 3, 3,
                 players, Set.of(), TeamPolicy.SEQUENTIAL, 0L, false, List.of(), 1000, 90, 0, Set.of()));
         when(engines.forRoom(any())).thenAnswer(i -> new WordTempGameEngine(new GameContext(ROOM, players),
                 g.engine.config(), WordTempFixtures.table(), "test", LiveHintScorer.OFF,
-                new com.mirboard.domain.game.wordtemp.FakeTempFeedbackStore(), store,
+                com.mirboard.domain.game.wordtemp.feedback.TempFeedbackWriter.direct(
+                        new com.mirboard.domain.game.wordtemp.FakeTempFeedbackStore()), store,
                 Clock.fixed(Instant.ofEpochMilli(afterDeadline), ZoneOffset.UTC),
                 event -> {
                     throw new DataAccessResourceFailureException("simulated DB outage in WordTempMatchRecorder");

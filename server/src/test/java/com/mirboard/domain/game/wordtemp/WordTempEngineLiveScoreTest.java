@@ -154,17 +154,17 @@ class WordTempEngineLiveScoreTest {
     }
 
     @Test
-    void a_void_after_the_limit_with_no_other_hint_goes_to_guessing_with_no_hint_at_all() {
+    void a_void_after_the_limit_with_no_other_hint_ends_the_turn_with_no_hints() {
         Game g = game().selectAll(0);
         g.live = true;
         g.after(89_000).hint("짠맛").timer(); // 8초 침묵 → 무효, 이미 마감이 지남
         assertThat(g.has(WordTempEvent.HintVoid.class)).isTrue();
         assertThat(g.event(WordTempEvent.HintRevealed.class))
                 .isEqualTo(new WordTempEvent.HintRevealed(1, null, -1, 70, false));
-        assertThat(g.has(WordTempEvent.TurnEnded.class)).isFalse(); // D-320 — 힌트 0개여도 차례는 끝나지 않는다
-        assertThat(g.state.phase()).isEqualTo(Phase.GUESS);
-        g.passAll();
-        assertThat(g.event(WordTempEvent.GuessesRevealed.class).setterGain()).isZero();
+        // D-325 — 확정 힌트 0개로 힌트 단계가 끝났다 → 추리 없이 차례 끝(정답 공개)
+        assertThat(g.event(WordTempEvent.TurnEnded.class).reason()).isEqualTo(TurnEndReason.NO_HINTS);
+        assertThat(g.state.phase()).isEqualTo(Phase.TURN_END);
+        assertThat(g.has(WordTempEvent.GuessPhaseStarted.class)).isFalse();
     }
 
     @Test
@@ -203,7 +203,7 @@ class WordTempEngineLiveScoreTest {
         Game g = new Game(WordTempConfig.of(4, Set.of(), 1, 90, WordTempBotLevel.NORMAL).withLiveCap(1), 0);
         g.live = true;
         g.selectAll(0).hint("짠맛").score("짠맛", new LiveScore.NotANoun());
-        assertThat(g.hintRejected("짠맛")).isEqualTo(RejectionReason.UNKNOWN_WORD);
+        assertThat(g.hintRejected("짠맛")).isEqualTo(RejectionReason.LIVE_LIMIT); // D-325 — 판 상한은 따로
         assertThat(g.state.liveRequests()).isEqualTo(1);
     }
 

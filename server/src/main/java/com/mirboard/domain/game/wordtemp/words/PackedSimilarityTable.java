@@ -166,6 +166,14 @@ public final class PackedSimilarityTable implements SimilarityTable {
         return at < 0 ? OptionalInt.empty() : OptionalInt.of(temps[a][at]);
     }
 
+    /**
+     * 표의 힌트 어휘에 있는 낱말인가(이진 탐색 한 번, D-325). 어휘의 낱말은 표를 만들 때 두세 번 채점에서 "쓸 수 있는 낱말"로 판정된 것이라,
+     * 실시간 채점이 이 낱말을 무효로 돌려주면 채점기가 한 번 더 묻는다.
+     */
+    public boolean knowsWord(String hint) {
+        return hint != null && Arrays.binarySearch(vocab, hint) >= 0;
+    }
+
     /** 정답의 이웃 전부 — 파일의 순서(힌트 오름차순) 그대로. 부를 때마다 새 목록을 만든다(봇만 쓴다). */
     @Override
     public List<Neighbor> neighbors(String answer) {

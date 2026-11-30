@@ -96,24 +96,74 @@ class WordTempEngineBotTest {
     }
 
     @Test
-    void bot_guessers_pass_without_any_hint_and_keep_using_the_hints_of_earlier_attempts() {
+    void bot_guessers_read_only_table_hints_and_keep_using_the_table_hints_of_earlier_attempts() {
         Game g = new Game(WordTempConfig.of(4, Set.of(1, 2, 3), 1, 90,
                 com.mirboard.domain.game.wordtemp.bot.WordTempBotLevel.HARD), 0);
+        g.live = true;
         g.act(0, new WordTempAction.SelectWord(1, 0));
-        g.timer().until(Phase.ATTEMPT_RESULT); // 1차: 힌트 0개 — 단서가 없으니 봇은 모두 패스
+        // 1차: 실시간 채점 힌트 하나뿐 — 봇은 표로 견줄 수 없는 단서라 모두 패스한다(D-325)
+        g.hint("짠맛").score("짠맛", new WordTempEngine.LiveScore.Scored(64)).endHints().until(Phase.ATTEMPT_RESULT);
+        assertThat(g.state.hints()).singleElement().satisfies(h -> assertThat(h.source()).isEqualTo(HintSource.LIVE));
         assertThat(g.state.attempts().get(0).guesses()).hasSize(3).allMatch(guess -> guess.pass());
-        g.timer().hint("여름").hint("소금").endHints().until(Phase.ATTEMPT_RESULT); // 2차: 기준 아래 둘
+        g.timer().hint("여름").hint("소금").endHints().until(Phase.ATTEMPT_RESULT); // 2차: 표 힌트 둘(기준 아래)
         int answered = 0;
+        int next = 2;
         while (g.state.phase() != Phase.TURN_END) {
-            // 3차부터는 새 힌트가 없다 — 그래도 2차의 공개 힌트가 단서로 남아 있다(D-320: 그 차례의 확정 힌트 전부)
             g.timer();
-            if (g.state.phase() == Phase.ATTEMPT_RESULT && g.state.attempt() >= 3) {
+            if (g.state.phase() == Phase.HINT) {
+                // 3차부터는 기준 아래 표 힌트 하나씩 — 앞 차수의 표 힌트도 단서로 남아 있다(D-320: 그 차례의 확정 힌트 전부)
+                g.hint(WordTempFixtures.LOWS.get(next++)).endHints();
+            }
+            if (g.state.phase() == Phase.ATTEMPT_RESULT && g.state.attempt() >= 2) {
                 var last = g.state.attempts().get(g.state.attempts().size() - 1);
                 answered += (int) last.guesses().stream().filter(guess -> !guess.pass()).count();
             }
         }
         assertThat(answered).isPositive();
         assertThat(g.state.seat(0).setterPoints()).isZero(); // 한 번도 기준을 못 넘겼다
+    }
+
+    /**
+     * D-325 — 봇 추리의 단서는 <b>표 힌트만</b>. 실시간 채점 힌트는 (정답, 힌트)가 표에 없어서 채점된 것이라, 봇이 후보마다 표로 견주면 진짜 정답이
+     * "표에 없음 = 20°" 벌점을 받고 그 힌트를 표에 가진 엉뚱한 후보가 앞선다. 고정 표: 정답 바다의 실시간 힌트 물결 60°, 표 힌트 해변 88°.
+     * 미끼 수영·눈사람은 표에 물결 60°·해변 78/76° 가 있다 — 실시간 힌트까지 읽으면 바다는 세 번째라 어려움 봇(아는 은행 100%)이 결코 바다를
+     * 내지 않고(고치기 전 — 봇은 1·2순위만 낸다), 표 힌트만 읽으면 바다가 1순위라 상한 확률(25%)만큼 바다를 낸다. 미끼를 자기 후보로 가진
+     * 좌석 1 은 미끼를 지우므로 세지 않는다(좌석 2·3 만).
+     */
+    @Test
+    void a_hard_bot_finds_the_answer_from_table_hints_when_a_live_hint_would_mislead_it() {
+        InMemorySimilarityTable table = WordTempFixtures.table();
+        table.put("수영", "물결", 60).put("수영", "해변", 78).put("눈사람", "물결", 60).put("눈사람", "해변", 76);
+        WordTempConfig config = WordTempConfig.of(4, Set.of(1, 2, 3), 1, 90,
+                com.mirboard.domain.game.wordtemp.bot.WordTempBotLevel.HARD);
+        int correct = 0;
+        int games = 0;
+        for (long seed = 1; games < 40; seed++) {
+            if (new java.util.SplittableRandom(seed).nextInt(4) != 0) {
+                continue; // 좌석 0 이 첫 출제자인 씨앗만
+            }
+            games++;
+            WordTempEngine engine = new WordTempEngine(config, table);
+            long now = 1_000_000L;
+            var s = engine.start(WordTempFixtures.candidates(4, 1), seed, now).newState();
+            s = engine.apply(s, 0, new WordTempAction.SelectWord(1, 0), now).newState();
+            assertThat(s.answer().word()).isEqualTo("바다");
+            s = engine.apply(s, 0, new WordTempAction.SubmitHint(1, 1, "물결"), now, true).newState();
+            s = engine.applyScore(s, "물결", new WordTempEngine.LiveScore.Scored(60), now).newState();
+            s = engine.apply(s, 0, new WordTempAction.SubmitHint(1, 1, "해변"), now).newState(); // 88 ≥ 70 → 추리
+            assertThat(s.phase()).isEqualTo(Phase.GUESS);
+            while (s.phase() == Phase.GUESS) {
+                now += engine.timer(s, now).orElseThrow();
+                s = engine.onTimer(s, now).newState();
+            }
+            for (var guess : s.attempts().get(0).guesses()) {
+                if (guess.seat() >= 2 && guess.correct()) {
+                    correct++;
+                }
+            }
+        }
+        // 고치기 전에는 0 — 바다가 3순위였다. 지금은 40판 × 2좌석 × 약 25%.
+        assertThat(correct).as("표 힌트만 읽으면 바다가 1순위 — 어려움 봇이 맞힌다").isGreaterThanOrEqualTo(8);
     }
 
     @Test

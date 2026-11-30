@@ -109,7 +109,7 @@ class WordTempEngineFlowTest {
         assertThat(first.scores().get(0)).isEqualTo(new WordTempEvent.ScoreChange(0, 1, 1));
         assertThat(g.state.phase()).isEqualTo(Phase.ATTEMPT_RESULT);
 
-        g.timer(); // 결과 보기 5초 → 2차 힌트(기준 75°)
+        g.timer(); // 결과 보기 8초(D-325) → 2차 힌트(기준 75°)
         assertThat(g.state.attempt()).isEqualTo(2);
         assertThat(g.event(WordTempEvent.HintPhaseStarted.class)).isEqualTo(
                 new WordTempEvent.HintPhaseStarted(1, 2, 90_000));
@@ -140,8 +140,8 @@ class WordTempEngineFlowTest {
                 new WordTempEvent.HintInfo(1, "갈매기", 71, true), new WordTempEvent.HintInfo(2, "짠맛", 64, false));
         assertThat(ended.totals()).containsExactly(1, 1, 0, 1);
 
-        assertThat(g.engine.timer(g.state, g.now)).hasValue(6_000);
-        g.timer(); // 6초 → 다음 출제자
+        assertThat(g.engine.timer(g.state, g.now)).hasValue(10_000); // D-325 — 정답 공개 10초
+        g.timer(); // 10초 → 다음 출제자
         assertThat(g.event(WordTempEvent.TurnStarted.class)).isEqualTo(new WordTempEvent.TurnStarted(2, 1, 1));
         assertThat(g.state.answer().word()).isEqualTo("케이크");
         assertThat(g.state.hints()).isEmpty();
@@ -244,32 +244,116 @@ class WordTempEngineFlowTest {
         assertThat(g.state.totals()).containsExactly(0, 1, 0, 0);
     }
 
+    /**
+     * D-325 (주인 결정 D2 = B) — 힌트 0개로 힌트 제한이 끝나면 추리 없이 그 출제 차례가 끝난다({@code NO_HINTS}): 정답 공개, 출제자 이번 차수
+     * 0점, 다음 출제자. 화면을 켜 둔 채 자리를 비운 출제자 때문에 차례가 5차까지 늘어나지 않게.
+     */
     @Test
-    void zero_hints_at_the_deadline_still_goes_to_guessing_and_the_setter_gets_nothing() {
+    void zero_hints_at_the_deadline_ends_the_turn_and_reveals_the_answer() {
         Game g = game().selectAll(0).timer();
         assertThat(g.events).containsExactly(new WordTempEvent.HintRevealed(1, null, -1, 70, false),
-                new WordTempEvent.GuessPhaseStarted(1, 30_000, List.of(1, 2, 3)));
-        assertThat(g.state.phase()).isEqualTo(Phase.GUESS);
-        assertThat(g.has(WordTempEvent.TurnEnded.class)).isFalse();
-        g.passAll();
-        assertThat(g.event(WordTempEvent.GuessesRevealed.class).setterGain()).isZero();
+                new WordTempEvent.TurnEnded(1, "바다", List.of(), TurnEndReason.NO_HINTS, List.of(0, 0, 0, 0),
+                        g.engine.config().tuning().turnEndMs()));
+        assertThat(g.state.phase()).isEqualTo(Phase.TURN_END);
+        assertThat(g.state.attempts()).as("추리가 없었다").isEmpty();
         assertThat(g.state.totals()).containsOnly(0);
-        g.timer();
-        assertThat(g.state.phase()).isEqualTo(Phase.HINT);
-        assertThat(g.state.attempt()).isEqualTo(2);
+        assertThat(g.state.history()).singleElement().satisfies(t -> {
+            assertThat(t.reason()).isEqualTo(TurnEndReason.NO_HINTS);
+            assertThat(t.setterGain()).isZero();
+            assertThat(t.revealed()).containsExactly(new Revealed(1, null, -1, 70, false));
+        });
+        g.timer(); // 정답 공개 → 다음 출제자
+        assertThat(g.event(WordTempEvent.TurnStarted.class)).isEqualTo(new WordTempEvent.TurnStarted(2, 1, 1));
     }
 
     @Test
-    void zero_hints_in_a_later_attempt_keeps_the_points_already_earned() {
+    void zero_hints_in_a_later_attempt_ends_the_turn_and_keeps_the_points_already_earned() {
         Game g = game().selectAll(0).hint("갈매기").passAll().timer();
         assertThat(g.state.attempt()).isEqualTo(2);
         assertThat(g.total(0)).isEqualTo(1);
-        g.timer(); // 2차 힌트 0개로 시간 끝 → 추리
+        g.timer(); // 2차 힌트 0개로 시간 끝 → 차례 끝(D-325)
         assertThat(g.event(WordTempEvent.HintRevealed.class))
                 .isEqualTo(new WordTempEvent.HintRevealed(2, null, -1, 75, false));
-        g.passAll();
-        assertThat(g.total(0)).isEqualTo(1);
-        assertThat(g.state.revealed()).hasSize(2);
+        assertThat(g.event(WordTempEvent.TurnEnded.class).reason()).isEqualTo(TurnEndReason.NO_HINTS);
+        assertThat(g.total(0)).as("1차 점수는 그대로").isEqualTo(1);
+        assertThat(g.state.history().get(0).setterGain()).isEqualTo(1);
+        assertThat(g.state.history().get(0).revealed()).hasSize(2);
+    }
+
+    /** D-325 — 판 상한(한 판의 새 낱말 채점 한도)은 꺼짐·하루 상한({@code UNKNOWN_WORD})과 다른 거절 {@code LIVE_LIMIT} 이다. */
+    @Test
+    void the_per_match_live_cap_is_its_own_rejection() {
+        Game g = new Game(WordTempConfig.of(4, Set.of(), 1, 90, WordTempBotLevel.NORMAL).withLiveCap(1), 0)
+                .selectAll(0);
+        g.live = true;
+        g.hint("짠맛").score("짠맛", new WordTempEngine.LiveScore.Scored(64));
+        assertThat(g.state.liveRequests()).isEqualTo(1);
+        assertThat(g.hintRejected("소금물")).isEqualTo(RejectionReason.LIVE_LIMIT);
+        g.live = false; // 꺼짐·하루 상한은 그대로 UNKNOWN_WORD
+        assertThat(g.hintRejected("소금물")).isEqualTo(RejectionReason.UNKNOWN_WORD);
+        assertThat(g.state.hintCount()).as("개수 유지").isEqualTo(1);
+        // 표에 있는 낱말은 상한과 상관없다
+        g.live = true;
+        g.hint("여름");
+        assertThat(g.state.hintCount()).isEqualTo(2);
+    }
+
+    /** D-325 — 실시간 채점으로 이미 매긴 쌍(메모리 지도)은 판 상한·꺼짐과 상관없이 바로 확정된다(채점 중 없음, 출처 LIVE, 상한을 쓰지 않음). */
+    @Test
+    void a_known_live_pair_is_scored_at_once_as_live_without_pending_or_the_cap() {
+        Game g = new Game(WordTempConfig.of(4, Set.of(), 1, 90, WordTempBotLevel.NORMAL).withLiveCap(0), 0)
+                .selectAll(0);
+        var known = (com.mirboard.domain.game.wordtemp.words.KnownLiveScores) (answer, hint) ->
+                answer.equals("바다") && hint.equals("소금물") ? java.util.OptionalInt.of(73) : java.util.OptionalInt.empty();
+        WordTempEngine.Result r = g.engine.apply(g.state, 0, new WordTempAction.SubmitHint(1, 1, "소금물"), g.now, false,
+                known);
+        assertThat(r.events()).doesNotHaveAnyElementsOfTypes(WordTempEvent.HintPending.class);
+        assertThat(r.events()).contains(new WordTempEvent.HintScored(0, "소금물", 73, 1),
+                new WordTempEvent.HintRevealed(1, "소금물", 73, 70, true));
+        assertThat(r.newState().hints()).singleElement().satisfies(h -> {
+            assertThat(h.source()).isEqualTo(WordTempState.HintSource.LIVE);
+            assertThat(h.status()).isEqualTo(HintStatus.SCORED);
+        });
+        assertThat(r.newState().liveRequests()).isZero();
+        // 표에 있는 쌍은 표가 먼저다(지도는 표에 없을 때만)
+        var lying = (com.mirboard.domain.game.wordtemp.words.KnownLiveScores) (answer, hint) -> java.util.OptionalInt.of(1);
+        WordTempState tableFirst = g.engine.apply(g.state, 0, new WordTempAction.SubmitHint(1, 1, "여름"), g.now, false,
+                lying).newState();
+        assertThat(tableFirst.hints().get(0).temp()).isEqualTo(58);
+        assertThat(tableFirst.hints().get(0).source()).isEqualTo(WordTempState.HintSource.TABLE);
+    }
+
+    /**
+     * D-325 — 기준 온도는 판 시작 때 상태에 적히고 판 내내 그 값이다. 설정이 바뀐 엔진(차수 5개)이 같은 판을 이어 받아도 상태의 기준(3개·60/65/70)을
+     * 따르고 3차 뒤에 차례가 끝난다(예전에는 설정을 5 → 3 으로 줄이면 4차에서 IndexOutOfBounds 로 판이 멈췄다). 공개 뷰의 눈금도 상태 값이다.
+     */
+    @Test
+    void the_floors_are_written_into_the_state_and_outlive_a_config_change() {
+        WordTempConfig three = WordTempConfig.of(4, Set.of(), 1, 90, WordTempBotLevel.NORMAL)
+                .withTuning(WordTempTuning.DEFAULT.withFloors(60, 65, 70));
+        Game g = new Game(three, 0).selectAll(0);
+        assertThat(g.state.floors()).containsExactly(60, 65, 70);
+
+        WordTempEngine five = new WordTempEngine(WordTempConfig.of(4, Set.of(), 1, 90, WordTempBotLevel.NORMAL),
+                WordTempFixtures.table());
+        WordTempState s = g.state;
+        long now = g.now;
+        for (String passing : List.of("소금", "물", "배")) { // 62 ≥ 60 · 66 ≥ 65 · 70 ≥ 70 (설정 기준이면 1차부터 못 넘긴다)
+            s = five.apply(s, 0, new WordTempAction.SubmitHint(s.turnNo(), s.attempt(), passing), now).newState();
+            assertThat(s.phase()).as("%s 가 상태의 기준을 넘긴다", passing).isEqualTo(Phase.GUESS);
+            for (int seat = 1; seat < 4; seat++) {
+                s = five.apply(s, seat, new WordTempAction.SubmitGuess(s.turnNo(), s.attempt(), ""), now).newState();
+            }
+            com.mirboard.domain.game.wordtemp.invariant.WordTempInvariantChecker.check(s, five.config());
+            now += five.timer(s, now).orElseThrow();
+            s = five.onTimer(s, now).newState();
+        }
+        assertThat(s.phase()).isEqualTo(Phase.TURN_END);
+        assertThat(s.history().get(0).reason()).isEqualTo(TurnEndReason.ALL_ATTEMPTS);
+        assertThat(s.history().get(0).revealed()).extracting(Revealed::floor).containsExactly(60, 65, 70);
+        assertThat(s.totals().get(0)).isEqualTo(1 + 2 + 3);
+        assertThat(WordTempViews.publicView(s, five.config(), now).floors()).containsExactly(60, 65, 70);
+        assertThat(five.floors(s)).containsExactly(60, 65, 70);
     }
 
     @Test
@@ -464,11 +548,11 @@ class WordTempEngineFlowTest {
     @Test
     void only_the_attempts_that_met_their_floor_pay_and_the_fifth_ends_the_turn() {
         Game g = game().selectAll(0);
-        g.timer().passAll().timer();                   // 1차: 힌트 0개 → 0
+        g.hint("여름").endHints().passAll().timer();   // 1차: 58 < 70 → 0
         g.hint("모래").passAll().timer();              // 2차: 75 → +2
         g.hint("갈매기").endHints().passAll().timer(); // 3차: 71 < 80 → 0
         g.hint("해변").passAll().timer();              // 4차: 88 → +4
-        g.hint("항구").endHints().passAll();           // 5차: 80 < 90 → 0
+        g.hint("항구").endHints().passAll();           // 5차: 80 < 88 → 0
         assertThat(g.total(0)).isEqualTo(6);
         assertThat(g.state.attempts()).extracting(a -> a.setterGain()).containsExactly(0, 2, 0, 4, 0);
         g.timer();
@@ -541,8 +625,8 @@ class WordTempEngineFlowTest {
         g.hint("소금").endHints().guess(1, "바다").passAll().until(Phase.TURN_END).timer(); // 좌석 1 +1
         g.hint("생일").guess(0, "케이크").passAll().until(Phase.TURN_END).timer();          // 좌석 0 +1
         g.hint("건반").passAll(); // 좌석 2 +1 (1차 전원 오답, 92 ≥ 70)
-        g.until(Phase.HINT).idleTurn(); // 2~5차 힌트 0개 → 더는 점수 없음
-        assertThat(g.event(WordTempEvent.TurnEnded.class).reason()).isEqualTo(TurnEndReason.ALL_ATTEMPTS);
+        g.until(Phase.HINT).idleTurn(); // 2차 힌트 0개 → 차례 끝(D-325), 더는 점수 없음
+        assertThat(g.event(WordTempEvent.TurnEnded.class).reason()).isEqualTo(TurnEndReason.NO_HINTS);
         assertThat(g.state.phase()).isEqualTo(Phase.TURN_END);
         g.timer();
         assertThat(g.state.ended()).isTrue();
