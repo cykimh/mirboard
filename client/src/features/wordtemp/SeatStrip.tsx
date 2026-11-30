@@ -13,6 +13,10 @@ interface Props {
   maxHints: number;
   guessSeats: number[];
   guessedSeats: number[];
+  /** 방금 답을 낸 좌석(D-328) — '냈어요'가 한 번 튄다. 무엇을 냈는지는 없다. */
+  freshGuessedSeat?: number | null;
+  /** 출제 차례가 방금 시작됐다 — 출제자의 쪽지 표식이 한 번 흔들린다. */
+  freshSetter?: boolean;
   deltas: Record<number, number>;
   playerIds: number[];
   nameOf: (seat: number) => string;
@@ -50,6 +54,7 @@ export function seatStatus(
  */
 export function SeatStrip(props: Props) {
   const { seats, setterSeat, mySeat, deltas, playerIds, nameOf, tiers, disconnected, chatLines = {}, onKick } = props;
+  const { freshGuessedSeat = null, freshSetter = false } = props;
   return (
     <ol className="wt-strip" aria-label="좌석" data-count={seats.length}>
       {seats.map((s) => {
@@ -66,7 +71,7 @@ export function SeatStrip(props: Props) {
           >
             <span className="wt-seat-head">
               {setter && (
-                <span className="wt-seat-mark" title="출제자">
+                <span className={`wt-seat-mark${freshSetter ? ' wt-seat-mark-fresh' : ''}`} title="출제자">
                   <NoteArt size={14} />
                   <span className="wt-sr">출제자</span>
                 </span>
@@ -83,9 +88,16 @@ export function SeatStrip(props: Props) {
             <span className="wt-seat-status">
               {!s.alive && <span className="wt-tag wt-tag-warn">나감</span>}
               {s.alive && disconnected.has(s.seat) && <span className="wt-tag wt-tag-warn">끊김</span>}
-              {status && <span className={`wt-seat-doing${status.done ? ' wt-seat-doing-done' : ''}`}>{status.text}</span>}
+              {status && (
+                <span
+                  className={`wt-seat-doing${status.done ? ' wt-seat-doing-done' : ''}${status.done && freshGuessedSeat === s.seat ? ' wt-seat-doing-fresh' : ''}`}
+                >
+                  {status.text}
+                </span>
+              )}
               {delta > 0 && (
-                <span className="wt-seat-delta" aria-label={`${delta}점 얻음`}>
+                // 출제자의 점수는 남의 +1 보다 크게(D-328 — 아무도 못 맞혀 출제자가 차수 점수를 얻는 순간)
+                <span className={`wt-seat-delta${setter ? ' wt-seat-delta-big' : ''}`} aria-label={`${delta}점 얻음`}>
                   +{delta}
                 </span>
               )}

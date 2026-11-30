@@ -227,6 +227,19 @@ describe('tableSfx — 재생 규칙', () => {
     expect(sfx.playTableSfx('card.play')).toBe(true);
   });
 
+  it('D-328 — priority 알림은 동시 재생 상한에 걸려도 울린다(세기는 한다). 음소거·최소 간격은 그대로 따른다', async () => {
+    const sfx = await fresh();
+    expect(sfx.playTableSfx('deck.shuffle')).toBe(true);
+    expect(sfx.playTableSfx('seat.out')).toBe(true);
+    expect(sfx.playTableSfx('card.reverse')).toBe(true);
+    expect(sfx.playTableSfx('temp.call')).toBe(false);
+    expect(sfx.playTableSfx('temp.call', { priority: true, delaySec: 0.6 })).toBe(true);
+    expect(sfx.playTableSfx('temp.call', { priority: true })).toBe(false);
+    vi.advanceTimersByTime(sfx.TABLE_SFX_MIN_GAP_MS + 1);
+    window.localStorage.setItem(MUTE_KEY, '1');
+    expect(sfx.playTableSfx('temp.call', { priority: true })).toBe(false);
+  });
+
   it('Web Audio 가 없는 환경에서는 조용히 넘어간다', async () => {
     vi.stubGlobal('AudioContext', undefined);
     const sfx = await fresh();

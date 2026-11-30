@@ -56,7 +56,13 @@ describe('wordTempRoomSink (D-103)', () => {
     seedStore();
     wordTempRoomSink.applyEvent({ type: 'HINT_SCORED', payload: { seat: 1, text: '갈매기', temp: 71, count: 1 } });
     expect(st().hints).toHaveLength(1);
-    expect(playCues).toHaveBeenLastCalledWith([{ cue: 'temp.scored', level: 71, gain: 0.6 }]);
+    // 기준(70°)을 넘긴 힌트는 통과음 하나(D-328) — 뒤따르는 차수 공개는 그 힌트면 조용하다(예전에는 두 소리가 겹쳤다)
+    expect(playCues).toHaveBeenLastCalledWith([{ cue: 'temp.pass', level: 71, gain: 0.8 }]);
+    wordTempRoomSink.applyEvent({ type: 'HINT_REVEALED', payload: { attempt: 1, text: '갈매기', temp: 71, floor: 70, floorMet: true } });
+    expect(playCues).toHaveBeenLastCalledWith([]);
+    // 추리 시작 — 추리자인 나를 부르는 소리(상한에 걸려도 울린다)
+    wordTempRoomSink.applyEvent({ type: 'GUESS_PHASE_STARTED', payload: { attempt: 1, seats: [0, 2, 3], remainingMs: 30_000 } });
+    expect(playCues).toHaveBeenLastCalledWith([{ cue: 'temp.call', delaySec: 0.6, priority: true }]);
   });
 
   it('본인 큐로 온 힌트 프레임(옛 서버)은 받지 않는다 — 힌트는 공개 토픽으로만 쌓인다', () => {

@@ -1629,3 +1629,400 @@ button.wt-badge {
   scroll-margin-top: 64px;
   scroll-margin-bottom: 12px;
 }
+
+/* ── D-328 — 연출(절정·알림·박자). 움직임은 전부 `.wt-anim` 아래, transform·opacity 만 쓴다. 정적 표시(색·딱지)는 연출이 꺼져도 남는다 ── */
+
+/* 머리 줄 — 라운드 배수 */
+.wt-mult {
+  margin-left: 5px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--wt-accent);
+  color: var(--wt-on-accent);
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 차수 알약 — 위: 차수·기준 온도, 아래: 걸린 점수(아무도 못 맞히면 출제자가 얻는다) */
+.wt-attempt {
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  padding: 2px 8px 1px;
+  border-radius: 12px;
+}
+
+.wt-attempt-top {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.wt-attempt-stake {
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--wt-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.wt-attempt-now .wt-attempt-stake {
+  color: var(--wt-accent);
+}
+
+/* 마지막 차수 — 뜨거운 색 */
+.wt-attempt-last {
+  border-color: var(--wt-boil);
+  background: var(--wt-boil-soft);
+  color: var(--wt-boil-ink);
+}
+
+.wt-attempt-last .wt-attempt-floor,
+.wt-attempt-last .wt-attempt-stake {
+  color: inherit;
+}
+
+/* 기준을 넘긴 차수 — 통과색(정적) */
+.wt-attempt-passed {
+  border-color: var(--wt-ok);
+  background: var(--wt-ok-soft);
+  color: var(--wt-ink);
+}
+
+.wt-attempt-passed .wt-attempt-floor {
+  color: var(--wt-ok);
+  font-weight: 800;
+}
+
+.wt-anim .wt-attempt-fresh {
+  animation: wt-pop 0.4s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+
+/* '통과!' 도장 — 지금 차수 칸 머리에 한 번 찍혔다 사라진다. 기본은 투명(연출이 꺼져 있으면 보이지 않는다 — 판정은 줄과 딱지가 말한다) */
+.wt-round-now {
+  position: relative;
+}
+
+.wt-pass-stamp {
+  position: absolute;
+  top: -22px;
+  right: 10px;
+  z-index: 2;
+  padding: 1px 12px 2px;
+  border-radius: 10px;
+  border: 2.5px solid var(--wt-ok);
+  background: var(--wt-panel);
+  color: var(--wt-ok);
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  transform: rotate(-8deg);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.wt-anim .wt-pass-stamp {
+  animation: wt-stamp 1.6s cubic-bezier(0.3, 1.2, 0.5, 1) both;
+}
+
+@keyframes wt-stamp {
+  0% {
+    transform: rotate(-8deg) scale(0.4);
+    opacity: 0;
+  }
+  14% {
+    transform: rotate(-8deg) scale(1.12);
+    opacity: 1;
+  }
+  22% {
+    transform: rotate(-8deg) scale(1);
+    opacity: 1;
+  }
+  75% {
+    transform: rotate(-8deg) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(-8deg) scale(1);
+    opacity: 0;
+  }
+}
+
+/* 아깝게 못 넘긴 힌트 — 통과 딱지 자리의 '거의!'(정적) */
+.wt-hint-near {
+  flex: none;
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 1.5px solid var(--wt-warm-ink);
+  background: var(--wt-warm-soft);
+  color: var(--wt-warm-ink);
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* 추리 시작 — 칸이 아래에서 올라오고 입력 줄 테두리가 두 번 빛난다. 테두리 색(정적)은 연출이 꺼져도 남는다(진동 없는 휴대폰의 알림) */
+.wt-guess-fresh {
+  border-color: var(--wt-accent);
+}
+
+.wt-anim .wt-guess-fresh {
+  animation: wt-guess-in 0.3s ease-out both;
+}
+
+@keyframes wt-guess-in {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.wt-guess-fresh .wt-input-row {
+  position: relative;
+}
+
+.wt-guess-fresh .wt-input-row::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 16px;
+  border: 2.5px solid var(--wt-accent);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.wt-anim .wt-guess-fresh .wt-input-row::after {
+  animation: wt-ring 0.6s 0.3s ease-in-out 2 both;
+}
+
+@keyframes wt-ring {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* 내가 출제자가 된 순간 — 정답 낱말이 한 번 튀고 좌석의 쪽지가 흔들린다 */
+.wt-anim .wt-setter-fresh .wt-answer-word {
+  display: inline-block;
+  animation: wt-pop 0.45s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+
+.wt-anim .wt-seat-mark-fresh {
+  animation: wt-wiggle 0.4s ease-in-out 2 both;
+}
+
+@keyframes wt-wiggle {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  25% {
+    transform: rotate(-8deg);
+  }
+  75% {
+    transform: rotate(8deg);
+  }
+}
+
+/* 걸린 점수 한 마디(출제자 안내) */
+.wt-stake {
+  font-weight: 700;
+  color: var(--wt-accent);
+  white-space: nowrap;
+}
+
+/* 남이 답을 냈다 — '냈어요'가 한 번 튄다 */
+.wt-anim .wt-seat-doing-fresh {
+  display: inline-block;
+  animation: wt-pop 0.36s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+
+/* 출제자 득점 — 좌석의 +N 이 남의 +1 보다 크게, 결과 칸은 따뜻한 바탕 */
+.wt-seat-delta-big {
+  padding: 1px 9px;
+  background: var(--wt-accent);
+  color: var(--wt-on-accent);
+  font-size: 15px;
+}
+
+.wt-anim .wt-seat-delta-big {
+  animation: wt-pop-big 0.5s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+
+@keyframes wt-pop-big {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.3);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.wt-result-setter {
+  border-color: var(--wt-warm);
+  background: var(--wt-warm-soft);
+}
+
+.wt-result-setter .wt-result-summary {
+  color: var(--wt-warm-ink);
+  font-weight: 800;
+}
+
+/* 2라운드부터 — 점수 배수 띠 */
+.wt-round-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 14px;
+  border: 1.5px solid var(--wt-accent);
+  background: var(--wt-accent-soft);
+  color: var(--wt-accent);
+  font-weight: 800;
+}
+
+.wt-round-banner-no {
+  padding: 1px 10px;
+  border-radius: 999px;
+  background: var(--wt-accent);
+  color: var(--wt-on-accent);
+  font-size: 13px;
+}
+
+.wt-round-banner-text {
+  font-size: 18px;
+}
+
+.wt-anim .wt-round-banner-fresh {
+  animation: wt-pop 0.45s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+
+/* 마지막 3초 — 지금 해야 할 사람의 시계가 3·2·1 에 맞춰 커진다. transform 과 색만 — 줄을 밀지 않고, 입력란을 가리지 않는다 */
+.wt-clock-final {
+  border-color: var(--wt-accent);
+  background: var(--wt-accent);
+  color: var(--wt-on-accent);
+  transform: scale(1.18);
+}
+
+.wt-clock-final-last {
+  transform: scale(1.3);
+}
+
+.wt-clock-final .wt-clock-value {
+  display: inline-block;
+}
+
+/* 재촉 맥박(wt-pulse)은 멈추고 숫자마다 한 번 튄다 */
+.wt-anim .wt-clock-final {
+  animation: none;
+}
+
+.wt-anim .wt-clock-final .wt-clock-value {
+  animation: wt-tick 0.3s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+
+@keyframes wt-tick {
+  from {
+    transform: scale(1.7);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+.wt-inline-clock-final {
+  border-color: var(--wt-accent);
+  background: var(--wt-accent);
+  color: var(--wt-on-accent);
+  transform: scale(1.35);
+}
+
+.wt-inline-clock-last {
+  transform: scale(1.6);
+}
+
+.wt-anim .wt-inline-clock-final {
+  animation: wt-tick-in 0.3s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+
+/* 끝 값은 그 숫자의 크기(1.35 / 1.6) 그대로 — `to` 를 쓰지 않는다 */
+@keyframes wt-tick-in {
+  from {
+    transform: scale(2.1);
+  }
+}
+
+/* 판 끝 — 순위 줄이 차례로 들어오고, 줄마다의 수은주(1위 점수를 가득으로 본 비율)가 차오른다 */
+.wt-end-row {
+  position: relative;
+  overflow: hidden;
+}
+
+.wt-end-row > * {
+  position: relative;
+}
+
+.wt-end-row > .wt-end-fill {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  transform: scaleX(var(--wt-share, 0));
+  background: linear-gradient(90deg, var(--wt-warm-soft), var(--wt-hot-soft));
+  pointer-events: none;
+}
+
+.wt-end-first > .wt-end-fill {
+  background: linear-gradient(90deg, var(--wt-hot-soft), var(--wt-boil-soft));
+}
+
+.wt-anim .wt-end-fresh .wt-end-row {
+  animation: wt-end-in 0.32s ease-out both;
+  animation-delay: calc(var(--wt-i) * 80ms);
+}
+
+@keyframes wt-end-in {
+  from {
+    transform: translateX(-14px);
+    opacity: 0;
+  }
+}
+
+.wt-anim .wt-end-fresh .wt-end-fill {
+  animation: wt-end-fill 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--wt-i) * 80ms + 250ms);
+}
+
+@keyframes wt-end-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.wt-anim .wt-end-fresh .wt-end-art {
+  animation: wt-pop 0.5s 0.2s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+
+/* 내 줄의 테두리 — 수은주(자식)가 안쪽 그림자를 덮으므로 윤곽선으로 한 번 더 그린다 */
+.wt-end-me {
+  outline: 1.5px solid var(--wt-ink);
+  outline-offset: -1.5px;
+}

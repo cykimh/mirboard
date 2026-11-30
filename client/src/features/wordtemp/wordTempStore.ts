@@ -116,6 +116,21 @@ export interface WordTempRoomState {
   freshScoredSeq: number;
   /** 공개 연출 이벤트(채점·공개·결과·차례 끝)마다 오르는 값 — 연출을 걸 이벤트가 왔다는 표시. 줄 `key` 에는 쓰지 않는다. */
   fxSeq: number;
+  // D-328 — 아래는 모두 "이 세션이 그 이벤트를 받았다"는 표시다(스냅샷은 전부 비운다 — 다시 붙은 판은 움직이지 않고 울리지 않는다).
+  /** 방금 기준을 넘긴 차수 — 그 차수 칸에 '통과!' 도장이 찍힌다. 다음 힌트 단계에서 지운다. */
+  freshPass: number | null;
+  /** 방금 추리가 시작된 차수 — 추리 칸이 올라오고(내가 추리자면) 진동이 한 번 온다. */
+  freshGuess: number | null;
+  /** 방금 넘어온 차수(2차 이상) — 그 차수 알약이 한 번 튄다. */
+  freshAttempt: number | null;
+  /** 방금 답을 낸 좌석 — 좌석 띠의 '냈어요'가 한 번 튄다(무엇을 냈는지는 없다). */
+  freshGuessedSeat: number | null;
+  /** 방금 시작된 라운드(2 이상) — "점수 N배" 띠가 한 번 튄다. 첫 출제 차례가 시작되면 지운다. */
+  freshRound: number | null;
+  /** 방금 시작된 출제 차례 번호 — 내가 출제자면 알림음·진동, 정답 낱말이 한 번 튄다. 차례가 끝나면 지운다. */
+  freshTurn: number | null;
+  /** 판 끝을 이 세션이 지켜봤다 — 순위 줄이 차례로 들어온다(다시 붙어 받은 결과는 그대로 서 있다). */
+  freshEnd: boolean;
 
   // ── "온도가 이상해요"(D-323) — 이 세션이 알린 것만 기억한다(다시 받기로 지워지지 않는다. 서버가 정본 — 겹치면 거절 문구) ──
   /** 내가 알린 힌트(`출제 차례 번호:낱말`). */
@@ -169,7 +184,15 @@ const NO_PRIVATE = {
   myGuess: null as string | null,
 };
 
-const NO_FX = { freshReveal: null, freshResult: null, freshScored: null } as const;
+const NO_FX = {
+  freshReveal: null,
+  freshResult: null,
+  freshScored: null,
+  freshPass: null,
+  freshGuess: null,
+  freshAttempt: null,
+  freshGuessedSeat: null,
+} as const;
 /** 힌트 단계가 바뀌면 지난 보낸 힌트·되돌려 넣기 신호를 비운다. */
 const NO_HINT_SENT = { lastSentHint: null, hintRestore: null } as const;
 
@@ -200,6 +223,9 @@ const INITIAL: Omit<WordTempRoomState, 'disconnectedSeats' | 'mySeat'> = {
   ...NO_FX,
   freshScoredSeq: 0,
   fxSeq: 0,
+  freshRound: null,
+  freshTurn: null,
+  freshEnd: false,
   flagged: [],
   flagsLeft: null,
   sending: null,
@@ -278,6 +304,9 @@ export const useWordTempStore = create<WordTempRoomState & WordTempActions>((set
       answer: p?.answer ?? null,
       myGuess: p?.myGuess ?? null,
       ...NO_FX,
+      freshRound: null,
+      freshTurn: null,
+      freshEnd: false,
       sending: null,
       pickSent: null,
       ...NO_HINT_SENT,
@@ -331,6 +360,9 @@ export const useWordTempStore = create<WordTempRoomState & WordTempActions>((set
           hints: [],
           myGuess: null,
           ...NO_FX,
+          // 2라운드부터 — 점수 배수가 올랐다는 띠(D-328). 같은 라운드의 프레임이 다시 와도 또 튀지 않는다.
+          freshRound: p.round >= 2 && p.round > state.round ? p.round : state.freshRound,
+          freshTurn: null,
           ...NO_HINT_SENT,
           sending: null,
           pickSent: null,
@@ -378,6 +410,8 @@ export const useWordTempStore = create<WordTempRoomState & WordTempActions>((set
           hints: [],
           myGuess: null,
           ...NO_FX,
+          freshRound: null,
+          freshTurn: p.turnNo !== state.turnNo ? p.turnNo : state.freshTurn,
           ...NO_HINT_SENT,
           sending: null,
           // 내가 출제자인데 정답을 모른다(서버가 대신 고른 판을 아직 못 받았다) — 다시 받는다.
@@ -399,6 +433,7 @@ export const useWordTempStore = create<WordTempRoomState & WordTempActions>((set
           deltas: {},
           myGuess: null,
           ...NO_FX,
+          freshAttempt: p.attempt >= 2 && p.attempt !== state.attempt ? p.attempt : null,
           ...NO_HINT_SENT,
           sending: null,
         });
@@ -428,9 +463,12 @@ export const useWordTempStore = create<WordTempRoomState & WordTempActions>((set
         const p = payload as HintScoredPayload;
         const scored: HintView = { text: p.text, attempt: state.attempt, status: 'SCORED', temp: p.temp };
         const at = state.hints.findIndex((h) => h.text === p.text && h.attempt === state.attempt);
+        const floor = floorOf(state, state.attempt);
         set({
           hints: at >= 0 ? state.hints.map((h, i) => (i === at ? scored : h)) : [...state.hints, scored],
           hintCount: p.count,
+          // 기준을 넘긴 순간(D-328) — 그 차수 칸에 '통과!' 도장. 판정은 서버가 한다(곧 HINT_REVEALED 가 온다) — 여기서는 연출만 건다.
+          ...(floor !== null && p.temp >= floor ? { freshPass: state.attempt } : {}),
           freshScored: p.text,
           freshScoredSeq: state.freshScoredSeq + 1,
           fxSeq: state.fxSeq + 1,
@@ -477,6 +515,8 @@ export const useWordTempStore = create<WordTempRoomState & WordTempActions>((set
           guessSeats: p.seats,
           guessedSeats: [],
           myGuess: null,
+          freshGuess: state.phase === 'GUESS' && state.attempt === p.attempt ? state.freshGuess : p.attempt,
+          freshGuessedSeat: null,
           sending: null,
         });
         return 'applied';
@@ -485,7 +525,7 @@ export const useWordTempStore = create<WordTempRoomState & WordTempActions>((set
       case 'GUESS_SUBMITTED': {
         const { seat } = payload as { seat: number };
         if (state.guessedSeats.includes(seat)) return 'applied';
-        set({ guessedSeats: [...state.guessedSeats, seat].sort((a, b) => a - b) });
+        set({ guessedSeats: [...state.guessedSeats, seat].sort((a, b) => a - b), freshGuessedSeat: seat });
         return 'applied';
       }
 
@@ -510,6 +550,8 @@ export const useWordTempStore = create<WordTempRoomState & WordTempActions>((set
           freshReveal: null,
           // 결과를 보일 때는 힌트 줄의 연출을 다시 돌리지 않는다(D-327 — 줄의 key 는 freshScoredSeq 에 묶였다)
           freshScored: null,
+          freshGuess: null,
+          freshGuessedSeat: null,
           fxSeq: state.fxSeq + 1,
           clock: clockOf(p.remainingMs),
           sending: null,
@@ -543,9 +585,8 @@ export const useWordTempStore = create<WordTempRoomState & WordTempActions>((set
           seats: state.seats.map((s) => (p.totals[s.seat] === undefined ? s : { ...s, total: p.totals[s.seat] })),
           deltas: {},
           clock: clockOf(p.remainingMs),
-          freshReveal: null,
-          freshResult: null,
-          freshScored: null,
+          ...NO_FX,
+          freshTurn: null,
           fxSeq: state.fxSeq + 1,
           sending: null,
           ...NO_HINT_SENT,
@@ -564,7 +605,7 @@ export const useWordTempStore = create<WordTempRoomState & WordTempActions>((set
 
       case 'MATCH_ENDED': {
         const p = payload as MatchEndedPayload;
-        set({ result: p.result, phase: 'FINISHED', clock: null, deltas: {}, sending: null, ...NO_FX });
+        set({ result: p.result, phase: 'FINISHED', clock: null, deltas: {}, sending: null, ...NO_FX, freshRound: null, freshTurn: null, freshEnd: true });
         return 'applied';
       }
 
@@ -672,6 +713,16 @@ export function iAmSetter(s: Pick<WordTempRoomState, 'mySeat' | 'setterSeat'>): 
 /** 그 차수의 기준 온도 — 서버가 주지 않았으면 null(눈금을 그리지 않는다). */
 export function floorOf(s: Pick<WordTempRoomState, 'floors'>, attempt: number): number | null {
   return s.floors[attempt - 1] ?? null;
+}
+
+/**
+ * 이번 차수가 기준을 넘겼는가(D-323) — 넘긴 힌트가 채점됐거나 단계 요약이 그렇게 말한다. 넘겼으면 출제자는 더 못 낸다(판정은 서버 —
+ * 화면은 입력 잠금·차수 알약·마지막 3초 세기에 쓴다).
+ */
+export function attemptPassed(s: Pick<WordTempRoomState, 'attempt' | 'floors' | 'hints' | 'revealed'>, attempt = s.attempt): boolean {
+  if (s.revealed.find((r) => r.attempt === attempt)?.floorMet === true) return true;
+  const floor = floorOf(s, attempt);
+  return floor !== null && s.hints.some((h) => h.attempt === attempt && h.status === 'SCORED' && h.temp >= floor);
 }
 
 /** 채점 중인 힌트가 있는가 — 풀릴 때까지 새 힌트·[힌트 끝]을 받지 않는다(§6.2). */

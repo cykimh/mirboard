@@ -79,6 +79,12 @@ interface SetterProps {
   busy: boolean;
   /** 남은 시간 글자 — 자판이 올라와 머리 줄이 가려져도 입력란 곁에서 보이게. */
   clock?: string | null;
+  /** 마지막 3초의 숫자(3·2·1, D-328) — 입력란 곁 시계가 그 숫자에 맞춰 커진다. 아니면 null. */
+  finalCount?: number | null;
+  /** 이번 차수에 아무도 못 맞히면 출제자가 얻는 점수(차수 번호 × 라운드) — 안내에 보인다. */
+  stake?: number | null;
+  /** 내 출제 차례가 방금 시작됐다(D-328) — 정답 낱말이 한 번 튄다. */
+  fresh?: boolean;
   /** 거절된 힌트를 입력란에 되돌려 넣으라는 신호(D-327). */
   restore?: HintRestore | null;
   onHint: (text: string) => boolean;
@@ -102,6 +108,9 @@ export function SetterPanel({
   passed = false,
   busy,
   clock = null,
+  finalCount = null,
+  stake = null,
+  fresh = false,
   restore = null,
   onHint,
   onEnd,
@@ -119,7 +128,7 @@ export function SetterPanel({
         : null;
   const endReason = hintCount === 0 ? '힌트를 하나 이상 내야 그만 낼 수 있어요' : '기준을 못 넘긴 채로 추리로 넘어가요';
   return (
-    <section className="wt-panel wt-setter" aria-label="내 문제">
+    <section className={`wt-panel wt-setter${fresh ? ' wt-setter-fresh' : ''}`} aria-label="내 문제">
       <div className="wt-setter-head">
         <span className="wt-answer">
           <span className="wt-answer-label">정답</span>
@@ -141,11 +150,7 @@ export function SetterPanel({
           <span className="wt-count" aria-label={`힌트 ${hintCount}개, 최대 ${maxHints}개`}>
             힌트 {hintCount}/{maxHints}
           </span>
-          {hinting && clock && (
-            <span className="wt-inline-clock" aria-hidden="true">
-              {clock}
-            </span>
-          )}
+          {hinting && clock && <InlineClock key={finalCount ?? 'clock'} clock={clock} finalCount={finalCount} />}
         </span>
       </div>
       {answer && gloss && showGloss && (
@@ -161,6 +166,12 @@ export function SetterPanel({
                 {attempt}차 기준 {floor}°
               </strong>{' '}
               이상인 힌트가 나오면 바로 추리로 넘어가요. 힌트와 온도는 낼 때마다 모두에게 보여요.
+              {stake !== null && stake > 0 && (
+                <>
+                  {' '}
+                  <span className="wt-stake">아무도 못 맞히면 +{stake}점</span>
+                </>
+              )}
             </>
           ) : (
             '힌트와 온도는 낼 때마다 모두에게 보여요.'
@@ -215,6 +226,22 @@ export function SetterPanel({
   );
 }
 
+/**
+ * 입력란 곁의 작은 시계. 마지막 3초(D-328)에는 숫자에 맞춰 커지고 색이 바뀐다 — transform 과 색만 써서 줄을 밀지 않는다. 숫자마다 새로
+ * 붙여(쓰는 쪽의 key) 연출이 켜져 있으면 한 번씩 튄다. 남은 시간은 머리 줄 시계가 읽어 준다(`aria-hidden`).
+ */
+function InlineClock({ clock, finalCount }: { clock: string; finalCount: number | null }) {
+  const final = finalCount !== null;
+  return (
+    <span
+      className={`wt-inline-clock${final ? ' wt-inline-clock-final' : ''}${finalCount === 1 ? ' wt-inline-clock-last' : ''}`}
+      aria-hidden="true"
+    >
+      {clock}
+    </span>
+  );
+}
+
 // ───────────────────────── 추리자 ─────────────────────────
 
 interface GuessProps {
@@ -223,6 +250,10 @@ interface GuessProps {
   busy: boolean;
   /** 남은 시간 글자 — 자판이 올라와 머리 줄이 가려져도 입력란 곁에서 보이게. */
   clock?: string | null;
+  /** 마지막 3초의 숫자(3·2·1, D-328) — 입력란 곁 시계가 그 숫자에 맞춰 커진다. 아니면 null. */
+  finalCount?: number | null;
+  /** 추리가 방금 시작됐다(D-328) — 칸이 아래에서 올라오고 입력란 테두리가 두 번 빛난다. */
+  fresh?: boolean;
   /** 이 출제 차례에 공개된 힌트 낱말 — 같은 답은 정답일 수 없다(힌트는 정답·같은 말을 품을 수 없다, §5.2). 쓰면 주의를 띄운다(D-327). */
   hintWords?: readonly string[];
   /** 앞 차수에서 누군가 낸 오답 — 같은 답을 쓰면 주의를 띄운다(D-327). */
@@ -255,6 +286,8 @@ export function GuessPanel({
   myGuess,
   busy,
   clock = null,
+  finalCount = null,
+  fresh = false,
   hintWords = [],
   wrongWords = [],
   autoSubmitAt = null,
@@ -276,14 +309,10 @@ export function GuessPanel({
     );
   }
   return (
-    <section className="wt-panel wt-guess" aria-label="정답 맞히기">
+    <section className={`wt-panel wt-guess${fresh ? ' wt-guess-fresh' : ''}`} aria-label="정답 맞히기">
       <h3 className="wt-panel-title wt-panel-title-row">
         <span>{attempt}차 추리 — 정답은 무엇일까요?</span>
-        {clock && (
-          <span className="wt-inline-clock" aria-hidden="true">
-            {clock}
-          </span>
-        )}
+        {clock && <InlineClock key={finalCount ?? 'clock'} clock={clock} finalCount={finalCount} />}
       </h3>
       <p className="wt-panel-help">답은 한 번만 낼 수 있어요. 모르겠으면 패스!</p>
       <WordInput
@@ -333,6 +362,8 @@ export function AttemptResultPanel({ attempt, round, setterSeat, mySeat, reveale
   const solvers = attempt.guesses.filter((g) => g.correct);
   const solved = solvers.length > 0;
   const iSolved = solvers.some((g) => g.seat === mySeat);
+  // 아무도 못 맞혀 출제자가 점수를 얻었다(D-328) — 이 차수의 주인공은 출제자다: 칸이 따뜻한 바탕이 된다(정적).
+  const setterScored = !solved && attempt.setterGain > 0;
   let summary: string;
   if (solved) {
     summary = `${solvers.map((g) => nameOf(g.seat)).join(' · ')} 정답! +${round}점${solvers.length > 1 ? '씩' : ''}`;
@@ -345,7 +376,7 @@ export function AttemptResultPanel({ attempt, round, setterSeat, mySeat, reveale
   }
   return (
     <section
-      className={`wt-panel wt-result${solved ? ' wt-result-solved' : ''}${fresh ? ' wt-result-fresh' : ''}`}
+      className={`wt-panel wt-result${solved ? ' wt-result-solved' : ''}${setterScored ? ' wt-result-setter' : ''}${fresh ? ' wt-result-fresh' : ''}`}
       aria-label={`${attempt.attempt}차 결과`}
     >
       <h3 className="wt-panel-title">{attempt.attempt}차 결과</h3>
