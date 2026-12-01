@@ -132,6 +132,10 @@ jobs:
           unzip -l "$JAR" | grep -q 'BOOT-INF/classes/static/index.html'
 
       - name: Start bundled jar
+        # D-330 — practice e2e 는 게스트 한 명이 게임 열 개의 방을 20초 안에 돌아 /api 요청이 약 480번이다(게임당 약 45). 운영 기본
+        # api-default 300/분에 걸려 마지막 게임이 429 로 끊겼다 — e2e 서버만 늘린다(레이트리밋 자체는 켠 채, 운영 값은 그대로).
+        env:
+          MIRBOARD_RATELIMIT_API_LIMIT: '2000'
         run: |
           JAR=$(ls server/build/libs/server-*.jar | grep -v plain | head -1)
           nohup java -jar "$JAR" > server.log 2>&1 &
