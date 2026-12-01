@@ -50,6 +50,7 @@ vi.mock('@/api/rooms', () => ({
     get: vi.fn(),
     stopSpectating: vi.fn(),
     startNow: vi.fn(),
+    startCountdown: vi.fn(() => Promise.resolve()),
     join: vi.fn(),
     updateSettings: vi.fn(),
     kick: vi.fn(),
@@ -1290,7 +1291,22 @@ describe('RoomPage — 방장 시작 (D-143)', () => {
   const waiting = (extra: Partial<Room>) =>
     ({ ...ROOM, gameType: 'ONE_CARD', status: 'WAITING', capacity: 6, playerIds: [1, 2, 3], playerCount: 3, readyUserIds: [], ...extra }) as Room;
 
-  it('최소 인원 이상이면 아무도 준비하지 않았어도 "3명으로 시작" — 누르면 시작을 부른다', async () => {
+  /** D-333 — 누르면 먼저 카운트다운을 알리고 3초 뒤 시작을 부른다(가짜 타이머로 3초를 흘린다). */
+  async function pressStart(button: HTMLElement) {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await act(async () => {
+        fireEvent.click(button);
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(3000);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  }
+
+  it('최소 인원 이상이면 아무도 준비하지 않았어도 "3명으로 시작" — 누르면 3·2·1 뒤 시작을 부른다(D-333)', async () => {
     const { roomsApi } = await import('@/api/rooms');
     vi.mocked(roomsApi.startNow).mockResolvedValue({ ...waiting({ status: 'IN_GAME', capacity: 3 }) });
     loadGame.mockResolvedValue(oneCard);
@@ -1298,10 +1314,48 @@ describe('RoomPage — 방장 시작 (D-143)', () => {
 
     const button = await screen.findByRole('button', { name: '3명으로 시작' });
     expect(button).toBeEnabled();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await act(async () => {
+        fireEvent.click(button);
+      });
+      expect(roomsApi.startCountdown).toHaveBeenCalledWith('tok', 'r1');
+      expect(roomsApi.startNow).not.toHaveBeenCalled();
+      expect(document.querySelector('.fx-count-digit')).toHaveTextContent('3');
+      expect(screen.getByRole('button', { name: '곧 시작…' })).toBeDisabled();
+      await act(async () => {
+        vi.advanceTimersByTime(3000);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(roomsApi.startNow).toHaveBeenCalledWith('tok', 'r1');
+  });
+
+  it('D-333 — 방장이 아니어도 메타 카운트다운을 받으면 3·2·1 이 뜬다', async () => {
+    loadGame.mockResolvedValue(oneCard);
+    renderRoom(waiting({ hostId: 2 }));
+    await screen.findByText('방장이 시작하면 게임이 시작돼요 (지금 3명 · 최대 6명)');
+    const onCountdown = vi.mocked(useRoomMeta).mock.calls.at(-1)![6]!;
+    act(() => onCountdown(3));
+    expect(document.querySelector('.fx-countdown')).not.toBeNull();
+    expect(document.querySelector('.fx-count-digit')).toHaveTextContent('3');
+  });
+
+  it('D-333 — 카운트다운이 거절되면(인원 부족) 시작을 부르지 않고 토스트', async () => {
+    const { roomsApi } = await import('@/api/rooms');
+    vi.mocked(roomsApi.startCountdown).mockRejectedValueOnce(
+      new ApiError(409, { error: { code: 'NOT_ENOUGH_PLAYERS', message: 'x' } }),
+    );
+    loadGame.mockResolvedValue(oneCard);
+    renderRoom(waiting({}));
+    const button = await screen.findByRole('button', { name: '3명으로 시작' });
     await act(async () => {
       fireEvent.click(button);
     });
-    expect(roomsApi.startNow).toHaveBeenCalledWith('tok', 'r1');
+    expect(roomsApi.startNow).not.toHaveBeenCalled();
+    expect(useToastStore.getState().toasts.map((t) => t.message)).toContain('2명 이상 모여야 해요');
+    expect(document.querySelector('.fx-countdown')).toBeNull();
   });
 
   // D-161 — 준비는 표시만 한다. 방장은 준비 버튼이 없고(시작 버튼이 곧 준비), 준비와 상관없이 시작한다.
@@ -1362,9 +1416,7 @@ describe('RoomPage — 방장 시작 (D-143)', () => {
     loadGame.mockResolvedValue(oneCard);
     renderRoom(waiting({}));
     const button = await screen.findByRole('button', { name: '3명으로 시작' });
-    await act(async () => {
-      fireEvent.click(button);
-    });
+    await pressStart(button);
     expect(useToastStore.getState().toasts.map((t) => t.message)).toContain('2명 이상 모여야 해요');
     expect(useToastStore.getState().toasts.at(-1)?.tone).toBe('error');
     expect(screen.queryByText('Not enough players to start')).toBeNull();
@@ -1377,9 +1429,7 @@ describe('RoomPage — 방장 시작 (D-143)', () => {
     loadGame.mockResolvedValue(oneCard);
     renderRoom(waiting({}));
     const button = await screen.findByRole('button', { name: '3명으로 시작' });
-    await act(async () => {
-      fireEvent.click(button);
-    });
+    await pressStart(button);
 
     expect(useToastStore.getState().toasts.map((t) => t.message)).toContain('시작하지 못했어요 — 다시 눌러 주세요');
   });
@@ -1390,11 +1440,9 @@ describe('RoomPage — 방장 시작 (D-143)', () => {
     loadGame.mockResolvedValue(oneCard);
     renderRoom(waiting({}));
     const button = await screen.findByRole('button', { name: '3명으로 시작' });
-    await act(async () => {
-      fireEvent.click(button);
-    });
+    await pressStart(button);
 
-    expect(button).toBeDisabled();
+    expect(screen.getByRole('button', { name: /곧 시작…|3명으로 시작/ })).toBeDisabled();
   });
 });
 
@@ -2085,5 +2133,30 @@ describe('RoomPage — 대기실 봇·강퇴·정원·시작 줄 (D-174·D-290)'
     const row = screen.getByTestId('start-row');
     expect(row).toContainElement(ready);
     expect(within(row).getByText('방장이 시작하면 게임이 시작돼요 (지금 2명 · 최대 6명)')).toBeInTheDocument();
+  });
+});
+
+describe('RoomPage — 대기실 입장 연출 (D-333)', () => {
+  const metaCallback = () => vi.mocked(useRoomMeta).mock.calls.at(-1)![2];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    Object.values(GAME_TUTORIALS).forEach((t) => markTutorialSeen(t.seenKey));
+    names.mockResolvedValue({ names: [{ userId: 1, username: 'host' }] });
+    useAuthStore.setState({ token: 'tok', user: { userId: 1, username: 'host' } as never });
+  });
+
+  it('처음 본 참가자는 그대로, 뒤에 들어온 사람의 카드만 튀어나온다', async () => {
+    loadGame.mockResolvedValue({ ...game('ONE_CARD', []), minPlayers: 2, maxPlayers: 6 });
+    renderRoom({ gameType: 'ONE_CARD', status: 'WAITING', capacity: 6, playerIds: [1, 2], playerCount: 2 });
+    const list = await screen.findByRole('list', { name: '참가자' });
+    expect(list.querySelectorAll('.fx-pop-in')).toHaveLength(0);
+
+    act(() => {
+      metaCallback()({ ...ROOM, gameType: 'ONE_CARD', status: 'WAITING', capacity: 6, playerIds: [1, 2, 3], playerCount: 3 } as Room);
+    });
+    const popped = [...list.querySelectorAll('.fx-pop-in')];
+    expect(popped).toHaveLength(1);
+    expect(popped[0]).toHaveAccessibleName('#3');
   });
 });

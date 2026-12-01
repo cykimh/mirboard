@@ -395,6 +395,12 @@ WAITING→IN_GAME 전이 + 게임 시작. 에러: `ROOM_NOT_FOUND`,
 - `TOO_MANY_PLAYERS`(409 — D-176·D-290, details `roomId`·`capacity`)
 - `ROOM_NOT_FOUND`
 
+### POST `/api/rooms/{roomId}/start-countdown` *(D-333 — 시작 카운트다운 알림, 방장 전용)*
+
+방장이 [N명으로 시작]을 누르면 화면이 먼저 이것을 부른다 — `/start` 와 같은 확인(방장 `NOT_HOST`·대기실 `GAME_ALREADY_STARTED`·최소 인원
+`NOT_ENOUGH_PLAYERS`)만 하고 **상태를 바꾸지 않은 채** 방 메타 토픽에 `ROOM_START_COUNTDOWN{roomId, seconds:3}` 을 낸다(204). 방 안 모두가
+3·2·1 을 보고, 카운트다운이 끝나면 방장 화면이 `/start` 를 부른다(그 사이 누가 나가면 그때 인원·규칙으로 시작하거나 거절된다).
+
 ### POST `/api/rooms/{roomId}/start` *(D-136·D-143 — 방장 시작, 방장 전용)*
 친구와 하기 대기실의 유일한 시작. 조건: 방장, WAITING, 사람이 게임 `minPlayers` 이상(D-176 — 정확히는 방 옵션에 따른
 `playersToStart(options)`, 기본 `minPlayers`. 오목 2:2 처럼 정원과 같으면 정확히 그 인원) — **준비는 조건이 아니고 정원이 다 찼어도 이 길로
