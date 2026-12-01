@@ -13,6 +13,7 @@ import { useSeatChatLines } from '@/features/chat/useSeatChatLines';
 import { TutorialDialog } from '@/features/tutorial/TutorialDialog';
 import { useTutorialGate } from '@/features/tutorial/useTutorialGate';
 import { useSfx } from '@/features/sound/useSfx';
+import { useTurnTitleAlert } from '@/features/notify/useTurnTitleAlert';
 import type { DambadukCell, DambadukDir, DambadukMoveOption, DambadukStoneKind } from '@/types/dambaduk';
 import { dambadukRoomSink } from './dambadukRoomSink';
 import { PENDING_GUARD_MS, useDambadukStore, type PendingAt } from './dambadukStore';
@@ -137,6 +138,8 @@ export function DambadukTable({
     }
     wasMyTurn.current = myTurn;
   }, [myTurn, playChime, muted]);
+  // D-332 — 다른 탭에 가 있는 동안 내 차례가 오면 탭 제목이 깜빡인다.
+  useTurnTitleAlert(myTurn);
 
   // 다시 받기 신호.
   const resyncNonce = s.resyncNonce;
