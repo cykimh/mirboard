@@ -19,7 +19,7 @@ import { SeatStrip } from './SeatStrip';
 import { finalCountActive, finalCountKey, useFinalCount, useRemaining } from './WordTempFinalCount';
 import { WordTempMatchEnd } from './WordTempMatchEnd';
 import { AUTO_SUBMIT_LEAD_MS, AttemptResultPanel, GuessPanel, SetterPanel, TurnEndPanel, WordPicker } from './WordTempPanels';
-import { clockText } from './wordTempMath';
+import { clockText, setterPointsOf } from './wordTempMath';
 import { wordTempRoomSink } from './wordTempRoomSink';
 import {
   SEND_GUARD_MS,
@@ -332,8 +332,8 @@ export function WordTempTable({
     ended: s.result !== null,
   });
   const finalClass = finalCount === null ? '' : ` wt-clock-final${finalCount === 1 ? ' wt-clock-final-last' : ''}`;
-  // 걸린 점수(D-328) — 그 차수에 아무도 못 맞히면 출제자가 얻는 점수(차수 번호 × 라운드, 룰 §3.4). 규칙은 그대로, 보이기만 한다.
-  const stakeOf = (a: number) => a * s.round;
+  // 걸린 점수(D-328) — 그 차수에 아무도 못 맞히면 출제자가 얻는 점수(차수 점수 1·1·2·2·3 × 라운드, 룰 §3.4·D-334). 보이기만 한다.
+  const stakeOf = (a: number) => setterPointsOf(a) * s.round;
   // 추리 마감 직전 자동 제출 시각(D-327) — 서버가 준 남은 시간으로 잰 마감에서 조금 앞.
   // 자동 제출 시각은 사람마다 0~400ms 흩뜨린다 — 모두가 같은 순간에 보내 방 락에서 부딪치지 않게(D-327 덧붙임). 차수마다 한 번 정한다.
   const autoJitter = useMemo(() => Math.floor(Math.random() * 400), [focusKey]);

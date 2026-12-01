@@ -4,6 +4,7 @@ import com.mirboard.domain.game.wordtemp.WordTempConfig;
 import com.mirboard.domain.game.wordtemp.WordTempTuning;
 import com.mirboard.domain.game.wordtemp.rules.CandidateDealer;
 import com.mirboard.domain.game.wordtemp.rules.MatchRanking;
+import com.mirboard.domain.game.wordtemp.rules.SetterPoints;
 import com.mirboard.domain.game.wordtemp.state.Phase;
 import com.mirboard.domain.game.wordtemp.state.WordTempState;
 import com.mirboard.domain.game.wordtemp.state.WordTempState.AttemptResult;
@@ -136,10 +137,10 @@ public final class WordTempInvariantChecker {
         }
     }
 
-    /** 한 차례 출제자 ≤ 차수 합 × r(5차면 15r), 추리자는 차례당 한 번만 맞힌다, 차수 ≤ 상한. */
+    /** 한 차례 출제자 ≤ 차수 점수 합 × r(5차면 9r, D-334), 추리자는 차례당 한 번만 맞힌다, 차수 ≤ 상한. */
     private static void checkHistory(WordTempState state, WordTempTuning tuning, List<String> v) {
         int attempts = state.floorsOr(tuning.floors()).size(); // D-325 — 이 판의 기준 온도 개수
-        int maxGain = attempts * (attempts + 1) / 2;
+        int maxGain = SetterPoints.maxPerTurn(attempts);
         int lastTurn = 0;
         for (TurnSummary t : state.history()) {
             if (t.turnNo() <= lastTurn) {
@@ -149,7 +150,7 @@ public final class WordTempInvariantChecker {
             if (t.setterGain() < 0 || t.setterGain() > maxGain * t.round()) {
                 v.add("turn " + t.turnNo() + " setter gain " + t.setterGain() + " > " + maxGain + "r");
             }
-            if (!t.solvers().isEmpty() && t.setterGain() > (maxGain - attempts) * t.round()) {
+            if (!t.solvers().isEmpty() && t.setterGain() > (maxGain - SetterPoints.of(attempts)) * t.round()) {
                 v.add("turn " + t.turnNo() + " was solved but the setter got all attempts");
             }
             if (new HashSet<>(t.solvers()).size() != t.solvers().size() || t.solvers().contains(t.setterSeat())) {
@@ -283,9 +284,9 @@ public final class WordTempInvariantChecker {
         }
         for (AttemptResult a : state.attempts()) {
             boolean solved = !a.solvers().isEmpty();
-            // D-320 — 전원 오답이고 그 차수가 기준 온도를 넘겼을 때만 출제자가 차수 × 라운드를 받는다. 그 밖에는 0.
+            // D-320 — 전원 오답이고 그 차수가 기준 온도를 넘겼을 때만 출제자가 차수 점수 × 라운드를 받는다(D-334 1·1·2·2·3). 그 밖에는 0.
             boolean floorMet = state.revealed().stream().anyMatch(r -> r.attempt() == a.attempt() && r.floorMet());
-            int expectedGain = !solved && floorMet ? a.attempt() * state.round() : 0;
+            int expectedGain = !solved && floorMet ? SetterPoints.of(a.attempt()) * state.round() : 0;
             if (a.setterGain() != expectedGain) {
                 v.add("attempt " + a.attempt() + " setter gain " + a.setterGain() + " != " + expectedGain);
             }

@@ -1,5 +1,6 @@
 import type { TutorialStep } from '@/features/tutorial/types';
 import { TempGauge } from '../wordTempArt';
+import { SETTER_POINTS } from '../wordTempMath';
 import { useWordTempStore } from '../wordTempStore';
 
 /**
@@ -25,14 +26,10 @@ function AttemptCount() {
   return <>{useTutorialFloors().length}차</>;
 }
 
-/** 마지막 차수의 출제 점수 — "N차 +N점". */
-function LastAttemptGain() {
+/** 차수별 출제 점수 — "1·1·2·2·3점"(D-334, 판의 차수 수만큼). */
+function SetterPointsList() {
   const n = useTutorialFloors().length;
-  return (
-    <>
-      {n}차 +{n}점
-    </>
-  );
+  return <>{SETTER_POINTS.slice(0, n).join('·')}점</>;
 }
 
 /** 기준 온도 단계 본문 — 판의 기준 온도로 그린다. */
@@ -166,7 +163,7 @@ export const WORD_TEMP_TUTORIAL_STEPS: TutorialStep[] = [
           맞힌 사람은 <strong>+1점</strong>, 그 출제 차례는 끝나요.
         </li>
         <li>
-          아무도 못 맞히면 출제자가 <strong>차수 번호만큼</strong>(1차 +1 … <LastAttemptGain />) 받고 다음 차수로 갑니다 — 그 차수의
+          아무도 못 맞히면 출제자가 <strong>차수 점수</strong>(1차부터 <SetterPointsList />)를 받고 다음 차수로 갑니다 — 그 차수의
           기준을 넘겼을 때만요.
         </li>
         <li>

@@ -213,4 +213,16 @@ class WordTempRulesTest {
         assertThat(MatchRanking.result(List.of(seat(true, 2, 1), seat(true, 0, 3), seat(true, 3, 1)),
                 EndReason.FINISHED).draw()).isFalse();
     }
+
+    // ---- §3.4 출제자 차수 점수(D-334) ----
+
+    @Test
+    void setter_points_are_one_one_two_two_three_and_nine_at_most_per_turn() {
+        assertThat(List.of(1, 2, 3, 4, 5).stream().map(SetterPoints::of)).containsExactly(1, 1, 2, 2, 3);
+        assertThat(SetterPoints.maxPerTurn(5)).isEqualTo(9);
+        assertThat(SetterPoints.maxPerTurn(3)).isEqualTo(4); // 차수가 적은 판은 앞에서부터
+        assertThat(SetterPoints.maxPerTurn(1)).isEqualTo(1);
+        assertThatThrownBy(() -> SetterPoints.of(0)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> SetterPoints.of(6)).isInstanceOf(IllegalArgumentException.class);
+    }
 }

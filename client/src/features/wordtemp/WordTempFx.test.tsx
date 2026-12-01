@@ -184,15 +184,16 @@ describe('낱말 온도 연출 (D-328)', () => {
   });
 
   // ── 걸린 점수·라운드 배수 ──
-  it('걸린 점수 — 알약마다 차수 번호 × 라운드, 2라운드부터 머리 줄 ×N 과 출제자 안내. 마지막 차수 알약은 "마지막"', () => {
+  it('걸린 점수 — 알약마다 차수 점수(1·1·2·2·3, D-334) × 라운드, 2라운드부터 머리 줄 ×N 과 출제자 안내. 마지막 차수 알약은 "마지막"', () => {
     seedStore({ round: 2, setterSeat: 0, attempt: 5 }, mine({ answer: '바다' }));
     const { container } = renderTable();
     const pills = screen.getByRole('list', { name: '차수 5 / 5' });
-    expect(within(pills).getByLabelText('아무도 못 맞히면 출제자 2점')).toHaveTextContent('+2');
-    expect(within(pills).getByLabelText('아무도 못 맞히면 출제자 10점')).toHaveTextContent('+10');
-    expect(container.querySelector('.wt-attempt-last')).toHaveTextContent('마지막88°+10');
+    expect(within(pills).getAllByLabelText('아무도 못 맞히면 출제자 2점')).toHaveLength(2); // 1·2차
+    expect(within(pills).getAllByLabelText('아무도 못 맞히면 출제자 4점')).toHaveLength(2); // 3·4차
+    expect(within(pills).getByLabelText('아무도 못 맞히면 출제자 6점')).toHaveTextContent('+6');
+    expect(container.querySelector('.wt-attempt-last')).toHaveTextContent('마지막88°+6');
     expect(screen.getByLabelText('2라운드, 모두 2라운드, 점수 2배')).toHaveTextContent('2/2 라운드×2');
-    expect(screen.getByRole('region', { name: '내 문제' })).toHaveTextContent('아무도 못 맞히면 +10점');
+    expect(screen.getByRole('region', { name: '내 문제' })).toHaveTextContent('아무도 못 맞히면 +6점');
   });
 
   it('1라운드에는 배수 표시가 없다', () => {

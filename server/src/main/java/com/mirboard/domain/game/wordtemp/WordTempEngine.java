@@ -10,6 +10,7 @@ import com.mirboard.domain.game.wordtemp.rules.AnswerJudge;
 import com.mirboard.domain.game.wordtemp.rules.CandidateDealer;
 import com.mirboard.domain.game.wordtemp.rules.HintRules;
 import com.mirboard.domain.game.wordtemp.rules.MatchRanking;
+import com.mirboard.domain.game.wordtemp.rules.SetterPoints;
 import com.mirboard.domain.game.wordtemp.rules.WordNormalizer;
 import com.mirboard.domain.game.wordtemp.state.Phase;
 import com.mirboard.domain.game.wordtemp.state.WordTempState;
@@ -777,7 +778,8 @@ public final class WordTempEngine {
             solved |= correct;
         }
         Revealed shown = d.revealed.get(d.revealed.size() - 1);
-        int setterGain = !solved && shown.floorMet() ? d.attempt * r : 0;
+        // D-334 — 차수 점수 1·1·2·2·3(SetterPoints) × 라운드. 예전 D-320 은 차수 번호 그대로.
+        int setterGain = !solved && shown.floorMet() ? SetterPoints.of(d.attempt) * r : 0;
         int[] delta = new int[d.seats.size()];
         for (GuessEntry e : entries) {
             if (e.correct()) {

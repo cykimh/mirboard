@@ -8,6 +8,7 @@ import com.mirboard.domain.game.wordtemp.action.RejectionReason;
 import com.mirboard.domain.game.wordtemp.action.WordTempAction;
 import com.mirboard.domain.game.wordtemp.bot.WordTempBotLevel;
 import com.mirboard.domain.game.wordtemp.event.WordTempEvent;
+import com.mirboard.domain.game.wordtemp.rules.SetterPoints;
 import com.mirboard.domain.game.wordtemp.state.Phase;
 import com.mirboard.domain.game.wordtemp.state.WordTempState;
 import com.mirboard.domain.game.wordtemp.state.WordTempState.EndReason;
@@ -351,7 +352,7 @@ class WordTempEngineFlowTest {
         assertThat(s.phase()).isEqualTo(Phase.TURN_END);
         assertThat(s.history().get(0).reason()).isEqualTo(TurnEndReason.ALL_ATTEMPTS);
         assertThat(s.history().get(0).revealed()).extracting(Revealed::floor).containsExactly(60, 65, 70);
-        assertThat(s.totals().get(0)).isEqualTo(1 + 2 + 3);
+        assertThat(s.totals().get(0)).isEqualTo(1 + 1 + 2); // D-334 차수 점수
         assertThat(WordTempViews.publicView(s, five.config(), now).floors()).containsExactly(60, 65, 70);
         assertThat(five.floors(s)).containsExactly(60, 65, 70);
     }
@@ -491,7 +492,7 @@ class WordTempEngineFlowTest {
     }
 
     @Test
-    void five_attempts_all_wrong_over_rising_floors_give_the_setter_fifteen_and_end_the_turn() {
+    void five_attempts_all_wrong_over_rising_floors_give_the_setter_nine_and_end_the_turn() {
         Game g = game().selectAll(0);
         String[] passing = {"배", "모래", "항구", "해변", "파도"}; // 70·75·80·88·93
         int[] floors = {70, 75, 80, 85, 88};
@@ -503,15 +504,16 @@ class WordTempEngineFlowTest {
             assertThat(shown.floor()).isEqualTo(floors[attempt - 1]);
             assertThat(shown.floorMet()).isTrue();
             g.passAll();
-            assertThat(g.event(WordTempEvent.GuessesRevealed.class).setterGain()).isEqualTo(attempt);
-            total += attempt;
+            int points = SetterPoints.of(attempt); // D-334 — 1·1·2·2·3
+            assertThat(g.event(WordTempEvent.GuessesRevealed.class).setterGain()).isEqualTo(points);
+            total += points;
             assertThat(g.total(0)).isEqualTo(total);
             g.timer();
         }
-        assertThat(g.total(0)).isEqualTo(15);
+        assertThat(g.total(0)).isEqualTo(9);
         assertThat(g.event(WordTempEvent.TurnEnded.class).reason()).isEqualTo(TurnEndReason.ALL_ATTEMPTS);
         assertThat(g.state.phase()).isEqualTo(Phase.TURN_END);
-        assertThat(g.state.history().get(0).setterGain()).isEqualTo(15);
+        assertThat(g.state.history().get(0).setterGain()).isEqualTo(9);
         assertThat(g.state.history().get(0).revealed()).hasSize(5).allMatch(Revealed::floorMet);
     }
 
@@ -536,25 +538,25 @@ class WordTempEngineFlowTest {
         assertThat(g.event(WordTempEvent.GuessesRevealed.class).setterGain()).isZero();
         g.timer();
         assertThat(g.state.attempt()).isEqualTo(2);
-        g.hint("모래").passAll().timer(); // 75 ≥ 75 → +2
-        assertThat(g.total(0)).isEqualTo(2);
+        g.hint("모래").passAll().timer(); // 75 ≥ 75 → 2차 +1(D-334)
+        assertThat(g.total(0)).isEqualTo(1);
         g.hint("여름").endHints();        // 58 < 80
         assertThat(g.event(WordTempEvent.HintRevealed.class))
                 .isEqualTo(new WordTempEvent.HintRevealed(3, "여름", 58, 80, false));
         g.guess(1, "바다").passAll();
-        assertThat(g.state.totals()).containsExactly(2, 1, 0, 0);
+        assertThat(g.state.totals()).containsExactly(1, 1, 0, 0);
     }
 
     @Test
     void only_the_attempts_that_met_their_floor_pay_and_the_fifth_ends_the_turn() {
         Game g = game().selectAll(0);
         g.hint("여름").endHints().passAll().timer();   // 1차: 58 < 70 → 0
-        g.hint("모래").passAll().timer();              // 2차: 75 → +2
+        g.hint("모래").passAll().timer();              // 2차: 75 → +1
         g.hint("갈매기").endHints().passAll().timer(); // 3차: 71 < 80 → 0
-        g.hint("해변").passAll().timer();              // 4차: 88 → +4
+        g.hint("해변").passAll().timer();              // 4차: 88 → +2
         g.hint("항구").endHints().passAll();           // 5차: 80 < 88 → 0
-        assertThat(g.total(0)).isEqualTo(6);
-        assertThat(g.state.attempts()).extracting(a -> a.setterGain()).containsExactly(0, 2, 0, 4, 0);
+        assertThat(g.total(0)).isEqualTo(3);
+        assertThat(g.state.attempts()).extracting(a -> a.setterGain()).containsExactly(0, 1, 0, 2, 0);
         g.timer();
         assertThat(g.event(WordTempEvent.TurnEnded.class).reason()).isEqualTo(TurnEndReason.ALL_ATTEMPTS);
         assertThat(g.state.history().get(0).revealed()).extracting(Revealed::floorMet)
@@ -576,7 +578,7 @@ class WordTempEngineFlowTest {
         assertThat(g.event(WordTempEvent.GuessesRevealed.class).setterGain()).isEqualTo(1);
         g.timer().hint("여행").passAll().timer().hint("여름").passAll().timer();
         assertThat(g.event(WordTempEvent.TurnEnded.class).reason()).isEqualTo(TurnEndReason.ALL_ATTEMPTS);
-        assertThat(g.total(0)).isEqualTo(6);
+        assertThat(g.total(0)).isEqualTo(4); // 1 + 1 + 2 — 차수가 적은 판은 점수 표의 앞에서부터
     }
 
     @Test
@@ -603,7 +605,7 @@ class WordTempEngineFlowTest {
     }
 
     @Test
-    void a_perfect_setter_turn_in_round_two_is_worth_thirty() {
+    void a_perfect_setter_turn_in_round_two_is_worth_eighteen() {
         Game g = game(3, Set.of(), 2);
         g.selectAll(1);
         for (int turn = 0; turn < 3; turn++) {
@@ -613,8 +615,8 @@ class WordTempEngineFlowTest {
         for (String passing : List.of("배", "모래", "항구", "해변", "파도")) {
             g.hint(passing).passAll().timer();
         }
-        assertThat(g.total(0)).isEqualTo(15 * 2);
-        assertThat(g.state.history().get(3).setterGain()).isEqualTo(30);
+        assertThat(g.total(0)).isEqualTo(9 * 2);
+        assertThat(g.state.history().get(3).setterGain()).isEqualTo(18);
     }
 
     // ---- §8 끝 ----

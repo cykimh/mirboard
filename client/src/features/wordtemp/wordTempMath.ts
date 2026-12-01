@@ -22,6 +22,17 @@ export const BAND_LABEL: Record<TempBand, string> = {
   boil: '거의 정답',
 };
 
+/**
+ * 출제자 차수 점수(§3.4, D-334 — 서버 `SetterPoints` 와 같은 값, 서버가 정본): 그 차수에 기준을 넘기고 아무도 못 맞히면 출제자가 받는다(라운드
+ * 배수 전). 예전 D-320 은 차수 번호 그대로(1~5). 차수가 적은 판은 앞에서부터 쓴다.
+ */
+export const SETTER_POINTS = [1, 1, 2, 2, 3] as const;
+
+/** 차수(1 부터)의 출제자 점수 — 라운드 배수 전. */
+export function setterPointsOf(attempt: number): number {
+  return SETTER_POINTS[Math.min(Math.max(attempt, 1), SETTER_POINTS.length) - 1];
+}
+
 /** 낱말 최대 길이(§5.1) — 서버 `WordNormalizer.MAX_LENGTH` 와 같다. */
 export const WORD_MAX = 10;
 

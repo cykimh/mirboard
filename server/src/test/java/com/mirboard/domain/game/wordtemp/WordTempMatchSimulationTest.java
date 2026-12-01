@@ -13,6 +13,7 @@ import com.mirboard.domain.game.wordtemp.event.WordTempEvent;
 import com.mirboard.domain.game.wordtemp.invariant.WordTempInvariantChecker;
 import com.mirboard.domain.game.wordtemp.rules.CandidateDealer;
 import com.mirboard.domain.game.wordtemp.rules.HintRules;
+import com.mirboard.domain.game.wordtemp.rules.SetterPoints;
 import com.mirboard.domain.game.wordtemp.rules.WordNormalizer;
 import com.mirboard.domain.game.wordtemp.state.Phase;
 import com.mirboard.domain.game.wordtemp.state.WordTempState;
@@ -268,10 +269,10 @@ class WordTempMatchSimulationTest {
         assertThat(s.rejections()).isPositive();
         assertThat(s.setterPoints()).isPositive();
         assertThat(s.guessPoints()).isPositive();
-        // 한 판 최고점(§4): 출제 15r 씩(1+2+3+4+5) + 추리 r × (좌석 − 1)
+        // 한 판 최고점(§4): 출제 9r 씩(1+1+2+2+3, D-334) + 추리 r × (좌석 − 1)
         int cap = 0;
         for (int r = 1; r <= rounds; r++) {
-            cap += 15 * r + r * (seats - 1);
+            cap += SetterPoints.maxPerTurn(5) * r + r * (seats - 1);
         }
         assertThat(s.maxScore()).isLessThanOrEqualTo(cap);
         REPORT.put("1-" + seats + "-" + rounds, gridLine(seats, rounds, s));
@@ -1123,7 +1124,7 @@ class WordTempMatchSimulationTest {
                         long correct = g.guesses().stream().filter(WordTempEvent.RevealedGuess::correct).count();
                         assertThat(sum).isEqualTo(correct > 0 ? (int) correct * round : g.setterGain());
                         // D-320 — 출제자 점수는 전원 오답이고 그 차수가 기준을 넘겼을 때만 차수 × 라운드
-                        assertThat(g.setterGain()).isEqualTo(correct == 0 && lastFloorMet ? g.attempt() * round : 0);
+                        assertThat(g.setterGain()).isEqualTo(correct == 0 && lastFloorMet ? SetterPoints.of(g.attempt()) * round : 0);
                     }
                     case WordTempEvent.TurnEnded t -> {
                         phase = Phase.TURN_END;

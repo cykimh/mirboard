@@ -81,7 +81,7 @@ interface SetterProps {
   clock?: string | null;
   /** 마지막 3초의 숫자(3·2·1, D-328) — 입력란 곁 시계가 그 숫자에 맞춰 커진다. 아니면 null. */
   finalCount?: number | null;
-  /** 이번 차수에 아무도 못 맞히면 출제자가 얻는 점수(차수 번호 × 라운드) — 안내에 보인다. */
+  /** 이번 차수에 아무도 못 맞히면 출제자가 얻는 점수(차수 점수 × 라운드, D-334) — 안내에 보인다. */
   stake?: number | null;
   /** 내 출제 차례가 방금 시작됐다(D-328) — 정답 낱말이 한 번 튄다. */
   fresh?: boolean;
@@ -394,7 +394,7 @@ interface ResultProps {
 
 /**
  * 차수 결과(§3.4) — 모두의 답을 한꺼번에 보여 준다. 오답도 낱말 그대로(가려진 답은 서버가 `···` 로 보낸다), 맞힌 사람과 얻은 점수(×라운드),
- * 아무도 못 맞혔으면 출제자 점수(차수 번호 × 라운드) — 그 차수가 기준 온도를 못 넘겼으면 점수가 없는 이유를 말해 준다(D-320).
+ * 아무도 못 맞혔으면 출제자 점수(차수 점수 × 라운드, D-334) — 그 차수가 기준 온도를 못 넘겼으면 점수가 없는 이유를 말해 준다(D-320).
  */
 export function AttemptResultPanel({ attempt, round, setterSeat, mySeat, revealed, nameOf, fresh, skip }: ResultProps) {
   const solvers = attempt.guesses.filter((g) => g.correct);
