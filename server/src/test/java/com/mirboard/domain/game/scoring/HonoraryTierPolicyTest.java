@@ -25,12 +25,12 @@ class HonoraryTierPolicyTest {
     }
 
     @Test
-    @DisplayName("설정에 적힌 계정은 별왕관, 다른 계정은 받은 계급 그대로")
-    void only_listed_users_wear_the_star_crown() {
+    @DisplayName("설정에 적힌 계정은 해골(D-335), 다른 계정은 받은 계급 그대로")
+    void only_listed_users_wear_the_honorary_tier() {
         HonoraryTierPolicy policy = new HonoraryTierPolicy(List.of(NFC));
 
-        assertThat(policy.apply(NFC, Tier.SKULL.name())).isEqualTo("GOLD_MEDAL");
-        assertThat(policy.apply(user(NFC, false), Tier.MISSILE.name())).isEqualTo("GOLD_MEDAL");
+        assertThat(policy.apply(NFC, Tier.GOLD_CROWN.name())).isEqualTo("SKULL");
+        assertThat(policy.apply(user(NFC, false), Tier.MISSILE.name())).isEqualTo("SKULL");
         assertThat(policy.apply("창엽", Tier.MISSILE.name())).isEqualTo("MISSILE");
         assertThat(policy.apply("창엽3", Tier.GOLD_CROWN.name())).isEqualTo("GOLD_CROWN");
         assertThat(policy.apply((String) null, Tier.MISSILE.name())).isEqualTo("MISSILE");

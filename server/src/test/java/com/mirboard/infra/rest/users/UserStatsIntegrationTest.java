@@ -225,7 +225,7 @@ class UserStatsIntegrationTest {
      * 가입은 자모가 풀린(NFD) 이름으로 해서 NFC 비교까지 끝에서 끝으로 본다.
      */
     @Test
-    void honorary_user_wears_the_star_crown_everywhere_without_touching_rating_or_order() throws Exception {
+    void honorary_user_wears_the_honorary_tier_everywhere_without_touching_rating_or_order() throws Exception {
         String nfd = java.text.Normalizer.normalize("창엽2", java.text.Normalizer.Form.NFD);
         long hon = registerAndGetId(nfd, "validpass1");
         long other = registerAndGetId("hnother", "validpass1");
@@ -237,10 +237,10 @@ class UserStatsIntegrationTest {
         mockMvc.perform(get("/api/users/" + hon + "/stats").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("창엽2"))
-                .andExpect(jsonPath("$.tier").value("GOLD_MEDAL"))
+                .andExpect(jsonPath("$.tier").value("SKULL"))
                 .andExpect(jsonPath("$.rating").value(950))
-                .andExpect(jsonPath("$.fixedTier").value("GOLD_MEDAL"))
-                .andExpect(jsonPath("$.games[?(@.gameType == 'YACHT')].tier").value("GOLD_MEDAL"))
+                .andExpect(jsonPath("$.fixedTier").value("SKULL"))
+                .andExpect(jsonPath("$.games[?(@.gameType == 'YACHT')].tier").value("SKULL"))
                 .andExpect(jsonPath("$.games[?(@.gameType == 'YACHT')].rating").value(950));
 
         // 보통 계정은 그대로, fixedTier 없음.
@@ -248,10 +248,10 @@ class UserStatsIntegrationTest {
                 .andExpect(jsonPath("$.fixedTier").value(org.hamcrest.Matchers.nullValue()))
                 .andExpect(jsonPath("$.games[?(@.gameType == 'YACHT')].tier").value("SILVER_STAR"));
 
-        // 랭킹: 순서는 이번 달 승수 그대로(1승이 먼저), 계급 표시만 별왕관.
+        // 랭킹: 순서는 이번 달 승수 그대로(1승이 먼저), 계급 표시만 해골(D-335).
         mockMvc.perform(get("/api/users/ranking?gameType=YACHT&limit=100").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.entries[?(@.username == '창엽2')].tier").value("GOLD_MEDAL"))
+                .andExpect(jsonPath("$.entries[?(@.username == '창엽2')].tier").value("SKULL"))
                 .andExpect(jsonPath("$.entries[?(@.username == '창엽2')].rating").value(950))
                 .andExpect(jsonPath("$.entries[?(@.username == '창엽2')].rank").value(2))
                 .andExpect(jsonPath("$.entries[?(@.username == 'hnother')].rank").value(1))

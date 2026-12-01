@@ -498,8 +498,8 @@ tier 는 derived 값이다(D-164·D-167 — 포트리스2식 16단계, 서버 `T
 `SILVER_CROWN`, 11~30위 `BRONZE_CROWN`. 순위 = 나보다 통합 레이팅이 높은 사람 수 + 1(전적·랭킹 모두 같은 셈).
 
 **D-198 — 명예 계급**: 설정 `mirboard.tier.honorary-usernames`(기본 `창엽2`, NFC 비교, 게스트·봇 제외)에 든 계정은 모든 게임에서
-`tier` 가 명예 계급(`GOLD_MEDAL`, D-263)이다 — 전적 `games[]`·최상위 `tier`·랭킹 `entries[].tier` 모두. 레이팅·랭킹 순서·다른 사람의 왕관 순위는 그대로다.
-전적 응답의 `fixedTier` 는 그런 계정이면 `"GOLD_MEDAL"`(D-263), 아니면 `null` — D-305 뒤로는 최상위 `tier` 가 이미 같은 값이라 옛 클라용으로만 남긴다.
+`tier` 가 명예 계급(`SKULL`, D-335 — 예전 D-263 `GOLD_MEDAL`)이다 — 전적 `games[]`·최상위 `tier`·랭킹 `entries[].tier` 모두. 레이팅·랭킹 순서·다른 사람의 왕관 순위는 그대로다.
+전적 응답의 `fixedTier` 는 그런 계정이면 `"SKULL"`(D-335), 아니면 `null` — D-305 뒤로는 최상위 `tier` 가 이미 같은 값이라 옛 클라용으로만 남긴다.
 
 ### GET `/api/users/ranking` *(Phase 16 #5, 게임별 D-115, 이번 달 D-199·D-209)*
 **이번 달**(Asia/Seoul 달력, 매달 1일 0시에 새로 시작) 랭킹. 쿼리 `limit` (기본 20, 1~100 clamp), `gameType` — 생략 또는
