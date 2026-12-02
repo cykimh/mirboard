@@ -154,18 +154,9 @@ public class UserGameStatsService {
     }
 
     /**
-     * 한 매치 결과 1건을 누적한다 — 참가 점수 없이(ELO 미적용 판). 기록기는 배율을 받는 아래 것을 쓴다.
-     *
-     * @param ratingDelta 통합 레이팅 <b>증감</b>. ELO 를 계산하지 않은 판이면 null — rating 유지
-     */
-    @Transactional
-    public void record(long userId, String gameType, boolean win, Integer ratingDelta, boolean deserted) {
-        record(userId, gameType, win, ratingDelta, deserted, RatedMatchPolicy.UNRATED);
-    }
-
-    /**
      * 한 매치 결과 1건을 누적한다. D-301 — 참가 점수({@link EloCalculator#participationBonus})를 ELO 증감에 더해 저장한다.
-     * 아홉 게임 기록기가 모두 이 길을 쓴다(참가 점수를 기록기에서 따로 더하지 말 것).
+     * 모든 게임 기록기가 이 길을 쓴다(참가 점수를 기록기에서 따로 더하지 말 것). D-360 — 배율 없는 짧은 오버로드는 지웠다
+     * (새 기록기가 고르면 참가 점수가 조용히 0 이 됐다). ELO 미적용 판은 {@link RatedMatchPolicy#UNRATED} 를 넘긴다.
      *
      * <p>D-305 — {@code ratingDelta} 는 {@link #ratingInput} 의 통합 레이팅으로 계산한 <b>증감</b>
      * ({@link EloCalculator#matchDeltas}·{@link EloCalculator#freeForAllDeltas})이다. 그 증감(+ 참가 점수)을 통합 행과 게임 행에
@@ -200,15 +191,11 @@ public class UserGameStatsService {
 
     /**
      * 무승부 1건 — 승·패·탈주 수와 rating 을 바꾸지 않고 행만 남긴다(D-178). 매치 기록기 계약 2(비봇 참가자마다 행 — 게스트 정리가
-     * "매치를 끝낸 증거"로 쓴다)를 무승부에서도 지키려고. {@link #record} 의 win=false 는 패로 세므로 쓰지 않는다.
-     */
-    @Transactional
-    public void recordDraw(long userId, String gameType) {
-        recordDraw(userId, gameType, RatedMatchPolicy.UNRATED);
-    }
-
-    /**
-     * 무승부 1건 + 참가 점수(D-301) — 무승부는 ELO 가 움직이지 않지만 레이팅이 적용되는 판(배율 &gt; 0)이면 참가 점수는 받는다.
+     * "매치를 끝낸 증거"로 쓴다)를 무승부에서도 지키려고. {@link #record} 의 win=false 는 패로 세므로 쓰지 않는다. D-301 — 무승부는
+     * ELO 가 움직이지 않지만 레이팅이 적용되는 판(배율 &gt; 0)이면 참가 점수는 받는다.
+     *
+     * <p>D-360 — 배율 없는 짧은 오버로드는 지웠다(참가 점수가 조용히 0 이 되는 길). ELO 미적용 판은
+     * {@link RatedMatchPolicy#UNRATED} 를 넘긴다.
      *
      * @param eloFactor 이 판의 배율({@link RatedMatchPolicy#eloFactor})
      */
@@ -243,10 +230,12 @@ public class UserGameStatsService {
      * {@link #record}·{@link #recordDraw} 가 같은 트랜잭션에서 부르므로 게스트·봇·1인 판 제외 규칙이 누적 전적과 같다(기록기가
      * 부르지 않으면 여기도 쌓이지 않는다). 달을 받는 것은 달 경계를 시험하려는 것 — 운영 경로는 {@link StatsMonth#current}.
      *
+     * <p>D-360 — 패키지 안에서만(달 경계 테스트). 기록기는 {@link #record}·{@link #recordDraw} 만 부른다.
+     *
      * @param month 그 달의 1일(Asia/Seoul)
      */
     @Transactional
-    public void recordMonthly(long userId, String gameType, LocalDate month, Outcome outcome, boolean deserted) {
+    void recordMonthly(long userId, String gameType, LocalDate month, Outcome outcome, boolean deserted) {
         int win = outcome == Outcome.WIN ? 1 : 0;
         int lose = outcome == Outcome.LOSS ? 1 : 0;
         int desert = deserted ? 1 : 0;

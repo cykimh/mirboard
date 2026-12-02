@@ -1,6 +1,8 @@
 package com.mirboard.infra.ws;
 
+import com.mirboard.domain.game.core.GameDefinition;
 import com.mirboard.domain.game.core.GameStartingEvent;
+import com.mirboard.domain.game.core.RoomOption;
 import com.mirboard.domain.game.tichu.TichuGameDefinition;
 import com.mirboard.domain.game.tichu.event.TichuMatchCompleted;
 import com.mirboard.domain.game.tichu.state.Team;
@@ -43,12 +45,27 @@ public class RoomChipService {
     private final Clock clock;
 
     public RoomChipService(RoomChipStore store, RoomService rooms, BotUserRegistry bots,
-                           StompPublisher publisher, Clock clock) {
+                           StompPublisher publisher, Clock clock, List<GameDefinition> games) {
+        requireBettingOnlyOnTichu(games);
         this.store = store;
         this.rooms = rooms;
         this.bots = bots;
         this.publisher = publisher;
         this.clock = clock;
+    }
+
+    /**
+     * D-82·D-360 — 판돈({@link RoomOption#BETTING})은 티츄만 선언할 수 있다. 정산이 티츄 매치 종료(팀 승패)에만 묶여 있어 다른 게임이
+     * 선언하면 판돈을 걸고도 정산되지 않는다. 티츄를 아는 곳이 여기뿐이라(game-port §2) 검사도 여기서 기동 때 한다 — 게임 중립
+     * {@code GameRegistry} 에 게임 이름을 두지 않으려는 것이다. 다른 게임에 내기를 열려면 정산부터 게임 중립으로 바꿀 것.
+     */
+    static void requireBettingOnlyOnTichu(List<GameDefinition> games) {
+        for (GameDefinition d : games) {
+            if (d.supportedRoomOptions().contains(RoomOption.BETTING) && !TichuGameDefinition.ID.equals(d.id())) {
+                throw new IllegalStateException("GameDefinition '" + d.id() + "': BETTING 은 " + TichuGameDefinition.ID
+                        + " 만 선언할 수 있다(칩 정산 RoomChipService 가 티츄 팀 승패에 묶여 있다)");
+            }
+        }
     }
 
     /** 게임 시작(첫 매치/리매치) — stake>0 방은 칩 초기화(이미 있으면 유지). C3 에서 재바이인 추가. */
