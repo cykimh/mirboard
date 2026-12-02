@@ -132,9 +132,7 @@ mirboard/
   `domain.game.core.GameRegistry` 를 통한다.
 - `domain.game.tichu` 는 `domain.game.core` 의 인터페이스만 의존.
 - `infra/ws/*` 컨트롤러는 도메인 서비스를 호출하기만 함 (룰 로직 금지).
-- 새 게임 추가 절차: ① `domain.game.{newgame}` 패키지 신설 → ② `GameDefinition`
-  Bean + `GameEngine` 구현체 등록 → ③ 클라이언트 `features/{newgame}` 추가.
-  로비/허브/REST 컨트롤러는 **수정 없이** 자동 노출.
+- 새 게임 추가 절차: [new-game-checklist.md](../new-game-checklist.md)(D-360 — 단계별 공용 접점과 빠뜨리면 무엇이 잡는지).
 
 ## 2.1 GameRegistry / GameDefinition 패턴
 

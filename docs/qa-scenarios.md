@@ -97,8 +97,8 @@ curl -s http://localhost:8080/api/games/SKULL_KING -H "Authorization: Bearer $TO
 curl -s http://localhost:8080/api/games/UNKNOWN -H "Authorization: Bearer $TOKEN"
 ```
 
-새 게임 추가 절차: `domain.game.{newgame}` 패키지에 `GameDefinition` 구현체를
-`@Component` 로 만들면 카탈로그/단일조회 자동 노출. 로비/허브/REST 코드 수정 불필요.
+새 게임 추가 절차는 [new-game-checklist.md](new-game-checklist.md)(D-360). 카탈로그·단일 조회는 `GameDefinition` Bean 으로
+저절로 노출된다(공개 전 `DISABLED` 는 빠진다).
 
 ## Phase 2d — 방(Room)
 

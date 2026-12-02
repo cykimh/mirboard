@@ -54,8 +54,7 @@
 - 게임 디스패치는 반드시 `domain.game.core.GameRegistry` 를 거친다 (`GameDefinition` Bean 자동 수집).
 - `domain.game.tichu` 는 `domain.game.core` 인터페이스만 의존한다.
 - `infra/ws/*`, `infra/rest/*` 컨트롤러는 도메인 서비스를 **호출만** 하고 룰 로직을 담지 않는다.
-- 새 게임 추가: `domain.game.{newgame}` 패키지 + `GameDefinition @Component` 등록 →
-  카탈로그·방 생성·엔진 디스패치가 자동 연결(로비/허브 컨트롤러 수정 불필요).
+- 새 게임 추가: 게임 폴더 밖에서 고치는 곳과 빠뜨리면 무엇이 잡는지는 [new-game-checklist.md](new-game-checklist.md) 가 정본이다(D-360).
 
 ---
 
