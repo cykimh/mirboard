@@ -48,14 +48,15 @@ Mirboard 검증 wrapper
 
 Usage: ./scripts/check.sh <subcommand> [args]
 
-  fast              빠른 회귀 (decisions + 클라 tsc+vitest + 서버 compile, ~30s)
+  (시간은 로컬 실측 2026-12-03, Apple M4 Pro — 서버 2742건 / 클라 2294건 시점)
+  fast              빠른 회귀 (decisions + 클라 tsc+vitest + 서버 compile, ~15s)
                     pre-commit hook 과 동일 로직.
   decisions [파일]  docs/decisions.md 의 D 번호 중복·병합 충돌 표식 (D-360, 즉시)
-  rules             서버 룰 도메인 단위 (티츄 + 스컬킹 + 원카드 단위 + 봇 강도 평가, ~20s)
+  rules             서버 단위 전부 = :server:unitTest (모든 게임의 룰·봇·시뮬레이션, ~3m30s)
                     Docker 불필요.
-  server            서버 풀 (단위 + IT, Docker 필요, ~1m20s)
-  client            클라 풀 (build:check + test + build, ~10s)
-  all               server + client (~1m30s)
+  server            서버 풀 = :server:unitTest + :server:integrationTest (Docker 필요, ~13m)
+  client            클라 풀 (build:check + test + build, ~25s)
+  all               server + client (~14m)
   bot-stress [N]    BotMatchSimulationIT N회 시뮬레이션 (기본 10, ~5s/매치)
   infra             docker compose ps + Postgres/Redis 헬스 (~2s)
   load [VUs]        k6 REST 스모크 부하 (기본 5 VU, ~35s). 서버가 :8080 에 떠 있어야 함.
@@ -121,36 +122,11 @@ case "$SUBCMD" in
         ;;
 
     rules)
-        log "서버 룰 도메인 단위 테스트 (Docker 불필요)"
-        # 스컬킹도 티츄처럼 하위 패키지를 명시한다 — skullking.* 로 쓸면 persistence 의
-        # SkullKingMatchRecorderIT(D-115, Testcontainers)까지 잡혀 "Docker 불필요"가 거짓이 된다.
-        # 원카드는 IT 가 기록기(persistence.OneCardMatchRecorderIT, Testcontainers)뿐이라 이름이 Test 로 끝나는
-        # 클래스만 묶는다(D-128). 새 IT 도 이름을 IT 로 끝내면 저절로 빠진다.
-        ./gradlew :server:test \
-            --tests "com.mirboard.domain.game.tichu.card.*" \
-            --tests "com.mirboard.domain.game.tichu.hand.*" \
-            --tests "com.mirboard.domain.game.tichu.scoring.*" \
-            --tests "com.mirboard.domain.game.tichu.action.*" \
-            --tests "com.mirboard.domain.game.tichu.invariant.*" \
-            --tests "com.mirboard.domain.game.tichu.TichuEngineRoundSimulationTest" \
-            --tests "com.mirboard.domain.game.tichu.TichuSpecialCardScenarioTest" \
-            --tests "com.mirboard.domain.game.tichu.TichuEngineWishClearedTest" \
-            --tests "com.mirboard.domain.game.tichu.event.*" \
-            --tests "com.mirboard.domain.game.tichu.DealingLifecycleTest" \
-            --tests "com.mirboard.domain.game.tichu.persistence.TichuMatchStateTest" \
-            --tests "com.mirboard.domain.game.tichu.bot.*" \
-            --tests "com.mirboard.domain.game.skullking.DealerTest" \
-            --tests "com.mirboard.domain.game.skullking.SkullKing*" \
-            --tests "com.mirboard.domain.game.skullking.action.*" \
-            --tests "com.mirboard.domain.game.skullking.bid.*" \
-            --tests "com.mirboard.domain.game.skullking.bot.*" \
-            --tests "com.mirboard.domain.game.skullking.card.*" \
-            --tests "com.mirboard.domain.game.skullking.invariant.*" \
-            --tests "com.mirboard.domain.game.skullking.scoring.*" \
-            --tests "com.mirboard.domain.game.skullking.state.*" \
-            --tests "com.mirboard.domain.game.skullking.trick.*" \
-            --tests "com.mirboard.domain.game.skullking.persistence.SkullKingJsonRoundTripTest" \
-            --tests "com.mirboard.domain.game.onecard.*Test"
+        log "서버 단위 테스트 전부 — :server:unitTest (Docker 불필요)"
+        # D-360 — 예전에는 티츄·스컬킹·원카드 패키지를 손으로 나열해 다른 게임의 룰 회귀를 못 봤다. 이제 이름이 IT·
+        # IntegrationTest 로 끝나지 않는 클래스 전부(server/build.gradle.kts 의 unitTest)라 새 게임이 저절로 들어간다.
+        # 새 IT 도 이름을 IT 로 끝내면 저절로 빠진다. 한 게임만 볼 때는 ./gradlew :server:test --tests 'com.mirboard.domain.game.<게임>.*'.
+        ./gradlew :server:unitTest
         log "모두 통과"
         ;;
 
@@ -159,7 +135,8 @@ case "$SUBCMD" in
         if [ -n "$DOCKER_HOST" ]; then
             log "${DIM}DOCKER_HOST=$DOCKER_HOST${RESET}"
         fi
-        ./gradlew :server:test
+        # D-360 — CI 의 두 서버 잡과 같은 두 태스크(합치면 :server:test 전부, 단위는 JVM 둘로 나눠 더 빠르다).
+        ./gradlew :server:unitTest :server:integrationTest
         log "모두 통과"
         ;;
 

@@ -139,7 +139,7 @@ jobs:
     # D-360 — 서버 테스트를 기다리지 않는다(jar 를 스스로 빌드한다). 클라 빌드가 깨졌으면 묶을 것이 없으니 클라만 기다린다.
     needs: [client]
     timeout-minutes: 25
-    # E2E(client/e2e) — 묶은 jar 를 운영과 같은 모양(한 출처에서 SPA + /api + /ws)으로 띄우고 게스트 → 세 게임 봇과 연습을 돈다.
+    # E2E(client/e2e) — 묶은 jar 를 운영과 같은 모양(한 출처에서 SPA + /api + /ws)으로 띄우고 게스트 → 공개 게임 전부 봇과 연습을 돈다.
     services:
       postgres:
         image: postgres:16-alpine
@@ -212,7 +212,7 @@ jobs:
           # 러너의 apt 미러가 가끔 실패한다 — 그때는 시스템 패키지 없이 브라우저만 받는다(ubuntu 이미지에 의존 라이브러리가 이미 있다).
           npx --prefix client playwright install --with-deps chromium || npx --prefix client playwright install chromium
 
-      - name: E2E (guest → 세 게임 봇과 연습)
+      - name: E2E (게스트 → 공개 게임 봇과 연습)
         working-directory: client
         env:
           E2E_BASE_URL: http://localhost:8080
