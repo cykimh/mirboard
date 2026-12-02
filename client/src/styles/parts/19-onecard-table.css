@@ -1029,10 +1029,11 @@ button.oc-card {
 }
 
 /* ── hover 보정 ───────────────────────────────────────────────────── */
-/* 전역 `button:hover:not(:disabled)`(01-base, 0,2,1)와 `.card-chip:hover:not(:disabled)`(08-hand, 0,3,0)는 단일 클래스(0,1,0)
- * 배경을 덮는다 — 조커 면·경쟁 버튼·내기/먹기·무늬 버튼이 hover(모바일은 탭 뒤 남는 :hover)에서 회색 배경이 되어 글자가
- * 읽히지 않는다. 19 가 08 뒤라 같은 (0,3,0)이 이긴다(`<span>` 칩도 :disabled 가 아니라 `.card-chip:hover` 에 걸리므로 같은
- * 규칙이 필요하다). 색은 위 기본 규칙과 같아야 한다 — onecardCssNamespace.test 가 존재와 값을 고정한다. */
+/* `.card-chip:hover:not(:disabled)`(08-hand, 0,3,0)는 단일 클래스(0,1,0) 배경을 덮는다 — 조커 면·경쟁 버튼·내기/먹기·무늬
+ * 버튼이 hover(모바일은 탭 뒤 남는 :hover)에서 회색 배경이 되어 글자가 읽히지 않는다. 19 가 08 뒤라 같은 (0,3,0)이 이긴다
+ * (`<span>` 칩도 :disabled 가 아니라 `.card-chip:hover` 에 걸리므로 같은 규칙이 필요하다). 01-base 의 전역 button hover 는
+ * D-360 부터 `button:where(…)`(0,0,1)라 단일 클래스에 진다(그 전에는 (0,2,1)로 이것도 덮었다). 색은 위 기본 규칙과 같아야
+ * 한다 — onecardCssNamespace.test 가 존재와 값을 고정한다. */
 .oc-play:hover:not(:disabled) {
   background: #5b8def;
 }
