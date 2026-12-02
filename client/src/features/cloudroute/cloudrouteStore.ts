@@ -27,18 +27,13 @@ import type {
   DiceRolled,
 } from '@/types/cloudroute';
 import { errorNoticePatch } from '@/components/notice/errorNotice';
+import type { TurnClock } from '@/components/game/turnClock';
 
 /** "방금 일어난 일" 한 줄의 원본 — 글자는 게임판이 이름을 붙여 만든다(`describe`). */
 export interface LogEntry {
   id: number;
   type: string;
   payload: unknown;
-}
-
-/** D-131 과 같은 턴 시계 — 서버가 턴 데드라인을 다시 거는 순간부터 센다. */
-export interface TurnClock {
-  since: number;
-  remainingMs: number | null;
 }
 
 /** 사건 줄에 남기는 최대 줄 수. */
