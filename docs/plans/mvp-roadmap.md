@@ -970,7 +970,7 @@ Gradle 버전 표기 드리프트(8.10.2 → 실제 wrapper 9.4.1). 쇼케이스
 별도 `MAKE_WISH` 액션을 폐기해 경합을 모델에서 제거했다. 콤보 속 마작도 소원 가능해져
 `rules-tichu.md` §8.1 갭이 함께 닫혔고, `GameEngine` 포트·infra 는 무변경이라 D-98 포트
 추출의 회귀 검증도 된다. 설계는 `docs/plans/tichu-wish-with-playcard.md`,
-실행 계획은 `docs/plans/tichu-wish-with-playcard-tasks.md`.
+실행 계획은 `docs/plans/archive/tichu-wish-with-playcard-tasks.md`.
 병렬 브랜치에서 D-108 로 매겨져 main 의 D-108(라운드별 점수 내역)과 충돌했고, 7주 방치 끝에
 2026-10-03 D-109 로 정정해 병합했다(병합 트리 서버 769 / 클라 271 통과).
 
