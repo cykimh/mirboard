@@ -48,8 +48,9 @@ Mirboard 검증 wrapper
 
 Usage: ./scripts/check.sh <subcommand> [args]
 
-  fast              빠른 회귀 (클라 tsc+vitest + 서버 compile, ~30s)
+  fast              빠른 회귀 (decisions + 클라 tsc+vitest + 서버 compile, ~30s)
                     pre-commit hook 과 동일 로직.
+  decisions [파일]  docs/decisions.md 의 D 번호 중복·병합 충돌 표식 (D-360, 즉시)
   rules             서버 룰 도메인 단위 (티츄 + 스컬킹 + 원카드 단위 + 봇 강도 평가, ~20s)
                     Docker 불필요.
   server            서버 풀 (단위 + IT, Docker 필요, ~1m20s)
@@ -73,10 +74,36 @@ OrbStack/Colima Docker socket 자동 감지 — DOCKER_HOST 수동 설정 불필
 EOF
 }
 
+# D-360 — decisions.md 는 모든 작업이 끝에 덧붙여 병렬 브랜치 병합마다 충돌하던 파일이라 .gitattributes 의
+# merge=union 으로 양쪽 줄을 다 남긴다. 그 대가로 (1) 두 브랜치가 같은 D 번호를 쓰거나 (2) 표식이 남은 채
+# 커밋되면 조용히 섞이므로 여기서 막는다. 병합 커밋에는 pre-commit 이 돌지 않을 수 있어 CI(docs.yml)가 본 방어선.
+check_decisions() {
+    local file="${1:-docs/decisions.md}" bad=0 dups markers d
+    log "$file — D 번호 중복·충돌 표식"
+    if [ ! -f "$file" ]; then
+        echo "ERROR: $file 이 없습니다" >&2
+        return 1
+    fi
+    dups="$(grep -o '^## D-[0-9]*' "$file" | sort | uniq -d || true)"
+    if [ -n "$dups" ]; then
+        echo "ERROR: 같은 D 번호 머리가 둘 이상 있습니다 — 늦게 들어온 쪽의 번호를 다음 빈 번호로 바꾸세요" >&2
+        printf '%s\n' "$dups" | while IFS= read -r d; do grep -n "^$d " "$file" >&2 || true; done
+        bad=1
+    fi
+    markers="$(grep -nE '^(<<<<<<<|>>>>>>>)' "$file" || true)"
+    if [ -n "$markers" ]; then
+        echo "ERROR: 병합 충돌 표식이 남아 있습니다" >&2
+        echo "$markers" >&2
+        bad=1
+    fi
+    return $bad
+}
+
 # ── 서브커맨드 dispatch ──
 SUBCMD="${1:-}"
 case "$SUBCMD" in
     fast)
+        check_decisions
         log "클라 tsc + vitest + 서버 compile"
         if [ -d "client/node_modules" ]; then
             npm --prefix client run build:check
@@ -86,6 +113,11 @@ case "$SUBCMD" in
         fi
         ./gradlew :server:compileJava :server:compileTestJava -q
         log "모두 통과"
+        ;;
+
+    decisions)
+        check_decisions "${2:-}"
+        log "통과"
         ;;
 
     rules)

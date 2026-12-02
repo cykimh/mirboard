@@ -48,6 +48,22 @@ jobs:
             server/build/test-results/test/**
           retention-days: 7
 
+  # D-360 — Flyway 번호 순서(PR 에서 먼저 알린다). main 푸시는 deploy.yml 이 배포 전에 같은 스크립트로 막는다.
+  migrations:
+    name: Flyway 번호 순서 (PR)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 대상 브랜치보다 낮은 번호가 새로 들어오지 않는지
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: ./scripts/check-migrations.sh "$BASE_SHA" HEAD
+
   client:
     name: Client (build + unit)
     runs-on: ubuntu-latest
