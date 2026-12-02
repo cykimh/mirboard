@@ -10,8 +10,10 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mirboard.domain.game.core.GameDefinition;
 import com.mirboard.domain.game.core.GameRegistry;
+import com.mirboard.domain.game.core.HeadToHeadSource;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -61,6 +63,12 @@ class GameCatalogIntegrationTest {
 
     @Autowired
     GameRegistry registry;
+
+    @Autowired
+    List<GameDefinition> definitions;
+
+    @Autowired
+    List<HeadToHeadSource> headToHeadSources;
 
     @Test
     void catalog_requires_authentication() throws Exception {
@@ -158,6 +166,22 @@ class GameCatalogIntegrationTest {
         assertThat(tichu.get("defaultTurnSeconds").asInt()).isZero();
         assertThat(tichu.get("turnLimitLabel").asText()).isEqualTo("턴 제한");
         assertThat(tichu.get("turnLimitZeroLabel").asText()).isEqualTo("끔");
+    }
+
+    /**
+     * D-360 — 등록된 게임(공개 전 DISABLED 포함 — 정의 Bean 전부)마다 상대 전적 소스가 정확히 하나다. 빠뜨리면 프로필에서 그 게임
+     * 상대 전적이 조용히 사라진다. 상대 전적이 뜻이 없는 게임은 아래 예외 목록에 이유와 함께 넣는다(지금은 없다). 이 컨텍스트가 뜬
+     * 것 자체가 모든 정의가 {@code GameRegistry} 기동 검사를 통과했다는 뜻이다.
+     */
+    @Test
+    void every_registered_game_has_exactly_one_head_to_head_source() {
+        Set<String> withoutHeadToHead = Set.of();
+
+        for (GameDefinition definition : definitions) {
+            String id = definition.id();
+            long count = headToHeadSources.stream().filter(source -> id.equals(source.gameType())).count();
+            assertThat(count).as(id + " 의 HeadToHeadSource 수").isEqualTo(withoutHeadToHead.contains(id) ? 0 : 1);
+        }
     }
 
     @Test
