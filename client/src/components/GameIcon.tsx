@@ -285,6 +285,31 @@ const ICONS: Record<string, IconDef> = {
       </>
     ),
   },
+  // 윷마당 — 쪽빛 멍석 위에 비스듬히 놓인 윷가락 넷(둘은 배가 위 — 무늬). 작을 때는 무늬를 뺀다.
+  YUT_MADANG: {
+    tile: { hi: '#f2b65b', lo: '#b4532a', deep: '#4a1d0c' },
+    glyph: ({ detail, deep }) => (
+      <>
+        <circle cx="24" cy="25" r="15" fill="#f4e3bf" {...line(deep)} />
+        {[0, 1, 2, 3].map((i) => (
+          <rect
+            key={i}
+            x={13.5 + i * 5.6}
+            y="12"
+            width="4.2"
+            height="25"
+            rx="2.1"
+            transform={`rotate(${-14 + i * 9} ${15.6 + i * 5.6} 24.5)`}
+            fill={i % 2 === 0 ? '#e9c07a' : CREAM}
+            {...line(deep)}
+          />
+        ))}
+        {detail && (
+          <path d="M14.4 20l2.4 3M16.8 20l-2.4 3M25.6 20l2.4 3M28 20l-2.4 3" stroke={deep} strokeWidth="1.1" strokeLinecap="round" />
+        )}
+      </>
+    ),
+  },
 };
 
 /** 모르는 게임 — 회색 타일의 말(폰). */

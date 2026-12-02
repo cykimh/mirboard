@@ -1,0 +1,150 @@
+/* 윷마당 게임판(D-350) — `.ym-` 접두 전용. 공용 클래스 재정의 금지, 미디어 0개(폭·동작 줄이기는 17 의 `.ym-` 블록), 글꼴 지정 없음.
+   기능 층(S3 1단계) — 판·윷·카드의 꾸밈(대보름 마당 테마)은 다음 단계가 이 파일에 덧칠한다. */
+
+.ym-tokens {
+  --ym-ink: #2b2118;
+  --ym-paper: #f6ecd6;
+  --ym-mat: #d9b98a;
+  --ym-line: #6b4a2b;
+  --ym-red: #c8402e;
+  --ym-blue: #2f5f9e;
+  --ym-yellow: #d39a17;
+  --ym-green: #3c8a4f;
+  --ym-gold: #e0a83a;
+  --ym-muted: #7c6a58;
+  --ym-surface: #fffaf0;
+}
+:root.dark .ym-tokens {
+  --ym-ink: #f2e7d3;
+  --ym-paper: #2b241d;
+  --ym-mat: #4a3a2a;
+  --ym-line: #c9a77c;
+  --ym-muted: #b8a58e;
+  --ym-surface: #1f1a15;
+}
+
+.ym-table {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 12px 16px;
+  color: var(--ym-ink);
+  max-width: 720px;
+  margin: 0 auto;
+}
+.ym-table *,
+.ym-table *::before,
+.ym-table *::after {
+  box-sizing: border-box;
+}
+
+.ym-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ym-header-badges, .ym-header-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ym-badge {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 2px 10px; border-radius: 999px;
+  border: 1px solid var(--ym-line); background: var(--ym-surface); color: var(--ym-ink); font-size: 0.85rem;
+}
+.ym-badge-title { font-weight: 700; }
+.ym-badge-warn { border-color: var(--ym-red); color: var(--ym-red); }
+.ym-badge-soft { opacity: 0.8; }
+.ym-countdown-urgent { border-color: var(--ym-red); color: var(--ym-red); font-weight: 700; }
+
+.ym-strip { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.ym-seat {
+  position: relative; display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border-radius: 10px;
+  border: 2px solid transparent; background: var(--ym-surface); font-size: 0.85rem;
+}
+.ym-seat-turn { border-color: var(--ym-gold); }
+.ym-seat-out { opacity: 0.5; }
+.ym-seat-top, .ym-seat-info { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.ym-seat-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 9em; }
+.ym-seat-chat { font-size: 0.75rem; color: var(--ym-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ym-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ym-side); }
+.ym-side-red { --ym-side: var(--ym-red); }
+.ym-side-blue { --ym-side: var(--ym-blue); }
+.ym-side-yellow { --ym-side: var(--ym-yellow); }
+.ym-side-green { --ym-side: var(--ym-green); }
+.ym-target-seat { min-height: 40px; border-radius: 8px; border: 2px solid var(--ym-gold); background: var(--ym-surface); color: var(--ym-ink); }
+
+.ym-card-backs { display: inline-flex; gap: 2px; margin-left: 4px; }
+.ym-card-back { width: 10px; height: 14px; border-radius: 2px; background: var(--ym-line); }
+
+.ym-stage { display: flex; flex-direction: column; gap: 8px; }
+.ym-board-wrap { position: relative; width: 100%; max-width: 440px; margin: 0 auto; aspect-ratio: 1; }
+.ym-board { width: 100%; height: 100%; display: block; touch-action: manipulation; }
+.ym-board-bg { fill: var(--ym-paper); stroke: var(--ym-line); stroke-width: 0.6; }
+.ym-board-line { stroke: var(--ym-line); stroke-width: 0.5; }
+.ym-node { fill: var(--ym-surface); stroke: var(--ym-line); stroke-width: 0.5; }
+.ym-node-bok { fill: var(--ym-gold); }
+.ym-node-trail { stroke: var(--ym-gold); stroke-width: 1; }
+.ym-node-label { font-size: 2.6px; fill: var(--ym-muted); }
+.ym-totem rect, .ym-totem circle { fill: var(--ym-line); }
+.ym-stack { cursor: default; }
+.ym-stack-pickable { cursor: pointer; }
+.ym-piece { fill: var(--ym-side); stroke: var(--ym-ink); stroke-width: 0.5; }
+.ym-piece-mark { fill: #fff; fill-opacity: 0.85; }
+.ym-stack-selected .ym-piece { stroke: var(--ym-gold); stroke-width: 1.2; }
+.ym-stack-pickable .ym-piece { stroke: var(--ym-gold); stroke-width: 0.9; }
+.ym-stack-hidden { opacity: 0.4; }
+.ym-charm-ring { fill: none; stroke: var(--ym-gold); stroke-width: 0.6; stroke-dasharray: 1 0.8; }
+.ym-stack-count { font-size: 3.4px; font-weight: 700; fill: var(--ym-ink); paint-order: stroke; stroke: var(--ym-surface); stroke-width: 0.8; }
+.ym-mark { cursor: pointer; }
+.ym-mark circle { fill: var(--ym-surface); stroke: var(--ym-gold); stroke-width: 0.9; fill-opacity: 0.92; }
+.ym-mark-card circle { stroke: var(--ym-blue); }
+.ym-mark-target circle { stroke: var(--ym-red); }
+.ym-mark text { font-size: 2.6px; font-weight: 700; fill: var(--ym-ink); }
+
+.ym-mat { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; padding: 8px; border-radius: 12px; background: var(--ym-mat); }
+.ym-sticks { display: inline-flex; align-items: flex-end; gap: 4px; min-height: 56px; }
+.ym-stick { position: relative; display: inline-block; width: 12px; height: 52px; border-radius: 6px; background: #c9935a; border: 1px solid var(--ym-line); }
+.ym-stick-flat { background: #f2dcb4; }
+.ym-stick-x::before { content: '✕'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 9px; color: var(--ym-line); }
+.ym-stick-back { position: absolute; bottom: 2px; left: 0; right: 0; text-align: center; font-size: 8px; color: var(--ym-red); }
+.ym-sticks-result { margin-left: 6px; font-weight: 800; font-size: 1.2rem; }
+.ym-results { display: flex; flex-wrap: wrap; gap: 4px; }
+.ym-result { padding: 2px 8px; border-radius: 999px; background: var(--ym-surface); border: 1px solid var(--ym-line); font-weight: 700; }
+.ym-result-more, .ym-result-handover { font-weight: 500; font-size: 0.8rem; }
+.ym-throw, .ym-new-piece, .ym-primary, .ym-secondary, .ym-choice {
+  min-height: 44px; padding: 0 16px; border-radius: 10px; border: 2px solid var(--ym-line); background: var(--ym-surface);
+  color: var(--ym-ink); font-weight: 700; touch-action: manipulation;
+}
+.ym-throw, .ym-primary { background: var(--ym-red); border-color: var(--ym-red); color: #fff; min-width: 120px; }
+.ym-new-piece-on { border-color: var(--ym-gold); }
+
+.ym-status { margin: 0; text-align: center; font-weight: 600; }
+.ym-status-mine { color: var(--ym-red); }
+.ym-target-hint { margin: 0; text-align: center; font-size: 0.85rem; color: var(--ym-muted); }
+
+.ym-hand { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ym-hand-empty { grid-column: 1 / -1; margin: 0; text-align: center; font-size: 0.85rem; color: var(--ym-muted); }
+.ym-card {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px; min-height: 96px; border-radius: 10px;
+  border: 2px solid var(--ym-line); background: var(--ym-surface); color: var(--ym-ink); text-align: left; opacity: 0.7;
+}
+.ym-card-usable { opacity: 1; border-color: var(--ym-gold); }
+.ym-card-active { outline: 3px solid var(--ym-gold); }
+.ym-card-small { min-height: 0; width: 96px; }
+.ym-card-group { font-size: 0.7rem; color: var(--ym-muted); }
+.ym-card-name { font-weight: 800; }
+.ym-card-timing { font-size: 0.7rem; padding: 0 6px; border-radius: 999px; background: var(--ym-mat); }
+.ym-card-text { font-size: 0.75rem; line-height: 1.35; }
+
+.ym-dialog {
+  position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 40; width: min(440px, calc(100vw - 24px));
+  display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 14px; background: var(--ym-paper);
+  border: 2px solid var(--ym-line); box-shadow: 0 10px 30px rgb(0 0 0 / 0.3);
+}
+.ym-dialog-title { margin: 0; font-size: 1.05rem; }
+.ym-dialog-sub { margin: 0; font-size: 0.85rem; color: var(--ym-muted); }
+.ym-offer { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+
+.ym-end { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 14px; background: var(--ym-paper); border: 2px solid var(--ym-line); }
+.ym-end-title { margin: 0; }
+.ym-end-reason { margin: 0; color: var(--ym-muted); }
+.ym-end-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.ym-end-row { display: flex; gap: 8px; align-items: center; padding: 4px 8px; border-left: 4px solid var(--ym-side); }
+.ym-end-me { font-weight: 700; }
+.ym-end-stat { margin-left: auto; font-size: 0.8rem; color: var(--ym-muted); }
+.ym-end-actions { display: flex; gap: 8px; justify-content: center; }
+.ym-final-count { --game-final-count-color: var(--ym-red); }

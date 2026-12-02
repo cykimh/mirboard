@@ -16,6 +16,7 @@ const imports = {
   DAMBADUK: () => import('@/features/dambaduk/DambadukTable'),
   STAR_SQUARE: () => import('@/features/starsquare/StarSquareTable'),
   WORD_TEMP: () => import('@/features/wordtemp/WordTempTable'),
+  YUT_MADANG: () => import('@/features/yutmadang/YutMadangTable'),
 };
 
 // 게임판에 들어갈 때만 "못 받으면 한 번 새로고침" — 배포 전에 연 탭이 사라진 조각을 찾는 경우(lazyWithReload).
@@ -42,6 +43,9 @@ export const StarSquareTable = lazy(() =>
 );
 export const WordTempTable = lazy(() =>
   loadWithReload('wordtemp', imports.WORD_TEMP).then((m) => ({ default: m.WordTempTable })),
+);
+export const YutMadangTable = lazy(() =>
+  loadWithReload('yutmadang', imports.YUT_MADANG).then((m) => ({ default: m.YutMadangTable })),
 );
 
 /**

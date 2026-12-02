@@ -76,5 +76,7 @@
 @import './parts/28-game-surface.css';
 /* 낱말 온도 게임판(D-319) — `.wt-` 접두 전용, 같은 규칙(공용 클래스 재정의 금지, 미디어 0개 — 폭·동작 줄이기는 17 의 `.wt-` 블록). */
 @import './parts/29-wordtemp-table.css';
+/* 윷마당 게임판(D-350) — `.ym-` 접두 전용, 같은 규칙(공용 클래스 재정의 금지, 미디어 0개 — 폭·동작 줄이기는 17 의 `.ym-` 블록). 30 은 관제 몫. */
+@import './parts/31-yutmadang-table.css';
 /* ⚠ 폭 미디어 전량(720/768/480/440) + 터치 — 반드시 마지막 */
 @import './parts/17-responsive.css';

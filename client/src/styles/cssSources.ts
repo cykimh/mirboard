@@ -20,6 +20,7 @@ export const dambadukCssSource = readCss('./parts/26-dambaduk-table.css');
 export const tichuLacquerCssSource = readCss('./parts/25-tichu-lacquer.css');
 export const starsquareCssSource = readCss('./parts/27-starsquare-table.css');
 export const wordtempCssSource = readCss('./parts/29-wordtemp-table.css');
+export const yutmadangCssSource = readCss('./parts/31-yutmadang-table.css');
 export const gameMenuCssSource = readCss('./parts/24-game-menu.css');
 export const gameSurfaceCssSource = readCss('./parts/28-game-surface.css');
 export const indexCssSource = readCss('./index.css');

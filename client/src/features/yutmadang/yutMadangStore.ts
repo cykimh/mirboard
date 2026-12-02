@@ -1,0 +1,473 @@
+import { create } from 'zustand';
+import type { ApplyEventResult, ResyncEnvelope } from '@/types/stomp';
+import type {
+  CardDiscardedPayload,
+  CardOptionsPayload,
+  CardUsedPayload,
+  PieceMovedPayload,
+  ResultDiscardedPayload,
+  ThrowChosenPayload,
+  ThrowsOfferedPayload,
+  TurnOptionsPayload,
+  TurnStartedPayload,
+  YutBoardView,
+  YutCard,
+  YutHandover,
+  YutMadangPrivateView,
+  YutMadangTableView,
+  YutMatchResult,
+  YutMode,
+  YutMoveOption,
+  YutPhase,
+  YutSeatView,
+  YutShakingPayload,
+  YutThrownPayload,
+  YutTurnView,
+  YutUseCard,
+} from '@/types/yutmadang';
+import { errorNoticePatch } from '@/components/notice/errorNotice';
+
+/** 차례 시계 기준 — remainingMs null 이면 차례 전체(D-183, 공개 뷰가 실어 준 차례 남은 시간이 아니면). */
+export interface Clock {
+  since: number;
+  remainingMs: number | null;
+}
+
+/** 보낸 액션의 응답을 기다리는 상한(ms) — 담바둑·얏추와 같은 생각(소식이 없으면 풀고 다시 맞춘다). */
+export const PENDING_GUARD_MS = 3000;
+
+/** 남의 흔들기 — 유지 프레임이 끊기면 이만큼 뒤 저절로 멈춘 것으로 본다(얏추 D-268 `SHAKE_STALE_MS` 와 같다). */
+export const SHAKE_STALE_MS = 4000;
+
+export interface ShakeState {
+  shaking: boolean;
+  n: number;
+  at: number;
+}
+
+export interface LastThrow {
+  seat: number;
+  sticks: number;
+  result: YutPhaseResult;
+  forced: boolean;
+}
+
+type YutPhaseResult = YutTurnView['results'][number];
+
+/** 카드 대상 고르기 — 고른 카드와 그 카드로 할 수 있는 쓰기(서버가 거른 것). */
+export interface Targeting {
+  card: YutCard;
+  uses: YutUseCard[];
+  /** 널뛰기의 첫 번째 고른 말. */
+  first: number | null;
+}
+
+const EMPTY_BOARD: YutBoardView = { sides: [], totems: [] };
+
+export interface YutMadangRoomState {
+  roomId: string | null;
+
+  // ── 공개(tableView 미러) ──
+  phase: YutPhase | null;
+  mode: YutMode;
+  piecesPerSide: number;
+  firstSeat: number;
+  seats: YutSeatView[];
+  board: YutBoardView;
+  turn: YutTurnView | null;
+  handover: YutHandover | null;
+  moves: YutMoveOption[];
+  result: YutMatchResult | null;
+  /** 결과를 이 세션이 이벤트로 받았나(판 끝 붙잡기 D-336 — 스냅샷이면 바로 결과 카드). */
+  resultFromEvent: boolean;
+  turnClock: Clock | null;
+  draftClock: Clock | null;
+  turnEpoch: number;
+
+  // ── 비공개(내 것) ──
+  hand: YutCard[];
+  offer: YutCard[];
+  cardMoves: YutMoveOption[];
+  cardUses: YutUseCard[];
+
+  // ── 연출(이 세션이 받은 이벤트만 — 스냅샷은 비운다) ──
+  lastThrow: LastThrow | null;
+  lastMove: PieceMovedPayload | null;
+  lastCard: CardUsedPayload | null;
+  lastDiscard: CardDiscardedPayload | null;
+  fxSeq: number;
+  shaking: Record<number, ShakeState>;
+
+  // ── 화면 ──
+  /** 고른 말(판 위면 말 번호, 대기 말이면 −1 = "새 말"). */
+  selected: number | null;
+  targeting: Targeting | null;
+  pendingAt: number | null;
+  resyncNonce: number;
+
+  disconnectedSeats: Set<number>;
+  errorMessage: string | null;
+  errorSeq: number;
+  errorSticky: boolean;
+}
+
+export interface YutMadangActions {
+  reset: (roomId: string) => void;
+  applySnapshot: (snap: ResyncEnvelope<YutMadangTableView, YutMadangPrivateView>) => void;
+  applyEvent: (envelope: { type: string; seq?: number; payload: unknown }) => ApplyEventResult;
+  applyPrivate: (type: string, payload: unknown) => void;
+  setError: (message: string | null, sticky?: boolean) => void;
+  select: (piece: number | null) => void;
+  startTargeting: (t: Targeting | null) => void;
+  markPending: () => void;
+  clearPending: () => void;
+  requestResync: () => void;
+}
+
+const UI_CLEAR = { selected: null, targeting: null } as const;
+
+const INITIAL: YutMadangRoomState = {
+  roomId: null,
+  phase: null,
+  mode: 'SOLO',
+  piecesPerSide: 0,
+  firstSeat: 0,
+  seats: [],
+  board: EMPTY_BOARD,
+  turn: null,
+  handover: null,
+  moves: [],
+  result: null,
+  resultFromEvent: false,
+  turnClock: null,
+  draftClock: null,
+  turnEpoch: 0,
+  hand: [],
+  offer: [],
+  cardMoves: [],
+  cardUses: [],
+  lastThrow: null,
+  lastMove: null,
+  lastCard: null,
+  lastDiscard: null,
+  fxSeq: 0,
+  shaking: {},
+  ...UI_CLEAR,
+  pendingAt: null,
+  resyncNonce: 0,
+  disconnectedSeats: new Set(),
+  errorMessage: null,
+  errorSeq: 0,
+  errorSticky: false,
+};
+
+function withSeat(seats: YutSeatView[], seat: number, patch: Partial<YutSeatView>): YutSeatView[] {
+  return seats.map((s) => (s.seat === seat ? { ...s, ...patch } : s));
+}
+
+function patchTurn(turn: YutTurnView | null, patch: Partial<YutTurnView>): YutTurnView | null {
+  return turn ? { ...turn, ...patch } : turn;
+}
+
+/**
+ * 윷마당 방 상태 — 순수 리듀서(D-124: 순번 판정은 `useStompRoom` 이 끝낸다). 판을 바꾸는 공개 이벤트는 판 스냅샷·남은 결과를 결과값으로
+ * 싣고 와서 그대로 바꿔 끼운다(같은 이벤트 두 번이어도 같다). 갈 수 있는 곳은 `TURN_OPTIONS`, 쓸 수 있는 카드는 비공개 `CARD_OPTIONS` 가
+ * 실어 온 값만 쓴다 — 클라는 길을 계산하지 않는다.
+ */
+export const useYutMadangStore = create<YutMadangRoomState & YutMadangActions>((set, get) => ({
+  ...INITIAL,
+
+  reset(roomId) {
+    set({ ...INITIAL, roomId, disconnectedSeats: new Set(), shaking: {} });
+  },
+
+  applySnapshot(snap) {
+    const t = snap.tableView;
+    const p = snap.privateHand;
+    const now = Date.now();
+    set({
+      phase: t.phase,
+      mode: t.mode,
+      piecesPerSide: t.piecesPerSide,
+      firstSeat: t.firstSeat,
+      seats: t.seats,
+      board: t.board ?? EMPTY_BOARD,
+      turn: t.turn,
+      handover: t.handover,
+      moves: t.moves ?? [],
+      result: t.result,
+      resultFromEvent: false,
+      turnClock: typeof t.turnRemainingMs === 'number' ? { since: now, remainingMs: t.turnRemainingMs } : null,
+      draftClock: typeof t.draftRemainingMs === 'number' ? { since: now, remainingMs: t.draftRemainingMs } : null,
+      hand: p?.hand ?? [],
+      offer: p?.offer ?? [],
+      cardMoves: p?.cardMoves ?? [],
+      cardUses: p?.cardUses ?? [],
+      lastThrow: null,
+      lastMove: null,
+      lastCard: null,
+      lastDiscard: null,
+      ...UI_CLEAR,
+      pendingAt: null,
+      disconnectedSeats: new Set(snap.disconnectedSeats ?? []),
+      errorMessage: null,
+    });
+  },
+
+  applyEvent(envelope) {
+    const { type, payload } = envelope;
+    const st = get();
+    if (st.result && type !== 'PLAYER_DISCONNECTED' && type !== 'PLAYER_RECONNECTED') return 'ignored';
+    const now = Date.now();
+    switch (type) {
+      case 'PLAYER_DISCONNECTED':
+      case 'PLAYER_RECONNECTED': {
+        const { seat } = payload as { seat: number };
+        const next = new Set(st.disconnectedSeats);
+        if (type === 'PLAYER_DISCONNECTED') next.add(seat);
+        else next.delete(seat);
+        set({ disconnectedSeats: next });
+        return 'applied';
+      }
+      case 'YUT_SHAKING': {
+        const p = payload as YutShakingPayload;
+        const prev = st.shaking[p.seat];
+        if (prev && prev.n >= p.n) return 'applied'; // 낡은 프레임
+        set({ shaking: { ...st.shaking, [p.seat]: { shaking: p.shaking, n: p.n, at: now } } });
+        return 'applied';
+      }
+      case 'DRAFT_PICKED': {
+        const { seat } = payload as { seat: number };
+        set({ seats: withSeat(st.seats, seat, { choosing: false, handCount: 1 }) });
+        return 'applied';
+      }
+      case 'TURN_STARTED': {
+        const p = payload as TurnStartedPayload;
+        set({
+          phase: 'PLAYING',
+          board: p.board,
+          handover: p.handover,
+          seats: st.seats.map((s) => ({ ...s, choosing: false })),
+          turn: {
+            seat: p.seat,
+            no: p.turnNo,
+            throwsLeft: 1,
+            results: [],
+            thrown: 0,
+            cardUsed: false,
+            bokTaken: false,
+            jwibul: false,
+            ogokbap: false,
+            throwChoice: [],
+            choiceSticks: [],
+            bokPending: false,
+            afterThrowWindow: false,
+          },
+          moves: [],
+          offer: [],
+          draftClock: null,
+          turnClock: { since: now, remainingMs: null },
+          turnEpoch: st.turnEpoch + 1,
+          shaking: {},
+          ...UI_CLEAR,
+          pendingAt: null,
+        });
+        return 'applied';
+      }
+      case 'YUT_THROWN': {
+        const p = payload as YutThrownPayload;
+        if (!st.turn || st.turn.seat !== p.seat) return 'unhandled';
+        set({
+          turn: patchTurn(st.turn, {
+            throwsLeft: p.throwsLeft,
+            results: p.results,
+            thrown: st.turn.thrown + 1,
+            afterThrowWindow: p.throwsLeft === 0 && p.results.length > 0,
+          }),
+          handover: p.forced ? null : st.handover,
+          lastThrow: { seat: p.seat, sticks: p.sticks, result: p.result, forced: p.forced },
+          shaking: { ...st.shaking, [p.seat]: { shaking: false, n: st.shaking[p.seat]?.n ?? 0, at: now } },
+          fxSeq: st.fxSeq + 1,
+          ...UI_CLEAR,
+          pendingAt: null,
+        });
+        return 'applied';
+      }
+      case 'THROWS_OFFERED': {
+        const p = payload as ThrowsOfferedPayload;
+        if (!st.turn || st.turn.seat !== p.seat) return 'unhandled';
+        set({
+          turn: patchTurn(st.turn, {
+            throwChoice: p.results,
+            choiceSticks: p.sticks,
+            thrown: st.turn.thrown + 1,
+            throwsLeft: Math.max(0, st.turn.throwsLeft - 1),
+          }),
+          handover: null,
+          lastThrow: { seat: p.seat, sticks: p.sticks[1], result: p.results[1], forced: false },
+          shaking: { ...st.shaking, [p.seat]: { shaking: false, n: st.shaking[p.seat]?.n ?? 0, at: now } },
+          fxSeq: st.fxSeq + 1,
+          pendingAt: null,
+        });
+        return 'applied';
+      }
+      case 'THROW_CHOSEN': {
+        const p = payload as ThrowChosenPayload;
+        set({
+          turn: patchTurn(st.turn, {
+            throwChoice: [],
+            choiceSticks: [],
+            throwsLeft: p.throwsLeft,
+            results: p.results,
+            afterThrowWindow: p.throwsLeft === 0 && p.results.length > 0,
+          }),
+          pendingAt: null,
+        });
+        return 'applied';
+      }
+      case 'PIECE_MOVED': {
+        const p = payload as PieceMovedPayload;
+        set({
+          board: p.board,
+          turn: patchTurn(st.turn, {
+            throwsLeft: p.throwsLeft,
+            results: p.results,
+            bokPending: p.bok,
+            bokTaken: st.turn?.bokTaken || p.bok,
+            cardUsed: st.turn?.cardUsed || p.card !== null,
+            afterThrowWindow: false,
+          }),
+          seats: p.card ? withSeat(st.seats, p.seat, { handCount: Math.max(0, (st.seats.find((s) => s.seat === p.seat)?.handCount ?? 1) - 1) }) : st.seats,
+          moves: [],
+          lastMove: p,
+          fxSeq: st.fxSeq + 1,
+          ...UI_CLEAR,
+          pendingAt: null,
+        });
+        return 'applied';
+      }
+      case 'RESULT_DISCARDED': {
+        const p = payload as ResultDiscardedPayload;
+        set({ turn: patchTurn(st.turn, { results: p.results }) });
+        return 'applied';
+      }
+      case 'CARD_USED': {
+        const p = payload as CardUsedPayload;
+        set({
+          board: p.board,
+          handover: p.handover ?? st.handover,
+          turn: patchTurn(st.turn, {
+            throwsLeft: p.throwsLeft,
+            results: p.results,
+            cardUsed: true,
+            ogokbap: st.turn?.ogokbap || p.card === 'OGOKBAP',
+            jwibul: st.turn?.jwibul || p.card === 'JWIBULNORI',
+            afterThrowWindow: p.throwsLeft === 0 && p.results.length > 0 && p.card === 'DEOWIPALGI',
+          }),
+          seats: st.seats.map((s) => ({ ...s, handCount: p.handCounts[s.seat] ?? s.handCount })),
+          lastCard: p,
+          lastThrow:
+            p.rethrow && p.rethrowSticks !== null
+              ? { seat: p.seat, sticks: p.rethrowSticks, result: p.rethrow, forced: false }
+              : st.lastThrow,
+          fxSeq: st.fxSeq + 1,
+          ...UI_CLEAR,
+          pendingAt: null,
+        });
+        return 'applied';
+      }
+      case 'CARD_GAINED': {
+        const p = payload as { seat: number; handCount: number; took: boolean };
+        // 복 칸 제시는 차례인 사람에게만 있다 — 그 사람의 고르기가 끝났으면(내가 아니면 내 제시는 이미 비어 있다) 비운다.
+        set({
+          seats: withSeat(st.seats, p.seat, { handCount: p.handCount }),
+          turn: patchTurn(st.turn, { bokPending: false }),
+          offer: st.turn?.seat === p.seat ? [] : st.offer,
+          pendingAt: null,
+        });
+        return 'applied';
+      }
+      case 'CARD_DISCARDED': {
+        const p = payload as CardDiscardedPayload;
+        set({ seats: withSeat(st.seats, p.seat, { handCount: p.handCount }), lastDiscard: p, fxSeq: st.fxSeq + 1 });
+        return 'applied';
+      }
+      case 'SEAT_OUT': {
+        const p = payload as { seat: number; board: YutBoardView };
+        set({ seats: withSeat(st.seats, p.seat, { out: true, choosing: false, handCount: 0 }), board: p.board });
+        return 'applied';
+      }
+      case 'TURN_OPTIONS': {
+        const p = payload as TurnOptionsPayload;
+        if (st.turn && st.turn.no !== p.turnNo) return 'applied';
+        set({ moves: p.moves });
+        return 'applied';
+      }
+      case 'MATCH_ENDED': {
+        const { result } = payload as { result: YutMatchResult };
+        set({
+          result,
+          resultFromEvent: true,
+          phase: 'ENDED',
+          turn: null,
+          moves: [],
+          offer: [],
+          turnClock: null,
+          draftClock: null,
+          shaking: {},
+          ...UI_CLEAR,
+          pendingAt: null,
+        });
+        return 'applied';
+      }
+      default:
+        return 'ignored';
+    }
+  },
+
+  applyPrivate(type, payload) {
+    switch (type) {
+      case 'CARD_OFFER': {
+        const p = payload as { options: YutCard[] };
+        set({ offer: p.options, pendingAt: null });
+        return;
+      }
+      case 'HAND_UPDATED': {
+        const p = payload as { hand: YutCard[] };
+        // 시작 고르기가 끝나면 손이 바뀐다 — 제시는 비운다(복 칸 제시는 CARD_GAINED 가 비운다).
+        set({ hand: p.hand, offer: get().phase === 'DRAFT' ? [] : get().offer });
+        return;
+      }
+      case 'CARD_OPTIONS': {
+        const p = payload as CardOptionsPayload;
+        set({ cardMoves: p.cardMoves, cardUses: p.cardUses });
+        return;
+      }
+      default:
+    }
+  },
+
+  setError(message, sticky) {
+    set((s) => errorNoticePatch(s, message, sticky));
+  },
+
+  select(piece) {
+    set({ selected: piece, targeting: null });
+  },
+
+  startTargeting(t) {
+    set({ targeting: t, selected: null });
+  },
+
+  markPending() {
+    set({ pendingAt: Date.now() });
+  },
+
+  clearPending() {
+    set({ pendingAt: null });
+  },
+
+  requestResync() {
+    set((s) => ({ resyncNonce: s.resyncNonce + 1 }));
+  },
+}));
