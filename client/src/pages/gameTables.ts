@@ -19,6 +19,9 @@ const imports = {
   WORD_TEMP: () => import('@/features/wordtemp/WordTempTable'),
 };
 
+/** D-360 — 게임판이 있는 게임 id(서버 `GameDefinition.ID`). `games/registryCompleteness.test` 가 서버 게임 목록과 대조한다. */
+export const GAME_TABLE_IDS: readonly string[] = Object.keys(imports);
+
 /**
  * D-360 — 게임판 조각 하나를 지연 로딩 + "못 받으면 한 번 새로고침"(배포 전에 연 탭이 사라진 조각을 찾는 경우 — `lazyWithReload`) +
  * 오류 경계({@link BoardErrorBoundary})로 감싼다. 경계가 지연 로딩 **바로 위**라서 게임판의 렌더 오류도, 조각을 두 번째에도 받지 못해
