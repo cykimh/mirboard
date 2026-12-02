@@ -598,9 +598,25 @@ flyctl auth token
 gh secret set FLY_API_TOKEN --body "<위 명령의 출력>"
 ```
 
-배포 전 게이트는 클라 `tsc`+`vitest` + 서버 컴파일까지입니다. 전체 통합 테스트는 CI
+배포 전 게이트는 마이그레이션 번호 순서(아래) + 클라 `tsc`+`vitest` + 서버 컴파일까지입니다. 전체 통합 테스트는 CI
 워크플로가 담당합니다 — 배포 경로에서 Testcontainers 를 또 돌리면 배포가 20분씩 걸립니다.
 `concurrency: deploy-production` + `cancel-in-progress: false` 로 배포 중간 취소를 막습니다.
+
+### 마이그레이션 번호 순서 (D-360)
+
+`deploy.yml` 의 '마이그레이션 번호 순서' 단계가 빌드 전에 `scripts/check-migrations.sh` 로 새 `V*.sql` 이 모두 **마지막으로 성공한 배포
+커밋**(없으면 푸시 전 커밋)의 최대 번호보다 큰지 본다(같은 번호 둘·`V<정수>__<설명>.sql` 꼴이 아닌 이름도 막는다). 운영 Flyway 는
+out-of-order 를 켜지 않아, 운영 DB 에 V{N} 이 적용된 뒤 더 낮은 번호가 들어오면 기동 검증이 실패해 앱이 뜨지 않는다 — CI 의 IT 는
+매번 빈 DB 라 못 잡는다. PR CI 도 대상 브랜치를 기준으로 같은 검사를 한다.
+
+막혔을 때(로그 `ERROR: V… 은 이미 있는 V… 보다 낮거나 같다 — 다음 번호는 V…`):
+
+1. 그 파일의 **번호만** 로그가 말한 다음 번호(main 최대 + 1)로 바꾼다 — `git mv` 로 이름만, 내용은 그대로(막힌 배포는 운영 DB 에 아무것도
+   적용하지 않았다). 같은 번호를 쓰는 다른 작업이 있으면 그쪽 번호와도 겹치지 않게.
+2. **새 커밋**으로 main 에 푸시한다 — 그 푸시가 다시 배포다. 되돌리기·강제 푸시는 필요 없다(기준이 마지막 성공 배포 커밋이라 막힌 커밋은
+   기준이 되지 않는다). 수동으로 다시 돌리려면 Actions → Deploy → Run workflow(같은 기준).
+
+로컬에서 미리 보기: `./scripts/check-migrations.sh origin/main HEAD`.
 
 ---
 

@@ -128,7 +128,7 @@ private record Rung(Predicate<Context> applies, ToIntFunction<Context> pick) {}
 `SkullKingInvariantChecker` 를 통과 케이스뿐 아니라 **고의로 위반시킨 상태 8건**
 (+ 오탐 방지 통과 2건)으로 검출 능력 자체를 테스트했습니다.
 
-**여기 한 줄만 숫자를 씁니다** — 서버 테스트 **2742건 중 2366건(86%)이 Docker 불필요**합니다(D-360 시점 2026-12-03, 부록 (6) — D-223 시점 1971건 중 1690건, 같은 86%).
+**여기 한 줄만 숫자를 씁니다** — 서버 테스트 **2770건 중 2391건(86%)이 Docker 불필요**합니다(D-360 시점 2026-12-03, 부록 (6) — D-223 시점 1971건 중 1690건, 같은 86%).
 자랑이 아니라 §2 의 2계층 분리가 값을 냈다는 인과 증거입니다.
 
 `코드:` `skullking/trick/TrickResolver.java` · `skullking/invariant/SkullKingInvariantChecker.java` ·
@@ -579,7 +579,7 @@ git diff --stat d1c5ca1^ 95b4bc6 -- client/src | tail -1
 #     클래스로 센다 — @DisplayName 을 단 @Nested 는 스위트 이름이 표시 이름이 된다. Docker 불필요 = 바깥 클래스 이름이 IT·IntegrationTest 로
 #     끝나지 않는 것(= :server:unitTest). 출력은 README 머리·§3 한 줄·implementation-status §13 에 같은 날 한꺼번에 옮긴다.
 ./scripts/metrics.sh
-# → 서버 tests=2742 skipped=10 failed=0 dockerfree=2366 (86%) classes=340 · 클라 tests=2294 files=171   (D-360 시점 2026-12-03 — 열 게임 + 윷마당 순수 계층(S1). 그 전 → 아래)
+# → 서버 tests=2770 skipped=10 failed=0 dockerfree=2391 (86%) classes=345 · 클라 tests=2358 files=177   (D-360 시점 2026-12-03 — 열 게임 + 윷마당 순수 계층(S1). 그 전 → 아래)
 #   tests=2691 skipped=10 failed=0 dockerfree=2315 (86%)   (D-330 시점 — 열 게임, 낱말 온도 도메인 278 / 272. D-288 시점 2353 / 2014 — 아홉 게임, 별자리 수판 도메인 68 / 68. D-281 시점 2302 / 1990 — 여덟 게임, 담바둑 도메인 111 / 106. D-223 시점 1971 / 1690 — 일곱 게임 공개 뒤, 씨앗포 도메인 51 / 49. D-196 시점 1955 / 1679 — 오목 도메인 144 / 138. D-200 시점 1825 / 1567, D-165 시점 1495 / 1253, D-162 시점 1489 / 1248, D-161 시점 1482 / 1242, D-160 시점 1471 / 1233, D-158 시점 1470 / 1233, D-156 시점 1469 / 1233, D-155 시점 1460 / 1224, D-149 시점 1452 / 1221, D-131 시점 1327 / 1121)
 
 # (7) 세 번째 게임(§8) — 인프라가 이름을 아는가 / 서버 통합에서 바뀐 공용 파일 / 클라 통합 규모

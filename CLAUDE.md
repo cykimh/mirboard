@@ -46,10 +46,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 로그인/회원가입 엔드포인트도 헤더/쿠키 식별자를 기록하지 않는다 (IP는 인프라 레벨만).
 - 선택적 코스메틱 아바타는 `users` 가 아니라 **별도 테이블 `user_avatars`**(V5, BYTEA 128px PNG)에 저장(D-80). `users` 화이트리스트는 불변. 조회는 공개 `GET /avatars/{userId}`, 업로드/삭제는 `POST`/`DELETE /api/me/avatar`(본인).
 - **가입 이름은 별명(D-149)** — `UsernamePolicy` 한글·영문·숫자 2~10자, NFC 로 저장·조회(컬럼·API 필드는 `username` 그대로). 회원 초기화는 운영자가 `docs/deploy.md` "회원 초기화"로(배포로 자동 실행 금지).
-- **게스트 계정(D-117)은 컬럼이 아니라 규약으로 식별한다** — username `guest-` 접두(하이픈은 `UsernamePolicy` 밖 문자라 가입으로 위조 불가) + 로그인 불가 sentinel 해시 `__guest_no_login__` + `is_bot=false`. 판정은 `domain.lobby.auth.GuestPolicy` 한 곳. 게스트는 비번 변경·아바타 403, 랭킹 제외, **게스트가 낀 매치도 ELO 를 적용한다**(D-299 덧붙임 — 예전 D-117 은 전원 미적용. 가입한 사람은 사람끼리 판과 똑같이 움직이고, **게스트 본인의 레이팅은 저장하지 않는다** — 전적 행은 승패만, rating 은 늘 1000 이고 계산에도 1000: `UserGameStatsService.record(…, eloFactor)` 가 게스트면 rating 을 쓰지 않는다), **봇이 낀 매치는 ELO 를 1/4 만**(D-299 — `RatedMatchPolicy.eloFactor` 한 곳: 봇 `EloCalculator.BOT_MATCH_FACTOR` 0.25·그 밖 1, 봇+게스트는 봇 판 규칙. 봇은 1000 으로 계산만 하고 저장하지 않는다. 기록기는 이 값을 `applyMatch`·`applyFreeForAll` 에 넘길 것 — 조건을 기록기에 따로 쓰지 말 것). 깎일 때는 절반(D-297 `LOSS_FACTOR`), D-300 일괄 +40 은 V23 한 번(백업 `user_game_stats_backup_d300`). **참가 점수(D-301)** — 레이팅이 적용되는 판을 끝까지 마치면 결과와 상관없이 사람끼리 +6·봇 판 +2(탈주·게스트 본인 0, 무승부도 받음): 판정 `EloCalculator.participationBonus`, 더하는 곳은 `UserGameStatsService.record(…, eloFactor)`·`recordDraw(…, eloFactor)` 한 곳 — 기록기는 배율을 넘기기만 한다. 레이트리밋: `/api/auth/**` 는 Bearer 와 무관하게 항상 IP 키, IP 는 `mirboard.ratelimit.client-ip-header`(운영 `Fly-Client-IP`), 버킷 판정은 원본 URI 가 아니라 디코딩·contextPath 제외 경로.
+- **게스트 계정(D-117)은 컬럼이 아니라 규약으로 식별한다** — username `guest-` 접두(하이픈은 `UsernamePolicy` 밖 문자라 가입으로 위조 불가) + 로그인 불가 sentinel 해시 `__guest_no_login__` + `is_bot=false`. 판정은 `domain.lobby.auth.GuestPolicy` 한 곳. 게스트는 비번 변경·아바타 403, 랭킹 제외, **게스트가 낀 매치도 ELO 를 적용한다**(D-299 덧붙임 — 예전 D-117 은 전원 미적용. 가입한 사람은 사람끼리 판과 똑같이 움직이고, **게스트 본인의 레이팅은 저장하지 않는다** — 전적 행은 승패만, rating 은 늘 1000 이고 계산에도 1000: `UserGameStatsService.record(…, eloFactor)` 가 게스트면 rating 을 쓰지 않는다), **봇이 낀 매치는 ELO 를 1/4 만**(D-299 — `RatedMatchPolicy.eloFactor` 한 곳: 봇 `EloCalculator.BOT_MATCH_FACTOR` 0.25·그 밖 1, 봇+게스트는 봇 판 규칙. 봇은 1000 으로 계산만 하고 저장하지 않는다. 기록기는 이 값을 `applyMatch`·`applyFreeForAll` 에 넘길 것 — 조건을 기록기에 따로 쓰지 말 것). 깎일 때는 절반(D-297 `LOSS_FACTOR`), D-300 일괄 +40 은 V23 한 번(백업 `user_game_stats_backup_d300`). **참가 점수(D-301)** — 레이팅이 적용되는 판을 끝까지 마치면 결과와 상관없이 사람끼리 +6·봇 판 +2(탈주·게스트 본인 0, 무승부도 받음): 판정 `EloCalculator.participationBonus`, 더하는 곳은 `UserGameStatsService.record(…, eloFactor)`·`recordDraw(…, eloFactor)` 한 곳 — 기록기는 배율을 넘기기만 한다(배율 없는 `record`·`recordDraw` 는 없다 — 미적용 판은 `RatedMatchPolicy.UNRATED`, D-360). 레이트리밋: `/api/auth/**` 는 Bearer 와 무관하게 항상 IP 키, IP 는 `mirboard.ratelimit.client-ip-header`(운영 `Fly-Client-IP`), 버킷 판정은 원본 URI 가 아니라 디코딩·contextPath 제외 경로.
 
 ### 도메인 경계 (Modular Monolith)
 - `domain.lobby` → `domain.game.tichu` 직접 의존 **금지**.
+- **경계는 테스트가 지킨다 (D-360)**: `ArchitectureBoundaryTest` ① 게임 패키지는 그 게임 밖에서 참조 0 ② 게임끼리 0 ③ `domain.game`→`infra` 0 ④ 게임 이름(패키지명·`ID`·한글 이름)을 게임 패키지 밖 코드에 안 씀 — 예외는 테스트 안. 정의는 `GameRegistry` 기동 검사를 통과하고, H2H·최고 점수 소스 `gameType()` 은 `ID` 상수, yml 게임 키는 `mirboard.<패키지>:` 아래(`GameConfigKeysTest`).
 - 게임 디스패치는 반드시 `domain.game.core.GameRegistry` 를 거친다 (`GameDefinition` Bean 자동 수집).
 - `domain.game.tichu` 는 `domain.game.core` 인터페이스만 의존.
 - `infra/ws/*`, `infra/rest/*` 컨트롤러는 도메인 서비스를 호출만 한다. **룰 로직 금지**.
@@ -59,7 +60,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   저장소 없음)을 포트 어댑터(`TichuGameEngine`)가 감싼다. 룰 단위 테스트가 Redis 를 끌고
   오지 않게 하려는 분리이므로 새 게임도 이 형태를 따를 것.
   유일한 예외: `RoomChipService` 는 칩 정산이 팀 승패에 묶여 있어 티츄를 직접 참조한다
-  (칩은 포트 밖 — `docs/game-port.md` §2).
+  (칩은 포트 밖 — `docs/game-port.md` §2. 판돈 = 티츄 기동 검사도 여기, D-360).
 - **도메인 이벤트는 로컬 발행만 (D-116)**: `ApplicationEventPublisher` 로 발행하고 다른
   인스턴스로 재발행하지 않는다. 리스너 부수효과(매치 기록·ELO·칩 정산·라운드 딜링)는 공유
   저장소에 쓰이고 클라 프레임은 `StompPublisher` 가 이미 모든 인스턴스로 fan-out 하므로,
@@ -75,20 +76,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   모든 게임에 통하는 설정(인원·턴 제한·봇 채우기·**좌석 순서 정책**)은 여기 넣지 말 것 —
   `TEAMS` 는 예외적으로 게이트가 아니라 **라벨 결정자**다(팀전 "팀 배정" / 개인전
   "좌석 순서"). `teamPolicy` 는 게임을 가리지 않으며 서버도 거절하지 않는다.
-- 새 게임 추가 절차: `domain.game.{newgame}` 패키지 + `GameDefinition @Component` Bean 등록
-  (+ `GameEngine` 구현, `GameStartingEvent` 리스너로 라운드 시작, 매치 기록 실패 격리 — `docs/game-port.md`
-  "매치 기록기 계약" 3) → 카탈로그/방 생성/인게임
-  디스패치/봇/타임아웃/resync 가 자동 연결됨. 로비·허브 컨트롤러와 스케줄러 수정 불필요.
-  (D-102 스컬킹이 이 약속을 실증 — REST/WS 컨트롤러·스케줄러·브로드캐스터·로비 **수정 0**.
-  인프라 변경은 포트 계약 확장 1건(`desert` boolean→3치 `DesertOutcome`)뿐이고, 인프라에
-  게임 이름 분기는 한 줄도 늘지 않았다. `grep -rn skullking .../infra` → 0건.)
+- 새 게임 추가: 게임 폴더 밖에서 고치는 곳(서버·클라·운영·문서)과 빠뜨리면 무엇이 잡는지는 [`docs/new-game-checklist.md`](docs/new-game-checklist.md) 가 정본(D-360). 서버 REST/WS 컨트롤러·스케줄러·로비·`domain.game.core` 는 고칠 곳 0(D-102 스컬킹이 실증 — 인프라 게임 이름 분기 0, 이제 규칙 ④가 검사).
 - **클라 인게임도 게임 중립 (D-103)**: `useStompRoom` 은 게임 스토어를 import 하지 않고
   `RoomEventSink` 를 주입받는다(게임별 sink 파일이 스토어에 꽂는다). sink 는 **모듈 상수**여야
   하고 각 메서드는 **호출 시점에 `getState()`** 를 읽어야 한다(훅이 sink 를 ref 로 잡아
-  effect deps 에서 빼기 때문). 게임판 분기는 `RoomPage` 의 IN_GAME 한 곳뿐이고(게임판은 `pages/gameTables` 의 지연 로딩으로만 — D-141, 정적 import 금지. 열 게임 모두 이
+  effect deps 에서 빼기 때문). 게임판 분기는 `RoomPage` 의 IN_GAME 한 곳뿐이고(게임판은 `pages/gameTables` 의 지연 로딩으로만 — D-141, 정적 import 금지, export 는 오류 경계를 씌우는 `boardLazy` 로만 — D-360. 열 게임 모두 이
   세션에서 본 IN_GAME→FINISHED 직후에도 게임판을 유지하고 `roomFinished` 를 넘긴다, D-120·D-129·D-240 티츄), 각
   게임판이 자기 소켓·sink 를 소유해 다른 게임의 코드 경로는 실행되지 않는다. 공개 이벤트의 순번
-  판정(중복·구멍)은 훅만 한다(D-124) — 게임 스토어는 `lastSeq` 없는 순수 리듀서다.
+  판정(중복·구멍)은 훅만 한다(D-124) — 게임 스토어는 `lastSeq` 없는 순수 리듀서다. D-360 — 공용 코드는 게임 폴더(`*RoomSink.ts` 가 있는 `features/*`)를 import 하지 않는다(`sharedBoundary.test`, 예외 gameTables·gameTutorials), 게임판·튜토리얼·아이콘 등록은 `registryCompleteness.test` 가 서버와 대조.
+  멈춘 차례 복구는 공용 훅 `components/game/turnClock.useStaleTurnRecovery`(`isStillSame` 은 `getState()`, 마감·남은 초도 이 파일 — 복사 금지, 오목·얏추·담바둑은 2단계).
 - **좌석은 시계 방향 테이블 (D-132)**: 진행 +1 이 내 **왼쪽**이다. 가변 좌석 게임판(원카드·스컬킹)은
   `components/seatOrder.tableLayout` 으로 왼쪽 옆줄 → 윗줄 → 오른쪽 옆줄에 앉히고(관전자는 좌석 0 이 아래), 티츄 본인 시점 매핑은
   `features/tichu/seatView.viewPosOf` 한 곳뿐이다(+1 → `seat-e` 왼쪽 — 좌석·비행·말풍선·이모지가 같이 쓴다).
@@ -118,8 +114,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | Backend   | **Spring Boot 4.0.1** (Jakarta EE 11 / Spring Framework 7). `javax.*` 금지, `jakarta.*` 만 사용 |
 | Build     | Gradle 9.4.1 (wrapper), Kotlin DSL                                                                   |
 | Auth      | JWT HS256 12h, BCrypt. 시크릿은 `MIRBOARD_JWT_SECRET` 환경변수                                     |
-| Migration | **Flyway** — JPA `ddl-auto` 사용 금지                                                          |
-| Frontend  | Vite + React 18 + TypeScript, `@stomp/stompjs` + SockJS, `@dnd-kit`, Zustand. **Phase 20(D-76)**: Tailwind v3(`preflight:false`)+shadcn/ui(slate, CSS vars), 라이트/다크 토글(`themeStore`, `<html>.dark`, 기본 light — D-146). shadcn 화면은 `.app-shell` 로 감싼다(스코프 base). 게임판 기하는 `styles/parts/*` 유지(D-94 분할). **게임별 게임판 CSS 는 신규 part + 접두 네임스페이스**(스컬킹 `.sk-` D-103, 원카드 `.oc-` D-129, 요트 `.yt-` 20·오목 `.om-` 21·구름항로 `.cr-` 22·씨앗포 `.ar-` 23·담바둑 `.db-` 26 번 part — 번호는 불러오는 순서, 겹치지 않게) — 공용 클래스 재정의 금지, `17-responsive.css` 는 계속 마지막. 게임판은 `.app-shell` 밖이라 tailwind border-box 리셋이 안 닿으니 스코프에서 명시할 것 |
+| Migration | **Flyway** — JPA `ddl-auto` 사용 금지. 새 번호 = main 최대+1(운영 out-of-order 끔 — `check-migrations.sh` 가 막는다, D-360) |
+| Frontend  | Vite + React 18 + TypeScript, `@stomp/stompjs` + SockJS, `@dnd-kit`, Zustand. **Phase 20(D-76)**: Tailwind v3(`preflight:false`)+shadcn/ui(slate, CSS vars), 라이트/다크 토글(`themeStore`, `<html>.dark`, 기본 light — D-146). shadcn 화면은 `.app-shell` 로 감싼다(스코프 base). 게임판 기하는 `styles/parts/*` 유지(D-94 분할). **게임별 게임판 CSS 는 신규 part + 접두 네임스페이스**(스컬킹 `.sk-` D-103, 원카드 `.oc-` D-129, 요트 `.yt-` 20·오목 `.om-` 21·구름항로 `.cr-` 22·씨앗포 `.ar-` 23·담바둑 `.db-` 26 번 part — 번호는 불러오는 순서, 겹치지 않게) — 공용 클래스 재정의 금지, `17-responsive.css` 는 계속 마지막. 게임판은 `.app-shell` 밖이라 tailwind border-box 리셋이 안 닿으니 스코프에서 명시할 것. 전역 `button` hover 는 명시도 (0,0,1)이라 클래스 하나면 이긴다 — 게임별 재선언 불필요(D-360) |
 | Data      | PostgreSQL 16 (영속, Phase 7-1 부터 D-39), Redis 7 (실시간 세션/방 상태)                                        |
 | Test      | JUnit 5 + Mockito + Testcontainers / Vitest + RTL                                          |
 
@@ -169,7 +165,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   최고점 칸 자동 기록). 요트 클라는 `HOLD` 를 마지막 탭 뒤 250ms 에 모아 보내고 `ROLL` 에 홀드를 싣는다(탭마다 보내면 방 락 `BUSY`), `ROLL`·`SCORE` 의 `BUSY` 는 한 번 재전송.
   요트 1인 판은 기록·전적을 남기지 않는다(D-181) — 끝까지 친 판의 총점만 개인 최고 점수 `yacht_solo_scores`(V17)에, 최고 = 1인 판 + 끝까지 친 여럿 판(게스트·봇 제외, 포트 `BestScoreSource` → stats `games[].bestScore`, D-201).
 - D-207: **화면 이름 "얏추"** — 코드 이름(`YACHT`·`yacht`·`.yt-`·`MIRBOARD_YACHT_STATUS`)과 점수표 "요트" 칸(다섯 개 같은 눈)은 그대로, 카탈로그가 이름순이라 오목 앞. 요트 칸 축하음은 `useSfx.playYacht(mine)`(Web Audio 합성 — 내 것 팡파르·남의 것 작은 두 음, 박자 상수 `YACHT_SFX_*` 는 CSS `yt-fx-dice-five` 지연과 같은 값). 소리는 음소거만 따르고 연출 끄기·동작 줄이기와 무관.
-- D-265: **게임 음성 클립** — 음성은 `features/sound/voiceClips.playVoice(key)` 한 곳으로만 낸다(올린 파일 → 없으면 `speechSynthesis` ko-KR → 없으면 무음, 음소거 `mirboard.sfxMuted`). 파일은 저장소에 싣지 않고 운영자가 `/admin/sounds`(관리자에게만 메인 위쪽 설정 버튼 — `GET /api/me` 의 `admin`)에서 올린다: `sound_clips`(V20), 어드민 `/api/admin/sounds`, 공개 재생 `/sounds`·`/sounds/{key}`(비-`/api`). 키는 서버 `SoundClipKey` 허용 목록과 클라 `VOICE_CLIPS` 를 **같이** 고친다(지금 `yacht.made.*` 5·`onecard.call`·`onecard.catch`), 형식은 앞머리 바이트로 판정·500KB. 얏추는 내 굴림만(D-208 알림음 0.3초 뒤), 원카드 외침은 모두가 듣는다.
+- D-265: **게임 음성 클립** — 음성은 `features/sound/voiceClips.playVoice(key)` 한 곳으로만 낸다(올린 파일 → 없으면 `speechSynthesis` ko-KR → 없으면 무음, 음소거 `mirboard.sfxMuted`). 파일은 저장소에 싣지 않고 운영자가 `/admin/sounds`(관리자에게만 메인 위쪽 설정 버튼 — `GET /api/me` 의 `admin`)에서 올린다: `sound_clips`(V20), 어드민 `/api/admin/sounds`, 공개 재생 `/sounds`·`/sounds/{key}`(비-`/api`). 키는 서버 `SoundClipKey` 허용 목록과 클라 `VOICE_CLIPS` 를 **같이** 고친다(`voiceClips.test` 가 서버 원문과 대조 — D-360. 지금 `yacht.made.*` 5·`onecard.call`·`onecard.catch`), 형식은 앞머리 바이트로 판정·500KB. 얏추는 내 굴림만(D-208 알림음 0.3초 뒤), 원카드 외침은 모두가 듣는다.
 - D-270: **얏추 굴리기 막음** — `ROLL` 을 보내면 스토어 `rollInFlight` 가 켜지고(`noteSent`), 내 `DICE_ROLLED`·기록·차례/라운드 넘어감·오류 문구(`setError`)·스냅샷이 끄며 소식이 없으면 `ROLL_GUARD_MS`(3초) 뒤 게임판이 푼다(BUSY 한 번 재전송 동안은 유지). 그 동안 `canRoll` 이 꺼지고 `roll`·`toggleHold`·`score` 는 **스토어의 지금 값**으로 한 번 더 막는다 — 굴리기를 보내는 새 경로를 만들면 이 막음을 거칠 것. 버튼은 `disabled` 가 아니라 `aria-disabled`("굴리는 중…", 이때 시작한 누름은 버린 누름으로 기억), 컵은 `yt-cup-wait`. 흔드는 동안 버튼 글 "흔드는 중…"(`yt-roll-shaking`, 떨림은 `-live`). 세 번째 굴림 뒤 다섯 개 모두 고정 **모습**(`DiceTray`·`SeatDice` 의 `finalLock` — 표시만, `held`·`aria-pressed` 는 그대로).
 - D-295: **얏추 내 차례 맥박은 겹침 층** — 초록 판(`.yt-felt`)의 `box-shadow`·`filter` 를 애니메이션하지 말 것(프레임마다 판 전체를 다시 그린다 — 내 차례 내내 굴림·흔들기와 겹쳤다). 맥박은 판을 감싸는 `.yt-felt-wrap` 안의 `.yt-felt-glow` 가 **투명도만** 움직인다(판은 `overflow: hidden` 이라 판 밖 빛은 나란히 둔 층이 그린다, 넓은 화면 격자 자리도 감싸는 칸이 받는다). 재는 도구 `client/e2e/yachtPerf.mjs`. **후보 점수는 내 차례의 내 열에만**(`YachtScorecard` — 남의 차례·남의 판 구경·관전에는 어느 열에도 없다, 서버·스토어는 그대로).
 - D-296: **얏추 스킨(내 화면만)** — 주사위 5·경기판 5, ⋮ 메뉴 "주사위·판 꾸미기"(`YachtSkinPicker`). 값은 `features/yacht/yachtSkins` 스토어 한 곳이 `localStorage`(`mirboard.yacht.skin.dice`·`.board`)에 기억하고 서버로 보내지 않는다. 경기판 = 게임판 루트 `yt-board-*` 클래스(판·레일 토큰 + `--yt-board-pattern` 한 겹 — 층마다 `padding-box`, 20 맨 끝 "스킨" 구역), 주사위 = `YachtDie` 가 `DICE_PALETTES` 로 칠한다(CSS 로 주사위 색을 바꾸지 말 것). 새 스킨은 목록·이름·색표(또는 토큰 라이트/다크)를 같이 넣고, 눈·몸통 명암비(4.5/작은 주사위 7 — `yachtSkins.test`)와 "판 가운데는 어두운 쪽"(판 위 밝은 글자) 규칙을 지킬 것. 그림은 인라인 SVG·CSS 그라데이션만.
@@ -253,30 +249,26 @@ docker compose exec postgres psql -U mirboard -d mirboard -c "\dt"
 기본 자격증명 (개발 한정): Postgres `mirboard / mirboardpw`, DB `mirboard`, 포트 5432, Redis 비밀번호 없음.
 
 ### 서버 (Phase 2a~ 사용 가능)
-처음 한 번만:
-```bash
-gradle wrapper --gradle-version 8.10.2   # 또는 docker run gradle:8.10.2-jdk21 ...
-```
-이후:
 ```bash
 ./gradlew :server:bootRun
 ./gradlew :server:test
+./gradlew :server:unitTest          # 단위 전부(이름이 IT·IntegrationTest 로 안 끝남, Docker 불필요, ~3m30s) = check.sh rules·CI server-unit (D-360)
+./gradlew :server:integrationTest   # 통합만(~10m) = CI server-it. 둘을 합치면 :server:test
+./scripts/metrics.sh                # 문서가 인용하는 테스트 수 — README·case-study·implementation-status 를 같은 날 같이 (D-360)
+./scripts/check-migrations.sh <base> [head]   # Flyway 새 번호 > base 최대 (D-360 — deploy.yml·PR CI)
 ./gradlew :server:compileJava -q   # 테스트 없이 빠른 컴파일 확인 (편집 중 점검)
-# 커밋 시 pre-commit 훅 check:fast(클라 tsc + vitest + 서버 compile)가 자동 게이트.
+# 커밋 시 pre-commit 훅 check:fast(decisions.md 검사 + 클라 tsc + vitest + 서버 compile)가 자동 게이트.
+# CI 는 `docs/**`·루트 `*.md` 만 바뀐 푸시·PR 을 건너뛴다 — 테스트가 그런 파일을 읽으면 paths-ignore 에 `!` 예외(`**/*.md` 금지 — wordtemp 프롬프트).
 # 새 마이그레이션/엔티티는 IT 1개(예: AuthFlowIntegrationTest) 기동으로 검증 —
 # 풀 컨텍스트가 Flyway 적용 + Hibernate ddl-auto:validate 스키마 대조.
-./gradlew :server:test --tests "com.mirboard.domain.lobby.auth.JwtServiceTest"
-./gradlew :server:test --tests "com.mirboard.domain.lobby.auth.AuthServiceTest"
-./gradlew :server:test --tests "com.mirboard.domain.game.core.GameRegistryTest"
+./gradlew :server:test --tests "com.mirboard.domain.lobby.auth.JwtServiceTest" --tests "com.mirboard.domain.lobby.auth.AuthServiceTest"
+./gradlew :server:test --tests "com.mirboard.ArchitectureBoundaryTest" --tests "com.mirboard.domain.game.core.GameConfigKeysTest" --tests "com.mirboard.domain.game.core.GameRegistryTest"   # 경계 규칙 ①~④·yml 게임 키·정의 기동 검사 (D-360, Docker 불필요)
 ./gradlew :server:test --tests "com.mirboard.domain.lobby.room.RoomServiceConcurrencyIT"
 ./gradlew :server:test --tests "com.mirboard.infra.rest.auth.AuthFlowIntegrationTest"
 ./gradlew :server:test --tests "com.mirboard.infra.rest.games.GameCatalogIntegrationTest"
 ./gradlew :server:test --tests "com.mirboard.infra.rest.rooms.RoomControllerIntegrationTest"
 ./gradlew :server:test --tests "com.mirboard.infra.ws.StompLobbyIntegrationTest"
-./gradlew :server:test --tests "com.mirboard.domain.game.tichu.card.*"
-./gradlew :server:test --tests "com.mirboard.domain.game.tichu.hand.*"
-./gradlew :server:test --tests "com.mirboard.domain.game.tichu.action.*"
-./gradlew :server:test --tests "com.mirboard.domain.game.tichu.scoring.*"
+./gradlew :server:test --tests "com.mirboard.domain.game.tichu.card.*" --tests "com.mirboard.domain.game.tichu.hand.*" --tests "com.mirboard.domain.game.tichu.action.*" --tests "com.mirboard.domain.game.tichu.scoring.*"
 ./gradlew :server:test --tests "com.mirboard.domain.game.tichu.TichuEngineRoundSimulationTest"
 ./gradlew :server:test --tests "com.mirboard.domain.game.tichu.TichuGameEngine*Test"   # 포트 어댑터 (D-98)
 ./gradlew :server:test --tests "com.mirboard.domain.game.tichu.bot.*"       # 티츄 봇 정책·순수 시뮬레이션 (D-118, Docker 불필요)
@@ -302,9 +294,7 @@ MIRBOARD_BOT_EVAL=1 ./gradlew :server:test --rerun --tests "com.mirboard.domain.
 ./gradlew :server:test --tests "com.mirboard.infra.ws.WaitingLeaveGraceSchedulerTest" --tests "com.mirboard.infra.ws.RoomDisconnectHandlerTest"   # 대기실 끊김 유예·준비 해제·같은 방 세션 가드 (D-134, Docker 불필요)
 ./gradlew :server:test --tests "com.mirboard.infra.ws.TichuEventStreamIT"   # 티츄 공개 순번 무구멍 + 플레이당 resync 측정 → server/build/d126-resync-stats.txt (D-126, Docker)
 MIRBOARD_BOT_EVAL=1 ./gradlew :server:test --rerun --tests "com.mirboard.domain.game.tichu.bot.HeuristicBotEvaluationTest"   # 티츄 봇 대형 평가 (~1m30s)
-./gradlew :server:test --tests "com.mirboard.domain.game.tichu.DealingLifecycleTest"
-./gradlew :server:test --tests "com.mirboard.domain.game.tichu.persistence.TichuMatchStateTest"
-./gradlew :server:test --tests "com.mirboard.domain.game.tichu.lifecycle.TichuRoundStarterIT"
+./gradlew :server:test --tests "com.mirboard.domain.game.tichu.DealingLifecycleTest" --tests "com.mirboard.domain.game.tichu.persistence.TichuMatchStateTest" --tests "com.mirboard.domain.game.tichu.lifecycle.TichuRoundStarterIT"
 ./gradlew :server:test --tests "com.mirboard.infra.ws.GameStompControllerIntegrationTest"
 ./gradlew :server:test --tests "com.mirboard.infra.rest.rooms.RoomResyncIntegrationTest"
 ./gradlew :server:test --tests "com.mirboard.domain.game.tichu.persistence.MatchResultRecorderIT"
@@ -393,6 +383,7 @@ D-329 — 방이 IN_GAME 이 됐다는 알림(`RoomChangedEvent`)은 `RoomServic
 - **단일 진실 공급원**: `docs/plans/mvp-roadmap.md` (그 외 새 플랜이 생기면 `docs/plans/` 아래 의미 있는 이름으로 추가).
 - Plan Mode 가 자동 생성하는 `%USERPROFILE%\.claude\plans\*.md` 는 **임시 스크래치 패드** — 그대로 두면 다음 세션이 헷갈리므로, `ExitPlanMode` 직후 변경분을 `docs/plans/` 의 canonical 파일에 동기화한다.
 - 새 Plan Mode 세션 시작 시 먼저 `docs/plans/mvp-roadmap.md` 를 읽고 현 상태를 파악한 뒤 스크래치에서 작업.
+- 끝난 작업서(`*-tasks.md`)는 `docs/plans/archive/` 로 옮긴다(D-360 — 이력, 검색 기본 제외, 보려면 `rg -uu`·git).
 
 ### Plan 모드를 쓰는 시점
 
@@ -420,7 +411,8 @@ D-329 — 방이 IN_GAME 이 됐다는 알림(`RoomChangedEvent`)은 `RoomServic
 - 위치: `docs/decisions.md`.
 - 형식: `## D-NN (YYYY-MM-DD) — 제목` + **짧은 문단(2~4문장)**. "무엇/왜" 가 한 문단에 같이.
 - 번복/폐기는 항목 끝에 `*폐기 → D-XX*` 또는 `*변경 → D-XX*` 한 줄 추가 (삭제 금지).
-- ID 는 단조 증가 (D-01, D-02, ...). 코드 작업 **전에** 항목을 먼저 추가.
+- ID 는 단조 증가 (D-01, D-02, ...) — 범위를 `docs/decision-reservations.md` 에 먼저 예약(D-360). 코드 작업 **전에** 항목을 먼저 추가.
+- decisions.md 는 `merge=union`(로컬 git 병합만) — 같은 D 번호·충돌 표식은 `./scripts/check.sh decisions`(pre-commit·CI `docs.yml`)가 막지만, **같은 옛 줄을 양쪽이 고치면 두 줄이 다 남으니**(예: 같은 항목에 `*변경 → D-XX*` 각자) 병합 뒤 diff 를 볼 것.
 
 ### 작업 체크리스트 (설계 변경 동반 시)
 
