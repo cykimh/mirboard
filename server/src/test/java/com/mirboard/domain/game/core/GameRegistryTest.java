@@ -131,14 +131,6 @@ class GameRegistryTest {
         }
     }
 
-    @Test
-    void betting_is_tichu_only() {
-        // RoomChipService 가 칩 정산을 티츄 팀 승패에 묶어 둬서 다른 게임이 BETTING 을 선언하면 정산되지 않는다.
-        assertThatThrownBy(() -> new GameRegistry(List.of(new Spec("CHIPS").options(EnumSet.of(RoomOption.BETTING)))))
-                .isInstanceOf(IllegalStateException.class).hasMessageContaining("CHIPS").hasMessageContaining("BETTING");
-        assertThat(new GameRegistry(List.of(tichuMetadataOnly())).find("TICHU")).isPresent();
-    }
-
     private static boolean teams(Map<RoomOption, String> options) {
         return "TEAMS_2V2".equals(options.get(RoomOption.TEAM_MODE));
     }

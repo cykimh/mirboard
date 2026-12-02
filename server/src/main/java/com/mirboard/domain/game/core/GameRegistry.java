@@ -6,7 +6,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
 
@@ -24,9 +23,6 @@ public class GameRegistry {
 
     /** {@link GameDefinition#id()} — 영문 대문자 스네이크. 방 해시·Redis 키·카탈로그 응답에 그대로 쓰인다. */
     private static final Pattern ID_FORMAT = Pattern.compile("^[A-Z][A-Z0-9_]*$");
-
-    /** {@link RoomOption#BETTING} 을 선언할 수 있는 유일한 게임(D-82 — 칩 정산 {@code RoomChipService} 가 티츄를 직접 참조한다). */
-    private static final String BETTING_GAME = "TICHU";
 
     private final Map<String, GameDefinition> byId;
 
@@ -63,12 +59,8 @@ public class GameRegistry {
         if (choices == null || !choices.contains(d.defaultTurnSeconds())) {
             throw invalid(id, "defaultTurnSeconds(" + d.defaultTurnSeconds() + ")가 turnSecondsChoices" + choices + " 에 없다");
         }
-        Set<RoomOption> options = d.supportedRoomOptions();
-        if (options.contains(RoomOption.BETTING) && !BETTING_GAME.equals(id)) {
-            // 칩 정산(RoomChipService)이 티츄 팀 승패에 묶여 있다 — 다른 게임이 선언하면 판돈이 정산되지 않는다.
-            throw invalid(id, "BETTING 은 " + BETTING_GAME + " 만 선언할 수 있다(칩 정산이 티츄 팀 승패에 묶여 있다)");
-        }
-        for (Map<RoomOption, String> combo : GameDefinition.optionCombinations(options)) {
+        // BETTING 은 티츄만 — 그 검사는 티츄를 아는 칩 정산 쪽(RoomChipService)이 기동 때 한다(D-360, core 에 게임 이름 0).
+        for (Map<RoomOption, String> combo : GameDefinition.optionCombinations(d.supportedRoomOptions())) {
             int toStart = d.playersToStart(combo);
             int capacity = d.capacityFor(combo);
             if (toStart < min || toStart > capacity || capacity > max) {

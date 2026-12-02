@@ -2,6 +2,7 @@ package com.mirboard.domain.game.core;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.mirboard.testsupport.JavaSourceText;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -27,7 +28,8 @@ import org.springframework.core.io.ClassPathResource;
  * 게임은 볼 키가 없을 뿐 실패하지 않는다.
  *
  * <p>"읽힌다" = 메인 소스(주석 제외)에 플레이스홀더 "${mirboard.키:" 또는 "${mirboard.키}" 가 있거나, 키가
- * {@code @ConfigurationProperties} prefix 아래에 있다.
+ * {@code @ConfigurationProperties} prefix 아래에 있다. 주석은 {@link JavaSourceText} 로 걷는다 — 문자열 안의 {@code //}·{@code /*}
+ * 를 주석으로 읽으면 그 뒤의 플레이스홀더가 가려져 잘못 실패한다.
  */
 class GameConfigKeysTest {
 
@@ -96,17 +98,12 @@ class GameConfigKeysTest {
     private static void collectReaders(Set<String> readKeys, Set<String> prefixes) throws IOException {
         try (Stream<Path> files = Files.walk(MAIN_SOURCES)) {
             for (Path source : files.filter(p -> p.toString().endsWith(".java")).toList()) {
-                String code = stripComments(Files.readString(source));
+                String code = JavaSourceText.stripComments(Files.readString(source));
                 Matcher placeholder = PLACEHOLDER.matcher(code);
                 while (placeholder.find()) readKeys.add(placeholder.group(1));
                 Matcher props = CONFIG_PROPERTIES.matcher(code);
                 while (props.find()) prefixes.add(props.group(1));
             }
         }
-    }
-
-    /** 블록·줄 주석 제거. 줄 주석 제거가 문자열 안의 {@code //}(예: URL 기본값)를 자를 수 있지만, 키는 그보다 앞에 있어 남는다. */
-    private static String stripComments(String code) {
-        return code.replaceAll("(?s)/\\*.*?\\*/", "").replaceAll("//[^\\n]*", "");
     }
 }
