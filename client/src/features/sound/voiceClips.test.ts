@@ -1,3 +1,6 @@
+/* eslint-disable @typescript-eslint/ban-ts-comment */
+// @ts-ignore — 클라 tsconfig 에 @types/node 가 없다. vitest 는 Node 에서 돌아 런타임은 안전하다(errorText.test 와 같은 패턴).
+import { existsSync, readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { VOICE_CLIPS, loadVoiceClips, playVoice, resetVoiceClipsForTest } from './voiceClips';
 
@@ -178,5 +181,25 @@ describe('playVoice (D-265)', () => {
       'yacht.made.SMALL_STRAIGHT',
       'yacht.made.YACHT',
     ]);
+  });
+});
+
+/**
+ * D-360 — 키 목록은 서버 허용 목록(`SoundClipKey.ALLOWED`)과 같아야 한다. 클라에만 있으면 관리 화면 업로드가 거절되고 게임에서는
+ * 읽어 주기로만 나오며, 서버에만 있으면 올릴 화면이 없다. 저장소 안에서만(클라 단독 체크아웃이면 건너뜀) 원문과 대조한다.
+ */
+describe('VOICE_CLIPS — 서버 SoundClipKey 와 대조 (D-360)', () => {
+  // 리터럴 `new URL('…', import.meta.url)` 은 Vite 가 자산 주소로 바꾼다 — 인자로 받아 넘긴다.
+  const here = (relative: string) => new URL(relative, import.meta.url);
+  const javaFile = here('../../../../server/src/main/java/com/mirboard/domain/sound/SoundClipKey.java');
+  const exists = (existsSync as unknown as (p: URL) => boolean)(javaFile);
+
+  it.skipIf(!exists)('키 집합이 ALLOWED 와 같다', () => {
+    const source = (readFileSync as unknown as (p: URL, enc: string) => string)(javaFile, 'utf-8');
+    const body = /ALLOWED\s*=\s*Set\.of\(([^;]*)\);/.exec(source)?.[1];
+    expect(body, 'SoundClipKey.ALLOWED = Set.of(...) 를 찾지 못했다').toBeDefined();
+    const serverKeys = [...body!.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+    expect(serverKeys.length).toBeGreaterThan(0);
+    expect(VOICE_CLIPS.map((c) => c.key).sort()).toEqual([...serverKeys].sort());
   });
 });
