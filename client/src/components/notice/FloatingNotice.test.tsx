@@ -50,7 +50,7 @@ describe('FloatingNotice', () => {
     const close = screen.getByRole('button', { name: '닫기' });
     expect(alert).toHaveClass('pointer-events-none');
     expect(close).toHaveClass('pointer-events-auto');
-    // 01-base.css 의 button:hover 회색 바탕을 이기도록 !important 로 적는다.
+    // 전역 button 규칙(01-base)에 기대지 않게 hover 바탕을 !important 로 적는다(D-360 전에는 전역 회색 hover 가 (0,2,1)이었다).
     expect(close.className).toContain('hover:!bg-white/20');
 
     fireEvent.click(alert); // 본문을 눌러도 닫히지 않는다

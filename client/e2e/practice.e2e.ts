@@ -47,23 +47,6 @@ const GAMES = [
   { id: 'WORD_TEMP', name: '낱말 온도', board: '.wt-table' },
 ] as const;
 
-/**
- * D-360 — 위 표는 손 목록이라, 서버가 새 게임을 공개(AVAILABLE)하고 여기 줄을 빠뜨리면 그 게임판은 아무도 점검하지 않는다. 게스트 토큰으로
- * 카탈로그(`GET /api/games`)를 불러 공개 게임 id 집합이 표와 같은지 본다 — 어긋나면 CI 가 빨개진다.
- */
-test('서버 카탈로그의 공개 게임이 이 파일의 GAMES 표와 같다', async () => {
-  const token = await page.evaluate(() => {
-    const raw = localStorage.getItem('mirboard.auth');
-    return raw ? (JSON.parse(raw) as { token?: string }).token ?? null : null;
-  });
-  expect(token, '게스트 토큰(localStorage mirboard.auth)').toBeTruthy();
-  const res = await page.request.get('/api/games', { headers: { Authorization: `Bearer ${token}` } });
-  expect(res.ok()).toBe(true);
-  const { games } = (await res.json()) as { games: { id: string; status: string }[] };
-  const available = games.filter((g) => g.status === 'AVAILABLE').map((g) => g.id);
-  expect([...available].sort()).toEqual(GAMES.map((g) => g.id).sort());
-});
-
 for (const game of GAMES) {
   test(`${game.name} — 대기실에서 봇으로 채워 시작하면 게임판이 뜨고, 게임 종료 뒤 허브로 나온다`, async () => {
     await page.goto('/games');
@@ -98,3 +81,21 @@ for (const game of GAMES) {
     await expect(page).toHaveURL(/\/games$/);
   });
 }
+
+/**
+ * D-360 — 위 표는 손 목록이라, 서버가 새 게임을 공개(AVAILABLE)하고 여기 줄을 빠뜨리면 그 게임판은 아무도 점검하지 않는다. 게스트 토큰으로
+ * 카탈로그(`GET /api/games`)를 불러 공개 게임 id 집합이 표와 같은지 본다 — 어긋나면 CI 가 빨개진다. 파일 맨 끝에 둔다 — serial 이라 앞에서
+ * 실패하면 뒤가 건너뛰어지므로, 표가 어긋나도 위 게임판 점검은 모두 돈다(게스트는 IP 당 발급 한도가 있어 같은 게스트 토큰을 쓴다).
+ */
+test('서버 카탈로그의 공개 게임이 이 파일의 GAMES 표와 같다', async () => {
+  const token = await page.evaluate(() => {
+    const raw = localStorage.getItem('mirboard.auth');
+    return raw ? (JSON.parse(raw) as { token?: string }).token ?? null : null;
+  });
+  expect(token, '게스트 토큰(localStorage mirboard.auth)').toBeTruthy();
+  const res = await page.request.get('/api/games', { headers: { Authorization: `Bearer ${token}` } });
+  expect(res.ok()).toBe(true);
+  const { games } = (await res.json()) as { games: { id: string; status: string }[] };
+  const available = games.filter((g) => g.status === 'AVAILABLE').map((g) => g.id);
+  expect([...available].sort()).toEqual(GAMES.map((g) => g.id).sort());
+});
