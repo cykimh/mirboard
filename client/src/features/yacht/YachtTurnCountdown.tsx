@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { playTableSfx } from '@/features/sound/tableSfx';
+import { FinalCount } from '@/components/game/FinalCount';
 import { useYachtStore } from './yachtStore';
 
+// D-293 — 내 차례가 이만큼 남으면 큰 숫자와 소리로 센다(3·2·1). D-336 부터 공용 부품의 값·기록을 그대로 쓴다.
+export { FINAL_COUNT_SECONDS, resetFinalCount } from '@/components/game/FinalCount';
+
 export const TURN_URGENT_SECONDS = 5;
-/** D-293 — 내 차례가 이만큼 남으면 큰 숫자와 소리로 센다(3·2·1). */
-export const FINAL_COUNT_SECONDS = 3;
 
 /**
  * 차례 전체 남은 시간(초, 올림). 기준은 서버다 — resync 의 `tableView.turnRemainingMs`(엔진 계산)로 맞추고 `TURN_CHANGED` 에서 방의
@@ -61,15 +62,6 @@ export function YachtTurnCountdown({ turnSeconds }: { turnSeconds: number }) {
   );
 }
 
-// D-293 — 이미 울린 숫자(차례 하나에 숫자마다 한 번). 모듈에 둬서 게임판이 다시 그려지거나 resync 로 시계가 조금 물러나도 다시
-// 울리지 않는다. 게임판은 한 번에 하나만 떠 있다.
-let rung: { key: string; seconds: Set<number> } = { key: '', seconds: new Set() };
-
-/** 테스트용 — 울린 기록을 비운다. */
-export function resetFinalCount() {
-  rung = { key: '', seconds: new Set() };
-}
-
 interface FinalCountProps {
   turnSeconds: number;
   /** 내 차례이고 판이 진행 중일 때만 true — 아니면 숫자도 소리도 없다. */
@@ -81,33 +73,11 @@ interface FinalCountProps {
 }
 
 /**
- * D-293 — 내 차례 마지막 3초: 주사위 판 가운데의 큰 3·2·1 + 초마다 짧은 "똑"(1 은 조금 높게). 꾸밈이라 `aria-hidden` 이다
- * (남은 시간은 시계 배지가 읽어 준다). 눌림을 가로채지 않는다(CSS `pointer-events: none`).
+ * D-293 — 내 차례 마지막 3초: 주사위 판 가운데의 큰 3·2·1 + 초마다 짧은 "똑"(1 은 조금 높게). D-336 — 공용 `FinalCount` 를 쓴다:
+ * 남은 초는 시계 배지와 같은 `useTurnSecondsLeft`, 판이 끝나면 울린 기록을 비운다(같은 방 다음 판에서 다시 울리도록).
  */
 export function YachtFinalCount({ turnSeconds, active, turnKey, animate }: FinalCountProps) {
   const seconds = useTurnSecondsLeft(turnSeconds);
-  const count = active && seconds !== null && seconds >= 1 && seconds <= FINAL_COUNT_SECONDS ? seconds : null;
-
-  // 리뷰 — 판이 끝나면 기록을 비운다: 같은 방에서 다음 판(D-153)을 하면 좌석·라운드 번호가 같은 차례가 다시 오는데, 지난 판의 기록이
-  // 남아 있으면 3·2·1 이 소리 없이 지나갔다. 차례 키가 바뀐 것만으로는 비우지 않는다 — 게임판이 다시 붙을 때(스토어 초기화 → 스냅샷)
-  // 키가 잠깐 흔들려도 같은 차례의 숫자를 또 울리지 않게, 기록의 주인은 **울릴 때만** 바꾼다(아래 효과).
   const ended = useYachtStore((s) => s.result !== null);
-  useEffect(() => {
-    if (ended) resetFinalCount();
-  }, [ended]);
-
-  useEffect(() => {
-    if (count === null) return;
-    if (rung.key !== turnKey) rung = { key: turnKey, seconds: new Set() };
-    if (rung.seconds.has(count)) return;
-    rung.seconds.add(count);
-    playTableSfx(count === 1 ? 'clock.last' : 'clock.tick');
-  }, [count, turnKey]);
-
-  if (count === null) return null;
-  return (
-    <span key={count} className={`yt-final${animate ? ' yt-final-live' : ''}${count === 1 ? ' yt-final-last' : ''}`} aria-hidden="true">
-      {count}
-    </span>
-  );
+  return <FinalCount seconds={seconds} turnSeconds={turnSeconds} active={active} turnKey={turnKey} ended={ended} animate={animate} />;
 }

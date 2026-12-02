@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gameSurfaceCssSource, indexCssSource } from './cssSources';
+import { gameSurfaceCssSource, indexCssSource, responsiveCssSource } from './cssSources';
 // @ts-ignore — 테스트에서만 쓰는 Node 모듈(cssSources 와 같은 이유).
 import { readFileSync } from 'node:fs';
 
@@ -40,10 +40,23 @@ describe('28-game-surface.css — 게임판 공통 조작(D-292)', () => {
   });
 
   it('모든 선택자가 .game- 클래스를 포함하고 미디어가 없다(공용 클래스 재정의 금지)', () => {
-    const groups = [...cssCode.matchAll(/(^|})\s*([^{}@]+?)\s*\{/g)].map((g) => g[2].trim());
+    // D-336 — 키프레임(`@keyframes game-…`)의 0%·16% 같은 단계는 선택자가 아니다. 이름만 `game-` 접두를 지키는지 보고 뺀 뒤 센다.
+    const keyframes = /@keyframes\s+([\w-]+)\s*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g;
+    expect([...cssCode.matchAll(keyframes)].map((k) => k[1]).filter((name) => !name.startsWith('game-'))).toEqual([]);
+    const groups = [...cssCode.replace(keyframes, '').matchAll(/(^|})\s*([^{}@]+?)\s*\{/g)].map((g) => g[2].trim());
     expect(groups.length).toBeGreaterThan(2);
     expect(groups.flatMap((g) => g.split(',')).filter((one) => !one.includes('.game-'))).toEqual([]);
     expect(cssCode).not.toMatch(/@media/);
+  });
+
+  it('D-336 — 마지막 3초의 큰 숫자(.game-final-count)는 눌림을 가로채지 않고, 움직임 줄이기·연출 끄기에서는 움직이지 않는다', () => {
+    expect(bodyOf('.game-final-count')).toContain('pointer-events: none');
+    expect(cssCode).toMatch(/\.game-final-count-live \{[^}]*animation: game-final-pop/);
+    const responsive = responsiveCssSource.replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(responsive).toMatch(
+      /@media \(prefers-reduced-motion: reduce\) \{\s*:root:not\(\.motion-forced\) \.game-final-count\.game-final-count-live \{\s*animation: none;/,
+    );
+    expect(responsive).toMatch(/:root\.motion-off \.game-final-count\.game-final-count-live \{\s*animation: none;/);
   });
 
   it('index.css 에서 게임판 part 뒤, 17 앞에 import 된다', () => {
