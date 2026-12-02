@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gameSurfaceCssSource, indexCssSource } from './cssSources';
+import { gameSurfaceCssSource, indexCssSource, responsiveCssSource } from './cssSources';
 // @ts-ignore — 테스트에서만 쓰는 Node 모듈(cssSources 와 같은 이유).
 import { readFileSync } from 'node:fs';
 
@@ -47,6 +47,16 @@ describe('28-game-surface.css — 게임판 공통 조작(D-292)', () => {
     expect(groups.length).toBeGreaterThan(2);
     expect(groups.flatMap((g) => g.split(',')).filter((one) => !one.includes('.game-'))).toEqual([]);
     expect(cssCode).not.toMatch(/@media/);
+  });
+
+  it('D-336 — 마지막 3초의 큰 숫자(.game-final-count)는 눌림을 가로채지 않고, 움직임 줄이기·연출 끄기에서는 움직이지 않는다', () => {
+    expect(bodyOf('.game-final-count')).toContain('pointer-events: none');
+    expect(cssCode).toMatch(/\.game-final-count-live \{[^}]*animation: game-final-pop/);
+    const responsive = responsiveCssSource.replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(responsive).toMatch(
+      /@media \(prefers-reduced-motion: reduce\) \{\s*:root:not\(\.motion-forced\) \.game-final-count\.game-final-count-live \{\s*animation: none;/,
+    );
+    expect(responsive).toMatch(/:root\.motion-off \.game-final-count\.game-final-count-live \{\s*animation: none;/);
   });
 
   it('index.css 에서 게임판 part 뒤, 17 앞에 import 된다', () => {

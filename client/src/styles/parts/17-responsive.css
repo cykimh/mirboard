@@ -538,21 +538,6 @@
 }
 /* motion-off:end */
 
-/* D-293 — 마지막 3초의 큰 숫자: 움직임 줄이기면 커졌다 흐려지지 않고 흐리게 바뀌기만 한다(소리는 그대로). */
-@media (prefers-reduced-motion: reduce) {
-  :root:not(.motion-forced) .yt-final.yt-final-live {
-    animation: none;
-    opacity: 0.3;
-  }
-}
-
-/* motion-off:begin — 위 동작 줄이기 블록의 짝(D-291). 메뉴에서 연출을 끄면 OS 설정과 무관하게 같은 규칙이 적용된다. 손으로 고치지 말고 위 블록을 고친 뒤 똑같이 맞출 것(motionForced.test 가 대조). */
-:root.motion-off .yt-final.yt-final-live {
-  animation: none;
-  opacity: 0.3;
-}
-/* motion-off:end */
-
 /* D-336 — 공용 마지막 3초 큰 숫자(`.game-final-count`): 움직임 줄이기면 커졌다 흐려지지 않고 흐리게 바뀌기만 한다(소리는 그대로). */
 @media (prefers-reduced-motion: reduce) {
   :root:not(.motion-forced) .game-final-count.game-final-count-live {

@@ -158,13 +158,9 @@ describe('20-yacht-table.css — 네임스페이스 격리', () => {
     expect(selectors.every((s) => s.split(',').every((one) => one.includes('.yt-')))).toBe(true);
   });
 
-  it('D-293 — 마지막 3초의 큰 숫자는 눌림을 가로채지 않고, 움직임 줄이기에서는 움직이지 않는다', () => {
-    const base = /\n\.yt-final \{([^}]*)\}/.exec(cssCode)?.[1] ?? '';
-    expect(base).toContain('pointer-events: none');
-    expect(cssCode).toMatch(/\.yt-final-live \{[^}]*animation: yt-final-pop/);
-    expect(responsiveCssSource).toMatch(
-      /@media \(prefers-reduced-motion: reduce\) \{\s*:root:not\(\.motion-forced\) \.yt-final\.yt-final-live \{\s*animation: none;/,
-    );
+  it('D-293·D-336 — 마지막 3초의 큰 숫자는 공용 .game-final-count(28) 로 옮겨 얏추 CSS 에 따로 두지 않는다', () => {
+    expect(cssCode).not.toMatch(/\.yt-final[\s.{-]/);
+    expect(responsiveCssSource).not.toMatch(/\.yt-final[\s.{-]/);
   });
 
   it('튜토리얼 포털 토큰(.yt-tokens)이 게임판 토큰과 같은 값이다', () => {
