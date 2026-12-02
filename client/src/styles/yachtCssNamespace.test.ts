@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { indexCssSource, responsiveCssSource, yachtCssSource } from './cssSources';
 import { ROLL_ANIMATION_MS, ROLL_DIE_MS, ROLL_STAGGER_MS } from '@/features/yacht/DiceTray';
+// @ts-ignore — 테스트에서만 쓰는 Node 모듈(cssSources 와 같은 이유).
+import { readFileSync } from 'node:fs';
 
 /**
  * `.yt-` 네임스페이스 규칙을 기계로 강제한다(원카드 `onecardCssNamespace.test` 와 같은 규칙). 요트 게임판 CSS 가 공용 클래스를
@@ -161,6 +163,12 @@ describe('20-yacht-table.css — 네임스페이스 격리', () => {
   it('D-293·D-336 — 마지막 3초의 큰 숫자는 공용 .game-final-count(28) 로 옮겨 얏추 CSS 에 따로 두지 않는다', () => {
     expect(cssCode).not.toMatch(/\.yt-final[\s.{-]/);
     expect(responsiveCssSource).not.toMatch(/\.yt-final[\s.{-]/);
+    // 화면 점검 도구(e2e 스크립트)도 옛 클래스를 찾으면 60초 기다리다 조용히 실패한다.
+    // 리터럴 `new URL('…', import.meta.url)` 은 Vite 가 자산 주소로 바꾼다 — 인자로 받아 넘긴다(gameSurfaceCss.test 와 같은 이유).
+    const source = (relative: string) =>
+      (readFileSync as unknown as (p: URL, enc: string) => string)(new URL(relative, import.meta.url), 'utf-8');
+    const shots = source('../../e2e/yachtWideShots.mjs');
+    expect(shots).not.toMatch(/\.yt-final[\s.'"{-]/);
   });
 
   it('튜토리얼 포털 토큰(.yt-tokens)이 게임판 토큰과 같은 값이다', () => {

@@ -24,7 +24,7 @@ export function matchEndTitle(v: MatchEndView): string {
   if (v.spectator) return '판이 끝났어요';
   if (v.draw) return '비겼어요';
   if (v.ranked) {
-    if (v.rank === null) return '판이 끝났어요';
+    if (v.rank == null) return '판이 끝났어요';
     return v.rank === 1 ? '1위!' : `${v.rank}위`;
   }
   return v.won ? '이겼어요!' : '졌어요';
@@ -37,7 +37,7 @@ export function matchOutcomeCue(v: MatchEndView): OutcomeCue | null {
   if (v.spectator) return null;
   if (v.draw) return 'match.draw';
   if (v.ranked) {
-    if (v.rank === null) return null;
+    if (v.rank == null) return null;
     return v.rank === 1 ? 'match.win' : 'match.draw';
   }
   return v.won ? 'match.win' : 'match.lose';

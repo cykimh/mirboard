@@ -111,7 +111,7 @@ if (await roll.isVisible().catch(() => false)) {
 }
 
 // D-293 — 마지막 3초의 큰 숫자(내 차례를 그대로 두고 기다린다).
-const final = page.locator('.yt-final');
+const final = page.locator('.game-final-count');
 try {
   await final.waitFor({ timeout: 60_000 });
   await page.waitForTimeout(120);

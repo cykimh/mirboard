@@ -31,6 +31,12 @@ describe('matchEndTitle · matchOutcomeCue', () => {
     expect(matchOutcomeCue(v({ ranked: true, rank: null }))).toBeNull();
   });
 
+  it('순위가 JSON 에서 빠져(undefined) 와도 "undefined위" 가 되지 않는다', () => {
+    const missing = { ...v({ ranked: true }), rank: undefined } as unknown as MatchEndView;
+    expect(matchEndTitle(missing)).toBe('판이 끝났어요');
+    expect(matchOutcomeCue(missing)).toBeNull();
+  });
+
   it('관전자는 비김이어도 "판이 끝났어요"', () => {
     expect(matchEndTitle(v({ spectator: true, draw: true }))).toBe('판이 끝났어요');
     expect(matchOutcomeCue(v({ spectator: true, draw: true }))).toBeNull();
