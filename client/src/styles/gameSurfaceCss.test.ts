@@ -40,7 +40,10 @@ describe('28-game-surface.css — 게임판 공통 조작(D-292)', () => {
   });
 
   it('모든 선택자가 .game- 클래스를 포함하고 미디어가 없다(공용 클래스 재정의 금지)', () => {
-    const groups = [...cssCode.matchAll(/(^|})\s*([^{}@]+?)\s*\{/g)].map((g) => g[2].trim());
+    // D-336 — 키프레임(`@keyframes game-…`)의 0%·16% 같은 단계는 선택자가 아니다. 이름만 `game-` 접두를 지키는지 보고 뺀 뒤 센다.
+    const keyframes = /@keyframes\s+([\w-]+)\s*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g;
+    expect([...cssCode.matchAll(keyframes)].map((k) => k[1]).filter((name) => !name.startsWith('game-'))).toEqual([]);
+    const groups = [...cssCode.replace(keyframes, '').matchAll(/(^|})\s*([^{}@]+?)\s*\{/g)].map((g) => g[2].trim());
     expect(groups.length).toBeGreaterThan(2);
     expect(groups.flatMap((g) => g.split(',')).filter((one) => !one.includes('.game-'))).toEqual([]);
     expect(cssCode).not.toMatch(/@media/);

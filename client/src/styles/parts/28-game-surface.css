@@ -28,3 +28,52 @@
   -webkit-user-select: text;
   -webkit-touch-callout: default;
 }
+
+/* D-336 — 마지막 3초의 큰 3·2·1(`components/game/FinalCount`). 판 위 가운데 겹침, 눌림 통과. 게임은 색·크기만 CSS 변수로 덮어쓴다 —
+ * 기본값은 얏추(D-293)의 모양 그대로. 동작 줄이기는 17 의 `.game-final-count` 블록 + motion-off 짝(이 파일은 미디어 0개). */
+.game-final-count {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: var(--game-final-z, 6);
+  transform: translate(-50%, -50%);
+  font-size: var(--game-final-size, clamp(96px, 30vw, 190px));
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--game-final-color, #ffe9a8);
+  opacity: 0.3;
+  text-shadow:
+    0 0 2px rgba(60, 10, 4, 0.9),
+    0 4px 18px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+
+.game-final-count-last {
+  color: var(--game-final-last-color, #ffb3a4);
+  opacity: 0.38;
+}
+
+.game-final-count-live {
+  opacity: 0;
+  animation: game-final-pop 0.95s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+@keyframes game-final-pop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.7);
+  }
+  16% {
+    opacity: 0.92;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  45% {
+    opacity: 0.8;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  100% {
+    opacity: 0.14;
+    transform: translate(-50%, -50%) scale(0.9);
+  }
+}
