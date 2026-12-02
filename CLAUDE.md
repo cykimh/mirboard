@@ -194,7 +194,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   JOIN·LEAVE / 본인 큐 OFFER·ANSWER·ICE, 저장 없음). 클라 `features/voice/useVoiceChat`(게임 중립) — 🎧 참여(듣기)·🎙 마이크(처음 켤 때 권한).
 - D-154: 메인은 랭킹 → 대기 중인 방 → 작은 게임 소개 카드, 위쪽은 아바타(→ 내 프로필, 이미지 설정도 프로필에서). 상대 전적
   (`GET /api/users/{id}/head-to-head`, 게임별 `HeadToHeadSource`, 게스트·봇 제외)은 프로필과 대기실 카드. 턴 제한 선택지는
-  `GameDefinition.turnSecondsChoices()`(원카드 끔·5·10·20·30).
+  `GameDefinition.turnSecondsChoices()`(원카드 끔·5·10·20·30). **D-361** — 앱 화면 꼴(B2 캐주얼 팝)은 `styles/app-pop.css` 한 곳이 게임판이 없는 화면의
+  `.app-shell` 에만 입힌다(`:root` shadcn 변수·게임판 불변), 제목·버튼은 `font-display`(Jua), 메인 게임 묶음은 `features/lobby/gameGroups` 표(없으면 "새로 나온 게임").
 - D-153: **다음 판** — 친구 방은 판이 끝나면 대기실로 돌아가고, 판 도중 링크로 들어와 관전하던 사람은 그때 자동으로 앉는다
   (`spectators_since` 순서, 게임 최대 인원까지). 클라는 이 세션이 IN_GAME→WAITING 을 보면 결과 화면을 유지하고 [대기실로](`onBackToRoom`)로
   넘어간다(세 게임 공통). 그 사이 방이 다시 IN_GAME 이 되면(방장이 다음 판 시작) 유지를 풀고 게임판을 **새로 붙인다**(D-327 — `RoomPage` 의 `boardGen` 이 `<Suspense key>`, 같은 게임판을 그대로 두면 reset·resync 가 돌지 않아 지난 결과에 멈춘다). 진행 중 방의 관전 안내는 "이 판이 끝나면 다음 판에 함께해요".
