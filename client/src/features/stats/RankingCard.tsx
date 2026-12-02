@@ -2,8 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { RANKING_ALL, usersApi, type RankEntry, type UserStats } from '@/api/users';
 import type { GameSummary } from '@/types/api';
 import { TierBadge } from '@/components/TierBadge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Card } from '@/components/ui/card';
 import { HUB_SCROLL } from '@/features/lobby/hubScroll';
 import { cn } from '@/lib/utils';
 import { isGuestName } from './playerTiers';
@@ -19,7 +18,10 @@ interface Props {
 const RECENT_SLOTS = 5;
 const RESULT_WORD: Record<string, string> = { W: '승', L: '패', D: '무' };
 
-/** 최근 결과 점 다섯 칸. 왼쪽이 오래된 경기, 오른쪽이 가장 최근. 승 = 채운 점, 패 = 빈 점, 무 = 작은 줄. */
+/**
+ * 최근 결과 다섯 칸. 왼쪽이 오래된 경기, 오른쪽이 가장 최근. D-361 — 색만으로 가르지 않고 **모양**으로: 승 = 체크가 든 채운 원,
+ * 패 = 빈 원, 무 = 가로줄, 아직 없는 칸 = 작은 점. 글자색(`currentColor`)으로 그리고 체크는 줄 바탕색(`--pip-in`)으로 파낸다.
+ */
 function RecentDots({ recent }: { recent: string }) {
   const results = recent.slice(-RECENT_SLOTS).split('').filter((c) => c in RESULT_WORD);
   const label =
@@ -27,26 +29,54 @@ function RecentDots({ recent }: { recent: string }) {
       ? '최근 경기 없음'
       : `최근 ${results.length}경기(왼쪽이 오래된 경기): ${results.map((c) => RESULT_WORD[c]).join(' ')}`;
   return (
-    <span role="img" aria-label={label} title={label} className="inline-flex items-center gap-[3px]">
+    <span role="img" aria-label={label} title={label} className="inline-flex items-center gap-0.5 sm:gap-[3px]">
       {Array.from({ length: RECENT_SLOTS }, (_, i) => {
         const c = results[i];
         return (
-          <span
-            key={i}
-            aria-hidden
-            data-result={c ?? ''}
-            className={cn(
-              'box-border inline-block h-2 w-2 rounded-full',
-              c === 'W' && 'bg-emerald-500',
-              c === 'L' && 'border-[1.5px] border-muted-foreground/70',
-              c === 'D' && 'h-[3px] rounded-sm bg-muted-foreground/60',
+          <svg key={i} aria-hidden data-result={c ?? ''} width="16" height="16" viewBox="0 0 16 16" className="block shrink-0">
+            {c === 'W' && (
+              <>
+                <circle cx="8" cy="8" r="7" fill="currentColor" />
+                <path
+                  d="M4.6 8.3l2.3 2.3 4.5-4.8"
+                  fill="none"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  style={{ stroke: 'var(--pip-in)' }}
+                />
+              </>
             )}
-          />
+            {c === 'L' && <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="2" />}
+            {c === 'D' && <path d="M4.5 8h7" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />}
+            {c === undefined && <circle cx="8" cy="8" r="1.6" fill="currentColor" opacity="0.35" />}
+          </svg>
         );
       })}
     </span>
   );
 }
+
+/** D-361 — 1~3등 메달 띠(금·은·동), 내 줄, 나머지(맨 줄). 줄 바탕·외곽선·체크 파냄 색을 변수로 정해 칸(td)이 같이 쓴다. */
+function rowTone(rank: number, me: boolean): string {
+  if (rank === 1) return '[--rk-bg:hsl(var(--medal-gold))] [--rk-line:hsl(var(--line))] [--pip-in:hsl(var(--medal-gold))] text-medal-foreground';
+  if (rank === 2) return '[--rk-bg:hsl(var(--medal-silver))] [--rk-line:hsl(var(--line))] [--pip-in:hsl(var(--medal-silver))] text-medal-foreground';
+  if (rank === 3) return '[--rk-bg:hsl(var(--medal-bronze))] [--rk-line:hsl(var(--line))] [--pip-in:hsl(var(--medal-bronze))] text-medal-foreground';
+  if (me) return '[--rk-bg:hsl(var(--row))] [--rk-line:hsl(var(--line))] [--pip-in:hsl(var(--row))]';
+  return '[--rk-bg:transparent] [--rk-line:transparent] [--pip-in:hsl(var(--card))]';
+}
+
+/** 줄의 칸 — 칸마다 위아래 외곽선, 양 끝 칸만 옆 외곽선·둥근 모서리(표 줄에는 모서리가 없다). */
+const CELL = 'h-[46px] border-y-2 border-[color:var(--rk-line)] bg-[var(--rk-bg)] px-1 py-0 align-middle sm:px-1.5';
+const CELL_FIRST = 'rounded-l-[14px] border-l-2 pl-1.5';
+/**
+ * 표가 좁을 때(휴대폰, 그리고 메인이 두 단이 되며 왼쪽 단이 좁은 lg 폭)는 승률을 전적 칸 아래에 붙이고 승률·탈주 칸을 뺀다 —
+ * 별명이 잘리지 않게. 넓을 때(sm~lg 한 단, xl 두 단)만 칸을 다 보인다.
+ */
+const WIDE_COL = 'hidden sm:table-cell lg:hidden xl:table-cell';
+const NARROW_LINE = 'block sm:hidden lg:block xl:hidden';
+/** 좁을 때 마지막으로 보이는 칸(최근 5경기)의 오른쪽 끝. */
+const NARROW_LAST = 'rounded-r-[14px] border-r-2 pr-2 sm:rounded-r-none sm:border-r-0 sm:pr-1.5 lg:rounded-r-[14px] lg:border-r-2 lg:pr-2 xl:rounded-r-none xl:border-r-0 xl:pr-1.5';
 
 /**
  * D-199·D-209 — 이번 달 랭킹. 오른쪽 위에서 게임을 고른다 — 기본은 "전체"(모든 게임 합), 선택지는 많이 한 게임부터(D-160).
@@ -116,21 +146,23 @@ export function RankingCard({ token, games, myUserId }: Props) {
   };
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0 pb-3">
-        <div className="min-w-0 space-y-1">
-          <CardTitle>랭킹</CardTitle>
+    // D-361 — 굵은 외곽선 카드(Card 의 B2 꼴). 표는 고정 높이 상자 안에서만 스크롤한다(D-199).
+    <Card className="flex flex-col gap-2.5 overflow-hidden px-3 pb-1.5 pt-4 sm:px-3.5">
+      <div className="flex items-center gap-2 px-1">
+        <div className="flex min-w-0 flex-col sm:flex-row sm:items-center sm:gap-2">
+          <h2 className="m-0 whitespace-nowrap font-display text-[26px] leading-none">랭킹</h2>
           {/* D-306 — 설명은 이 한 마디만. */}
-          <p className="m-0 text-xs text-muted-foreground">이번 달 전적</p>
+          <p className="m-0 mt-1 whitespace-nowrap text-[13px] font-bold text-muted-foreground sm:mt-0">이번 달 전적</p>
         </div>
+        <span className="flex-1" />
         {/* D-266 — [계급표]는 게임 선택 상자 왼쪽. 휴대폰 폭에서 둘이 한 줄에 들도록 선택 상자 폭을 줄였다. */}
-        <div className="flex shrink-0 items-center gap-1.5">
-          <TierTableButton myTier={myTier} rating={myRating} onOpen={loadMyStats} />
+        <div className="flex shrink-0 items-center gap-2">
+          <TierTableButton myTier={myTier} rating={myRating} onOpen={loadMyStats} className="h-11 px-3 text-[15px]" />
           <select
             aria-label="랭킹 게임"
             value={gameType}
             onChange={(e) => setGameType(e.target.value)}
-            className="h-9 max-w-[7.5rem] shrink-0 rounded-md border border-input bg-background px-2 text-sm text-foreground shadow-sm focus:outline-none focus:ring-1 focus:ring-ring sm:max-w-[9.5rem]"
+            className="h-11 w-[7.5rem] shrink-0 cursor-pointer rounded-[14px] border-2 border-input bg-card px-2 font-display text-[15px] text-foreground shadow-lift focus:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-[8.5rem]"
           >
             <option value={RANKING_ALL}>전체</option>
             {ordered.map((g) => (
@@ -140,68 +172,95 @@ export function RankingCard({ token, games, myUserId }: Props) {
             ))}
           </select>
         </div>
-      </CardHeader>
-      <CardContent className="px-2 sm:px-6">
-        {/* 받는 중·빈 목록·긴 목록 모두 같은 높이의 상자 안에서 — 카드 높이가 바뀌지 않는다. */}
-        <div data-testid="ranking-scroll" className={cn('h-64', HUB_SCROLL)}>
-          {entries === null ? (
-            <p className="m-0 flex h-full items-center justify-center text-sm text-muted-foreground">불러오는 중…</p>
-          ) : entries.length === 0 ? (
-            <p className="m-0 flex h-full items-center justify-center text-sm text-muted-foreground">
-              이번 달 아직 기록이 없어요
-            </p>
-          ) : (
-            // D-164 — 휴대폰 폭에서 칸은 한 줄로, 탈주는 넓은 화면만. shadcn Table 의 겹 스크롤 상자를 쓰지 않는다(머리 줄 고정).
-            <table className="w-full caption-bottom text-[13px] sm:text-sm">
-              <TableHeader className="[&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:bg-card">
-                <TableRow>
-                  <TableHead className="w-7 whitespace-nowrap px-0.5 sm:w-8 sm:px-2">등수</TableHead>
-                  <TableHead className="px-1 sm:px-2">유저</TableHead>
-                  <TableHead className="px-1 sm:px-2">전적</TableHead>
-                  <TableHead className="px-1 sm:px-2">승률</TableHead>
-                  <TableHead
-                    className="whitespace-nowrap px-1 text-xs sm:px-2 sm:text-sm"
-                    title="왼쪽이 오래된 경기, 오른쪽이 가장 최근 경기"
-                  >
-                    최근 5경기
-                  </TableHead>
-                  <TableHead className="hidden px-2 sm:table-cell">탈주</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {entries.map((e) => (
-                  <TableRow
-                    key={e.userId}
-                    className={cn(e.userId === myUserId && 'bg-accent font-semibold')}
-                  >
-                    <TableCell className="px-0.5 py-2 text-center sm:px-2">{e.rank}</TableCell>
-                    <TableCell className="px-1 py-2 sm:px-2">
-                      <span className="flex items-center gap-1.5">
+      </div>
+      {/* 받는 중·빈 목록·긴 목록 모두 같은 높이의 상자 안에서 — 카드 높이가 바뀌지 않는다. */}
+      <div data-testid="ranking-scroll" className={cn('h-64 pr-1 lg:h-[26rem]', HUB_SCROLL)}>
+        {entries === null ? (
+          <p className="m-0 flex h-full items-center justify-center text-sm text-muted-foreground">불러오는 중…</p>
+        ) : entries.length === 0 ? (
+          <p className="m-0 flex h-full items-center justify-center text-sm text-muted-foreground">
+            이번 달 아직 기록이 없어요
+          </p>
+        ) : (
+          // D-164·D-361 — 좁은 표는 전적 칸 아래에 승률을 붙이고 승률·탈주 칸을 뺀다(WIDE_COL). 줄 사이를 띄운 표(border-separate)라
+          // 머리 줄은 고정(sticky)한 채 줄마다 둥근 띠가 된다.
+          <table className="w-full border-separate border-spacing-x-0 border-spacing-y-1.5 text-[13px] sm:text-[13.5px]">
+            <thead className="[&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:bg-card">
+              <tr className="text-[12.5px] font-bold text-muted-foreground">
+                <th className="w-9 whitespace-nowrap px-1 py-1 text-center font-bold">등수</th>
+                <th className="w-full px-1 py-1 text-left font-bold">유저</th>
+                <th className="whitespace-nowrap px-1 py-1 text-right font-bold">전적</th>
+                <th className={cn(WIDE_COL, 'whitespace-nowrap px-1.5 py-1 text-right font-bold')}>승률</th>
+                <th
+                  className="whitespace-nowrap px-1 py-1 text-right font-bold"
+                  title="왼쪽이 오래된 경기, 오른쪽이 가장 최근 경기"
+                >
+                  최근 5경기
+                </th>
+                <th className={cn(WIDE_COL, 'whitespace-nowrap px-1.5 py-1 text-right font-bold')}>탈주</th>
+              </tr>
+            </thead>
+            <tbody>
+              {entries.map((e) => {
+                const me = e.userId === myUserId;
+                const medal = e.rank >= 1 && e.rank <= 3;
+                return (
+                  <tr key={e.userId} data-me={me ? 'true' : undefined} data-medal={medal ? e.rank : undefined} className={rowTone(e.rank, me)}>
+                    <td className={cn(CELL, CELL_FIRST, 'text-center')}>
+                      <span
+                        className={cn(
+                          'mx-auto flex h-[30px] w-[30px] items-center justify-center font-display text-[17px] leading-none',
+                          medal ? 'rounded-[10px] border-2 border-line bg-card text-card-foreground' : 'text-muted-foreground',
+                        )}
+                      >
+                        {e.rank}
+                      </span>
+                    </td>
+                    <td className={cn(CELL, 'max-w-0')}>
+                      <span className="flex min-w-0 items-center gap-1.5">
                         <span className="inline-flex shrink-0">
-                          <TierBadge tier={e.tier} size={22} />
+                          <TierBadge tier={e.tier} size={20} />
                         </span>
-                        <span className="max-w-[4rem] truncate sm:max-w-[12rem]" title={e.username}>
+                        <span className="min-w-0 truncate font-display text-[16px] leading-tight sm:text-[17px]" title={e.username}>
                           {e.username}
                         </span>
+                        {me && (
+                          <span className="inline-flex h-6 shrink-0 items-center rounded-full border-2 border-line bg-card px-2 text-[12.5px] font-bold leading-none text-card-foreground">
+                            나
+                          </span>
+                        )}
                       </span>
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap px-1 py-2 sm:px-2">
-                      {e.winCount}승 {e.loseCount}패
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap px-1 py-2 tabular-nums sm:px-2">
+                    </td>
+                    <td className={cn(CELL, 'whitespace-nowrap text-right leading-tight')}>
+                      <span className="block font-bold">
+                        {e.winCount}승 {e.loseCount}패
+                      </span>
+                      <span className={cn(NARROW_LINE, 'text-[12.5px]')}>승률 {e.winRate == null ? '-' : `${e.winRate}%`}</span>
+                    </td>
+                    <td className={cn(CELL, WIDE_COL, 'whitespace-nowrap text-right font-display text-[16px] tabular-nums')}>
                       {e.winRate == null ? '-' : `${e.winRate}%`}
-                    </TableCell>
-                    <TableCell className="px-1 py-2 sm:px-2">
-                      <RecentDots recent={e.recent ?? ''} />
-                    </TableCell>
-                    <TableCell className="hidden px-2 py-2 sm:table-cell">{e.desertCount}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </table>
-          )}
-        </div>
-      </CardContent>
+                    </td>
+                    <td className={cn(CELL, NARROW_LAST, 'text-right')}>
+                      <span className="inline-flex justify-end">
+                        <RecentDots recent={e.recent ?? ''} />
+                      </span>
+                    </td>
+                    <td
+                      className={cn(
+                        CELL,
+                        WIDE_COL,
+                        'whitespace-nowrap rounded-r-[14px] border-r-2 pr-2.5 text-right font-bold',
+                      )}
+                    >
+                      {e.desertCount}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </div>
     </Card>
   );
 }

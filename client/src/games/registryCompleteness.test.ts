@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { GAME_ICON_IDS } from '@/components/GameIcon';
 import { GAME_TUTORIALS } from '@/features/tutorial/gameTutorials';
 import { GAME_TABLE_IDS } from '@/pages/gameTables';
+import { GROUPED_GAME_IDS } from '@/features/lobby/gameGroups';
 
 /**
  * D-360 — 서버 게임 목록과 클라 게임 표(게임판 `pages/gameTables`·튜토리얼 `gameTutorials`·아이콘 `GameIcon`)가 맞는지 본다. 손 목록이
@@ -72,7 +73,9 @@ describe.skipIf(!exists)('서버 게임 목록 ↔ 클라 게임 표 (D-360)', (
 
   it('클라 게임 표에 서버에 없는 id 가 없다(DISABLED 게임은 있어도 된다)', () => {
     const known = new Set(games.map((g) => g.id));
-    const unknown = Object.entries(clientTables).flatMap(([table, ids]) =>
+    // D-361 — 메인 게임 묶음 표는 빠져도 되는 표(없으면 "새로 나온 게임" 묶음)라 이 방향만 본다.
+    const tables = { ...clientTables, 'features/lobby/gameGroups (메인 묶음)': GROUPED_GAME_IDS };
+    const unknown = Object.entries(tables).flatMap(([table, ids]) =>
       ids.filter((id) => !known.has(id)).map((id) => `${table} 의 ${id} 는 서버에 없다`),
     );
     expect(unknown).toEqual([]);
