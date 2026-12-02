@@ -56,6 +56,39 @@ class RoomCreationDefaultsTest {
     }
 
     /**
+     * D-360 — 티츄·스컬킹은 정의 단위 테스트가 따로 없어 카탈로그 선언값을 여기서 본다(예전에는 {@code GameCatalogIntegrationTest}
+     * 가 위치 games[N] 으로 단정했다). 다른 게임은 각자의 *GameDefinitionTest 가 본다.
+     */
+    @Test
+    void tichu_catalog_entry_is_a_four_player_team_game_with_three_room_options() {
+        TichuGameDefinition tichu = new TichuGameDefinition(null, null, null, null);
+
+        assertThat(tichu.id()).isEqualTo("TICHU");
+        assertThat(tichu.displayName()).isEqualTo("티츄");
+        assertThat(tichu.minPlayers()).isEqualTo(4);
+        assertThat(tichu.maxPlayers()).isEqualTo(4);
+        assertThat(tichu.playerCounts()).containsExactly(4);
+        // D-106 — 티츄만 목표 점수·팀·내기를 다 쓴다.
+        assertThat(tichu.supportedRoomOptions())
+                .containsExactlyInAnyOrder(RoomOption.TARGET_SCORE, RoomOption.TEAMS, RoomOption.BETTING);
+    }
+
+    @Test
+    void skull_king_catalog_entry_is_a_two_to_eight_player_game_without_room_options() {
+        SkullKingGameDefinition skullKing = new SkullKingGameDefinition(null, null, null);
+
+        assertThat(skullKing.id()).isEqualTo("SKULL_KING");
+        assertThat(skullKing.displayName()).isEqualTo("스컬킹");
+        assertThat(skullKing.minPlayers()).isEqualTo(2);
+        assertThat(skullKing.maxPlayers()).isEqualTo(8);
+        assertThat(skullKing.playerCounts()).containsExactly(2, 3, 4, 5, 6, 7, 8);
+        // D-106 — 10라운드 고정·개인전·칩 미지원이라 쓰는 옵션이 없다.
+        assertThat(skullKing.supportedRoomOptions()).isEmpty();
+        // D-154 — 턴 제한 선택지 기본은 끔·30·60·90.
+        assertThat(skullKing.turnSecondsChoices()).containsExactly(0, 30, 60, 90);
+    }
+
+    /**
      * 선언값은 모달이 실제로 고를 수 있는 값이어야 한다 — 인원은 그 게임의 범위 안, 턴 제한은 모달 선택지(끔·30·60·90초) 중
      * 하나. 밖이면 모달이 아무것도 고르지 않은 채 열리거나 서버가 인원을 거절한다.
      */

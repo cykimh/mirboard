@@ -48,6 +48,7 @@ class WordTempGameDefinitionTest {
         assertThat(def.defaultTurnSeconds()).isEqualTo(90);
         assertThat(def.turnSecondsChoices()).containsExactly(60, 90, 120, 180).contains(def.defaultTurnSeconds());
         assertThat(def.turnLimitLabel()).isEqualTo("힌트 제한");
+        assertThat(def.turnLimitZeroLabel()).isEqualTo("끔");
         assertThat(def.newEngine(new GameContext("r", List.of(1L, 2L, 3L)))).isInstanceOf(WordTempGameEngine.class);
     }
 

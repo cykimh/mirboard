@@ -1,10 +1,12 @@
 package com.mirboard.infra.rest.games;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -57,25 +59,17 @@ class OneCardClosedIntegrationTest {
     @Autowired
     ObjectMapper objectMapper;
 
+    /**
+     * D-360 — 위치(games[N])가 아니라 id 로 본다. 열린 게임이 늘어도 이 테스트는 그대로다 — 닫힌 원카드는 "준비 중"으로 열린 게임
+     * 모두의 뒤에 온다(설정으로 닫힌 게임은 원카드 하나라 맨 뒤).
+     */
     @Test
     void a_closed_one_card_is_listed_as_coming_soon_after_the_open_games() throws Exception {
-        String token = authenticate("closedc6e6");
+        JsonNode games = catalog(authenticate("closedc6e6"));
 
-        mockMvc.perform(get("/api/games").header("Authorization", "Bearer " + token))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.games.length()").value(10))
-                // D-190·D-200·D-214·D-223·D-281·D-287·D-330 — 오목·얏추(YACHT, D-207 — 이름순으로 오목 앞)·구름항로·씨앗포·담바둑·별자리 수판·낱말 온도도 공개라 열린 게임(이름순)에 끼고, 닫힌 원카드는 맨 뒤다.
-                .andExpect(jsonPath("$.games[0].id").value("CLOUD_ROUTE"))
-                .andExpect(jsonPath("$.games[1].id").value("WORD_TEMP"))
-                .andExpect(jsonPath("$.games[2].id").value("DAMBADUK"))
-                .andExpect(jsonPath("$.games[3].id").value("STAR_SQUARE"))
-                .andExpect(jsonPath("$.games[4].id").value("SKULL_KING"))
-                .andExpect(jsonPath("$.games[5].id").value("ARTILLERY"))
-                .andExpect(jsonPath("$.games[6].id").value("YACHT"))
-                .andExpect(jsonPath("$.games[7].id").value("OMOK"))
-                .andExpect(jsonPath("$.games[8].id").value("TICHU"))
-                .andExpect(jsonPath("$.games[9].id").value("ONE_CARD"))
-                .andExpect(jsonPath("$.games[9].status").value("COMING_SOON"));
+        assertThat(CatalogJson.status(games, "ONE_CARD")).isEqualTo("COMING_SOON");
+        CatalogJson.assertAfterEveryAvailable(games, "ONE_CARD");
+        CatalogJson.assertAvailableBeforeComingSoon(games);
     }
 
     @Test
@@ -88,6 +82,13 @@ class OneCardClosedIntegrationTest {
                         .content(objectMapper.writeValueAsString(Map.of("name", "원카드 방", "gameType", "ONE_CARD"))))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error.code").value("GAME_NOT_AVAILABLE"));
+    }
+
+    private JsonNode catalog(String token) throws Exception {
+        var result = mockMvc.perform(get("/api/games").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("games");
     }
 
     private String authenticate(String username) throws Exception {
