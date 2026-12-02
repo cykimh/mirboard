@@ -1,4 +1,5 @@
-import { lazy } from 'react';
+import { createElement, lazy, useState, type ComponentType } from 'react';
+import { BoardErrorBoundary } from '@/components/game/BoardErrorBoundary';
 import { loadWithReload } from '@/lib/lazyWithReload';
 
 /**
@@ -18,31 +19,62 @@ const imports = {
   WORD_TEMP: () => import('@/features/wordtemp/WordTempTable'),
 };
 
-// 게임판에 들어갈 때만 "못 받으면 한 번 새로고침" — 배포 전에 연 탭이 사라진 조각을 찾는 경우(lazyWithReload).
-export const GameTable = lazy(() => loadWithReload('tichu', imports.TICHU).then((m) => ({ default: m.GameTable })));
-export const SkullKingTable = lazy(() =>
-  loadWithReload('skullking', imports.SKULL_KING).then((m) => ({ default: m.SkullKingTable })),
-);
-export const OneCardTable = lazy(() =>
-  loadWithReload('onecard', imports.ONE_CARD).then((m) => ({ default: m.OneCardTable })),
-);
-export const YachtTable = lazy(() => loadWithReload('yacht', imports.YACHT).then((m) => ({ default: m.YachtTable })));
-export const OmokTable = lazy(() => loadWithReload('omok', imports.OMOK).then((m) => ({ default: m.OmokTable })));
-export const CloudRouteTable = lazy(() =>
-  loadWithReload('cloudroute', imports.CLOUD_ROUTE).then((m) => ({ default: m.CloudRouteTable })),
-);
-export const ArtilleryTable = lazy(() =>
-  loadWithReload('artillery', imports.ARTILLERY).then((m) => ({ default: m.ArtilleryTable })),
-);
-export const DambadukTable = lazy(() =>
-  loadWithReload('dambaduk', imports.DAMBADUK).then((m) => ({ default: m.DambadukTable })),
-);
-export const StarSquareTable = lazy(() =>
-  loadWithReload('starsquare', imports.STAR_SQUARE).then((m) => ({ default: m.StarSquareTable })),
-);
-export const WordTempTable = lazy(() =>
-  loadWithReload('wordtemp', imports.WORD_TEMP).then((m) => ({ default: m.WordTempTable })),
-);
+/**
+ * D-360 — 게임판 조각 하나를 지연 로딩 + "못 받으면 한 번 새로고침"(배포 전에 연 탭이 사라진 조각을 찾는 경우 — `lazyWithReload`) +
+ * 오류 경계({@link BoardErrorBoundary})로 감싼다. 경계가 지연 로딩 **바로 위**라서 게임판의 렌더 오류도, 조각을 두 번째에도 받지 못해
+ * `loadWithReload` 가 던진 오류도 대체 화면으로 받는다(앱 전체가 흰 화면이 되지 않는다). 대체 화면의 [나가기]는 게임판이 받은 `onExit`.
+ *
+ * 받지 못한 조각은 `lazy` 가 실패를 기억하므로, [다시 불러오기]에서는 `lazy` 를 새로 만들어 조각을 다시 받는다. 새 게임판도 이 함수로
+ * 내보낼 것(`gameTables.test` 가 원문 검사) — `<Suspense>` 는 `RoomPage` 가 둔다.
+ */
+export function boardLazy<M, P extends { onExit?: () => void }>(
+  chunkName: string,
+  load: () => Promise<M>,
+  pick: (m: M) => ComponentType<P>,
+): ComponentType<P> {
+  let failed = false;
+  // `LazyExoticComponent` 의 props 는 ref 를 섞은 꼴이라 P 와 바로 맞지 않는다 — 게임판은 ref 를 받지 않는다.
+  const make = () =>
+    lazy(() =>
+      loadWithReload(chunkName, load).then(
+        (m) => ({ default: pick(m) }),
+        (error: unknown) => {
+          failed = true;
+          throw error;
+        },
+      ),
+    ) as unknown as ComponentType<P>;
+  let Lazy = make();
+  function Board(props: P) {
+    // [다시 불러오기] — 조각을 못 받았으면 `lazy` 를 새로 만들고, 이 컴포넌트도 다시 그려 경계 안쪽에 새 `Lazy` 를 넣는다.
+    const [, redraw] = useState(0);
+    const onRetry = () => {
+      if (failed) {
+        failed = false;
+        Lazy = make();
+      }
+      redraw((n) => n + 1);
+    };
+    return createElement(BoardErrorBoundary, {
+      onExit: props.onExit,
+      onRetry,
+      children: createElement(Lazy, props),
+    });
+  }
+  Board.displayName = `Board(${chunkName})`;
+  return Board;
+}
+
+export const GameTable = boardLazy('tichu', imports.TICHU, (m) => m.GameTable);
+export const SkullKingTable = boardLazy('skullking', imports.SKULL_KING, (m) => m.SkullKingTable);
+export const OneCardTable = boardLazy('onecard', imports.ONE_CARD, (m) => m.OneCardTable);
+export const YachtTable = boardLazy('yacht', imports.YACHT, (m) => m.YachtTable);
+export const OmokTable = boardLazy('omok', imports.OMOK, (m) => m.OmokTable);
+export const CloudRouteTable = boardLazy('cloudroute', imports.CLOUD_ROUTE, (m) => m.CloudRouteTable);
+export const ArtilleryTable = boardLazy('artillery', imports.ARTILLERY, (m) => m.ArtilleryTable);
+export const DambadukTable = boardLazy('dambaduk', imports.DAMBADUK, (m) => m.DambadukTable);
+export const StarSquareTable = boardLazy('starsquare', imports.STAR_SQUARE, (m) => m.StarSquareTable);
+export const WordTempTable = boardLazy('wordtemp', imports.WORD_TEMP, (m) => m.WordTempTable);
 
 /**
  * 이 게임의 게임판 조각을 미리 받는다(모르는 게임은 아무것도 안 한다). 실패는 삼키고 새로고침하지 않는다 — 대기실이 잠깐의 네트워크
