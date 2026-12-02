@@ -56,6 +56,38 @@ describe('BoardErrorBoundary (D-360)', () => {
     expect(onExit).toHaveBeenCalledTimes(1);
   });
 
+  it('exitConfirm 이 있으면 [나가기]는 확인을 거친다 — 거절하면 onExit 를 부르지 않고, 수락하면 부른다', () => {
+    const onExit = vi.fn();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    render(
+      <BoardErrorBoundary onExit={onExit} exitConfirm="게임 중에 나가면 탈주로 처리돼요. 나갈까요?">
+        <Boom />
+      </BoardErrorBoundary>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: '나가기' }));
+    expect(confirm).toHaveBeenCalledWith('게임 중에 나가면 탈주로 처리돼요. 나갈까요?');
+    expect(onExit).not.toHaveBeenCalled();
+
+    confirm.mockReturnValue(true);
+    fireEvent.click(screen.getByRole('button', { name: '나가기' }));
+    expect(onExit).toHaveBeenCalledTimes(1);
+    confirm.mockRestore();
+  });
+
+  it('exitConfirm 이 없으면 묻지 않는다', () => {
+    const onExit = vi.fn();
+    const confirm = vi.spyOn(window, 'confirm');
+    render(
+      <BoardErrorBoundary onExit={onExit}>
+        <Boom />
+      </BoardErrorBoundary>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: '나가기' }));
+    expect(confirm).not.toHaveBeenCalled();
+    expect(onExit).toHaveBeenCalledTimes(1);
+    confirm.mockRestore();
+  });
+
   it('onExit 가 없으면 [나가기]를 그리지 않는다', () => {
     render(
       <BoardErrorBoundary>
