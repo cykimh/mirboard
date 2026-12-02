@@ -1,9 +1,15 @@
 name: CI
 
+# D-360 — 문서만 바뀐 푸시·PR 은 건너뛴다(docs/** 와 루트의 *.md). `**/*.md` 로 넓히지 말 것 — 서버 자원
+# `server/src/main/resources/wordtemp/score-v*.md` 는 실시간 채점 프롬프트(코드)다. 배포(deploy.yml)는 이 워크플로를
+# 기다리지 않는 별개 워크플로라 문서만 바뀐 main 푸시도 지금처럼 배포된다(이미지에는 docs·README 가 들어가지 않는다).
+# decisions.md 의 D 번호 중복·충돌 표식 검사는 바로 그런 푸시에서 필요하므로 경로 필터 없는 docs.yml 이 맡는다.
 on:
   push:
     branches: [main]
+    paths-ignore: ['docs/**', '*.md']
   pull_request:
+    paths-ignore: ['docs/**', '*.md']
 
 # 동시 실행 — 같은 branch 의 이전 run 은 취소 (PR force-push 시 자원 절약).
 concurrency:
@@ -11,8 +17,45 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  server:
-    name: Server (unit + IT)
+  # D-360 — 서버 테스트를 단위·통합 두 잡으로 나눠 병렬로 돈다(한 잡일 때 21~29분, 한도 30분). 두 Gradle 태스크는 이름 규칙
+  # 하나로 정확히 나뉜다(server/build.gradle.kts — IT·IntegrationTest 로 끝나는 클래스 / 그 밖) — 합치면 `:server:test` 전부다.
+  server-unit:
+    name: Server (unit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 25 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: Gradle unitTest
+        run: ./gradlew :server:unitTest --no-daemon
+
+      - name: Archive test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-unit-test-reports
+          path: |
+            server/build/reports/tests/unitTest/**
+            server/build/test-results/unitTest/**
+          retention-days: 7
+
+  server-it:
+    name: Server (IT)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # Testcontainers 가 자체 컨테이너를 띄우므로 `services:` 블록이 필요 없다 —
@@ -35,17 +78,17 @@ jobs:
           key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
           restore-keys: gradle-${{ runner.os }}-
 
-      - name: Gradle test
-        run: ./gradlew :server:test --no-daemon
+      - name: Gradle integrationTest
+        run: ./gradlew :server:integrationTest --no-daemon
 
       - name: Archive test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: server-test-reports
+          name: server-it-test-reports
           path: |
-            server/build/reports/tests/test/**
-            server/build/test-results/test/**
+            server/build/reports/tests/integrationTest/**
+            server/build/test-results/integrationTest/**
           retention-days: 7
 
   # D-360 — Flyway 번호 순서(PR 에서 먼저 알린다). main 푸시는 deploy.yml 이 배포 전에 같은 스크립트로 막는다.
@@ -93,7 +136,8 @@ jobs:
   bundle-jar:
     name: Bundled jar smoke (server + client static) + E2E
     runs-on: ubuntu-latest
-    needs: [server, client]
+    # D-360 — 서버 테스트를 기다리지 않는다(jar 를 스스로 빌드한다). 클라 빌드가 깨졌으면 묶을 것이 없으니 클라만 기다린다.
+    needs: [client]
     timeout-minutes: 25
     # E2E(client/e2e) — 묶은 jar 를 운영과 같은 모양(한 출처에서 SPA + /api + /ws)으로 띄우고 게스트 → 세 게임 봇과 연습을 돈다.
     services:
