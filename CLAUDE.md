@@ -293,6 +293,7 @@ MIRBOARD_BOT_EVAL=1 ./gradlew :server:test --rerun --tests "com.mirboard.domain.
 ./gradlew :server:test --tests "com.mirboard.infra.bot.WordTempBotMatchSimulationIT" --tests "com.mirboard.infra.ws.WordTempRecorderFailureTest"   # 낱말 온도 서버 경로(봇 3~6인 완주·실시간 채점 전 갈래) + 기록 실패 격리 (IT 만 Docker, ~1m)
 ./gradlew :server:test --tests "com.mirboard.domain.game.yutmadang.*"   # 윷마당 엔진·카드·퍼징·봇 판 4설정 × 2,000판 통계 → server/build/yutmadang-sim-stats.txt (D-347, Docker 불필요, ~10s)
 MIRBOARD_BOT_EVAL=1 ./gradlew :server:test --rerun --tests "com.mirboard.domain.game.yutmadang.*"   # + 시작 카드 실험·봇 강도 표 → server/build/yutmadang-bot-strength.txt (~40s)
+./gradlew :server:test --tests "com.mirboard.infra.bot.YutMadangServerFlowIT" --tests "com.mirboard.infra.ws.YutMadangRecorderFailureTest"   # 윷마당 서버 경로(봇 2·4인·2:2 완주·탈주·차례 마감·resync 은닉) + 기록 실패 격리 (D-348, IT 만 Docker, ~25s)
 ./gradlew :server:test --tests "com.mirboard.infra.bot.EngineTimerSchedulerTest"   # 포트 엔진 타이머 무장·발화 (D-128)
 ./gradlew :server:test --tests "com.mirboard.infra.bot.TurnRemainingTest"   # resync 남은 턴 시간·재무장을 락 안에서 (D-131)
 ./gradlew :server:test --tests "com.mirboard.infra.ws.*RecorderFailureTest"   # 매치 기록 실패 격리 3게임 (D-130·D-131)

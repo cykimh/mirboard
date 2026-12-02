@@ -405,6 +405,18 @@ flyctl secrets set MIRBOARD_DAMBADUK_STATUS=COMING_SOON -a mirboard
 # 다시 열기(시크릿을 지워 코드 기본값 — 공개)
 flyctl secrets unset MIRBOARD_DAMBADUK_STATUS -a mirboard
 ```
+## 윷마당 공개 상태 (`MIRBOARD_YUTMADANG_STATUS`, D-344·D-348)
+
+다른 게임과 같은 손잡이다 — 공개 전 코드 기본값 `DISABLED`(카탈로그에서 뺌, `application.yml` 과 `YutMadangGameDefinition` 의 `@Value` — 테스트가 둘을
+대조한다). S4 에서 기본값을 `AVAILABLE` 로 바꾸는 PR 이 공개다. 운영에서는 시크릿으로만 덮어쓰고 `fly.toml [env]` 에는 두지 않는다. 매치 테이블은
+`V27__yut_madang.sql`(배포 때 Flyway 가 적용 — `DISABLED` 여도 테이블은 생긴다).
+
+```bash
+# 공개 전에 운영에서 미리 열어 보기(시험판) — 끝나면 지운다
+flyctl secrets set MIRBOARD_YUTMADANG_STATUS=AVAILABLE -a mirboard
+flyctl secrets unset MIRBOARD_YUTMADANG_STATUS -a mirboard
+```
+
 ## 별자리 수판 공개 상태 (`MIRBOARD_STAR_SQUARE_STATUS`, D-287)
 
 오목·씨앗포와 같은 손잡이다 — 코드 기본값 `AVAILABLE`(공개 — `application.yml` 과 `StarSquareGameDefinition` 의 `@Value`, 테스트가 둘을 대조한다),

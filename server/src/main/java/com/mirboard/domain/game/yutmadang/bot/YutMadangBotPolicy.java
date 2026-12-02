@@ -114,7 +114,7 @@ public final class YutMadangBotPolicy {
             }
             return null;
         }
-        double base = evaluate(state, side);
+        double base = score(state, side);
         YutMadangAction best = null;
         double bestScore = Double.NEGATIVE_INFINITY;
         for (YutMadangAction a : engine.legalActions(state, seat)) {
@@ -131,7 +131,7 @@ public final class YutMadangBotPolicy {
                     double extra = after.turn() != null && after.turn().seat() == seat
                             ? (after.turn().throwsLeft() - 1) * THROW_VALUE : 0;
                     double hideCost = u.card() == Card.SUMBAKKOKJIL ? 1.0 : 0;
-                    yield evaluate(after, side) - base + extra - hideCost;
+                    yield score(after, side) - base + extra - hideCost;
                 }
             };
             if (score > bestScore) {
@@ -201,7 +201,7 @@ public final class YutMadangBotPolicy {
 
     private double moveScore(YutMadangState state, int seat, int side, YutMadangAction.Move m) {
         YutMadangState after = engine.apply(state, seat, m, YutRandom.scripted(), 0).newState();
-        double s = level == BotLevel.EASY ? progressOnly(after, side) : evaluate(after, side);
+        double s = level == BotLevel.EASY ? progressOnly(after, side) : score(after, side);
         if (gainedThrow(state, after, seat)) {
             s += THROW_VALUE;
         }
@@ -221,7 +221,7 @@ public final class YutMadangBotPolicy {
         boolean myMovePhase = s.phase() == Phase.PLAYING && t != null && t.seat() == seat && t.throwsLeft() == 0
                 && !t.pending() && !t.results().isEmpty();
         if (!myMovePhase || budget[0] <= 0) {
-            return evaluate(s, side) + (gainedThrow(before, s, seat) ? THROW_VALUE : 0);
+            return score(s, side) + (gainedThrow(before, s, seat) ? THROW_VALUE : 0);
         }
         double bestScore = Double.NEGATIVE_INFINITY;
         for (YutMadangAction a : engine.legalActions(s, seat)) {
@@ -230,7 +230,7 @@ public final class YutMadangBotPolicy {
                 bestScore = Math.max(bestScore, best(before, next, seat, side, budget));
             }
         }
-        return bestScore == Double.NEGATIVE_INFINITY ? evaluate(s, side) : bestScore;
+        return bestScore == Double.NEGATIVE_INFINITY ? score(s, side) : bestScore;
     }
 
     private static boolean gainedThrow(YutMadangState before, YutMadangState after, int seat) {
@@ -240,6 +240,10 @@ public final class YutMadangBotPolicy {
     }
 
     // ---------------------------------------------------------------- 평가
+
+    private double score(YutMadangState s, int side) {
+        return evaluate(s, side);
+    }
 
     /** 내 편 관점의 판 값. */
     public static double evaluate(YutMadangState s, int side) {
