@@ -14,7 +14,7 @@ import { useCardAnimStore } from '@/features/theme/cardAnimStore';
 import { TutorialDialog } from '@/features/tutorial/TutorialDialog';
 import { useTutorialGate } from '@/features/tutorial/useTutorialGate';
 import { useStompRoom } from '@/ws/useStompRoom';
-import { HintBoard, verdictText } from './HintBoard';
+import { HintBoard } from './HintBoard';
 import { SeatStrip } from './SeatStrip';
 import { finalCountActive, finalCountKey, useFinalCount, useRemaining } from './WordTempFinalCount';
 import { WordTempMatchEnd } from './WordTempMatchEnd';
@@ -117,6 +117,8 @@ export function WordTempTable({
     wordTempRoomSink,
   );
   const [chatOpen, setChatOpen] = useState(false);
+  // D-337 — "온도가 이상해요" 고르는 모드(⋮ 메뉴). 켜져 있을 때만 힌트 줄마다 [이상해요] 가 보인다.
+  const [flagMode, setFlagMode] = useState(false);
   const { muted, toggleMute, playChime } = useSfx();
   const chatLines = useSeatChatLines(playerIds);
   const chatUnread = useRoomChatStore((st) => st.unreadCount);
@@ -235,7 +237,8 @@ export function WordTempTable({
   if (s.phase === 'TURN_END') {
     const at = s.order.indexOf(s.setterSeat);
     const later = at >= 0 ? s.order.slice(at + 1).find((seat) => s.seats[seat]?.alive) : undefined;
-    if (later !== undefined) next = `다음 출제자는 ${nameOf(later)} 님이에요.`;
+    // D-337 — 나를 남처럼 부르지 않는다
+    if (later !== undefined) next = later === mySeat ? '다음은 내 차례!' : `다음 출제자는 ${nameOf(later)} 님이에요.`;
     else if (s.round < s.rounds) next = `곧 ${s.round + 1}라운드 — 새 낱말을 골라요.`;
     else next = '곧 결과가 나와요.';
   }
@@ -260,22 +263,16 @@ export function WordTempTable({
   else if (spectator || mySeat < 0) status = '관전 중 — 공개된 것만 보여요';
   else if (!playing) status = '이 판에서 빠졌어요 — 구경만 할 수 있어요';
   else if (s.phase === 'WORD_SELECT') status = s.chosen >= 0 ? '다른 사람이 고르기를 기다려요' : '이번 라운드에 낼 낱말을 골라 주세요';
-  else if (s.phase === 'HINT')
-    status = setter
-      ? scoringInProgress(s)
-        ? '힌트를 채점하는 중…'
-        : nowFloor !== null
-          ? `힌트를 내 주세요 — 기준 ${nowFloor}° 이상이면 바로 추리로 넘어가요`
-          : '힌트를 내 주세요'
-      : nowFloor !== null
-        ? `${setterName} 님이 힌트를 내고 있어요 — 기준 ${nowFloor}° 를 넘기면 추리 시작`
-        : `${setterName} 님이 힌트를 내고 있어요`;
+  // D-337 — 상태 줄은 판·칸이 이미 말한 것(기준 온도·판정)을 되풀이하지 않는다. 보조기기에는 단계가 바뀐 것만 알린다.
+  else if (s.phase === 'HINT') status = setter ? (scoringInProgress(s) ? '힌트를 채점하는 중…' : '힌트를 내 주세요') : `${setterName} 님이 힌트를 내고 있어요`;
   else if (s.phase === 'GUESS')
-    status = (nowSummary ? `${verdictText(nowSummary)} · ` : '') + (setter
+    status = setter
       ? `추리를 기다려요 (${s.guessedSeats.length}/${s.guessSeats.length})`
       : s.myGuess !== null
         ? '모두가 내면 한꺼번에 공개돼요'
-        : '힌트와 온도를 보고 정답을 맞혀 보세요');
+        : nowSummary && !nowSummary.floorMet
+          ? '기준을 못 넘긴 채 추리 — 힌트와 온도를 보고 맞혀 보세요'
+          : '추리 시작 — 정답을 맞혀 보세요';
   else if (s.phase === 'ATTEMPT_RESULT') status = '모두의 추리를 공개했어요';
   // 주인 결정 D2 — 힌트 0개로 힌트 시간이 끝나 차례가 끝났다(추리 없음).
   else if (lastSummary?.turnNo === s.turnNo && lastSummary.reason === 'NO_HINTS') status = '힌트가 없어 차례가 끝났어요 — 정답이 공개됐어요';
@@ -343,6 +340,14 @@ export function WordTempTable({
   const wrongWords = s.attempts.flatMap((a) =>
     a.guesses.filter((g) => !g.correct && !g.pass && !g.masked && g.text).map((g) => g.text as string),
   );
+ // 출제자 입력란 밑 "방금:" 한 줄(D-337) — 자판이 올라오면 아래 힌트 판이 가려져 방금 낸 힌트의 온도가 안 보였다.
+  const latestHint = setter && s.phase === 'HINT' ? ([...s.hints].reverse().find((h) => h.attempt === s.attempt) ?? null) : null;
+  // ⋮ 메뉴의 "온도가 이상해요" — 판에 앉아 있고, 이 출제 차례에 온도가 나온 힌트가 있고, 횟수가 남았을 때만.
+  const canFlagAny = playing && inTurn && s.flagsLeft !== 0 && s.hints.some((h) => h.status === 'SCORED');
+  const flagTurn = s.turnNo;
+  useEffect(() => {
+    setFlagMode(false);
+  }, [flagTurn]);
   const answerGloss = setter ? (s.candidates.find((c) => c.index === s.chosen)?.gloss ?? '') : '';
 
   return (
@@ -393,6 +398,12 @@ export function WordTempTable({
             info={[practice && '봇과 연습', spectatorCount > 0 && `관전 ${spectatorCount}명`]}
             sound={{ muted, onToggle: toggleMute }}
             onRules={rules.show}
+            // D-337 — [이상해요]는 줄마다 두지 않고 여기서 고르는 모드를 켠다(줄을 길게 눌러도 된다)
+            views={
+              canFlagAny
+                ? [{ key: 'flag', label: flagMode ? '온도 알리기 닫기' : '온도가 이상해요', onSelect: () => setFlagMode((v) => !v) }]
+                : undefined
+            }
             onAbort={onAbort}
             onExit={onExit ? exit : undefined}
           />
@@ -458,7 +469,7 @@ export function WordTempTable({
                         )}
                       </span>
                       <span className="wt-attempt-stake" aria-label={`아무도 못 맞히면 출제자 ${stakeOf(a)}점`}>
-                        +{stakeOf(a)}
+                        출제 +{stakeOf(a)}
                       </span>
                     </li>
                   );
@@ -494,6 +505,8 @@ export function WordTempTable({
             reveal={s.turnReveal}
             reason={lastSummary && lastSummary.turnNo === s.turnNo ? lastSummary.reason : null}
             setterName={setterName}
+            setterIsMe={setter}
+            mySeat={mySeat}
             attempts={s.attempts}
             nameOf={nameOf}
             next={next}
@@ -534,13 +547,18 @@ export function WordTempTable({
             stake={stakeOf(s.attempt)}
             fresh={s.freshTurn === s.turnNo}
             restore={s.hintRestore}
+            latest={latestHint}
             onHint={(text) => send({ '@action': 'SUBMIT_HINT', turnNo: s.turnNo, attempt: s.attempt, text })}
             onEnd={() => send({ '@action': 'END_HINTS', turnNo: s.turnNo, attempt: s.attempt })}
           />
         )}
 
-        {!s.result && playing && !setter && s.phase === 'GUESS' && s.guessSeats.includes(mySeat) && (
+        {/* D-337 — 힌트 단계에도 추리자에게 같은 칸이 메모로 열려 있다(보내기는 잠김). 같은 자리의 같은 칸이라 추리가 시작되면 쓴 낱말을
+            그대로 이어받는다 — 힌트 단계에 화면 절반이 비어 있었다 */}
+        {!s.result && playing && !setter && (s.phase === 'HINT' || (s.phase === 'GUESS' && s.guessSeats.includes(mySeat))) && (
           <GuessPanel
+            memo={s.phase === 'HINT'}
+            floor={nowFloor}
             attempt={s.attempt}
             myGuess={s.myGuess}
             busy={busy}
@@ -578,6 +596,8 @@ export function WordTempTable({
                     flagged: s.hints.filter((h) => s.flagged.includes(flagKey(s.turnNo, h.text))).map((h) => h.text),
                     left: s.flagsLeft,
                     busy,
+                    mode: flagMode,
+                    onModeEnd: () => setFlagMode(false),
                     onFlag: (text, direction) => send({ '@action': 'FLAG_TEMP', text, direction }),
                   }
                 : undefined

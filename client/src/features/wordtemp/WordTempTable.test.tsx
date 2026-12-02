@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthStore } from '@/features/auth/authStore';
 import { useToastStore } from '@/components/toast/toastStore';
 import { useCardAnimStore } from '@/features/theme/cardAnimStore';
+import { FLAG_HOLD_MS } from './HintBoard';
 import { BUSY_RETRY_DELAY_MS, LOAD_RETRY_MAX, LOAD_RETRY_MS, WordTempTable } from './WordTempTable';
 import { wordTempRoomSink } from './wordTempRoomSink';
 import { SEND_GUARD_MS, useWordTempStore } from './wordTempStore';
@@ -38,6 +39,12 @@ function renderTable(props: Partial<React.ComponentProps<typeof WordTempTable>> 
 }
 
 /** 출제자(좌석 1 — 나래)만 아는 것 — D-320 뒤로는 정답 낱말뿐이다(힌트와 온도는 공개). 추리자·관전자 화면에 나오면 안 된다. */
+/** D-337 — ⋮ 메뉴의 "온도가 이상해요"로 고르는 모드를 켠다. */
+function openFlagMode() {
+  fireEvent.click(screen.getByRole('button', { name: '게임 메뉴' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: '온도가 이상해요' }));
+}
+
 const ANSWER = '바다';
 /** 공개 힌트 둘 — 여름 58°(기준 70 아래)·갈매기 71°(기준 넘김). */
 const HINTS = [
@@ -95,13 +102,16 @@ describe('WordTempTable (S3)', () => {
     const { container } = renderTable();
     const board = screen.getByRole('region', { name: '힌트' });
     expect(within(board).getByText('여름')).toBeInTheDocument();
-    expect(within(board).getByRole('img', { name: '온도 58도, 미지근' })).toBeInTheDocument();
+    expect(within(board).getByRole('img', { name: '온도 58도, 기준에 못 미침(70도)' })).toBeInTheDocument();
     expect(within(board).getByLabelText('힌트 1개, 최대 10개')).toBeInTheDocument();
     expect(within(board).getByText('기준 70°')).toBeInTheDocument();
     expect(screen.getByRole('timer')).toHaveTextContent('1:30');
-    expect(screen.getByText(/나래 님이 힌트를 내고 있어요 — 기준 70° 를 넘기면 추리 시작/)).toBeInTheDocument();
+    expect(screen.getByText('나래 님이 힌트를 내고 있어요')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: '내 문제' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    // D-337 — 추리자에게는 힌트 입력이 아니라 추리 메모(보내기는 잠김)
+    expect(screen.queryByRole('textbox', { name: '힌트 낱말' })).not.toBeInTheDocument();
+    const memo = screen.getByRole('region', { name: '추리 메모' });
+    expect(within(memo).getByRole('button', { name: '답 내기' })).toBeDisabled();
     expect(container.textContent).not.toContain(ANSWER);
   });
 
@@ -112,7 +122,7 @@ describe('WordTempTable (S3)', () => {
     expect(within(board).getByText('나래 님이 힌트를 고르는 중')).toBeInTheDocument();
     pub('HINT_SCORED', { seat: 1, text: '여름', temp: 58, count: 1 });
     pub('HINT_COUNT', { count: 1, max: 10 });
-    expect(within(board).getByRole('img', { name: '온도 58도, 미지근' })).toBeInTheDocument();
+    expect(within(board).getByRole('img', { name: '온도 58도, 기준에 못 미침(70도)' })).toBeInTheDocument();
     pub('HINT_PENDING', { seat: 1, text: '짠맛' });
     expect(within(board).getByRole('status')).toHaveTextContent('채점 중…');
     pub('HINT_VOID', { seat: 1, text: '짠맛', reason: 'NOT_A_NOUN', count: 1 });
@@ -153,7 +163,10 @@ describe('WordTempTable (S3)', () => {
     // 방금 온 줄만 수은주가 차오른다
     expect(board.querySelectorAll('.wt-gauge-fresh')).toHaveLength(1);
     pub('GUESS_PHASE_STARTED', { attempt: 1, remainingMs: 30_000, seats: [0, 2, 3] });
-    expect(screen.getByText(/기준 70° 넘김 → 추리 · 힌트와 온도를 보고 정답을 맞혀 보세요/)).toBeInTheDocument();
+    // D-337 — 판정은 판의 한 줄만 말한다(아래 상태 줄·머리 줄이 되풀이하지 않는다)
+    expect(screen.getByText('추리 시작 — 정답을 맞혀 보세요')).toBeInTheDocument();
+    expect(screen.getAllByText('기준 70° 넘김 → 추리')).toHaveLength(1);
+    expect(board.querySelector('.wt-round-now .wt-round-verdict')).toBeNull();
   });
 
   it('기준을 못 넘긴 채 힌트 단계가 끝나면 — "기준 못 넘김 — 맞히는 사람이 없어도 이번 차수 점수 없음"(힌트가 없어도 추리로)', () => {
@@ -207,12 +220,12 @@ describe('WordTempTable (S3)', () => {
     renderTable();
     const panel = screen.getByRole('region', { name: '내 문제' });
     expect(within(panel).getByText('바다')).toBeInTheDocument();
-    expect(panel).toHaveTextContent('1차 기준 70° 이상인 힌트가 나오면 바로 추리로 넘어가요');
+    expect(panel).toHaveTextContent('1차 기준 70° 이상이 나오면 바로 추리로.');
     expect(within(panel).getByLabelText('힌트 0개, 최대 10개')).toBeInTheDocument();
     expect(within(panel).getByRole('button', { name: '그만 내기' })).toBeDisabled();
 
     const input = within(panel).getByRole('textbox', { name: '힌트 낱말' });
-    expect(input).toHaveAttribute('placeholder', '한글 낱말 · 기준 70°');
+    expect(input).toHaveAttribute('placeholder', '한글 낱말');
     // D-323 — 빈 입력란에서는 [힌트 내기]가 꺼져 있다
     expect(within(panel).getByRole('button', { name: '힌트 내기' })).toBeDisabled();
     fireEvent.change(input, { target: { value: '여름' } });
@@ -227,7 +240,7 @@ describe('WordTempTable (S3)', () => {
 
     pub('HINT_SCORED', { seat: 0, text: '여름', temp: 58, count: 1 });
     pub('HINT_COUNT', { count: 1, max: 10 });
-    expect(within(screen.getByRole('region', { name: '힌트' })).getByRole('img', { name: '온도 58도, 미지근' })).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: '힌트' })).getByRole('img', { name: '온도 58도, 기준에 못 미침(70도)' })).toBeInTheDocument();
     expect(within(panel).getByLabelText('힌트 1개, 최대 10개')).toBeInTheDocument();
     expect(within(panel).getByRole('button', { name: '힌트 내기' })).not.toHaveAttribute('aria-disabled');
     expect(within(panel).getByRole('button', { name: '힌트 내기' })).toBeEnabled(); // 써 둔 '갈매기' 를 이제 낼 수 있다
@@ -353,7 +366,7 @@ describe('WordTempTable (S3)', () => {
     renderTable();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: '내 문제' })).getByText('바다')).toBeInTheDocument();
-    expect(screen.getByText('기준 70° 넘김 → 추리 · 추리를 기다려요 (1/3)')).toBeInTheDocument();
+    expect(screen.getByText('추리를 기다려요 (1/3)')).toBeInTheDocument();
   });
 
   // ── 결과 ──
@@ -375,7 +388,8 @@ describe('WordTempTable (S3)', () => {
     expect(within(result).getByText('정답!')).toBeInTheDocument();
     expect(within(result).getByLabelText('가려진 답')).toHaveTextContent('···');
     expect(within(result).getByText('패스')).toBeInTheDocument();
-    expect(within(result).getByRole('status')).toHaveTextContent('가람 정답! +2점');
+    // D-337 — 나를 남처럼 부르지 않는다
+    expect(within(result).getByRole('status')).toHaveTextContent('내가 정답! +2점');
     expect(screen.getByLabelText('2점 얻음')).toBeInTheDocument();
     // 정답 축하 층은 장식(눌림 통과)
     expect(result.querySelector('.wt-fx-cheer-mine')).not.toBeNull();
@@ -453,7 +467,7 @@ describe('WordTempTable (S3)', () => {
     const { unmount } = renderTable();
     const pills = screen.getByRole('list', { name: '차수 1 / 3' });
     // 알약마다 기준 온도 아래에 걸린 점수(D-328 — 아무도 못 맞히면 출제자가 차수 점수 × 라운드, D-334 1·1·2)
-    expect(pills).toHaveTextContent('1차60°+12차65°+13차70°+2');
+    expect(pills).toHaveTextContent('1차60°출제 +12차65°출제 +13차70°출제 +2');
     expect(screen.getByRole('region', { name: '내 문제' })).toHaveTextContent('1차 기준 60°');
     expect(screen.getByRole('heading', { name: '내 문제 · 1/3차 힌트' })).toBeInTheDocument();
     unmount();
@@ -511,8 +525,8 @@ describe('WordTempTable (S3)', () => {
     expect(within(end).getByRole('heading', { name: '2위' })).toBeInTheDocument();
     expect(within(end).getByText('출제 2 · 추리 3')).toBeInTheDocument();
     expect(within(end).getAllByText('2위')).toHaveLength(3); // 제목 + 공동 2위 둘
-    expect([...end.querySelectorAll('.wt-end-row .wt-end-name')].map((n) => n.textContent)).toEqual(['봇 라온', '가람 (나)', '다온', '나래']);
-    expect(within(end).getByText('—')).toBeInTheDocument(); // 빠진 사람은 순위 대신 —
+    expect(within(end).getByText('4위')).toBeInTheDocument(); // 빠진 사람도 서버 순위(D-336 표)
+    expect([...end.querySelectorAll('.wt-end-row .wt-end-name')].map((n) => n.textContent)).toEqual(['봇 라온', '가람 (나)', '다온', '나래 · 나감']);
     expect(within(end).getByText('2차 갈매기 76°')).toBeInTheDocument();
     expect(within(end).getByText('맞힘: 가람')).toBeInTheDocument();
     expect(screen.queryByRole('timer')).not.toBeInTheDocument();
@@ -635,16 +649,23 @@ describe('WordTempTable (S3)', () => {
     seedStore({ hintCount: 2, hints: [...HINTS, { text: '짠맛', attempt: 1, status: 'PENDING' as const, temp: -1 }] });
     renderTable();
     const board = screen.getByRole('region', { name: '힌트' });
+    // D-337 — 평소에는 줄마다 버튼이 없다. ⋮ 메뉴로 고르는 모드를 켠다
+    expect(within(board).queryByRole('button', { name: /온도가 이상해요/ })).not.toBeInTheDocument();
+    openFlagMode();
+    expect(board.querySelector('.wt-flag-bar')).toHaveTextContent('온도가 이상한 힌트를 골라 주세요');
     // 채점 중인 줄에는 없다
     expect(within(board).queryByRole('button', { name: '짠맛 온도가 이상해요' })).not.toBeInTheDocument();
     const flag = within(board).getByRole('button', { name: '여름 온도가 이상해요' });
     expect(flag).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(flag);
     const ask = within(board).getByRole('group', { name: '여름 58도가 어떻게 이상한가요' });
-    expect(within(ask).getAllByRole('button').map((b) => b.textContent)).toEqual(['너무 낮아요', '너무 높아요', '그냥 이상해요']);
+    expect(within(ask).getAllByRole('button').map((b) => b.textContent)).toEqual(['너무 낮아요', '너무 높아요', '그냥 이상해요', '취소']);
     fireEvent.click(within(ask).getByRole('button', { name: '너무 낮아요' }));
     expect(sendAction).toHaveBeenLastCalledWith({ '@action': 'FLAG_TEMP', text: '여름', direction: 'LOW' });
     expect(within(board).queryByRole('group')).not.toBeInTheDocument();
+    // 하나를 알리면 고르는 모드가 닫힌다 — 다시 켠다
+    expect(within(board).queryByRole('button', { name: /온도가 이상해요/ })).not.toBeInTheDocument();
+    openFlagMode();
 
     priv('FLAG_ACCEPTED', { seat: 0, text: '여름', temp: 58, direction: 'LOW', left: 9 });
     expect(useToastStore.getState().toasts.map((t) => t.message)).toEqual(["'여름' 온도가 이상하다고 알렸어요. 고마워요!"]);
@@ -660,12 +681,48 @@ describe('WordTempTable (S3)', () => {
     const { unmount } = renderTable();
     priv('FLAG_ACCEPTED', { seat: 0, text: '여름', temp: 58, direction: 'UNSURE', left: 0 });
     expect(useToastStore.getState().toasts.at(-1)?.message).toContain('(이번 판 0번 남음)');
-    expect(screen.getByRole('button', { name: '갈매기 온도가 이상해요' })).toBeDisabled();
+    // 횟수를 다 쓰면 ⋮ 메뉴 항목도, 길게 누르기도 없다
+    fireEvent.click(screen.getByRole('button', { name: '게임 메뉴' }));
+    expect(screen.queryByRole('menuitem', { name: '온도가 이상해요' })).not.toBeInTheDocument();
     unmount();
 
     seedStore({ hintCount: 2, hints: HINTS }, null, -1);
     renderTable({ spectator: true, myUserId: 99 });
     expect(screen.queryByRole('button', { name: /온도가 이상해요/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '게임 메뉴' }));
+    expect(screen.queryByRole('menuitem', { name: '온도가 이상해요' })).not.toBeInTheDocument();
+  });
+
+  it('D-337 — 줄을 길게 누르면(또는 우클릭) 그 줄의 "어떻게 이상한가요"가 바로 펼쳐진다. 짧게 누르거나 움직이면 아무 일 없다', () => {
+    vi.useFakeTimers();
+    try {
+      seedStore({ hintCount: 2, hints: HINTS });
+      renderTable();
+      const board = screen.getByRole('region', { name: '힌트' });
+      const row = within(board).getByText('여름').closest('li')!;
+      // jsdom 에는 PointerEvent 가 없어 좌표가 실리지 않는다 — 좌표가 있는 MouseEvent 로 보낸다
+      const ptr = (type: string, x: number, y: number) =>
+        fireEvent(row, new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: y }));
+      ptr('pointerdown', 10, 10);
+      act(() => vi.advanceTimersByTime(FLAG_HOLD_MS - 100));
+      fireEvent.pointerUp(row);
+      act(() => vi.advanceTimersByTime(500));
+      expect(within(board).queryByRole('group')).not.toBeInTheDocument();
+      // 누른 채 움직이면(스크롤) 취소
+      ptr('pointerdown', 10, 10);
+      ptr('pointermove', 10, 40);
+      act(() => vi.advanceTimersByTime(FLAG_HOLD_MS + 50));
+      expect(within(board).queryByRole('group')).not.toBeInTheDocument();
+      ptr('pointerdown', 10, 10);
+      act(() => vi.advanceTimersByTime(FLAG_HOLD_MS + 10));
+      const ask = within(board).getByRole('group', { name: '여름 58도가 어떻게 이상한가요' });
+      fireEvent.click(within(ask).getByRole('button', { name: '취소' }));
+      expect(within(board).queryByRole('group')).not.toBeInTheDocument();
+      fireEvent.contextMenu(within(board).getByText('갈매기').closest('li')!);
+      expect(within(board).getByRole('group', { name: '갈매기 71도가 어떻게 이상한가요' })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -762,14 +819,14 @@ describe('WordTempTable — D-327', () => {
     const onExit = vi.fn();
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     const { unmount } = renderTable({ onExit });
-    fireEvent.click(within(screen.getByRole('status', { name: '판 결과' })).getByRole('button', { name: '메인으로' }));
+    fireEvent.click(within(screen.getByRole('status', { name: '판 결과' })).getByRole('button', { name: '나가기' }));
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(onExit).not.toHaveBeenCalled();
     unmount();
     confirm.mockClear();
     seedStore({ phase: 'FINISHED', result });
     renderTable({ onExit, roomFinished: true });
-    fireEvent.click(within(screen.getByRole('status', { name: '판 결과' })).getByRole('button', { name: '메인으로' }));
+    fireEvent.click(within(screen.getByRole('status', { name: '판 결과' })).getByRole('button', { name: '나가기' }));
     expect(confirm).not.toHaveBeenCalled();
     expect(onExit).toHaveBeenCalledTimes(1);
   });

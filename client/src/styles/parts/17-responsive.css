@@ -1401,8 +1401,8 @@
     flex-basis: 28%;
     font-size: 15px;
   }
-  /* D-323 — 좁은 화면: [이상해요]가 있는 줄은 "통과" 딱지를 뺀다(초록 줄과 아래 판정 줄이 이미 말한다) */
-  .wt-hint:has(.wt-flag) .wt-hint-tag {
+  /* D-323·D-337 — 좁은 화면: 고르는 모드에서 [이상해요]가 있는 줄은 딱지 칸을 통째로 뺀다(줄의 색이 이미 말한다 — 관 길이는 줄마다 같게) */
+  .wt-hint:has(.wt-flag) .wt-hint-tags {
     display: none;
   }
   .wt-round-now {

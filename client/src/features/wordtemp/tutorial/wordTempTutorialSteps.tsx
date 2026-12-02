@@ -59,7 +59,7 @@ function FloorsStep() {
           추리는 <strong>30초</strong> — 써 둔 낱말은 시간이 끝날 때 그대로 나가요.
         </li>
         <li>
-          온도가 이상하면 힌트 줄의 <strong>[이상해요]</strong>(판에는 영향 없음).
+          온도가 이상하면 힌트 줄을 길게 누르거나 ⋮ 메뉴의 <strong>[이상해요]</strong>(판에는 영향 없음).
         </li>
       </ul>
     </>

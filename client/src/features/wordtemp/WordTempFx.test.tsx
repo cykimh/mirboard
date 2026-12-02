@@ -190,8 +190,8 @@ describe('낱말 온도 연출 (D-328)', () => {
     const pills = screen.getByRole('list', { name: '차수 5 / 5' });
     expect(within(pills).getAllByLabelText('아무도 못 맞히면 출제자 2점')).toHaveLength(2); // 1·2차
     expect(within(pills).getAllByLabelText('아무도 못 맞히면 출제자 4점')).toHaveLength(2); // 3·4차
-    expect(within(pills).getByLabelText('아무도 못 맞히면 출제자 6점')).toHaveTextContent('+6');
-    expect(container.querySelector('.wt-attempt-last')).toHaveTextContent('마지막88°+6');
+    expect(within(pills).getByLabelText('아무도 못 맞히면 출제자 6점')).toHaveTextContent('출제 +6');
+    expect(container.querySelector('.wt-attempt-last')).toHaveTextContent('마지막88°출제 +6');
     expect(screen.getByLabelText('2라운드, 모두 2라운드, 점수 2배')).toHaveTextContent('2/2 라운드×2');
     expect(screen.getByRole('region', { name: '내 문제' })).toHaveTextContent('아무도 못 맞히면 +6점');
   });

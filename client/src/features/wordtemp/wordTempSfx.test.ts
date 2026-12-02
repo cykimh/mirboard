@@ -113,11 +113,11 @@ describe('wordTempCues — 공개 이벤트', () => {
     // 답 줄이 뒤집히는 "톡"(줄 수만큼) 뒤에 결과음 — 정답 표시가 튀는 때(0.5초)에 맞춘다(D-328)
     expect(wordTempCues(e([g(0, true)]), before, after)).toEqual([
       { cue: 'temp.flip', count: 1 },
-      { cue: 'temp.correct', gain: 1, delaySec: 0.5 },
+      { cue: 'temp.correct', gain: 1, delaySec: 0.5, priority: true },
     ]);
     expect(wordTempCues(e([g(2, true), g(0, false)]), before, after)).toEqual([
       { cue: 'temp.flip', count: 2 },
-      { cue: 'temp.correct', gain: OTHERS_CORRECT_GAIN, delaySec: 0.5 },
+      { cue: 'temp.correct', gain: OTHERS_CORRECT_GAIN, delaySec: 0.5, priority: true },
     ]);
     expect(wordTempCues(e([g(0, false)]), before, after)).toEqual([
       { cue: 'temp.flip', count: 1 },
@@ -134,7 +134,7 @@ describe('wordTempCues — 공개 이벤트', () => {
     expect(wordTempCues(e('SOLVED'), before, after)).toEqual([]);
   });
 
-  it('판 끝 — 내 순위로 이김·짐, 모두 비기면 비김, 관전자는 조용한 세 음(D-328)', () => {
+  it('판 끝(D-336 표) — 1위만 승리음, 2위 이하·비김은 조용한 마침음, 관전자는 조용한 세 음(D-328)', () => {
     const result: MatchResult = {
       endReason: 'FINISHED',
       draw: false,
@@ -145,7 +145,8 @@ describe('wordTempCues — 공개 이벤트', () => {
     };
     const e = { type: 'MATCH_ENDED', payload: {} };
     expect(wordTempCues(e, room(), room({ result }))).toEqual([{ cue: 'match.win' }]);
-    expect(wordTempCues(e, room({ mySeat: 1 }), room({ mySeat: 1, result }))).toEqual([{ cue: 'match.lose' }]);
+    // 순위전 2위는 패배음이 아니다(D-336)
+    expect(wordTempCues(e, room({ mySeat: 1 }), room({ mySeat: 1, result }))).toEqual([{ cue: 'match.draw' }]);
     expect(wordTempCues(e, room(), room({ result: { ...result, draw: true } }))).toEqual([{ cue: 'match.draw' }]);
     expect(wordTempCues(e, room({ mySeat: -1 }), room({ mySeat: -1, result }))).toEqual([{ cue: 'temp.answer', gain: SPECTATOR_END_GAIN }]);
     // 이미 결과를 쥐고 있으면(다시 온 프레임) 조용히
@@ -233,7 +234,7 @@ describe('wordTempCues — 공개 이벤트', () => {
     expect(delaySec).toBeCloseTo(0.54, 5);
     expect(wordTempCues(e(3), room({ mySeat: 1 }), after({ mySeat: 1 }))).toEqual([
       { cue: 'temp.flip', count: 3 },
-      { cue: 'temp.setter', level: 3, delaySec },
+      { cue: 'temp.setter', level: 3, delaySec, priority: true },
     ]);
     expect(wordTempCues(e(3), room(), after())).toEqual([
       { cue: 'temp.flip', count: 3 },
@@ -266,6 +267,9 @@ describe('wordTempCues — 공개 이벤트', () => {
     expect(wordTempCues(sub(2), before, room({ phase: 'GUESS', guessedSeats: [2] }))).toEqual([{ cue: 'ui.tap', gain: OTHERS_GUESSED_GAIN }]);
     expect(wordTempCues(sub(0), before, room({ phase: 'GUESS', guessedSeats: [0] }))).toEqual([]);
     expect(wordTempCues(sub(2), before, before)).toEqual([]);
+    // D-337 — 마지막 답은 조용하다(바로 뒤에 모두의 답이 뒤집히는 "톡" — 같은 순간의 뽁을 합친다)
+    const last = room({ phase: 'GUESS', guessSeats: [0, 2, 3], guessedSeats: [0, 2] });
+    expect(wordTempCues(sub(3), last, { ...last, guessedSeats: [0, 2, 3] })).toEqual([]);
     const gone = (seat: number) => ({ type: 'HINT_VOID', payload: { seat, text: '짠맛', reason: 'NOT_A_NOUN', count: 0 } });
     expect(wordTempCues(gone(0), room({ setterSeat: 0 }), room({ setterSeat: 0 }))).toEqual([{ cue: 'move.rejected', gain: 0.6 }]);
     expect(wordTempCues(gone(1), room(), room())).toEqual([]);
