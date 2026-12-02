@@ -54,11 +54,11 @@
 | `client/src/features/tutorial/gameTutorials.ts` | `GAME_TUTORIALS` 한 줄(튜토리얼은 `features/{game}/tutorial`) | **테스트 없음**("게임 방법" 버튼이 안 뜰 뿐) |
 | `client/src/components/GameIcon.tsx` + `GameIcon.test.tsx` 의 `GAMES` | 아이콘 그림 + 테스트 손 목록 | 그림만 넣으면 `GameIcon.test` 가 잡는다. 둘 다 빠뜨리면 **테스트 없음**(기본 아이콘) |
 | `client/src/styles/parts/NN-{game}-table.css` | 새 part — 번호는 다른 part 와 겹치지 않게, 접두 `.xx-` 전용, 폭 미디어 0개, 스코프에서 `box-sizing` 명시, `font-family` 금지 | `{game}CssNamespace.test.ts`(새로 씀) |
-| `client/src/styles/index.css` | `@import` 한 줄 — `17-responsive.css` 앞(17 은 계속 마지막) | 위 namespace 테스트의 "17 앞에 import" 단정(새로 씀). 그 단정이 없으면 **테스트 없음**(스타일이 안 붙는다) |
+| `client/src/styles/index.css` | `@import` 한 줄 — `17-responsive.css` 앞(17 은 계속 마지막) | 위 namespace 테스트의 import 단정(새로 씀) — **존재와 순서를 같이**: 앞 part `> -1`, 앞 part < 새 part < 17(`dambadukCssNamespace`·`wordtempCssNamespace` 꼴). `indexOf(새) < indexOf(17)` 만 쓰면 import 가 없을 때 -1 이라 늘 통과한다. 그 단정이 없으면 **테스트 없음**(스타일이 안 붙는다) |
 | `client/src/styles/cssSources.ts` | `{game}CssSource` 한 줄(테스트 전용) | namespace 테스트가 import 하므로 `tsc` |
 | `client/src/styles/parts/17-responsive.css` | `.xx-` 폭 블록, 동작 줄이기는 `:root:not(.motion-forced)` 로 시작하고 바로 뒤에 같은 규칙의 `:root.motion-off` 짝(D-291) | 짝·접두는 `motionForced.test`(모든 CSS 를 훑는다). 폭 블록을 빠뜨리는 것은 **테스트 없음**(390×844 스크린샷으로 본다) |
 | `client/src/features/sound/tableSfx.ts` + `tableSfx.test.ts` 의 `ALL_CUES` | 새 소리가 필요할 때만: `TableCue` 유니온 + `RECIPES`(D-271 톤). 이벤트 → 소리 표는 게임 폴더의 `{game}Sfx.ts` | 유니온 ↔ `RECIPES` 짝은 `tsc`. `ALL_CUES` 는 손 목록이라 **테스트 없음** |
-| 게임판 루트(게임 폴더) — 공용 계약 | `ErrorNotice`·`ReconnectBanner`(D-269), `features/notify/useTurnTitleAlert(myTurn)`(D-332), sink 는 모듈 상수·메서드마다 `getState()`(D-103) | **테스트 없음** |
+| 게임판 루트(게임 폴더) — 공용 계약 | `ErrorNotice`·`ReconnectBanner`(D-269), `features/notify/useTurnTitleAlert(myTurn)`(D-332 병합 뒤 — 2026-12-03 main 에는 아직 없다), sink 는 모듈 상수·메서드마다 `getState()`(D-103) | **테스트 없음** |
 | `client/src/features/lobby/gameWiki.ts` | 바깥 위키 문서가 있는 기존 게임만(독창 게임은 해당 없음) | **테스트 없음** |
 | `client/src/types/{game}.ts` | 공개 뷰·이벤트·액션 타입(새 파일) | `tsc` |
 | `client/e2e/{game}.e2e.ts` | 봇 판 끝까지(새로 씀). 스크린샷 도구 `.mjs` 는 선택 | — |
@@ -86,18 +86,24 @@
 | --- | --- | --- |
 | `domain/game/core/GameEngine.java`·`GameDefinition.java` | 기본 구현이 지금 동작인 확장만(옵트인) | 다른 게임 테스트 |
 | `domain/game/core/RoomOption.java` + `client/src/features/lobby/RoomSettingsPanel.tsx`(+test) | 새 방 옵션(게임이 `supportedRoomOptions()` 로 선언, D-106) | `RoomSettingsPanel.test`(새로 씀) |
+| `client/src/types/api.ts` 의 `RoomOption` 유니언 | 새 방 옵션 값 한 줄(별자리 수판 `DIFFICULTY`, D-283) | `tsc`(패널·게임판이 그 값을 쓸 때) |
+| `GameDefinition` 에 카탈로그 필드 추가 → `infra/rest/games/GameCatalogController`(DTO) + `client/src/types/api.ts`(`GameSummary`) + `docs/api.md` | 별자리 수판 `turnLimitLabel`·`turnLimitZeroLabel`(D-286) | DTO 누락은 `GameCatalogIntegrationTest` 가 그 필드를 단정할 때만 잡는다. `GameSummary` 는 화면이 쓰면 `tsc`, `docs/api.md` 는 **테스트 없음** |
 | `docs/game-port.md`·`docs/api.md` | 포트·카탈로그 계약 | **테스트 없음** |
 
 ## 단계마다 완료 조건
 
 - `./scripts/check.sh fast` 통과(pre-commit 훅이 같은 것을 돈다)와 CI 녹색.
 - 경계 — 아래 명령의 결과가 주석대로다(`{game}`·`{game_snake}`·`{한글 이름}` — 윷마당이면 `yutmadang`·`yut_madang`·`윷마당`).
+  첫 명령은 **코드 줄 기준**이다 — 포트 확장을 설명하는 주석 속 예시(별자리 수판 `GameDefinition`·`RoomOption`, 담바둑 `RoomService`)는
+  허용이라 마지막 `grep -v` 가 줄 전체가 주석인 줄(`*`·`//`·`/*` 로 시작)을 뺀다. 코드 뒤 꼬리 주석은 걸린다. 옛 게임의 설계상
+  예외(오목 `RoomOption.OMOK_RULE`, 미리보기 사이트 이름의 원카드·스컬킹)는 새 게임과 무관하다.
 
   ```bash
-  # 서버: 인프라·로비·core·scoring 이 게임 이름을 모른다 → 0건
+  # 서버: 인프라·로비·core·scoring 코드가 게임 이름을 모른다 → 0건(주석 줄 제외)
   grep -rniE '{game}|{game_snake}|{한글 이름}' server/src/main/java/com/mirboard/infra \
     server/src/main/java/com/mirboard/domain/lobby server/src/main/java/com/mirboard/domain/game/core \
-    server/src/main/java/com/mirboard/domain/game/scoring
+    server/src/main/java/com/mirboard/domain/game/scoring \
+    | grep -vE '^[^:]+:([0-9]+:)?[[:space:]]*(\*|//|/\*)'
   # 서버: 다른 게임 패키지를 참조하지 않는다(core·scoring 만) → 0건
   grep -rhoE 'com\.mirboard\.domain\.game\.[a-z]+' server/src/main/java/com/mirboard/domain/game/{game} \
     | sort -u | grep -vE '\.(core|scoring|{game})$'
