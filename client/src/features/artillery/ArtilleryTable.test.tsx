@@ -4,11 +4,14 @@ import { ArtilleryTable, shotSummary } from './ArtilleryTable';
 import { useArtilleryStore } from './artilleryStore';
 import { artilleryRoomSink } from './artilleryRoomSink';
 import { useAuthStore } from '@/features/auth/authStore';
-import { DELAY_TABLE, flatRuns, hitReport, hitShot, hitStage, seedStore, unit } from './testFixtures';
+import { DELAY_TABLE, flatRuns, hitReport, hitShot, hitStage, seedStore, unit, view } from './testFixtures';
 import { ArtilleryMatchEnd } from './ArtilleryMatchEnd';
+import { STALE_TURN_GRACE_MS, STALE_TURN_JITTER_MS } from '@/components/game/turnClock';
 
 const sendAction = vi.fn();
 const sendPreview = vi.fn();
+/** 훅의 권위 스냅샷 재요청 — 훅이 주는 것처럼 렌더마다 같은 참조다. */
+const requestResync = vi.fn();
 let socketConnected = true;
 vi.mock('@/ws/useStompRoom', () => ({
   useStompRoom: () => ({
@@ -20,7 +23,7 @@ vi.mock('@/ws/useStompRoom', () => ({
     sendVoice: vi.fn(),
     subscribeVoice: () => () => {},
     chatPanelOpenRef: { current: false },
-    requestResync: vi.fn(),
+    requestResync,
   }),
 }));
 
@@ -59,6 +62,7 @@ describe('ArtilleryTable', () => {
   beforeEach(() => {
     sendAction.mockReset();
     sendPreview.mockReset();
+    requestResync.mockReset();
     socketConnected = true;
     useAuthStore.setState({ token: 't' } as never);
     seedStore();
@@ -275,6 +279,105 @@ describe('ArtilleryTable', () => {
     );
     expect(screen.getByText('무승부')).toBeInTheDocument();
     expect(screen.getAllByText('무')).toHaveLength(4);
+  });
+
+  describe('멈춘 차례 복구 (D-140 방식 — D-360 에서 붙임)', () => {
+    const NOW = 1_000_000;
+    // 남의 차례(좌석 1)로 — 내 차례의 걷기·조준 박자가 끼지 않게.
+    const resnap = (turnRemainingMs: number | null, over: Parameters<typeof view>[0] = {}) => {
+      const t = view({ turnSeat: 1, turnNo: 4, ...over });
+      useArtilleryStore.getState().applySnapshot({
+        roomId: 'r-1',
+        phase: t.phase,
+        eventSeq: 1,
+        tableView: t,
+        privateHand: null,
+        disconnectedSeats: [],
+        turnRemainingMs,
+      });
+    };
+    const turnChanged = (seat: number, turnNo: number) =>
+      act(() => {
+        useArtilleryStore.getState().applyEvent({ type: 'TURN_CHANGED', payload: { seat, turnNo, wind: 0, cloudLevel: 360 } });
+      });
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+      vi.setSystemTime(NOW);
+      seedStore({ turnSeat: 1, turnNo: 4 }, 4_000);
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('0초가 되고 유예가 지나도 같은 차례면 그 차례에 한 번 다시 받는다 — 응답이 또 0 이어도 다시 청하지 않는다', () => {
+      renderTable();
+      act(() => {
+        vi.advanceTimersByTime(4_000 + STALE_TURN_GRACE_MS - 1);
+      });
+      expect(requestResync).not.toHaveBeenCalled();
+      act(() => {
+        vi.advanceTimersByTime(STALE_TURN_JITTER_MS + 1);
+      });
+      expect(requestResync).toHaveBeenCalledTimes(1);
+
+      act(() => {
+        resnap(0);
+      });
+      act(() => {
+        vi.advanceTimersByTime((STALE_TURN_GRACE_MS + STALE_TURN_JITTER_MS) * 3);
+      });
+      expect(requestResync).toHaveBeenCalledTimes(1);
+    });
+
+    it('제때 다음 차례가 오면 다시 받지 않고, 그 차례가 또 멈추면 그때 한 번 더', () => {
+      renderTable();
+      act(() => {
+        vi.advanceTimersByTime(4_100);
+      });
+      turnChanged(0, 5);
+      act(() => {
+        vi.advanceTimersByTime(STALE_TURN_GRACE_MS + STALE_TURN_JITTER_MS + 1);
+      });
+      expect(requestResync).not.toHaveBeenCalled();
+
+      act(() => {
+        vi.advanceTimersByTime(30_000);
+      });
+      expect(requestResync).toHaveBeenCalledTimes(1);
+    });
+
+    it('턴 제한 끔·끝난 방에는 걸지 않는다', () => {
+      const off = renderTable({ turnSeconds: 0 });
+      act(() => {
+        vi.advanceTimersByTime(60_000);
+      });
+      off.unmount();
+      renderTable({ roomFinished: true });
+      act(() => {
+        vi.advanceTimersByTime(60_000);
+      });
+      expect(requestResync).not.toHaveBeenCalled();
+    });
+
+    it('넘김(시간 초과)·발사 대본이 오면 차례 시계가 멈춰 걸지 않는다 — 연출 대기는 차례가 아니다', () => {
+      renderTable();
+      act(() => {
+        useArtilleryStore.getState().applyEvent({ type: 'TURN_SKIPPED', payload: { seat: 1, reason: 'TIMEOUT' } });
+      });
+      act(() => {
+        vi.advanceTimersByTime(60_000);
+      });
+      expect(requestResync).not.toHaveBeenCalled();
+
+      turnChanged(0, 5);
+      act(() => {
+        useArtilleryStore.getState().applyEvent({ type: 'SHOT_RESOLVED', payload: { report: hitReport() } });
+      });
+      act(() => {
+        vi.advanceTimersByTime(60_000);
+      });
+      expect(requestResync).not.toHaveBeenCalled();
+    });
   });
 
   describe('실시간 걷기·조준 공유 (S6b, D-251)', () => {

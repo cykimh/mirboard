@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CloudRouteTable } from './CloudRouteTable';
+import { STALE_TURN_GRACE_MS, STALE_TURN_JITTER_MS } from '@/components/game/turnClock';
 import { useCloudRouteStore } from './cloudrouteStore';
 import { useAuthStore } from '@/features/auth/authStore';
 import { useCardAnimStore } from '@/features/theme/cardAnimStore';
@@ -256,6 +257,80 @@ describe('CloudRouteTable — 결정 시계', () => {
       useCloudRouteStore.getState().applyEvent({ type: 'DECISION_REQUIRED', payload: { seat: 0, pending: { kind: 'ROLL' } } });
     });
     expect(screen.getByRole('timer')).toHaveAccessibleName('이번 결정 남은 시간 30초');
+  });
+});
+
+describe('CloudRouteTable — 멈춘 차례 복구 (D-140 방식)', () => {
+  const NOW = 1_000_000;
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const decision = (seat: number) =>
+    act(() => {
+      useCloudRouteStore.getState().applyEvent({ type: 'DECISION_REQUIRED', payload: { seat, pending: { kind: 'ROLL' } } });
+    });
+
+  it('0초가 되고 유예가 지나도 같은 차례면 그 차례에 한 번 다시 받는다 — 응답이 또 0 이어도 다시 청하지 않는다', () => {
+    useCloudRouteStore.getState().reset('r-1');
+    useCloudRouteStore.getState().applySnapshot(snapshotOf(tableOf({ turnSeat: 1 }), { turnRemainingMs: 4_000 }));
+    renderTable({ turnSeconds: 30 });
+
+    act(() => {
+      vi.advanceTimersByTime(4_000 + STALE_TURN_GRACE_MS - 1);
+    });
+    expect(requestResync).not.toHaveBeenCalled();
+    act(() => {
+      vi.advanceTimersByTime(STALE_TURN_JITTER_MS + 1);
+    });
+    expect(requestResync).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      useCloudRouteStore.getState().applySnapshot(snapshotOf(tableOf({ turnSeat: 1 }), { turnRemainingMs: 0 }));
+    });
+    act(() => {
+      vi.advanceTimersByTime((STALE_TURN_GRACE_MS + STALE_TURN_JITTER_MS) * 3);
+    });
+    expect(requestResync).toHaveBeenCalledTimes(1);
+  });
+
+  it('제때 다음 결정이 오면 다시 받지 않고, 그 결정이 또 멈추면 그때 한 번 더', () => {
+    useCloudRouteStore.getState().reset('r-1');
+    useCloudRouteStore.getState().applySnapshot(snapshotOf(tableOf({ turnSeat: 1 }), { turnRemainingMs: 4_000 }));
+    renderTable({ turnSeconds: 30 });
+
+    act(() => {
+      vi.advanceTimersByTime(4_100);
+    });
+    decision(0);
+    act(() => {
+      vi.advanceTimersByTime(STALE_TURN_GRACE_MS + STALE_TURN_JITTER_MS + 1);
+    });
+    expect(requestResync).not.toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(requestResync).toHaveBeenCalledTimes(1);
+  });
+
+  it('카운트다운이 없으면(턴 제한 끔·끝난 방) 다시 받지 않는다', () => {
+    useCloudRouteStore.getState().reset('r-1');
+    useCloudRouteStore.getState().applySnapshot(snapshotOf(tableOf({ turnSeat: 1 }), { turnRemainingMs: 1_000 }));
+    const off = renderTable({ turnSeconds: 0 });
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+    off.unmount();
+    const finished = renderTable({ turnSeconds: 30, roomFinished: true });
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+    finished.unmount();
+    expect(requestResync).not.toHaveBeenCalled();
   });
 });
 
