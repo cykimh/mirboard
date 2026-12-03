@@ -17,6 +17,7 @@ import { playTableSfx } from '@/features/sound/tableSfx';
 import { useCardAnimStore } from '@/features/theme/cardAnimStore';
 import { useEndHold } from '@/components/game/useEndHold';
 import { useStaleTurnRecovery } from '@/components/game/turnClock';
+import { useTurnTitleAlert } from '@/features/notify/useTurnTitleAlert';
 import type { YutCard, YutMoveOption, YutUseCard } from '@/types/yutmadang';
 import { yutMadangRoomSink } from './yutMadangRoomSink';
 import { PENDING_GUARD_MS, SHAKE_STALE_MS, useYutMadangStore } from './yutMadangStore';
@@ -129,6 +130,9 @@ export function YutMadangTable({
     setYutMadangSfxSeat(mySeat);
     return () => setYutMadangSfxSeat(-1);
   }, [mySeat]);
+
+  // D-332 — 다른 탭을 보는 동안 내 차례면 탭 제목이 알린다.
+  useTurnTitleAlert(myTurn || drafting);
 
   // 내 차례가 되면 알림음 + 진동 한 번.
   const wasMyTurn = useRef(myTurn);
