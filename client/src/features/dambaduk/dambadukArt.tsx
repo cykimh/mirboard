@@ -53,6 +53,8 @@ interface WallArtProps {
   pending?: boolean;
   /** 담 넘기로 방금 지운 담(D-307) — 그 자리에서 부서지듯 흩어진다. 연출이 없으면 보이지 않는다. */
   gone?: boolean;
+  /** D-338 — 방금 세운 담이 집을 닫았다 — 한 단계 큰 착지. */
+  closing?: boolean;
 }
 
 /** 담 두께의 절반(판 그림 단위 — 칸 = 100). */
@@ -101,7 +103,7 @@ const LANE: Record<0 | 1 | 2, readonly [number, number]> = {
 const TONES = ['a', 'b', 'c'] as const;
 
 /** 담 한 칸 — 먹선 위에 쌓은 낮은 돌담(납작한 돌을 겹친 모양). 좌표는 판 그림 단위(칸 = 100). */
-export function WallArt({ x1, y1, x2, y2, fresh = false, pending = false, gone = false }: WallArtProps) {
+export function WallArt({ x1, y1, x2, y2, fresh = false, pending = false, gone = false, closing = false }: WallArtProps) {
   const vertical = x1 === x2;
   const len = vertical ? y2 - y1 : x2 - x1;
   const k = len / 100;
@@ -113,7 +115,11 @@ export function WallArt({ x1, y1, x2, y2, fresh = false, pending = false, gone =
   const pattern = PATTERNS[Math.abs(Math.round(x1 / 100) * 3 + Math.round(y1 / 100) * 5 + (vertical ? 1 : 0)) % PATTERNS.length];
   const base = box(-OVER, 100 + OVER, -HALF, HALF);
   return (
-    <g className={`db-wall${fresh ? ' db-wall-fresh' : ''}${pending ? ' db-wall-pending' : ''}${gone ? ' db-wall-gone' : ''}`}>
+    <g
+      className={`db-wall${fresh ? ' db-wall-fresh' : ''}${closing ? ' db-wall-closing' : ''}${pending ? ' db-wall-pending' : ''}${
+        gone ? ' db-wall-gone' : ''
+      }`}
+    >
       <rect className="db-wall-shadow" {...base} x={base.x + 2} y={base.y + 4} rx="6" />
       <rect className="db-wall-base" {...base} rx="6" />
       {pattern.map(([a0, a1, lane], i) => (
@@ -152,7 +158,13 @@ const GRIT: readonly (readonly [number, -1 | 1, number, number, number, number])
  * D-307 — 담이 "쿵" 닿는 순간의 연출 조각: 번쩍이는 빛무리, 담 둘레의 빛 테두리, 먹 번짐 고리, 양옆으로 튀는 돌가루·먹점. 담 그림(`WallArt`)과 따로
  * 그린다 — 담은 떨어지며 움직이고 이 조각들은 닿는 자리에 머문다. 기본은 전부 투명이고 연출(`.db-fx-rich`)이 보여 준다.
  */
-export function WallImpactArt({ x1, y1, x2, y2 }: Pick<WallArtProps, 'x1' | 'y1' | 'x2' | 'y2'>) {
+export function WallImpactArt({
+  x1,
+  y1,
+  x2,
+  y2,
+  big = false,
+}: Pick<WallArtProps, 'x1' | 'y1' | 'x2' | 'y2'> & { big?: boolean }) {
   const vertical = x1 === x2;
   const len = vertical ? y2 - y1 : x2 - x1;
   const k = len / 100;
@@ -165,7 +177,9 @@ export function WallImpactArt({ x1, y1, x2, y2 }: Pick<WallArtProps, 'x1' | 'y1'
       ? { x: x1 - HALF - pad, y: y1 - OVER - pad, width: (HALF + pad) * 2, height: len + (OVER + pad) * 2 }
       : { x: x1 - OVER - pad, y: y1 - HALF - pad, width: len + (OVER + pad) * 2, height: (HALF + pad) * 2 };
   return (
-    <g className="db-wall-fx">
+    <g className={`db-wall-fx${big ? ' db-wall-fx-big' : ''}`}>
+      {/* D-338 — 집을 닫는 담: 먹 번짐 고리 하나가 더 크게 퍼진다. */}
+      {big && <ellipse className="db-wall-ring db-wall-ring-big" cx={cx} cy={cy} rx={vertical ? 80 : 150} ry={vertical ? 150 : 80} />}
       {/* 번쩍 — 옅은 빛 세 겹을 겹쳐 가운데가 밝은 빛무리로(그라데이션 id 없이). */}
       {[1, 0.72, 0.46].map((f) => (
         <ellipse

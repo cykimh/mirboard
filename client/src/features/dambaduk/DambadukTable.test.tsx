@@ -122,14 +122,25 @@ describe('DambadukTable (S3)', () => {
     expect(useDambadukStore.getState().pending).toMatchObject({ type: 'move', stoneId: 4, toX: 2, toY: 2 });
   });
 
-  it('판 위 담 손잡이로도 고를 수 있고, 세울 수 없는 면은 없다', () => {
+  it('판 위 담 손잡이 — 첫 탭은 흐린 담, 같은 손잡이 둘째 탭에 세운다(D-338), 세울 수 없는 면은 없다', () => {
     seed(playingView());
     renderTable();
     fireEvent.click(cell('C4'));
     fireEvent.click(cell('A4'));
-    expect(screen.queryByRole('button', { name: 'A4 왼쪽에 담 세우기' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^A4 왼쪽에 담/ })).toBeNull();
     expect(within(screen.getByRole('group', { name: '담을 세울 면' })).getByRole('button', { name: '왼쪽 담' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'A4 오른쪽에 담 세우기' }));
+    const walls = () => document.querySelectorAll('.db-board-art .db-wall-pending').length;
+    fireEvent.click(screen.getByRole('button', { name: 'A4 오른쪽에 담 세워 보기' }));
+    expect(sendAction).not.toHaveBeenCalled();
+    expect(walls()).toBe(1);
+    expect(screen.getByText(/A4 오른쪽 담 — 한 번 더 누르면 세워요/)).toBeInTheDocument();
+    // 다른 손잡이를 누르면 그쪽으로 옮겨 보기만 한다.
+    fireEvent.click(screen.getByRole('button', { name: 'A4 위에 담 세워 보기' }));
+    expect(sendAction).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'A4 위에 담 세우기(확정)' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'A4 오른쪽에 담 세워 보기' }));
+    fireEvent.click(screen.getByRole('button', { name: 'A4 오른쪽에 담 세우기(확정)' }));
+    expect(sendAction).toHaveBeenCalledTimes(1);
     expect(sendAction).toHaveBeenCalledWith({
       '@action': 'MOVE_STONE',
       stoneId: 4,
@@ -233,7 +244,11 @@ describe('DambadukTable (S3)', () => {
     );
     renderTable({ playerIds: [10, 20, 30] });
     const strip = screen.getByRole('list', { name: '차례 순서와 점수' });
-    expect(within(strip).getByText('가람 (나)').closest('li')).toHaveTextContent('집 12칸 · 큰 집 9');
+    const mine = within(strip).getByText('가람').closest('li')!;
+    expect(mine).toHaveTextContent('가람 (나)');
+    expect(mine).toHaveTextContent('집 12칸 · 큰 집 9');
+    // D-338 — "(나)"는 이름 줄임 밖의 따로 된 꼬리표라 이름이 길어도 남는다.
+    expect(within(mine).getByText('(나)', { exact: false, selector: '.db-seat-me-tag' })).toBeInTheDocument();
     expect(within(strip).getByText('나감')).toBeInTheDocument();
   });
 
@@ -318,7 +333,7 @@ describe('DambadukTable (S3)', () => {
   it('좌석 색은 화면 읽기에 글자로 읽힌다', () => {
     seed(playingView());
     renderTable();
-    const me = within(screen.getByRole('list', { name: '차례 순서와 점수' })).getByText('가람 (나)').closest('li')!;
+    const me = within(screen.getByRole('list', { name: '차례 순서와 점수' })).getByText('가람').closest('li')!;
     expect(me.querySelector('.db-dot')).toHaveAttribute('aria-hidden', 'true');
     expect(within(me).getByText('흑', { exact: false, selector: '.db-sr' })).toBeInTheDocument();
   });

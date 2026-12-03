@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { ApplyEventResult, ResyncEnvelope } from '@/types/stomp';
 import type {
   DambadukCell,
+  DambadukDir,
   DambadukExit,
   DambadukMatchEndedPayload,
   DambadukMatchResult,
@@ -17,12 +18,10 @@ import type {
   StonePlacedPayload,
 } from '@/types/dambaduk';
 import { errorNoticePatch } from '@/components/notice/errorNotice';
+import type { TurnClock } from '@/components/game/turnClock';
 
-/** D-131 — 턴 카운트다운 기준(오목과 같은 모양). remainingMs null 이면 한 턴 전체. */
-export interface TurnClock {
-  since: number;
-  remainingMs: number | null;
-}
+/** D-131 — 턴 카운트다운 기준(공용 `turnClock`, D-360). */
+export type { TurnClock };
 
 /**
  * 응답을 기다리는 상한(ms) — 보낸 수가 이만큼 소식이 없으면(반쯤 끊긴 망 등) 흐린 수를 풀고 다시 맞춘다(얏추 D-270 `ROLL_GUARD_MS` 와 같은
@@ -47,6 +46,8 @@ export type DambadukPending =
       toY: number;
       wallFace: number;
       jumpedFace: number;
+      /** D-338 — 지나는 길(두 토막 이동 연출). */
+      path?: DambadukDir[];
       at: PendingAt;
     };
 
@@ -84,12 +85,31 @@ export interface DambadukRoomState {
    * S3 리뷰). `fresh` 는 "이번 차례 넘김에서 생긴 건너뜀"이라 바로 뒤따르는 `TURN_CHANGED` 가 지우지 않게 한다.
    */
   skipped: { seats: number[]; fresh: boolean } | null;
+  /** D-338 — 좌석별 연속 시간 초과 수(서버 `timeouts` — 스냅샷으로 받고, 받은 수의 `timedOut` 으로 올리거나 0 으로). */
+  timeouts: number[];
+  /**
+   * D-338 — 좌석별 방금 받은 자동 수(시간 초과). 이 세션이 받은 이벤트에만 서고 스냅샷은 비운다 — 게임판이 내 자리면 안내한다(좌석별이라
+   * 바로 뒤 남의 자동 수가 내 안내를 지우지 않는다).
+   */
+  freshTimeouts: Partial<Record<number, { key: number; kind: 'place' | 'move' }>>;
+  /** D-338 — 방금 받은 빠짐(이 세션이 받은 `SEAT_OUT`). */
+  freshOut: { seat: number; key: number } | null;
+  /** D-338 — 마지막으로 놓거나 옮긴 돌(다음 수까지 표식). */
+  lastStoneId: number | null;
+  /** D-338 — 마지막 옮김을 받은 시각(ms). 집을 닫는 큰 착지·내 차례 알림음이 이 박자에 맞춘다. */
+  lastMoveAt: number;
+  /** D-338 — 집을 새로 만든(넓힌) 옮김의 `fxSeq`. 그 담만 한 단계 큰 착지. */
+  closingFx: number | null;
+  /** D-336·D-338 — 결과를 이벤트(`MATCH_ENDED`)로 받았나. 스냅샷으로 받은 결과는 붙잡지 않는다. */
+  resultFromEvent: boolean;
 
   // ── UI 로컬 ──
   /** 옮김 단계 — 고른 내 돌. */
   selectedStoneId: number | null;
   /** 옮김 단계 — 고른 도착(옵션). 담 면을 고르는 중이다. */
   choice: DambadukMoveOption | null;
+  /** D-338 — 판 위 담 손잡이를 한 번 눌러 흐리게 세워 본 면(한 번 더 누르면 확정). */
+  wallPreview: DambadukDir | null;
   /** 담 넘기로 갈 칸을 보는 중(3인, 사람마다 1번). */
   jumpMode: boolean;
   /** 배치 단계 — 고른 칸(한 번 더 누르거나 [여기에 놓기]로 확정). */
@@ -118,6 +138,7 @@ export interface DambadukActions {
   setError: (message: string | null, sticky?: boolean) => void;
   selectStone: (stoneId: number | null) => void;
   choose: (option: DambadukMoveOption | null) => void;
+  previewWall: (dir: DambadukDir | null) => void;
   setJumpMode: (on: boolean) => void;
   setPlaceCell: (cell: DambadukCell | null) => void;
   setPlaceKind: (kind: DambadukStoneKind | null) => void;
@@ -130,6 +151,7 @@ export interface DambadukActions {
 const NO_SELECTION = {
   selectedStoneId: null,
   choice: null,
+  wallPreview: null,
   jumpMode: false,
   placeCell: null,
   placeKind: null,
@@ -156,6 +178,13 @@ const INITIAL: DambadukRoomState = {
   lastPlaced: null,
   fxSeq: 0,
   skipped: null,
+  timeouts: [],
+  freshTimeouts: {},
+  freshOut: null,
+  lastStoneId: null,
+  lastMoveAt: 0,
+  closingFx: null,
+  resultFromEvent: false,
   ...NO_SELECTION,
   pending: null,
   turnClock: null,
@@ -181,6 +210,34 @@ function stillPending(
   if (!p) return null;
   if (p.at.moveCount !== moveCount || p.at.stoneCount !== stoneCount) return null;
   return now - p.at.sentAt < PENDING_GUARD_MS ? p : null;
+}
+
+/** D-338 — 받은 수 하나로 연속 시간 초과 수를 맞춘다(서버 `DambadukEngine` 과 같은 규칙 — 자동 수면 +1, 손으로 두면 0). */
+function timeoutPatch(
+  state: DambadukRoomState,
+  seat: number,
+  timedOut: boolean | undefined,
+  key: number,
+  kind: 'place' | 'move',
+) {
+  const timeouts = state.timeouts.slice();
+  while (timeouts.length <= seat) timeouts.push(0);
+  timeouts[seat] = timedOut ? timeouts[seat] + 1 : 0;
+  return {
+    timeouts,
+    freshTimeouts: timedOut ? { ...state.freshTimeouts, [seat]: { key, kind } } : state.freshTimeouts,
+  };
+}
+
+/**
+ * D-338 — 방금 받은 옮김 바로 뒤의 터(`TURN_CHANGED`·`MATCH_ENDED`)에서 누군가의 집이 늘었나. 판정이 아니다 — 서버가 보낸 점수의 앞뒤만
+ * 견준다. 배치 단계는 담이 없어 판 전체가 한 사람 집으로 잡히니 보지 않는다.
+ */
+function grewAfterMove(state: DambadukRoomState, nextPhase: DambadukPhase, territory: DambadukTerritory): boolean {
+  // 옮김 뒤 다음 차례가 서기 전(`turnSeat` −1)일 때만 — 탈주·빠짐으로 끝난 판의 터 변화를 지난 담의 착지로 잘못 잇지 않게.
+  if (state.phase !== 'PLAYING' || nextPhase !== 'PLAYING' || state.lastMove === null || state.turnSeat !== -1) return false;
+  const was = state.territory?.scores ?? [];
+  return (territory?.scores ?? []).some((n, seat) => n > (was[seat] ?? 0));
 }
 
 /**
@@ -216,6 +273,12 @@ export const useDambadukStore = create<DambadukRoomState & DambadukActions>((set
       placeKinds: t.placeKinds ?? [],
       options: t.options ?? [],
       result: t.result,
+      resultFromEvent: false,
+      timeouts: t.timeouts ?? [],
+      freshTimeouts: {},
+      freshOut: null,
+      closingFx: null,
+      lastStoneId: state.lastStoneId !== null && t.stones.some((x) => x.id === state.lastStoneId) ? state.lastStoneId : null,
       // 판이 바뀌었을 수 있다 — 고르던 것은 비우고, 보낸 것은 아직 판에 없으면 지킨다.
       ...NO_SELECTION,
       pending: over ? null : stillPending(state.pending, t.moveCount, t.stones.length, Date.now()),
@@ -256,7 +319,9 @@ export const useDambadukStore = create<DambadukRoomState & DambadukActions>((set
           ),
           placementQueue: head === p.seat ? rest : state.placementQueue,
           lastPlaced: p,
+          lastStoneId: p.stoneId,
           fxSeq: state.fxSeq + 1,
+          ...timeoutPatch(state, p.seat, p.timedOut, state.fxSeq + 1, 'place'),
           // 다음 차례는 TURN_CHANGED 가 정한다 — 그 사이 '내 차례'·카운트다운을 세우지 않는다.
           turnSeat: -1,
           turnClock: null,
@@ -286,7 +351,11 @@ export const useDambadukStore = create<DambadukRoomState & DambadukActions>((set
           jumpsLeft,
           moveCount: state.moveCount + 1,
           lastMove: p,
+          lastStoneId: p.stoneId,
+          lastMoveAt: Date.now(),
+          closingFx: null,
           fxSeq: state.fxSeq + 1,
+          ...timeoutPatch(state, p.seat, p.timedOut, state.fxSeq + 1, 'move'),
           turnSeat: -1,
           turnClock: null,
           placeKinds: [],
@@ -300,6 +369,7 @@ export const useDambadukStore = create<DambadukRoomState & DambadukActions>((set
       case 'TURN_CHANGED': {
         const p = payload as DambadukTurnChangedPayload;
         set({
+          closingFx: grewAfterMove(state, p.phase, p.territory) ? state.fxSeq : state.closingFx,
           skipped: state.skipped?.fresh ? { seats: state.skipped.seats, fresh: false } : null,
           turnSeat: p.seat,
           phase: p.phase,
@@ -327,6 +397,7 @@ export const useDambadukStore = create<DambadukRoomState & DambadukActions>((set
         const removed = new Set(p.removedStoneIds);
         set({
           exits: [...state.exits, { seat: p.seat, reason: p.reason }],
+          freshOut: { seat: p.seat, key: state.fxSeq * 10 + state.exits.length + 1 },
           stones: state.stones.filter((s) => !removed.has(s.id)),
           placementQueue: state.placementQueue.filter((q) => q !== p.seat),
           ...NO_SELECTION,
@@ -338,6 +409,8 @@ export const useDambadukStore = create<DambadukRoomState & DambadukActions>((set
         const p = payload as DambadukMatchEndedPayload;
         set({
           result: { reason: p.reason, standings: p.standings, winners: p.winners, draw: p.draw, causeSeat: p.causeSeat },
+          resultFromEvent: true,
+          closingFx: grewAfterMove(state, 'PLAYING', p.territory) ? state.fxSeq : state.closingFx,
           territory: p.territory,
           phase: 'ENDED',
           turnSeat: -1,
@@ -360,16 +433,20 @@ export const useDambadukStore = create<DambadukRoomState & DambadukActions>((set
   },
 
   selectStone(stoneId) {
-    set({ selectedStoneId: stoneId, choice: null });
+    set({ selectedStoneId: stoneId, choice: null, wallPreview: null });
   },
 
   choose(option) {
-    set({ choice: option });
+    set({ choice: option, wallPreview: null });
+  },
+
+  previewWall(dir) {
+    set({ wallPreview: dir });
   },
 
   setJumpMode(on) {
     // 모드가 바뀌면 고른 돌도 비운다 — 새 모드에서 갈 칸이 없는 돌이 '고름'으로 남아 멈추던 것(S3 리뷰).
-    set({ jumpMode: on, choice: null, selectedStoneId: null });
+    set({ jumpMode: on, choice: null, selectedStoneId: null, wallPreview: null });
   },
 
   setPlaceCell(cell) {
