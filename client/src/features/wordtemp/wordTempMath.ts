@@ -15,6 +15,23 @@ export function tempBand(temp: number): TempBand {
   return 'cold';
 }
 
+/** 기준에 이만큼 못 미친 힌트는 '근접'(D-328 '거의!' — 기준 −5° 이상, 기준 미만). */
+export const NEAR_BELOW_FLOOR = 5;
+
+/** 그 차수 기준과 견준 온도(D-337) — 힌트 줄의 색·딱지가 쓴다. 못 미침 `below`·근접 `near`·통과 `pass`. */
+export type FloorStanding = 'below' | 'near' | 'pass';
+
+export function floorStanding(temp: number, floor: number): FloorStanding {
+  if (temp >= floor) return 'pass';
+  return temp >= floor - NEAR_BELOW_FLOOR ? 'near' : 'below';
+}
+
+export const STANDING_LABEL: Record<FloorStanding, string> = {
+  below: '기준에 못 미침',
+  near: '기준에 근접',
+  pass: '기준 넘김',
+};
+
 export const BAND_LABEL: Record<TempBand, string> = {
   cold: '차가움',
   warm: '미지근',
