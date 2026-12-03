@@ -199,3 +199,11 @@ describe('FloatingNotice — Radix 모달과 함께 (D-269)', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });
+
+/** D-362 — 앱 화면(게임판 없음)에서만 B2 꼴로 그리는 표식(styles/app-pop.css `.ui-notice`). 게임판 위 모습은 그대로다. */
+describe('FloatingNotice — B2 표식 (D-362)', () => {
+  it('안내 본문에 표식 ui-notice', () => {
+    render(<FloatingNotice tone="warning">재연결 중...</FloatingNotice>);
+    expect(screen.getByRole('status')).toHaveClass('ui-notice');
+  });
+});

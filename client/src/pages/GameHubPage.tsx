@@ -15,6 +15,7 @@ import { TierBadge } from '@/components/TierBadge';
 import { CreateRoomModal } from '@/features/lobby/CreateRoomModal';
 import { gameWikiUrl } from '@/features/lobby/gameWiki';
 import { groupGames } from '@/features/lobby/gameGroups';
+import { ICON_STICKER } from '@/features/lobby/iconSticker';
 import { createCapacity, joinCandidates, quickRoomName } from '@/features/lobby/quickJoin';
 import { WAKING_LABEL, useSlowNotice } from '@/features/lobby/useSlowNotice';
 import { ROOM_STATUS_LABEL } from '@/features/lobby/roomStatusLabel';
@@ -37,11 +38,8 @@ import { markTutorialSeen } from '@/features/tutorial/useTutorialGate';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { cn } from '@/lib/utils';
 
-/**
- * D-361 — 게임 아이콘 스티커(메인에서만): 외곽선 + 아래로 떨어지는 그림자. 아이콘 타일 바깥 1px 테두리 칸을 외곽선 색으로 칠하고
- * 그림자로 1px 더 두른다. 알록달록함은 아이콘 그림에만 남기고 카드·줄 바탕은 통일한다.
- */
-const STICKER = 'rounded-[25%] bg-line shadow-[0_0_0_1px_hsl(var(--line)),0_4px_0_1px_hsl(var(--drop))]';
+/** D-361 — 게임 아이콘 스티커(대기실 머리와 같은 꼴 — features/lobby/iconSticker). */
+const STICKER = ICON_STICKER;
 
 /** 숫자 알약(묶음·열린 방 개수). */
 function CountChip({ children }: { children: ReactNode }) {

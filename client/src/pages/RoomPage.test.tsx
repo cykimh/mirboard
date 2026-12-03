@@ -2160,3 +2160,78 @@ describe('RoomPage — 대기실 입장 연출 (D-333)', () => {
     expect(popped[0]).toHaveAccessibleName('#3');
   });
 });
+
+/**
+ * D-362 — 대기실 B2(2단계): 참가자 목록 끝에 빈자리 칸 하나("빈자리 N" — 남은 자리 수)를 그리고, 방장의 [＋ 봇 추가]는 그 칸 안으로 옮긴다
+ * (버튼 위치 이동 — 이름·동작 그대로, 버튼은 늘 하나). 자리가 없거나 판돈 방이면 버튼은 예전처럼 "참가자" 머리 줄에 잠긴 채 남는다.
+ */
+describe('RoomPage — 빈자리 칸 (D-362)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    Object.values(GAME_TUTORIALS).forEach((t) => markTutorialSeen(t.seenKey));
+    names.mockResolvedValue({
+      names: [
+        { userId: 1, username: 'host' },
+        { userId: 2, username: '철수' },
+      ],
+    });
+    useAuthStore.setState({ token: 'tok', user: { userId: 1, username: 'host' } as never });
+    loadGame.mockResolvedValue({ ...game('ONE_CARD', []), minPlayers: 2, maxPlayers: 6 });
+  });
+
+  const waiting = (extra: Partial<Room>) =>
+    ({
+      ...ROOM,
+      gameType: 'ONE_CARD',
+      status: 'WAITING',
+      capacity: 4,
+      minCapacity: 2,
+      maxCapacity: 6,
+      playerIds: [1, 2],
+      playerCount: 2,
+      botSeats: [],
+      readyUserIds: [],
+      ...extra,
+    }) as Room;
+
+  it('방장 화면 — 남은 자리 수를 적은 빈자리 칸 하나, 그 안에 [＋ 봇 추가](하나뿐)', async () => {
+    renderRoom(waiting({}));
+
+    const list = await screen.findByRole('list', { name: '참가자' });
+    const empty = within(list).getByRole('listitem', { name: '빈자리 2' });
+    expect(within(empty).getByRole('button', { name: '＋ 봇 추가' })).toBeEnabled();
+    expect(screen.getAllByRole('button', { name: /봇 추가/ })).toHaveLength(1);
+    // 빈자리 칸은 맨 끝 — 참가자 카드 두 장 뒤.
+    expect(within(list).getAllByRole('listitem').at(-1)).toBe(empty);
+  });
+
+  it('손님 화면 — 빈자리 칸은 보이고 버튼은 없다', async () => {
+    useAuthStore.setState({ token: 'tok', user: { userId: 2, username: '철수' } as never });
+    renderRoom(waiting({}));
+
+    const list = await screen.findByRole('list', { name: '참가자' });
+    const empty = within(list).getByRole('listitem', { name: '빈자리 2' });
+    expect(within(empty).queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('button', { name: /봇 추가/ })).toBeNull();
+  });
+
+  it('자리가 다 차면 빈자리 칸이 없고, 잠긴 [＋ 봇 추가]는 머리 줄에 남는다', async () => {
+    renderRoom(waiting({ capacity: 2 }));
+
+    const list = await screen.findByRole('list', { name: '참가자' });
+    expect(within(list).queryByRole('listitem', { name: /^빈자리/ })).toBeNull();
+    const add = screen.getByRole('button', { name: '＋ 봇 추가' });
+    expect(add).toBeDisabled();
+    expect(list).not.toContainElement(add);
+  });
+
+  it('참가자 카드는 자리 순서로 세 가지 바탕을 돌려 쓴다(뜻 없는 꾸밈)', async () => {
+    renderRoom(waiting({ capacity: 6, playerIds: [1, 2, 3, 4], playerCount: 4 }));
+
+    const list = await screen.findByRole('list', { name: '참가자' });
+    const tones = within(list)
+      .getAllByRole('listitem')
+      .map((li) => li.getAttribute('data-tone'));
+    expect(tones).toEqual(['1', '2', '3', '1', null]);
+  });
+});

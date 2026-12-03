@@ -200,10 +200,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   `.app-shell` 에만 입힌다(`:root` shadcn 변수·게임판 불변), 제목·버튼은 `font-display`(Jua), 메인 게임 묶음은 `features/lobby/gameGroups` 표(없으면 "새로 나온 게임").
   Jua 는 첫 화면 CSS(`styles/index.css`)에 싣지 않는다 — `styles/fonts.ts` 를 `main.tsx` 가 그린 뒤 불러오고, 글꼴은 CSS 에 끼워 넣지 않으며(`vite.config` `assetsInlineLimit`) woff 는 걷는다(`fontsourceWoff2Only`).
   내려앉는 버튼(`.ui-btn:active` translate)은 누르는 동안 위쪽 빈자리를 투명 층(`::before`)으로 메운다 — 위 끝을 누른 click 이 사라지지 않게(`appPopCss.test`·e2e `practice`).
+  **D-362** — 대기실도 B2: 참가자 스티커(`ParticipantCard tone` → `.room-sticker[data-tone]`)·목록 끝 빈자리 칸 하나(그 안에 [＋ 봇 추가] — 자리 없음·판돈 방만 머리 줄)·좌석 순서는 `RoomSettingsPanel` 의 `seatPolicy`·시작 칸은 휴대폰 sticky. 토스트·떠 있는 안내는
+  표식 `ui-toast`·`ui-notice` 로 게임판이 없을 때만 B2 — app-pop.css 의 꼴 규칙은 전부 `html:not(:has(.game-surface))` 머리로 시작한다(`appPopCss.test` 원문 검사).
 - D-153: **다음 판** — 친구 방은 판이 끝나면 대기실로 돌아가고, 판 도중 링크로 들어와 관전하던 사람은 그때 자동으로 앉는다
   (`spectators_since` 순서, 게임 최대 인원까지). 클라는 이 세션이 IN_GAME→WAITING 을 보면 결과 화면을 유지하고 [대기실로](`onBackToRoom`)로
   넘어간다(세 게임 공통). 그 사이 방이 다시 IN_GAME 이 되면(방장이 다음 판 시작) 유지를 풀고 게임판을 **새로 붙인다**(D-327 — `RoomPage` 의 `boardGen` 이 `<Suspense key>`, 같은 게임판을 그대로 두면 reset·resync 가 돌지 않아 지난 결과에 멈춘다). 진행 중 방의 관전 안내는 "이 판이 끝나면 다음 판에 함께해요".
-- D-272: **대기실은 촘촘하게** — 참가자 카드는 가로 배치 2열(`ParticipantCard` — 아바타 왼쪽, 계급·이름 줄 + 봇/준비·전적 줄), **방장 표시는 방장 카드 맨 위 띠**(`host-strip` — 이름 아래 배지 금지), 머리 줄은 "참가자 N/정원" + 봇 버튼 한 줄, 좌석 정책·게임 설정은 "이름 왼쪽·선택지 오른쪽" 한 줄씩(손님은 값만 한 줄 요약), 준비 수는 시작 줄 안. 대기실에서 누르는 것은 높이 40px(`h-10`) 이상 — 큰 머리 줄·`Separator`·세로 쌓기로 되돌리지 말 것.
+- D-272: **대기실은 촘촘하게** — 참가자 카드는 가로 배치 2열(`ParticipantCard` — 아바타 왼쪽, 계급·이름 줄 + 봇/준비·전적 줄 — D-362: lg 만 세로 카드 4열), **방장 표시는 방장 카드 맨 위 띠**(`host-strip` — 이름 아래 배지 금지), 머리 줄은 "참가자 N/정원" + 봇 버튼 한 줄, 좌석 정책·게임 설정은 "이름 왼쪽·선택지 오른쪽" 한 줄씩(손님은 값만 한 줄 요약), 준비 수는 시작 줄 안. 대기실에서 누르는 것은 높이 40px(`h-10`) 이상 — 큰 머리 줄·`Separator`·세로 쌓기로 되돌리지 말 것.
 - D-146: 로비(메인) 채팅·색약 모드·메인 헤더 전적 합계 제거. 기본 테마 light. 대기실 참가자는 카드(이 방 게임의 계급·전적 —
   `GET /api/users/{id}/stats` 를 사람마다), 초대 링크는 위쪽 버튼 줄의 버튼 하나. 채팅은 방 안 채팅(`/topic/room/{id}/chat`)만.
 - Phase 18(D-74): 메인 입장은 `join-or-reconnect`(멱등) — 나갔다 재입장
