@@ -184,6 +184,27 @@ class RoomServiceStartNowTest {
         assertThat(publishedInOrder()).filteredOn(RoomChangedEvent.class::isInstance).hasSize(1);
     }
 
+    @Test
+    @DisplayName("D-364 — 판 상태를 저장한 뒤 뒷단(봇 예약·턴 재무장·칩 방송)이 던지면 판을 살린다 — FINISHED 로 돌리지 않고 IN_GAME 으로 알린다")
+    void failure_after_state_saved_keeps_the_match() {
+        when(repository.findById(ROOM_ID)).thenReturn(
+                Optional.of(room(RoomStatus.WAITING, 4, HOST, 10L)),
+                Optional.of(room(RoomStatus.IN_GAME, 2, HOST, 10L)));
+        when(repository.startNow(ROOM_ID, HOST, 2)).thenReturn(1);
+        com.mirboard.domain.game.core.GameEngine engine = mock(com.mirboard.domain.game.core.GameEngine.class);
+        when(engine.loadState()).thenReturn(Optional.of(mock(com.mirboard.domain.game.core.GameState.class)));
+        when(games.find("ONE_CARD").orElseThrow().newEngine(any())).thenReturn(engine);
+        org.mockito.Mockito.doThrow(new IllegalStateException("rearm failed"))
+                .when(events).publishEvent(any(GameStartingEvent.class));
+
+        Room started = service.startNow(ROOM_ID, HOST);
+
+        assertThat(started.status()).isEqualTo(RoomStatus.IN_GAME);
+        verify(repository, never()).markFinished(anyString(), anyLong());
+        assertThat(publishedInOrder()).filteredOn(RoomChangedEvent.class::isInstance).singleElement()
+                .satisfies(e -> assertThat(((RoomChangedEvent) e).currentState().status()).isEqualTo(RoomStatus.IN_GAME));
+    }
+
     private static int indexOf(List<Object> published, Class<?> type) {
         for (int i = 0; i < published.size(); i++) {
             if (type.isInstance(published.get(i))) {

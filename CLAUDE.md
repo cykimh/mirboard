@@ -347,8 +347,8 @@ npm --prefix client run test -- yacht       # 요트 게임판·스토어·튜�
 D-131 — 남은 턴 시간(`turnRemainingMs`)도 같은 락 안에서 읽으므로 진행 경로는 다음 턴 데드라인 재무장(`onTurnAdvanced`)을
 락을 풀기 전에 한다(실패는 잡아 ERROR — 봇 스케줄은 해제 뒤 그대로).
 D-329 — 방이 IN_GAME 이 됐다는 알림(`RoomChangedEvent`)은 `RoomService.onGameStart` 가 `GameStartingEvent`(판 상태 저장)
-**뒤에** 낸다 — 방을 IN_GAME 으로 만드는 새 길도 이 함수를 거칠 것(먼저 알리면 첫 resync 가 404). 시작기가 던지면 방을 FINISHED 로 돌려 알리고
-예외를 다시 던진다(D-364 — 인원 밖도 warn 후 return 이 아니라 `IllegalStateException`). 클라 `useStompRoom` 은
+**뒤에** 낸다 — 방을 IN_GAME 으로 만드는 새 길도 이 함수를 거칠 것(먼저 알리면 첫 resync 가 404). 시작기가 판 상태 저장 전에 던지면 방을 FINISHED 로 돌려 알리고
+예외를 다시 던진다(저장 뒤의 실패는 ERROR 만 — 판은 산다. D-364 — 인원 밖도 warn 후 return 이 아니라 `IllegalStateException`). 클라 `useStompRoom` 은
 `RESYNC_NOT_AVAILABLE` 을 잠시 뒤 다시 묻고, 스냅샷이 기준점을 세우기 전의 순번 있는 이벤트는 적용하지 않는다(resync 를 청한다).
 
 - 서버 → 클라 공개 `/topic/room/{roomId}`

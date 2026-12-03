@@ -563,10 +563,16 @@ public class RoomService {
                     room.roomId(), room.gameType(), room.playerIds(), room.targetScore(),
                     effectiveOptions(definitionOf(room), room))); // D-364 — 공개 상태는 시작 전(Lua 앞)에 이미 봤다
         } catch (RuntimeException e) {
-            log.error("Game start failed — finishing the room: roomId={} gameType={} players={}",
-                    roomId, room.gameType(), room.playerIds(), e);
-            finishFailedStart(room, e);
-            throw e;
+            if (matchStateExists(room)) {
+                // 판 상태는 저장됐고 뒷단(봇 예약·턴 재무장·칩 방송)이 던졌다 — 판은 살린다(resync·다음 킥이 다시 돌린다, D-131 꼴).
+                log.error("Game start listener failed after the match state was saved — keeping the match: roomId={} gameType={}",
+                        roomId, room.gameType(), e);
+            } else {
+                log.error("Game start failed — finishing the room: roomId={} gameType={} players={}",
+                        roomId, room.gameType(), room.playerIds(), e);
+                finishFailedStart(room, e);
+                throw e;
+            }
         }
         events.publishEvent(RoomChangedEvent.updated(room));
         metrics.gameStarted(room.gameType());
@@ -579,6 +585,23 @@ public class RoomService {
      * D-364 — 시작에 실패한 방을 FINISHED 로 돌리고 알린다. 정리·알림이 또 실패해도 시작 실패의 예외를 가리지 않게 {@code cause} 에
      * 덧붙이기만 한다(정리가 실패하면 알림은 IN_GAME 그대로 — 예전 동작).
      */
+    /**
+     * D-364 — 시작 리스너가 던졌을 때 판 상태가 이미 저장됐는지 포트({@code loadState})로 본다. 저장됐으면 실패는 뒷단이라 판을 살린다.
+     * 확인마저 실패하면 상태 없음으로 본다(정리 쪽 — 상태 없는 IN_GAME 방을 남기지 않는 것이 먼저).
+     */
+    private boolean matchStateExists(Room room) {
+        try {
+            GameDefinition def = definitionOf(room);
+            com.mirboard.domain.game.core.GameEngine engine = def.newEngine(new com.mirboard.domain.game.core.GameContext(
+                    room.roomId(), room.playerIds(), room.targetScore(), room.stake(), room.botSeats(),
+                    effectiveOptions(def, room), room.turnSeconds()));
+            return engine != null && engine.loadState().isPresent();
+        } catch (RuntimeException e) {
+            log.warn("Could not check the match state after a failed start: roomId={}", room.roomId(), e);
+            return false;
+        }
+    }
+
     private void finishFailedStart(Room room, RuntimeException cause) {
         Room after = room;
         try {
