@@ -408,6 +408,7 @@ WAITING→IN_GAME 전이 + 게임 시작. 에러: `ROOM_NOT_FOUND`,
 전원 준비로 시작할 때와 같다(좌석 섞기·게임 시작). 친구와 하기의 정원은 처음에 게임 최대 인원이다(클라가 `capacity=maxPlayers`).
 응답 `200` — 시작된 Room(`capacity` = 인원). 에러: `NOT_HOST`(403), `GAME_ALREADY_STARTED`(409), `NOT_ENOUGH_PLAYERS`(409, details
 `minPlayers`), `NOT_IN_ROOM`, `ROOM_NOT_FOUND`, `GAME_NOT_AVAILABLE`(404 — 게임이 `DISABLED`, `/start-countdown` 도 같다. D-364). (`PLAYERS_NOT_READY`·`ROOM_ALREADY_FULL` 은 D-143 에서 없앴다.)
+전이 뒤 판 시작(게임 시작 리스너)이 실패하면 코드 없는 `500` 이고 방은 그때 FINISHED 로 정리돼 다시 시작할 수 없다(D-364, `/ready` 의 시작도 같다).
 
 ### POST `/api/rooms/{roomId}/bots?count=N` *(D-174·D-290 — 봇 앉히기, 방장 전용)*
 대기실(WAITING)에 봇을 `count` 명 앉힌다 — 화면의 [봇 추가]는 `count=1`. `count` 를 생략하면 예전처럼 정원까지 채운다. 이미 앉은 봇은 그대로

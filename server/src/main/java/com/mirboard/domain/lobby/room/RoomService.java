@@ -470,8 +470,8 @@ public class RoomService {
     public Room setReady(String roomId, long userId, boolean ready) {
         Room before = getRoom(roomId); // 존재 확인 (없으면 RoomNotFound).
         if (ready) {
-            // D-364 — 마지막 준비가 판을 시작할 수 있으니 방장 시작처럼 Lua 전에 공개 상태를 본다(DISABLED 면 GAME_NOT_AVAILABLE).
-            // 준비 풀기는 시작이 아니라 막지 않는다(대기실 끊김 D-134 도 이 길).
+            // D-364 — 방장 시작처럼 Lua 전에 공개 상태를 본다(DISABLED 면 GAME_NOT_AVAILABLE). 준비로 판이 시작되는 것은 봇과 연습 방뿐이지만
+            // (room_ready.lua), 시작할 수 없는 방의 준비 표시도 받지 않는다. 준비 풀기는 막지 않는다(대기실 끊김 D-134 도 이 길).
             games.require(before.gameType());
         }
         // D-82 — 방 단위 테이블 칩: ready 전 계정 잔액 검증 없음(게임 시작 시 전원 동일 칩).
