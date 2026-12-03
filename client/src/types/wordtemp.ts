@@ -42,7 +42,10 @@ export interface RevealedGuess {
 export interface PublicAttempt {
   attempt: number;
   guesses: RevealedGuess[];
+  /** 이 차수에 출제자가 받은 점수(라운드 배수 포함). */
   setterGain: number;
+  /** 이 차수에 맞힌 사람마다 받은 점수(정답 점수 × 라운드, D-367) — 아무도 못 맞혔으면 0. 서버가 준 값을 그대로 쓴다. */
+  guessGain: number;
 }
 
 export interface SeatView {
@@ -183,6 +186,8 @@ export interface GuessesRevealedPayload {
   guesses: RevealedGuess[];
   setterSeat: number;
   setterGain: number;
+  /** 맞힌 사람마다 받은 점수(D-367, 없으면 0) — `scores` 의 증감과 같은 값. */
+  guessGain: number;
   scores: ScoreChange[];
   /** 결과 보기 단계의 남은 시간. */
   remainingMs: number;
