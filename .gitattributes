@@ -1,0 +1,5 @@
+# D-360 — 모든 작업이 끝에 덧붙이는 결정 이력은 병렬 브랜치를 합칠 때마다 같은 자리(파일 끝)에서 충돌했다(11월 머지 116건 중 31건).
+# union 은 양쪽 줄을 다 남긴다 — 같은 D 번호·남은 충돌 표식은 `./scripts/check.sh decisions`(pre-commit·CI docs.yml)가 막는다.
+# 로컬 git 병합(merge·rebase·cherry-pick)에만 적용되고 GitHub 웹 병합에는 적용되지 않을 수 있다.
+# 파일 중간 표가 충돌하는 문서(mvp-roadmap·game-design)는 넣지 않는다 — union 이면 표 행이 겹친다.
+docs/decisions.md merge=union

@@ -101,7 +101,21 @@ public interface GameDefinition {
      * 맵 옵션이 없으면 {@code minPlayers()..maxPlayers()}(지금 동작). 오목은 1:1 → 2, 2:2 → 4 라 [2, 4].
      */
     default java.util.List<Integer> playerCounts() {
-        java.util.List<RoomOption> valued = supportedRoomOptions().stream().filter(RoomOption::valued).sorted().toList();
+        java.util.SortedSet<Integer> counts = new java.util.TreeSet<>();
+        for (java.util.Map<RoomOption, String> options : optionCombinations(supportedRoomOptions())) {
+            for (int n = playersToStart(options); n <= capacityFor(options); n++) {
+                counts.add(n);
+            }
+        }
+        return java.util.List.copyOf(counts);
+    }
+
+    /**
+     * D-196·D-360 — 선언한 맵 옵션({@link RoomOption#valued()})의 값 조합 전부(선언 순서·선택지 순서, 읽기 전용 맵). 맵 옵션이 없으면 빈 맵
+     * 하나. {@link #playerCounts()} 와 {@code GameRegistry} 의 기동 검사가 같은 조합을 본다.
+     */
+    static java.util.List<java.util.Map<RoomOption, String>> optionCombinations(java.util.Set<RoomOption> supported) {
+        java.util.List<RoomOption> valued = supported.stream().filter(RoomOption::valued).sorted().toList();
         java.util.List<java.util.Map<RoomOption, String>> combos = new java.util.ArrayList<>();
         combos.add(new java.util.EnumMap<>(RoomOption.class));
         for (RoomOption option : valued) {
@@ -116,14 +130,7 @@ public interface GameDefinition {
             }
             combos = next;
         }
-        java.util.SortedSet<Integer> counts = new java.util.TreeSet<>();
-        for (java.util.Map<RoomOption, String> combo : combos) {
-            java.util.Map<RoomOption, String> options = java.util.Collections.unmodifiableMap(combo);
-            for (int n = playersToStart(options); n <= capacityFor(options); n++) {
-                counts.add(n);
-            }
-        }
-        return java.util.List.copyOf(counts);
+        return combos.stream().map(java.util.Collections::unmodifiableMap).toList();
     }
 
     /** Phase 3 에서 게임 시작 시 호출. 현재는 미구현 게임이면 throws. */

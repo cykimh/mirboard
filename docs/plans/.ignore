@@ -1,0 +1,4 @@
+# D-360 — 검색 도구(ripgrep·Claude Code Grep·VS Code 검색)가 기본으로 건너뛰는 경로. git 은 그대로 추적한다(.gitignore 와 다르다).
+# 끝난 작업서(archive/*-tasks.md)는 옛 규칙·옛 코드를 그대로 담고 있어 지금 규칙을 찾을 때 섞여 나온다 — 이력은 `rg -uu`·git 으로 본다.
+# 저장소 루트가 아니라 여기에 두는 까닭: 루트 .ignore 의 `docs/plans/archive/` 는 ripgrep 이 하위 폴더(`rg … docs`)를 뒤질 때 맞지 않는다.
+archive/
