@@ -26,7 +26,9 @@ button {
   font: inherit;
 }
 
-button:hover:not(:disabled) {
+/* D-360 — hover 조건은 :where() 안이라 명시도가 `button` 하나(0,0,1)다. 위 `button {}` 보다 뒤라 맨 버튼에는 뜨고, 클래스로 바탕을 정한
+   버튼(게임판 버튼·shadcn hover:bg-*)에는 진다. 통째로 :where(button:hover…) 로 감싸면 (0,0,0)이라 위 규칙에도 져 hover 가 사라진다. */
+button:where(:hover:not(:disabled)) {
   background: var(--color-border-subtle);
 }
 

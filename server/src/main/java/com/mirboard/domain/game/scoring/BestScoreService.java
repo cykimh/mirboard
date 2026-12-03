@@ -1,6 +1,7 @@
 package com.mirboard.domain.game.scoring;
 
 import com.mirboard.domain.game.core.BestScoreSource;
+import com.mirboard.domain.game.core.GameRegistry;
 import com.mirboard.domain.lobby.auth.GuestPolicy;
 import com.mirboard.domain.lobby.auth.User;
 import java.util.Collections;
@@ -20,7 +21,9 @@ public class BestScoreService {
 
     private final List<BestScoreSource> sources;
 
-    public BestScoreService(List<BestScoreSource> sources) {
+    /** D-360 — 소스마다 gameType 이 등록된 게임 id 인지 기동 때 본다. */
+    public BestScoreService(List<BestScoreSource> sources, GameRegistry games) {
+        sources.forEach(source -> games.requireRegisteredGameType(source.gameType(), "BestScoreSource", source));
         this.sources = sources;
     }
 

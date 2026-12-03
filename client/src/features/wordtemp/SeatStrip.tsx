@@ -96,7 +96,7 @@ export function SeatStrip(props: Props) {
                 </span>
               )}
               {delta > 0 && (
-                // 출제자의 점수는 남의 +1 보다 크게(D-328 — 아무도 못 맞혀 출제자가 차수 점수를 얻는 순간)
+                // 출제자의 점수는 크게(D-328 — 아무도 못 맞혀 출제자가 차수 점수를 얻는 순간. 맞힌 사람의 점수는 D-367 로 차수마다 다르다)
                 <span className={`wt-seat-delta${setter ? ' wt-seat-delta-big' : ''}`} aria-label={`${delta}점 얻음`}>
                   +{delta}
                 </span>

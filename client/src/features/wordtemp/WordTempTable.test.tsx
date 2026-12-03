@@ -370,27 +370,28 @@ describe('WordTempTable (S3)', () => {
   });
 
   // ── 결과 ──
-  it('차수 결과 — 답을 한꺼번에 보여 준다. 가려진 답은 ···, 맞힌 사람과 점수(×라운드)', () => {
+  it('차수 결과 — 답을 한꺼번에 보여 준다. 가려진 답은 ···, 맞힌 사람과 점수(서버가 준 guessGain — 2라운드 1차 4 × 2, D-367)', () => {
     seedStore({ phase: 'GUESS', round: 2, revealed: [{ attempt: 1, text: '갈매기', temp: 71, floor: 70, floorMet: true }] });
     renderTable();
     pub('GUESSES_REVEALED', {
       attempt: 1,
       setterSeat: 1,
       setterGain: 0,
+      guessGain: 8,
       guesses: [
         { seat: 0, text: '바다', pass: false, correct: true, masked: false },
         { seat: 2, text: '···', pass: false, correct: false, masked: true },
         { seat: 3, text: null, pass: true, correct: false, masked: false },
       ],
-      scores: [{ seat: 0, delta: 2, total: 2 }],
+      scores: [{ seat: 0, delta: 8, total: 8 }],
     });
     const result = screen.getByRole('region', { name: '1차 결과' });
     expect(within(result).getByText('정답!')).toBeInTheDocument();
     expect(within(result).getByLabelText('가려진 답')).toHaveTextContent('···');
     expect(within(result).getByText('패스')).toBeInTheDocument();
     // D-337 — 나를 남처럼 부르지 않는다
-    expect(within(result).getByRole('status')).toHaveTextContent('내가 정답! +2점');
-    expect(screen.getByLabelText('2점 얻음')).toBeInTheDocument();
+    expect(within(result).getByRole('status')).toHaveTextContent('내가 정답! +8점');
+    expect(screen.getByLabelText('8점 얻음')).toBeInTheDocument();
     // 정답 축하 층은 장식(눌림 통과)
     expect(result.querySelector('.wt-fx-cheer-mine')).not.toBeNull();
   });
@@ -402,6 +403,7 @@ describe('WordTempTable (S3)', () => {
       attempt: 1,
       setterSeat: 1,
       setterGain: 0,
+      guessGain: 0,
       guesses: [{ seat: 0, text: '기차', pass: false, correct: false, masked: false }],
       scores: [],
     });
@@ -415,6 +417,7 @@ describe('WordTempTable (S3)', () => {
       attempt: 1,
       setterSeat: 1,
       setterGain: 1,
+      guessGain: 0,
       guesses: [{ seat: 0, text: '항구', pass: false, correct: false, masked: false }],
       scores: [{ seat: 1, delta: 1, total: 1 }],
     });
@@ -425,7 +428,7 @@ describe('WordTempTable (S3)', () => {
     seedStore({ phase: 'GUESS', revealed: [{ attempt: 1, text: '갈매기', temp: 71, floor: 70, floorMet: true }] });
     renderTable();
     // 시간은 서버가 정한다(주인 결정 D4 — 결과 8초·정답 공개 10초) — 화면은 받은 값 그대로
-    pub('GUESSES_REVEALED', { attempt: 1, setterSeat: 1, setterGain: 1, guesses: [], scores: [], remainingMs: 8_000 });
+    pub('GUESSES_REVEALED', { attempt: 1, setterSeat: 1, setterGain: 1, guessGain: 0, guesses: [], scores: [], remainingMs: 8_000 });
     expect(screen.getByRole('timer', { name: '결과 남은 시간' })).toHaveTextContent('8');
     pub('TURN_ENDED', { turnNo: 1, answer: '바다', reason: 'THREE_ATTEMPTS', totals: [0, 1, 0, 0], hints: [], remainingMs: 10_000 });
     expect(screen.getByRole('timer', { name: '다음 남은 시간' })).toHaveTextContent('10');
@@ -434,7 +437,7 @@ describe('WordTempTable (S3)', () => {
   it('D-330 — [다음으로]: 결과·정답 공개에서 누르면 SKIP_WAIT 한 번, 누른 사람 수(봇 제외)가 보이고 단계가 바뀌면 처음부터', () => {
     seedStore({ phase: 'GUESS', hints: HINTS, revealed: [{ attempt: 1, text: '갈매기', temp: 71, floor: 70, floorMet: true }] });
     renderTable();
-    pub('GUESSES_REVEALED', { attempt: 1, setterSeat: 1, setterGain: 0, guesses: [{ seat: 0, text: '바다', pass: false, correct: true, masked: false }], scores: [{ seat: 0, delta: 1, total: 1 }], remainingMs: 5_000 });
+    pub('GUESSES_REVEALED', { attempt: 1, setterSeat: 1, setterGain: 0, guessGain: 4, guesses: [{ seat: 0, text: '바다', pass: false, correct: true, masked: false }], scores: [{ seat: 0, delta: 4, total: 4 }], remainingMs: 5_000 });
     const result = screen.getByRole('region', { name: '1차 결과' });
     expect(within(result).getByLabelText('3명 중 0명이 다음으로를 눌렀어요')).toHaveTextContent('0/3');
     const button = within(result).getByRole('button', { name: '다음으로 ›' });
@@ -448,7 +451,7 @@ describe('WordTempTable (S3)', () => {
     expect(st().sending).toBeNull();
     expect(within(result).getByLabelText('3명 중 2명이 다음으로를 눌렀어요')).toHaveTextContent('2/3');
     // 정답 공개 — 새로 센다
-    pub('TURN_ENDED', { turnNo: 1, answer: '바다', reason: 'SOLVED', totals: [1, 0, 0, 0], hints: [], remainingMs: 7_000 });
+    pub('TURN_ENDED', { turnNo: 1, answer: '바다', reason: 'SOLVED', totals: [4, 0, 0, 0], hints: [], remainingMs: 7_000 });
     const end = screen.getByRole('region', { name: '차례 끝' });
     expect(within(end).getByLabelText('3명 중 0명이 다음으로를 눌렀어요')).toBeInTheDocument();
     expect(within(end).getByRole('button', { name: '다음으로 ›' })).toHaveAttribute('aria-pressed', 'false');
@@ -457,7 +460,7 @@ describe('WordTempTable (S3)', () => {
   it('D-330 — [다음으로]는 판에 앉은 사람에게만(관전자에게는 없다)', () => {
     seedStore({ phase: 'GUESS', revealed: [{ attempt: 1, text: '갈매기', temp: 71, floor: 70, floorMet: true }] });
     renderTable({ myUserId: 99 });
-    pub('GUESSES_REVEALED', { attempt: 1, setterSeat: 1, setterGain: 1, guesses: [], scores: [], remainingMs: 5_000 });
+    pub('GUESSES_REVEALED', { attempt: 1, setterSeat: 1, setterGain: 1, guessGain: 0, guesses: [], scores: [], remainingMs: 5_000 });
     expect(screen.getByRole('region', { name: '1차 결과' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '다음으로 ›' })).not.toBeInTheDocument();
   });
@@ -466,8 +469,10 @@ describe('WordTempTable (S3)', () => {
     seedStore({ setterSeat: 0, floors: [60, 65, 70], hintCount: 0 }, mine({ answer: '바다' }));
     const { unmount } = renderTable();
     const pills = screen.getByRole('list', { name: '차수 1 / 3' });
-    // 알약마다 기준 온도 아래에 걸린 점수(D-328 — 아무도 못 맞히면 출제자가 차수 점수 × 라운드, D-334 1·1·2)
-    expect(pills).toHaveTextContent('1차60°출제 +12차65°출제 +13차70°출제 +2');
+    // 알약마다 기준 온도 아래에 걸린 점수 두 줄 — 맞히면 정답 점수(D-367 4·4·3), 아무도 못 맞히면 출제자 차수 점수(D-334 1·1·2), × 라운드
+    expect(pills).toHaveTextContent('1차60°정답+4출제+12차65°정답+4출제+13차70°정답+3출제+2');
+    expect(within(pills).getByLabelText('맞히면 3점')).toHaveClass('wt-attempt-stake-guess');
+    expect(within(pills).getByLabelText('아무도 못 맞히면 출제자 2점')).toHaveClass('wt-attempt-stake-setter');
     expect(screen.getByRole('region', { name: '내 문제' })).toHaveTextContent('1차 기준 60°');
     expect(screen.getByRole('heading', { name: '내 문제 · 1/3차 힌트' })).toBeInTheDocument();
     unmount();
@@ -480,12 +485,12 @@ describe('WordTempTable (S3)', () => {
   it('차례 끝 — 정답이 공개되고 힌트는 판에 그대로 남는다, 다음 출제자', () => {
     seedStore({ phase: 'GUESS', hints: HINTS, revealed: [{ attempt: 1, text: '갈매기', temp: 71, floor: 70, floorMet: true }] });
     renderTable();
-    pub('GUESSES_REVEALED', { attempt: 1, setterSeat: 1, setterGain: 0, guesses: [{ seat: 0, text: '바다', pass: false, correct: true, masked: false }], scores: [{ seat: 0, delta: 1, total: 1 }] });
+    pub('GUESSES_REVEALED', { attempt: 1, setterSeat: 1, setterGain: 0, guessGain: 4, guesses: [{ seat: 0, text: '바다', pass: false, correct: true, masked: false }], scores: [{ seat: 0, delta: 4, total: 4 }] });
     pub('TURN_ENDED', {
       turnNo: 1,
       answer: '바다',
       reason: 'SOLVED',
-      totals: [1, 0, 0, 0],
+      totals: [4, 0, 0, 0],
       hints: [
         { attempt: 1, text: '여름', temp: 58, revealed: false },
         { attempt: 1, text: '갈매기', temp: 71, revealed: true },
@@ -751,6 +756,7 @@ describe('WordTempTable — D-327', () => {
     attempt: 1,
     setterSeat: 1,
     setterGain: 1,
+    guessGain: 0,
     guesses: [{ seat: 0, text: '항구', pass: false, correct: false, masked: false }],
     scores: [{ seat: 1, delta: 1, total: 1 }],
     remainingMs: 8_000,
@@ -911,6 +917,7 @@ describe('WordTempTable — D-327', () => {
         {
           attempt: 1,
           setterGain: 0,
+          guessGain: 0,
           guesses: [
             { seat: 2, text: '항구', pass: false, correct: false, masked: false },
             { seat: 3, text: null, pass: true, correct: false, masked: false },

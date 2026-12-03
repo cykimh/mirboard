@@ -2,8 +2,6 @@ package com.mirboard.infra.ws;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 import com.mirboard.domain.game.core.GameRegistry;
 import com.mirboard.domain.game.core.RoomOption;
@@ -21,12 +19,7 @@ import org.junit.jupiter.api.Test;
 class GameEngineProviderOptionsTest {
 
     private final TeamModeTestGame game = new TeamModeTestGame();
-    private final GameRegistry games = mock(GameRegistry.class);
-    private final GameEngineProvider provider = new GameEngineProvider(games);
-
-    GameEngineProviderOptionsTest() {
-        when(games.require(TeamModeTestGame.ID)).thenReturn(game);
-    }
+    private final GameEngineProvider provider = new GameEngineProvider(new GameRegistry(List.of(game)));
 
     private static Room room(Map<RoomOption, String> options) {
         return new Room("r1", "방", TeamModeTestGame.ID, 1L, RoomStatus.IN_GAME, 4, 4, List.of(1L, 2L, 3L, 4L),

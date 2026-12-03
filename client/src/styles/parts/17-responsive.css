@@ -260,6 +260,40 @@
 }
 /* motion-off:end */
 
+/* D-331·D-333 — 앱 공통 연출(30): 동작 줄이기면 튀어나오기·숫자 팝·반짝임을 멈춘다(숫자·문구·카드는 그대로 보인다). */
+@media (prefers-reduced-motion: reduce) {
+  :root:not(.motion-forced) .fx-pop-in,
+  :root:not(.motion-forced) .fx-count-digit,
+  :root:not(.motion-forced) .fx-rating,
+  :root:not(.motion-forced) .fx-tier-pop,
+  :root:not(.motion-forced) .fx-sparkle {
+    animation: none;
+  }
+}
+
+/* motion-off:begin — 위 동작 줄이기 블록의 짝(D-291). 메뉴에서 연출을 끄면 OS 설정과 무관하게 같은 규칙이 적용된다. 손으로 고치지 말고 위 블록을 고친 뒤 똑같이 맞출 것(motionForced.test 가 대조). */
+:root.motion-off .fx-pop-in,
+:root.motion-off .fx-count-digit,
+:root.motion-off .fx-rating,
+:root.motion-off .fx-tier-pop,
+:root.motion-off .fx-sparkle {
+  animation: none;
+}
+/* motion-off:end */
+
+/* D-366 — 메인 칸 접기(app-pop.css 의 .hub-fold): 동작 줄이기면 말리는 전환 없이 바로 접고 편다(접힌 칸은 그대로 숨는다). */
+@media (prefers-reduced-motion: reduce) {
+  :root:not(.motion-forced) .hub-fold {
+    transition: none;
+  }
+}
+
+/* motion-off:begin — 위 동작 줄이기 블록의 짝(D-291). 메뉴에서 연출을 끄면 OS 설정과 무관하게 같은 규칙이 적용된다. 손으로 고치지 말고 위 블록을 고친 뒤 똑같이 맞출 것(motionForced.test 가 대조). */
+:root.motion-off .hub-fold {
+  transition: none;
+}
+/* motion-off:end */
+
 /* D-193·D-195 — 휴대폰 폭에서 오목판은 화면 폭을 거의 다 쓴다(양쪽 4px, 판 틀 3px). 위아래 몫도 줄인다(틈 6px, 판 말고 세로 몫 260px 안쪽). */
 @media (max-width: 720px) {
   .om-table {

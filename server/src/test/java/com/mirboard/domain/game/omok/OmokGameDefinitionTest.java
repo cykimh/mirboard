@@ -38,7 +38,9 @@ class OmokGameDefinitionTest {
         assertThat(def.capacityFor(Map.of(RoomOption.TEAM_MODE, "bogus"))).isEqualTo(2);
         assertThat(def.playersToStart(Map.of(RoomOption.TEAM_MODE, "TEAMS_2V2"))).isEqualTo(4);
         assertThat(def.playersToStart(Map.of(RoomOption.TEAM_MODE, "SOLO"))).isEqualTo(2);
-        assertThat(def.defaultPlayers()).isEqualTo(def.capacityFor(Map.of()));
+        assertThat(def.defaultPlayers()).isEqualTo(def.capacityFor(Map.of())).isEqualTo(2);
+        // D-196 — 모드가 정원을 정해(1:1 → 2, 2:2 → 4) 3명은 없다.
+        assertThat(def.playerCounts()).containsExactly(2, 4);
     }
 
     @Test

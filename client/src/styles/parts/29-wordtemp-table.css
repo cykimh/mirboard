@@ -1658,7 +1658,8 @@ button.wt-badge {
   font-variant-numeric: tabular-nums;
 }
 
-/* 차수 알약 — 위: 차수·기준 온도, 아래: 걸린 점수(아무도 못 맞히면 출제자가 얻는다) */
+/* 차수 알약 — 위: 차수·기준 온도, 아래 두 줄: 걸린 점수(D-367 — "정답" 맞힌 사람이 받는다, "출제" 아무도 못 맞히면 출제자가 얻는다).
+   점수 줄은 머리 줄보다 좁아 알약 폭은 그대로다(390px 휴대폰에서 다섯 알약이 한 줄) */
 .wt-attempt {
   flex-direction: column;
   align-items: center;
@@ -1674,11 +1675,19 @@ button.wt-badge {
 }
 
 .wt-attempt-stake {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
   font-size: 10.5px;
   font-weight: 700;
   line-height: 1.15;
   color: var(--wt-muted);
   font-variant-numeric: tabular-nums;
+}
+
+.wt-attempt-stake-label {
+  font-size: 10px;
+  font-weight: 500;
 }
 
 .wt-attempt-now .wt-attempt-stake {

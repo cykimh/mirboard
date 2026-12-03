@@ -1,6 +1,6 @@
 import type { TutorialStep } from '@/features/tutorial/types';
 import { TempGauge } from '../wordTempArt';
-import { SETTER_POINTS } from '../wordTempMath';
+import { GUESS_POINTS, SETTER_POINTS } from '../wordTempMath';
 import { useWordTempStore } from '../wordTempStore';
 
 /**
@@ -30,6 +30,12 @@ function AttemptCount() {
 function SetterPointsList() {
   const n = useTutorialFloors().length;
   return <>{SETTER_POINTS.slice(0, n).join('·')}점</>;
+}
+
+/** 차수별 정답 점수 — "4·4·3·3·2점"(D-367, 판의 차수 수만큼 — 출제 점수와 같은 방식으로 앞에서부터). */
+function GuessPointsList() {
+  const n = useTutorialFloors().length;
+  return <>{GUESS_POINTS.slice(0, n).join('·')}점</>;
 }
 
 /** 기준 온도 단계 본문 — 판의 기준 온도로 그린다. */
@@ -160,7 +166,7 @@ export const WORD_TEMP_TUTORIAL_STEPS: TutorialStep[] = [
           모두가 내면 답이 <strong>한꺼번에 공개</strong>돼요. 틀린 답도 그대로 보입니다.
         </li>
         <li>
-          맞힌 사람은 <strong>+1점</strong>, 그 출제 차례는 끝나요.
+          맞힌 사람은 <strong>정답 점수</strong>(1차부터 <GuessPointsList />)를 받고, 그 출제 차례는 끝나요 — 일찍 맞힐수록 더 받아요.
         </li>
         <li>
           아무도 못 맞히면 출제자가 <strong>차수 점수</strong>(1차부터 <SetterPointsList />)를 받고 다음 차수로 갑니다 — 그 차수의

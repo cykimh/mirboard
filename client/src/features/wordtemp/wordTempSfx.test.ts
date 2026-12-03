@@ -2,7 +2,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeAudioContext, audioLog } from '@/features/sound/testAudio';
 import type { TableCue } from '@/features/sound/tableSfx';
 import type { MatchResult } from '@/types/wordtemp';
-import { attemptDeltas, checkWord, clockText, normalizeWord, tempBand } from './wordTempMath';
+import {
+  GUESS_POINTS,
+  SETTER_POINTS,
+  attemptDeltas,
+  checkWord,
+  clockText,
+  guessPointsOf,
+  normalizeWord,
+  setterPointsOf,
+  tempBand,
+} from './wordTempMath';
 import {
   BOIL_DELAY_SEC,
   CALL_DELAY_AFTER_PASS_SEC,
@@ -74,13 +84,27 @@ describe('wordTempMath', () => {
     expect(clockText(0)).toBe('0');
   });
 
-  it('차수의 점수 증감 — 맞힌 사람 +라운드, 출제자는 setterGain', () => {
+  it('차수의 점수 증감 — 맞힌 사람은 서버가 준 guessGain(D-367), 출제자는 setterGain', () => {
     const guesses = [
       { seat: 0, text: '바다', pass: false, correct: true, masked: false },
       { seat: 2, text: '항구', pass: false, correct: false, masked: false },
     ];
-    expect(attemptDeltas({ attempt: 1, guesses, setterGain: 0 }, 1, 3)).toEqual({ 0: 3 });
-    expect(attemptDeltas({ attempt: 2, guesses: [guesses[1]], setterGain: 4 }, 1, 2)).toEqual({ 1: 4 });
+    // 3라운드 1차 정답 = 4 × 3 — 화면은 라운드·표로 다시 셈하지 않고 서버 값을 그대로 쓴다
+    expect(attemptDeltas({ attempt: 1, guesses, setterGain: 0, guessGain: 12 }, 1)).toEqual({ 0: 12 });
+    expect(attemptDeltas({ attempt: 5, guesses, setterGain: 0, guessGain: 2 }, 1)).toEqual({ 0: 2 });
+    expect(attemptDeltas({ attempt: 2, guesses: [guesses[1]], setterGain: 4, guessGain: 0 }, 1)).toEqual({ 1: 4 });
+  });
+
+  it('차수별 점수 표 — 정답 4·4·3·3·2(D-367), 출제 1·1·2·2·3(D-334), 서버 GuessPoints·SetterPoints 와 같은 값', () => {
+    expect([...GUESS_POINTS]).toEqual([4, 4, 3, 3, 2]);
+    expect([...SETTER_POINTS]).toEqual([1, 1, 2, 2, 3]);
+    expect([1, 2, 3, 4, 5].map(guessPointsOf)).toEqual([4, 4, 3, 3, 2]);
+    expect([1, 2, 3, 4, 5].map(setterPointsOf)).toEqual([1, 1, 2, 2, 3]);
+    // 차수가 적은 판은 두 표 모두 앞에서부터 — 3차 판이면 정답 4·4·3, 출제 1·1·2
+    expect(GUESS_POINTS.slice(0, 3)).toEqual([4, 4, 3]);
+    // 범위 밖은 가장 가까운 차수(낡은 상태에서도 멈추지 않게)
+    expect(guessPointsOf(0)).toBe(4);
+    expect(guessPointsOf(9)).toBe(2);
   });
 });
 
@@ -107,8 +131,11 @@ describe('wordTempCues — 공개 이벤트', () => {
 
   it('동시 공개 — 내가 맞히면 또렷하게, 남이 맞히면 작게, 모두 틀리면 식는 소리', () => {
     const before = room();
-    const after = room({ attempts: [{ attempt: 1, guesses: [], setterGain: 0 }] });
-    const e = (guesses: unknown[]) => ({ type: 'GUESSES_REVEALED', payload: { attempt: 1, guesses, setterSeat: 1, setterGain: 0, scores: [] } });
+    const after = room({ attempts: [{ attempt: 1, guesses: [], setterGain: 0, guessGain: 0 }] });
+    const e = (guesses: unknown[]) => ({
+      type: 'GUESSES_REVEALED',
+      payload: { attempt: 1, guesses, setterSeat: 1, setterGain: 0, guessGain: 4, scores: [] },
+    });
     const g = (seat: number, correct: boolean) => ({ seat, text: 'x', pass: false, correct, masked: false });
     // 답 줄이 뒤집히는 "톡"(줄 수만큼) 뒤에 결과음 — 정답 표시가 튀는 때(0.5초)에 맞춘다(D-328)
     expect(wordTempCues(e([g(0, true)]), before, after)).toEqual([
@@ -224,11 +251,12 @@ describe('wordTempCues — 공개 이벤트', () => {
   });
 
   it('출제자 득점 — 아무도 못 맞혔는데 출제자가 점수를 얻으면 출제자에게는 득점음(차수만큼 높게), 남에게는 작은 식는 소리', () => {
-    const after = (over: Partial<WordTempRoomState> = {}) => room({ attempts: [{ attempt: 3, guesses: [], setterGain: 3 }], ...over });
+    const after = (over: Partial<WordTempRoomState> = {}) =>
+      room({ attempts: [{ attempt: 3, guesses: [], setterGain: 3, guessGain: 0 }], ...over });
     const g = (seat: number) => ({ seat, text: 'x', pass: false, correct: false, masked: false });
     const e = (setterGain: number) => ({
       type: 'GUESSES_REVEALED',
-      payload: { attempt: 3, guesses: [g(0), g(2), g(3)], setterSeat: 1, setterGain, scores: [] },
+      payload: { attempt: 3, guesses: [g(0), g(2), g(3)], setterSeat: 1, setterGain, guessGain: 0, scores: [] },
     });
     const delaySec = resultDelaySec(3);
     expect(delaySec).toBeCloseTo(0.54, 5);

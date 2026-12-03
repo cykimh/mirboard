@@ -53,6 +53,14 @@ public class RoomLobbyEventPublisher {
                         new RoomMemberKickedPayload(event.roomId(), event.userId()), clock));
     }
 
+    /** D-333 — 대기실 시작 카운트다운(방장이 [N명으로 시작]을 눌렀다). 방 안의 화면이 3·2·1 을 띄운다. */
+    @EventListener
+    public void onStartCountdown(com.mirboard.domain.lobby.room.RoomStartCountdownEvent event) {
+        publisher.publishToTopic(roomMetaTopic(event.roomId()),
+                StompEnvelope.of("ROOM_START_COUNTDOWN",
+                        new RoomStartCountdownPayload(event.roomId(), event.seconds()), clock));
+    }
+
     /** Phase 13C — per-room 메타 토픽. RoomPage 가 2초 폴링 대신 구독. */
     public static String roomMetaTopic(String roomId) {
         return "/topic/room/" + roomId + "/meta";
@@ -62,5 +70,8 @@ public class RoomLobbyEventPublisher {
     }
 
     public record RoomMemberKickedPayload(String roomId, long userId) {
+    }
+
+    public record RoomStartCountdownPayload(String roomId, int seconds) {
     }
 }

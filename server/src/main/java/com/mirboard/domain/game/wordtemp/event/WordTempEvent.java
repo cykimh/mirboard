@@ -144,9 +144,10 @@ public sealed interface WordTempEvent extends GameEvent
      *
      * @param guesses    좌석별 답(오답도 낱말 그대로 — 금칙어에 걸리면 {@link RevealedGuess#MASK})
      * @param setterGain 이 차수에 출제자가 받은 점수
+     * @param guessGain  이 차수에 맞힌 사람마다 받은 점수(정답 점수 4·4·3·3·2 × 라운드, D-367) — 아무도 못 맞혔으면 0
      * @param scores     좌석별 점수 증감·총점(모든 좌석)
      */
-    record GuessesRevealed(int attempt, List<RevealedGuess> guesses, int setterSeat, int setterGain,
+    record GuessesRevealed(int attempt, List<RevealedGuess> guesses, int setterSeat, int setterGain, int guessGain,
                            List<ScoreChange> scores, long remainingMs) implements WordTempEvent {
 
         public GuessesRevealed {

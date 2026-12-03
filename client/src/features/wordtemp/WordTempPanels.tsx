@@ -434,7 +434,6 @@ export function solversText(seats: number[], mySeat: number, nameOf: (seat: numb
 
 interface ResultProps {
   attempt: PublicAttempt;
-  round: number;
   setterSeat: number;
   mySeat: number;
   revealed: Revealed | undefined;
@@ -445,10 +444,11 @@ interface ResultProps {
 }
 
 /**
- * 차수 결과(§3.4) — 모두의 답을 한꺼번에 보여 준다. 오답도 낱말 그대로(가려진 답은 서버가 `···` 로 보낸다), 맞힌 사람과 얻은 점수(×라운드),
- * 아무도 못 맞혔으면 출제자 점수(차수 점수 × 라운드, D-334) — 그 차수가 기준 온도를 못 넘겼으면 점수가 없는 이유를 말해 준다(D-320).
+ * 차수 결과(§3.4) — 모두의 답을 한꺼번에 보여 준다. 오답도 낱말 그대로(가려진 답은 서버가 `···` 로 보낸다), 맞힌 사람과 얻은 점수(서버가 준
+ * `guessGain` — 정답 점수 × 라운드, D-367), 아무도 못 맞혔으면 출제자 점수(`setterGain` — 차수 점수 × 라운드, D-334) — 그 차수가 기준 온도를
+ * 못 넘겼으면 점수가 없는 이유를 말해 준다(D-320).
  */
-export function AttemptResultPanel({ attempt, round, setterSeat, mySeat, revealed, nameOf, fresh, skip }: ResultProps) {
+export function AttemptResultPanel({ attempt, setterSeat, mySeat, revealed, nameOf, fresh, skip }: ResultProps) {
   const solvers = attempt.guesses.filter((g) => g.correct);
   const solved = solvers.length > 0;
   const iSolved = solvers.some((g) => g.seat === mySeat);
@@ -457,7 +457,7 @@ export function AttemptResultPanel({ attempt, round, setterSeat, mySeat, reveale
   let summary: string;
   // D-337 — 나를 남처럼 부르지 않는다("내가 정답!", "내가 +1점")
   if (solved) {
-    summary = `${solversText(solvers.map((g) => g.seat), mySeat, nameOf)} +${round}점${solvers.length > 1 ? '씩' : ''}`;
+    summary = `${solversText(solvers.map((g) => g.seat), mySeat, nameOf)} +${attempt.guessGain}점${solvers.length > 1 ? '씩' : ''}`;
   } else if (attempt.setterGain > 0) {
     summary =
       setterSeat === mySeat
@@ -535,7 +535,10 @@ interface TurnEndProps {
   skip?: SkipControls;
 }
 
-/** 이 출제 차례의 점수 한 줄(D-327) — "나래 정답!" / "출제자 가람 +9점(1·3·5차)" / "이번 차례에는 아무도 점수를 얻지 못했어요". */
+/**
+ * 이 출제 차례의 점수 한 줄(D-327) — "나래 정답! +4점(2차)" / "출제자 가람 +9점(1·3·5차)" / "이번 차례에는 아무도 점수를 얻지 못했어요".
+ * 맞힌 사람의 점수는 서버가 준 그 차수의 `guessGain`(D-367 — 차수마다 다르다).
+ */
 export function turnScoreLine(
   attempts: PublicAttempt[],
   setterName: string,
@@ -544,11 +547,15 @@ export function turnScoreLine(
   setterIsMe = false,
 ): string | null {
   if (attempts.length === 0) return null;
-  const solvers = attempts.flatMap((a) => a.guesses.filter((g) => g.correct).map((g) => g.seat));
+  const solved = attempts.find((a) => a.guesses.some((g) => g.correct));
+  const solvers = solved ? solved.guesses.filter((g) => g.correct).map((g) => g.seat) : [];
   const setterGain = attempts.reduce((sum, a) => sum + a.setterGain, 0);
   const paid = attempts.filter((a) => a.setterGain > 0).map((a) => a.attempt);
   const parts: string[] = [];
-  if (solvers.length > 0) parts.push(solversText(solvers, mySeat, nameOf));
+  if (solved && solvers.length > 0) {
+    parts.push(`${solversText(solvers, mySeat, nameOf)} +${solved.guessGain}점${solvers.length > 1 ? '씩' : ''}(${solved.attempt}차)`);
+  }
+  // D-337 — 나를 남처럼 부르지 않는다
   if (setterGain > 0) parts.push(`${setterIsMe ? '출제한 내가' : `출제자 ${setterName}`} +${setterGain}점(${paid.join('·')}차)`);
   return parts.length > 0 ? parts.join(' · ') : '이번 차례에는 아무도 점수를 얻지 못했어요';
 }

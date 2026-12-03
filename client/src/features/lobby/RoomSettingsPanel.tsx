@@ -1,6 +1,16 @@
-import type { GameSummary, RaceButtonSize, RaceButtonVisibility, Room, RoomOption, RoomSettingsUpdate } from '@/types/api';
+import { Minus, Plus } from 'lucide-react';
+import type {
+  GameSummary,
+  RaceButtonSize,
+  RaceButtonVisibility,
+  Room,
+  RoomOption,
+  RoomSettingsUpdate,
+  TeamPolicy,
+} from '@/types/api';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 
 /** D-154 — 게임이 턴 제한 선택지를 싣지 않았을 때(구 서버·픽스처). 방 만들기 모달과 같다. */
@@ -48,7 +58,19 @@ interface Props {
   onChange: (settings: RoomSettingsUpdate) => void;
   /** 바꾸는 중이면 선택지를 잠근다. */
   pending?: boolean;
+  /**
+   * D-362 — 좌석 정책 줄(맨 위). 라벨("좌석 순서"/"팀 배정")은 방 화면이 정한다(D-106 — 게임 중립). 없으면 그리지 않는다 — 카탈로그
+   * 조회 전에 기본 라벨을 그리면 티츄에서 "좌석 순서"가 한 프레임 떴다 "팀 배정"으로 바뀐다. 방장은 선택 상자, 손님은 값 요약의 첫 칸.
+   */
+  seatPolicy?: { label: string; value: TeamPolicy; onChange: (next: TeamPolicy) => void };
 }
+
+/** 고르는 것은 둘뿐이다(MANUAL 은 화면에서 고르지 않아 "입장 순서"로 보인다 — 예전 그대로). */
+const SEAT_POLICY_TEXT = { SEQUENTIAL: '입장 순서', RANDOM: '랜덤 셔플' } as const;
+
+/** D-362 — 방장 설정 한 줄: 이름 왼쪽 · 고르는 것 오른쪽(줄 사이 점선은 묶음의 divide). */
+const ROW = 'flex min-h-[50px] items-center justify-between gap-2 py-1.5 lg:min-h-[58px]';
+const ROW_LABEL = 'text-sm font-bold leading-tight text-foreground';
 
 /** D-286 — 0 의 이름은 게임이 정한다(기본 "끔"). 2분 이상 분 단위로 떨어지면 "N분"(별자리 수판 퍼즐 제한). */
 const turnLabel = (v: number, zero = '끔') => (v === 0 ? zero : v >= 120 && v % 60 === 0 ? `${v / 60}분` : `${v}초`);
@@ -57,9 +79,9 @@ const stakeLabel = (v: number) => (v === 0 ? '없음' : `${v}칩`);
 /**
  * D-161 — 대기실 게임 설정. 방 만들기에서 고르던 턴 제한·목표 점수·판돈과 원카드! 버튼 크기(D-165 — 찾기 난이도도)를 방장이 여기서 바꾼다. 게임이 선언한
  * 설정만 보인다(D-106 — 서버도 같은 집합으로 검증). 다른 사람 화면은 방 메타 갱신으로 바로 바뀐다. D-290 — 맨 위 줄은 "최대 인원"
- * −/＋(방이 준 범위 안에서, 지금 인원 아래로는 못 줄인다).
+ * −/＋(방이 준 범위 안에서, 지금 인원 아래로는 못 줄인다). D-362 — 좌석 순서(`seatPolicy`)를 받으면 그 줄이 맨 위, 최대 인원은 그 아래.
  */
-export function RoomSettingsPanel({ room, game, canEdit, onChange, pending = false }: Props) {
+export function RoomSettingsPanel({ room, game, canEdit, onChange, pending = false, seatPolicy }: Props) {
   const options = game?.supportedRoomOptions ?? [];
   const rows: { label: string; value: string; choices: { value: string; text: string }[]; send: (v: string) => RoomSettingsUpdate }[] = [
     {
@@ -130,73 +152,91 @@ export function RoomSettingsPanel({ room, game, canEdit, onChange, pending = fal
   const capFloor = Math.max(capMin ?? room.capacity, room.playerCount);
 
   // D-272 — 촘촘하게: 방장은 "이름 왼쪽 · 선택지 오른쪽" 한 줄씩(좁아 안 들어가면 선택지만 아랫줄로), 손님은 값만 한 줄 요약.
+  // D-362 — B2: 줄 사이는 점선(divide), 고르기 칩은 이어 붙인 칸(`ui-seg` — app-pop.css). 선택지가 아랫줄로 내려가면 그 줄을 다 쓴다
+  // (이름은 남는 폭을 거의 다 가져가고 칸 묶음은 내려갔을 때만 늘어난다 — flex-grow 1000:1).
   if (!canEdit) {
+    const pairs: { label: string; value: string }[] = [];
+    if (seatPolicy) {
+      pairs.push({ label: seatPolicy.label, value: SEAT_POLICY_TEXT[seatPolicy.value === 'RANDOM' ? 'RANDOM' : 'SEQUENTIAL'] });
+    }
+    if (capacityRow) pairs.push({ label: '최대 인원', value: `${room.capacity}명` });
+    for (const row of rows) {
+      pairs.push({ label: row.label, value: row.choices.find((c) => c.value === row.value)?.text ?? row.value });
+    }
     return (
-      <section aria-label="게임 설정" className="flex flex-col gap-1">
-        <dl className="m-0 flex flex-wrap gap-x-3 gap-y-1 text-sm">
-          {capacityRow && (
-            <div className="flex items-baseline gap-1.5">
-              <dt className="text-xs text-muted-foreground">최대 인원</dt>
-              <dd className="m-0 font-medium">{room.capacity}명</dd>
-            </div>
-          )}
-          {rows.map((row) => (
-            <div key={row.label} className="flex items-baseline gap-1.5">
-              <dt className="text-xs text-muted-foreground">{row.label}</dt>
-              <dd className="m-0 font-medium">{row.choices.find((c) => c.value === row.value)?.text ?? row.value}</dd>
+      <section aria-label="게임 설정" className="flex flex-col gap-2 py-2.5">
+        <dl className="m-0 flex flex-wrap gap-x-4 gap-y-1.5">
+          {pairs.map((p) => (
+            <div key={p.label} className="flex items-baseline gap-1.5">
+              <dt className="text-[13px] font-bold text-muted-foreground">{p.label}</dt>
+              <dd className="m-0 font-display text-[15px] leading-tight">{p.value}</dd>
             </div>
           ))}
         </dl>
-        <p className="m-0 text-xs text-muted-foreground">게임 설정은 방장이 바꿔요.</p>
+        <p className="m-0 text-xs font-bold text-muted-foreground">게임 설정은 방장이 바꿔요.</p>
       </section>
     );
   }
 
   return (
-    <section aria-label="게임 설정" className="flex flex-col gap-1.5">
+    <section aria-label="게임 설정" className="flex flex-col divide-y-2 divide-dashed divide-rule">
+      {seatPolicy && (
+        <div className={ROW}>
+          <span className={ROW_LABEL}>{seatPolicy.label}</span>
+          <Select value={seatPolicy.value} onValueChange={(v) => seatPolicy.onChange(v as TeamPolicy)}>
+            <SelectTrigger className="h-11 w-[132px] font-display text-[15px]" aria-label={seatPolicy.label}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="app-shell">
+              <SelectItem value="SEQUENTIAL">{SEAT_POLICY_TEXT.SEQUENTIAL}</SelectItem>
+              <SelectItem value="RANDOM">{SEAT_POLICY_TEXT.RANDOM}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      )}
       {capacityRow && (
-        <div role="group" aria-label="최대 인원" className="flex items-center justify-between gap-x-3">
-          <span className="text-xs font-medium text-muted-foreground">최대 인원</span>
-          <div className="flex items-center gap-1">
+        <div role="group" aria-label="최대 인원" className={ROW}>
+          <span className={ROW_LABEL}>최대 인원</span>
+          <div className="flex items-center gap-2">
             <Button
               type="button"
               variant="outline"
-              className="h-10 w-10 p-0 text-base"
+              className="h-11 w-11 p-0 [&_svg]:size-[18px]"
               aria-label="최대 인원 줄이기"
               disabled={pending || room.capacity <= capFloor}
               onClick={() => onChange({ capacity: room.capacity - 1 })}
             >
-              −
+              <Minus aria-hidden strokeWidth={2.8} />
             </Button>
-            <span className="min-w-12 text-center text-sm font-semibold tabular-nums" data-testid="capacity-value">
+            <span className="min-w-11 text-center font-display text-[19px] tabular-nums" data-testid="capacity-value">
               {room.capacity}명
             </span>
             <Button
               type="button"
               variant="outline"
-              className="h-10 w-10 p-0 text-base"
+              className="h-11 w-11 p-0 [&_svg]:size-[18px]"
               aria-label="최대 인원 늘리기"
               disabled={pending || room.capacity >= capMax}
               onClick={() => onChange({ capacity: room.capacity + 1 })}
             >
-              ＋
+              <Plus aria-hidden strokeWidth={2.8} />
             </Button>
           </div>
         </div>
       )}
       {rows.map((row) => (
-        <div key={row.label} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5">
-          <Label className="text-xs font-medium text-muted-foreground">{row.label}</Label>
+        <div key={row.label} className={`${ROW} flex-wrap gap-y-1.5`}>
+          <Label className={`${ROW_LABEL} min-w-0 flex-[1000_1_auto]`}>{row.label}</Label>
           <ToggleGroup
             type="single"
             aria-label={row.label}
             value={row.value}
             onValueChange={(v) => v !== '' && v !== row.value && onChange(row.send(v))}
-            className="flex-wrap justify-end"
+            className="ui-seg min-w-0 max-w-full flex-[1_1_auto]"
             disabled={pending}
           >
             {row.choices.map((c) => (
-              <ToggleGroupItem key={c.value} value={c.value} className="h-10 min-w-10 px-2.5">
+              <ToggleGroupItem key={c.value} value={c.value} className="h-11 min-w-11 px-2.5">
                 {c.text}
               </ToggleGroupItem>
             ))}

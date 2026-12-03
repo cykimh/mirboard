@@ -22,6 +22,8 @@ export function useRoomMeta(
   onResync?: () => void | Promise<void>,
   /** D-290 — 방장이 대기실에서 누군가를 내보냈다(`ROOM_MEMBER_KICKED`). 내 id 면 방 화면이 안내하고 메인으로 간다. */
   onKicked?: (userId: number) => void,
+  /** D-333 — 방장이 시작을 눌렀다(`ROOM_START_COUNTDOWN`) — 방 화면이 3·2·1 을 띄운다. */
+  onStartCountdown?: (seconds: number) => void,
 ) {
   const onMetaRef = useRef(onMeta);
   const onDestroyedRef = useRef(onDestroyed);
@@ -31,6 +33,8 @@ export function useRoomMeta(
   onResyncRef.current = onResync;
   const onKickedRef = useRef(onKicked);
   onKickedRef.current = onKicked;
+  const onStartCountdownRef = useRef(onStartCountdown);
+  onStartCountdownRef.current = onStartCountdown;
 
   useEffect(() => {
     if (!token) return;
@@ -56,6 +60,9 @@ export function useRoomMeta(
           } else if (env.type === 'ROOM_MEMBER_KICKED') {
             const kicked = (env.payload as { userId?: number } | null)?.userId;
             if (typeof kicked === 'number') onKickedRef.current?.(kicked);
+          } else if (env.type === 'ROOM_START_COUNTDOWN') {
+            const seconds = (env.payload as { seconds?: number } | null)?.seconds;
+            if (typeof seconds === 'number' && seconds > 0) onStartCountdownRef.current?.(seconds);
           }
         });
         // 구독을 보낸 뒤에 — 다시 맞춘 뒤 바뀐 메타는 이 구독이 받는다.
