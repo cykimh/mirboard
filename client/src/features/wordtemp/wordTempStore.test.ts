@@ -60,14 +60,16 @@ describe('wordTempStore — 스냅샷', () => {
     expect(st().answer).toBeNull();
   });
 
-  it('결과 보기 단계의 스냅샷은 방금 차수의 점수 증감을 다시 만든다(맞힌 사람 +1×라운드)', () => {
+  it('결과 보기 단계의 스냅샷은 방금 차수의 점수 증감을 다시 만든다(맞힌 사람은 서버가 준 guessGain — 2라운드 3차 3 × 2, D-367)', () => {
     seedStore({
       phase: 'ATTEMPT_RESULT',
       round: 2,
+      attempt: 3,
       attempts: [
         {
-          attempt: 1,
+          attempt: 3,
           setterGain: 0,
+          guessGain: 6,
           guesses: [
             { seat: 0, text: '바다', pass: false, correct: true, masked: false },
             { seat: 2, text: null, pass: true, correct: false, masked: false },
@@ -75,7 +77,8 @@ describe('wordTempStore — 스냅샷', () => {
         },
       ],
     });
-    expect(st().deltas).toEqual({ 0: 2 });
+    expect(st().deltas).toEqual({ 0: 6 });
+    expect(st().attempts[0].guessGain).toBe(6);
   });
 
   it('끝난 판은 시계가 없다', () => {
@@ -130,7 +133,7 @@ describe('wordTempStore — 공개 이벤트', () => {
     ev('HINT_SCORED', { seat: 1, text: '여름', temp: 58, count: 1 });
     ev('HINT_REVEALED', { attempt: 1, text: '여름', temp: 58, floor: 70, floorMet: false });
     ev('GUESS_PHASE_STARTED', { attempt: 1, remainingMs: 30_000, seats: [0, 2, 3] });
-    ev('GUESSES_REVEALED', { attempt: 1, setterSeat: 1, setterGain: 0, guesses: [], scores: [], remainingMs: 5_000 });
+    ev('GUESSES_REVEALED', { attempt: 1, setterSeat: 1, setterGain: 0, guessGain: 0, guesses: [], scores: [], remainingMs: 5_000 });
     ev('HINT_PHASE_STARTED', { turnNo: 1, attempt: 2, remainingMs: 90_000 });
     expect(st().hintCount).toBe(0);
     ev('HINT_SCORED', { seat: 1, text: '갈매기', temp: 76, count: 1 });
@@ -161,6 +164,7 @@ describe('wordTempStore — 공개 이벤트', () => {
       attempt: 1,
       setterSeat: 1,
       setterGain: 1,
+      guessGain: 0,
       guesses: [
         { seat: 0, text: '항구', pass: false, correct: false, masked: false },
         { seat: 2, text: '···', pass: false, correct: false, masked: true },
@@ -192,16 +196,20 @@ describe('wordTempStore — 공개 이벤트', () => {
       attempt: 2,
       setterSeat: 1,
       setterGain: 0,
+      guessGain: 4,
       guesses: [{ seat: 0, text: '바다', pass: false, correct: true, masked: false }],
-      scores: [{ seat: 0, delta: 1, total: 1 }],
+      scores: [{ seat: 0, delta: 4, total: 4 }],
     });
-    expect(st().seats[0]).toMatchObject({ total: 1, guessPoints: 1, setterPoints: 0 });
+    // D-367 — 2차 정답 4점: 서버의 증감·guessGain 을 그대로 쓴다
+    expect(st().seats[0]).toMatchObject({ total: 4, guessPoints: 4, setterPoints: 0 });
+    expect(st().deltas).toEqual({ 0: 4 });
+    expect(st().attempts.at(-1)).toMatchObject({ attempt: 2, guessGain: 4 });
 
     const ended = {
       turnNo: 1,
       answer: '바다',
       reason: 'SOLVED',
-      totals: [1, 1, 0, 0],
+      totals: [4, 1, 0, 0],
       remainingMs: 6_000,
       hints: [
         { attempt: 1, text: '여름', temp: 58, revealed: false },
@@ -358,7 +366,7 @@ describe('wordTempStore — 공개 이벤트', () => {
     expect(st()).toMatchObject({ freshScored: '갈매기', freshScoredSeq: seq });
     ev('GUESS_PHASE_STARTED', { attempt: 1, remainingMs: 30_000, seats: [0, 2, 3] });
     expect(st()).toMatchObject({ freshScored: '갈매기', freshScoredSeq: seq });
-    ev('GUESSES_REVEALED', { attempt: 1, setterSeat: 1, setterGain: 1, guesses: [], scores: [], remainingMs: 8_000 });
+    ev('GUESSES_REVEALED', { attempt: 1, setterSeat: 1, setterGain: 1, guessGain: 0, guesses: [], scores: [], remainingMs: 8_000 });
     expect(st()).toMatchObject({ freshScored: null, freshScoredSeq: seq });
     ev('HINT_PHASE_STARTED', { turnNo: 1, attempt: 2, remainingMs: 90_000 });
     ev('HINT_SCORED', { seat: 1, text: '파도', temp: 90, count: 1 });
