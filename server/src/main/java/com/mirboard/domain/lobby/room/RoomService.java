@@ -472,6 +472,29 @@ public class RoomService {
         return room;
     }
 
+    /** D-333 — 대기실 시작 카운트다운 길이(초). 방장 화면이 이만큼 기다린 뒤 {@link #startNow} 를 부른다. */
+    public static final int START_COUNTDOWN_SECONDS = 3;
+
+    /**
+     * D-333 — 방장이 [N명으로 시작]을 눌렀다: 지금 시작할 수 있는지만 확인하고(방장·대기실·최소 인원 — {@link #startNow} 와 같은 거절)
+     * 방 메타 토픽으로 카운트다운을 알린다. 상태를 바꾸지 않는다 — 실제 시작은 카운트다운 뒤 방장 화면의 {@link #startNow}.
+     */
+    public void announceStartCountdown(String roomId, long hostUserId) {
+        Room room = getRoom(roomId);
+        if (room.hostId() != hostUserId) {
+            throw new NotHostException(roomId);
+        }
+        if (room.status() != RoomStatus.WAITING) {
+            throw new GameAlreadyStartedException(roomId);
+        }
+        GameDefinition def = games.require(room.gameType());
+        int minPlayers = def.playersToStart(effectiveOptions(def, room));
+        if (room.playerIds().size() < minPlayers) {
+            throw new NotEnoughPlayersException(roomId, minPlayers);
+        }
+        events.publishEvent(new RoomStartCountdownEvent(roomId, START_COUNTDOWN_SECONDS));
+    }
+
     /**
      * D-136·D-143 — 친구와 하기 대기실의 방장 시작. 방장만, 게임 최소 인원 이상이면 정원을 현재 인원으로 줄이고 시작한다(room_start_now.lua
      * 한 번 — 준비는 조건이 아니고 정원이 다 차도 이 길로 시작한다). 시작 뒤는 전원 준비로 시작할 때와 같은 절차({@link #onGameStart}).

@@ -44,6 +44,7 @@
 | 15 | 테이블 좌석 배치 (원카드·스컬킹 시계 방향 테이블형 좌석 + "다음" 표시·방향 화살표, 티츄 +1 을 왼쪽에 — 클라만) | ✅ | `client/src/components/seatOrder.ts`(`tableLayout`), `features/tichu/seatView.ts`, `docs/plans/table-seating.md` (D-132) |
 | 16 | 방 초대 링크 (공유창·복사·수동, 방마다 다른 카톡 미리보기, 로그인·게스트·가입 뒤 그 방으로, 자리 없음 → 바로 관전 + 안내, 대기실 끊김 120초 유예·화면 재동기화) | ✅ | `features/lobby/InviteLinkButton.tsx`·`shareRoomLink.ts`·`SpectateNotice.tsx`, `features/auth/returnPath.ts`, `infra.web.RoomPagePreviewController`, `infra.ws.WaitingLeaveGraceScheduler`, `ws/useRoomMeta.ts`, `docs/plans/room-invite.md` (D-133·D-134) |
 | 17 | 대기실 방장 기능 (봇 한 명씩 넣고 빼기, 대기실 강퇴 + 60초 재입장 금지, 최대 인원 조절 — 대기실 복귀도 그 정원으로, 판 도중 온 관전자가 다음 판에 앉으면 봇은 모두 빠짐) | ✅ | `room_bot_add.lua`·`room_remove_member.lua`·`room_return_waiting.lua`, `RoomService.addBots`·`removeBot`·`kickFromLobby`·`updateSettings(capacity)`, `features/lobby/ParticipantCard.tsx`·`RoomSettingsPanel.tsx` (D-290) |
+| 19 | 앱 공통 연출 — 판 끝 레이팅 변화 카드(숫자가 올라가고 계급이 오르면 축하·팡파르), 대기실 입장 팝·"뽁", 방장 시작 3·2·1 카운트다운(방 안 모두) | ✅ | `features/stats/MatchRatingChange.tsx`, `features/lobby/StartCountdown.tsx`, `POST /api/rooms/{id}/start-countdown` → 메타 `ROOM_START_COUNTDOWN`, `30-app-fx.css`, `tableSfx` `lobby.join`·`lobby.go`·`tier.up` (D-331·D-333) |
 | 18 | 메인 "열린 방"에 게임 중인 방도 (대기 중 위·게임 중 아래, 게임 중 표시·인원(봇)·관전자 수, [관전] — 봇과 연습 방 제외) | ✅ | `rooms:playing`(`room_start_now.lua` 넣기 · `room_finish`·`room_return_waiting`·`room_delete`·`room_leave` 빼기), `RoomService.listPlayingRooms`, `GET /api/rooms?status=IN_GAME`, `pages/GameHubPage.tsx`, `RoomModesIntegrationTest`, `docs/design/hub-playing-rooms/` (D-298) |
 | 19 | 게임 손맛 공통 부품 (마지막 3초 `FinalCount`·시간 초과 안내 `TimeoutNotice`·판 끝 제목·승패음 `matchEndTitle`·`matchOutcomeCue`·판 끝 붙잡기 `useEndHold`·결과음 우선권, D-336 — 게임별 적용은 D-337~D-340) | ✅ 공통 부품 · 🚧 게임별 적용 | `client/src/components/game/`, 설계 `docs/plans/game-feel.md` |
 | 20 | 구조 보강 1차 (서버 경계·등록 검사 `ArchitectureBoundaryTest`·`GameConfigKeysTest`·`GameRegistry` 기동 검사, 게임판 오류 경계, 클라 등록 검사 디렉터리·서버 원문화, 공용 차례 시계 훅, CI 단위·통합 두 잡·Flyway 번호 검사·decisions.md 병합 검사, 새 게임 체크리스트 — D-360) | ✅ (차례 시계 훅은 1단계) | §11·§13, `docs/new-game-checklist.md` |
@@ -315,6 +316,8 @@
 - **메인 게임 카드 [참여하기](D-189)**: 인원은 카드 오른쪽 위 작은 알약(카드 높이 150 → 126px), [참여하기]는 그 게임의 빈 대기실에
   `join-or-reconnect` 로 들어가고(내가 앉은 방 → 사람 많은 방 → 먼저 만든 방) 없거나 자리를 뺏기면 모달 없이 방을 만든다
   (`features/lobby/quickJoin` — 이름 "{별명}님의 {게임} 방"). 준비 중 게임엔 버튼 없음. 서버 변경 0.
+- **앱 화면 B2 "캐주얼 팝"(D-361·D-362)**: 메인(D-361)·대기실(D-362 — 참가자 스티커·빈자리 칸 안 [＋ 봇 추가]·점선 설정 줄·이어 붙인 고르기 칸·
+  휴대폰 sticky 시작 칸)·토스트·떠 있는 안내. 꼴은 `styles/app-pop.css` 한 곳(게임판이 없을 때만 — 게임판·`:root` shadcn 변수 불변), 서버 변경 0.
 - **쉬던 서버 알림(D-197)**: 메인이 다시 보일 때·`online` 에 방 목록을 바로 받아 서버를 미리 깨우고, 방 만들기 모달·[참여하기]가 2초를
   넘기면 버튼이 "서버 깨우는 중… (최대 30초)"(`features/lobby/useSlowNotice`).
 - 게임판: `GameTable`, `SortableHand`(@dnd-kit 손패 정렬), `CardChip`, `SeatAvatar`,
@@ -328,8 +331,8 @@
   맨 위에 "…관전으로 들어왔어요" 안내(`SpectateNotice` — 세 렌더 분기 모두, 탭에서 한 번: 새로고침·허브 "구경하기"·패널 관전에는 안 뜸), 첫 입장이
   `ROOM_FULL`·`GAME_ALREADY_STARTED`(확인과 입장 사이 경합)면 "자리가 없어요 — 관전할까요?", `ROOM_NOT_FOUND` 면 "방이 없어졌어요" 패널. 방 화면을
   떠나면 탭 제목을 "Mirboard" 로 되돌린다.
-- **튜토리얼(D-121)**: 게임별 레지스트리(`features/tutorial/gameTutorials.ts`) + 게임 중립
-  `TutorialDialog`/`useTutorialGate`. 진입점은 허브 게임 카드 '게임 방법', 대기실 헤더 버튼 + 그 게임
+- **튜토리얼(D-121)**: 게임별 레지스트리(`features/tutorial/gameTutorials.ts` — D-363 부터 동적 import 로더, 허브·대기실은 `hasTutorial`·
+  `LazyTutorialDialog` 로 열 때 받는다. 첫 화면 JS 411→298KB) + 게임 중립 `TutorialDialog`/`useTutorialGate`. 진입점은 허브 게임 카드 '게임 방법', 대기실 헤더 버튼 + 그 게임
   대기실 첫 입장 1회 자동 노출(D-154 에서 폐지 — 버튼으로만), 스컬킹 게임판 '규칙'(수동). 스컬킹은 13단계(단계마다
   `rules-skullking.md` § 인용) + '누가 이길까?' 4문제. A2 의 허브 첫 방문 자동 노출은 여기로 옮겼다.
 - **Phase 20(D-76/77)**: Tailwind v3(`preflight:false`) + shadcn/ui(slate, CSS vars),

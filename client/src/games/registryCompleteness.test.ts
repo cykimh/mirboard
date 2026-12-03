@@ -3,7 +3,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GAME_ICON_IDS } from '@/components/GameIcon';
-import { GAME_TUTORIALS } from '@/features/tutorial/gameTutorials';
+import { GAME_TUTORIAL_LOADERS } from '@/features/tutorial/gameTutorials';
 import { GAME_TABLE_IDS } from '@/pages/gameTables';
 import { GROUPED_GAME_IDS } from '@/features/lobby/gameGroups';
 
@@ -47,7 +47,7 @@ function serverGames(): ServerGame[] {
 
 const clientTables: Record<string, readonly string[]> = {
   'pages/gameTables (게임판)': GAME_TABLE_IDS,
-  'features/tutorial/gameTutorials (튜토리얼)': Object.keys(GAME_TUTORIALS),
+  'features/tutorial/gameTutorials (튜토리얼)': Object.keys(GAME_TUTORIAL_LOADERS),
   'components/GameIcon (아이콘)': GAME_ICON_IDS,
 };
 

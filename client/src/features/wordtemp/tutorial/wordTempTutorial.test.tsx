@@ -1,6 +1,6 @@
 import { act, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { GAME_TUTORIALS, tutorialFor } from '@/features/tutorial/gameTutorials';
+import { GAME_TUTORIAL_LOADERS, loadTutorial } from '@/features/tutorial/gameTutorials';
 import { BOIL_FROM, HOT_FROM, WARM_FROM } from '../wordTempMath';
 import { useWordTempStore } from '../wordTempStore';
 import { WORD_TEMP_TUTORIAL } from './wordTempTutorial';
@@ -17,12 +17,13 @@ describe('낱말 온도 튜토리얼', () => {
   const all = () => WORD_TEMP_TUTORIAL_STEPS.map((_, i) => text(i)).join('\n');
   afterEach(() => act(() => useWordTempStore.getState().reset('r0')));
 
-  it('레지스트리에 등록돼 있다(D-121) — 고유한 열람 키, 판 토큰 클래스', () => {
-    expect(tutorialFor('WORD_TEMP')).toBe(WORD_TEMP_TUTORIAL);
-    expect(tutorialFor('word_temp')).toBe(WORD_TEMP_TUTORIAL);
+  it('레지스트리에 등록돼 있다(D-121·D-363) — 고유한 열람 키, 판 토큰 클래스', async () => {
+    await expect(loadTutorial('WORD_TEMP')).resolves.toBe(WORD_TEMP_TUTORIAL);
+    await expect(loadTutorial('word_temp')).resolves.toBe(WORD_TEMP_TUTORIAL);
     expect(WORD_TEMP_TUTORIAL.seenKey).toBe('mirboard.tutorial.wordtemp.seen.v1');
     expect(WORD_TEMP_TUTORIAL.bodyClassName?.split(' ')).toContain('wt-tokens');
-    const keys = Object.values(GAME_TUTORIALS).map((t) => t.seenKey);
+    const all = await Promise.all(Object.keys(GAME_TUTORIAL_LOADERS).map((id) => loadTutorial(id)));
+    const keys = all.map((t) => t!.seenKey);
     expect(new Set(keys).size).toBe(keys.length);
   });
 

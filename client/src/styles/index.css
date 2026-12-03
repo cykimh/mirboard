@@ -79,5 +79,7 @@
 @import './parts/28-game-surface.css';
 /* 낱말 온도 게임판(D-319) — `.wt-` 접두 전용, 같은 규칙(공용 클래스 재정의 금지, 미디어 0개 — 폭·동작 줄이기는 17 의 `.wt-` 블록). */
 @import './parts/29-wordtemp-table.css';
+/* 앱 공통 연출(D-331·D-333) — `.fx-` 접두 전용, 미디어 0개(동작 줄이기는 17 의 `.fx-` 블록). */
+@import './parts/30-app-fx.css';
 /* ⚠ 폭 미디어 전량(720/768/480/440) + 터치 — 반드시 마지막 */
 @import './parts/17-responsive.css';
