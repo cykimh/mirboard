@@ -285,28 +285,26 @@ const ICONS: Record<string, IconDef> = {
       </>
     ),
   },
-  // 윷마당 — 쪽빛 멍석 위에 비스듬히 놓인 윷가락 넷(둘은 배가 위 — 무늬). 작을 때는 무늬를 뺀다.
+  // 윷마당 — 밤색 멍석 타일, 대보름달 앞에 부채꼴로 선 윷가락 넷(둘은 배가 위 — X 무늬). 작을 때는 무늬를 뺀다.
   YUT_MADANG: {
-    tile: { hi: '#f2b65b', lo: '#b4532a', deep: '#4a1d0c' },
+    tile: { hi: '#bd7b49', lo: '#5a2b1b', deep: '#2c1109' },
     glyph: ({ detail, deep }) => (
       <>
-        <circle cx="24" cy="25" r="15" fill="#f4e3bf" {...line(deep)} />
-        {[0, 1, 2, 3].map((i) => (
-          <rect
-            key={i}
-            x={13.5 + i * 5.6}
-            y="12"
-            width="4.2"
-            height="25"
-            rx="2.1"
-            transform={`rotate(${-14 + i * 9} ${15.6 + i * 5.6} 24.5)`}
-            fill={i % 2 === 0 ? '#e9c07a' : CREAM}
-            {...line(deep)}
-          />
+        <circle cx="24" cy="19.5" r="13.5" fill="#ffe7a3" {...line(deep)} />
+        {detail && <circle cx="19" cy="15" r="2.6" fill="#f4cf74" />}
+        {[-27, -9, 9, 27].map((a, i) => (
+          <g key={a} transform={`rotate(${a} 24 47)`}>
+            <rect x="21.3" y="15.5" width="5.4" height="27" rx="2.7" fill={i % 2 === 1 ? CREAM : '#dc9c56'} {...line(deep)} />
+            {detail && i % 2 === 1 && (
+              <path
+                d="M22.7 21.5l2.6 2.8M25.3 21.5l-2.6 2.8M22.7 27.5l2.6 2.8M25.3 27.5l-2.6 2.8"
+                stroke={deep}
+                strokeWidth="1.1"
+                strokeLinecap="round"
+              />
+            )}
+          </g>
         ))}
-        {detail && (
-          <path d="M14.4 20l2.4 3M16.8 20l-2.4 3M25.6 20l2.4 3M28 20l-2.4 3" stroke={deep} strokeWidth="1.1" strokeLinecap="round" />
-        )}
       </>
     ),
   },

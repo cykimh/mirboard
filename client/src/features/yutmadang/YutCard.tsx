@@ -1,7 +1,8 @@
 import type { YutCard as CardId } from '@/types/yutmadang';
 import { CARD_INFO, TIMING_LABEL } from './yutMadangData';
+import { CardEmblem, GROUP_KEY } from './yutMadangArt';
 
-/** 카드 한 장 — 이름·쓰는 때·한 줄 설명. 누를 수 있을 때만 버튼. */
+/** 카드 한 장 — 갈래 색 띠 + 문양, 이름·쓰는 때·한 줄 설명. 누를 수 있을 때만 버튼. */
 export function YutCardFace({
   card,
   usable = false,
@@ -16,14 +17,21 @@ export function YutCardFace({
   small?: boolean;
 }) {
   const info = CARD_INFO[card];
-  const cls = `ym-card ym-card-${info.group === '역전' ? 'turn' : info.timing.toLowerCase()}${usable ? ' ym-card-usable' : ''}${
-    active ? ' ym-card-active' : ''
-  }${small ? ' ym-card-small' : ''}`;
+  const cls = `ym-card ym-card-g-${GROUP_KEY[info.group]} ym-card-${info.group === '역전' ? 'turn' : info.timing.toLowerCase()}${
+    usable ? ' ym-card-usable' : ''
+  }${active ? ' ym-card-active' : ''}${small ? ' ym-card-small' : ''}`;
   const body = (
     <>
-      <span className="ym-card-group">{info.group}</span>
-      <span className="ym-card-name">{info.name}</span>
-      <span className="ym-card-timing">{TIMING_LABEL[info.timing]}</span>
+      <span className="ym-card-art">
+        <CardEmblem card={card} />
+      </span>
+      <span className="ym-card-head">
+        <span className="ym-card-name">{info.name}</span>
+        <span className="ym-card-meta">
+          <span className="ym-card-group">{info.group}</span>
+          <span className="ym-card-timing">{TIMING_LABEL[info.timing]}</span>
+        </span>
+      </span>
       {!small && <span className="ym-card-text">{info.text}</span>}
     </>
   );

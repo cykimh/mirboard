@@ -70,7 +70,17 @@ export type TableCue =
   | 'temp.round'
   | 'temp.attempt'
   | 'temp.final'
-  | 'temp.flip';
+  | 'temp.flip'
+  // 윷마당(D-350) — 나무 가락이 통통 부딪는 소리: 손안에서 흔들기, 멍석에 떨어짐(결과마다 다른 가락), 말 놓기·업기·잡기·잡힘·남, 카드 쓰기, 복 칸.
+  | 'yut.shake'
+  | 'yut.land'
+  | 'piece.step'
+  | 'piece.stack'
+  | 'piece.capture'
+  | 'piece.home'
+  | 'piece.finish'
+  | 'card.use'
+  | 'bok.open';
 
 export interface TableCueCall {
   cue: TableCue;
@@ -80,7 +90,7 @@ export interface TableCueCall {
   count?: number;
   /**
    * `card.attack` — 세기 1~3. `star.line` — 새로 이어진 줄 수 1~3. `temp.scored`·`temp.reveal`·`temp.pass` — 온도 0~100(높을수록 높은 음).
-   * `temp.setter`·`temp.attempt` — 차수 1~5(높을수록 높은 음).
+   * `temp.setter`·`temp.attempt` — 차수 1~5(높을수록 높은 음). `yut.land` — 윷 결과 0~5(빽도·도·개·걸·윷·모 — {@link YUT_LAND_LEVEL}).
    */
   level?: number;
   /** 이만큼 뒤에 울린다(초). */
@@ -140,6 +150,12 @@ function pop(ctx: AudioContext, at: number, f: number, peak: number, dur = 0.07)
 function pluck(ctx: AudioContext, at: number, f: number, peak: number, dur: number) {
   tone(ctx, { f, at, dur, peak });
   tone(ctx, { f: f * 4, at, dur: Math.max(0.03, dur * 0.3), peak: peak * 0.22 });
+}
+
+/** 나무 "톡" — 짧게 떨어지는 세모파 바탕 + 살짝 튀는 사인 한 방울(윷가락·나무 말). */
+function woodTok(ctx: AudioContext, at: number, f: number, peak: number, dur = 0.06) {
+  tone(ctx, { f: f * 1.5, to: f, glide: 0.02, at, dur, peak, type: 'triangle' });
+  tone(ctx, { f: f * 2.76, at, dur: Math.max(0.025, dur * 0.4), peak: peak * 0.3 });
 }
 
 /** 소리 하나를 예약하고 길이(초)를 돌려준다. `g` 는 크기 배율, `t` 는 시작 시각. */
@@ -422,7 +438,77 @@ const RECIPES: Record<TableCue, Recipe> = {
     for (let i = 0; i < n; i++) pop(ctx, t + i * FLIP_STEP_SEC, 660, 0.06 * g, 0.04);
     return (n - 1) * FLIP_STEP_SEC + 0.04;
   },
+  // ── 윷마당(D-350) ──
+  // 흔들기 — 손안에서 가락 넷이 달그락: 낮은 나무 "톡" 세 번(높이가 조금씩 다르다). 꾹 누르는 동안 내 화면에서만 되풀이된다.
+  'yut.shake': (ctx, t, g) => {
+    [349.23, 440, 392].forEach((f, i) => woodTok(ctx, t + i * 0.055, f, 0.09 * g));
+    return 0.17;
+  },
+  // 떨어짐 — 가락 넷이 멍석에 "토도독"(CSS `ym-stick-drop` 의 가락 간격과 같은 박자), 이어서 결과 가락:
+  // 빽도는 미끄러져 내려가는 휘파람, 도·개·걸은 한·두·세 음, 윷은 네 음 + 반짝, 모는 다섯 음 + 길게 울리는 꼭대기.
+  'yut.land': (ctx, t, g, call) => {
+    const level = Math.max(0, Math.min(5, Math.round(call.level ?? 1)));
+    [466.16, 392, 523.25, 349.23].forEach((f, i) => woodTok(ctx, t + i * YUT_LAND_STEP_SEC, f, 0.13 * g));
+    const at = t + YUT_LAND_RESULT_SEC;
+    if (level === 0) {
+      tone(ctx, { f: 587.33, to: 293.66, at, dur: 0.24, peak: 0.14 * g });
+      pop(ctx, at + 0.22, 261.63, 0.12 * g, 0.1);
+      return YUT_LAND_RESULT_SEC + 0.32;
+    }
+    const SCALE = [523.25, 659.25, 783.99, 1046.5, 1318.51];
+    const big = level >= 4;
+    const len = plucks(ctx, at, SCALE.slice(0, level), 0.07, 0.1, (big ? 0.16 : 0.14) * g, big ? 0.34 : 0.16);
+    if (big) tone(ctx, { f: level === 5 ? 2637.02 : 2093, at: at + (level - 1) * 0.07, dur: 0.3, peak: 0.045 * g });
+    return YUT_LAND_RESULT_SEC + len;
+  },
+  // 말 놓기 — 나무 말이 판에 "톡".
+  'piece.step': (ctx, t, g) => {
+    woodTok(ctx, t, 329.63, 0.17 * g, 0.09);
+    return 0.09;
+  },
+  // 업기 — 말 위에 말이 "톡톡"(두 번째가 조금 높다).
+  'piece.stack': (ctx, t, g) => {
+    woodTok(ctx, t, 329.63, 0.15 * g, 0.07);
+    woodTok(ctx, t + 0.08, 493.88, 0.17 * g, 0.11);
+    return 0.19;
+  },
+  // 잡기 — "톡" 치고, 맞은 말이 휘익 날아가고, 통통 두 음으로 맺는다(한 번 더!).
+  'piece.capture': (ctx, t, g) => {
+    woodTok(ctx, t, 392, 0.19 * g, 0.07);
+    tone(ctx, { f: 520, to: 1560, at: t + 0.04, dur: 0.16, peak: 0.12 * g });
+    return 0.2 + plucks(ctx, t + 0.2, [783.99, 1174.66], 0.07, 0.09, 0.16 * g, 0.2);
+  },
+  // 내 말이 잡힘 — 낮게 내려앉는 미끄럼 + 바닥의 "툭".
+  'piece.home': (ctx, t, g) => {
+    tone(ctx, { f: 392, to: 196, at: t, dur: 0.22, peak: 0.16 * g, type: 'triangle' });
+    woodTok(ctx, t + 0.2, 164.81, 0.17 * g, 0.14);
+    return 0.34;
+  },
+  // 말이 남 — 솔·시·레·높은 솔로 통통 올라가 맑게 맺는다.
+  'piece.finish': (ctx, t, g) => {
+    const len = plucks(ctx, t, [783.99, 987.77, 1174.66, 1567.98], 0.065, 0.09, 0.15 * g, 0.3);
+    tone(ctx, { f: 3135.96, at: t + 0.2, dur: 0.22, peak: 0.035 * g });
+    return len;
+  },
+  // 카드 쓰기 — 종이가 "삭" 넘어가는 짧은 미끄럼 + 두 음.
+  'card.use': (ctx, t, g) => {
+    tone(ctx, { f: 620, to: 1240, at: t, dur: 0.06, peak: 0.1 * g });
+    return 0.05 + plucks(ctx, t + 0.05, [880, 1174.66], 0.06, 0.08, 0.14 * g, 0.16);
+  },
+  // 복 칸 — 복주머니가 열리며 반짝이는 5음계 세 음 + 높은 방울.
+  'bok.open': (ctx, t, g) => {
+    pop(ctx, t, 523.25, 0.12 * g, 0.06);
+    const len = plucks(ctx, t + 0.05, [783.99, 1046.5, 1318.51], 0.07, 0.1, 0.14 * g, 0.26);
+    tone(ctx, { f: 2093, at: t + 0.19, dur: 0.24, peak: 0.04 * g });
+    return 0.05 + len;
+  },
 };
+
+/** 윷 결과 → `yut.land` 의 `level`. */
+export const YUT_LAND_LEVEL = { BACK_DO: 0, DO: 1, GAE: 2, GEOL: 3, YUT: 4, MO: 5 } as const;
+/** `yut.land` 박자(초) — 가락 사이 간격과, 결과 가락이 시작하는 때. CSS `ym-stick-drop` 의 지연·길이와 같은 값(31 의 윷가락 구역). */
+export const YUT_LAND_STEP_SEC = 0.05;
+export const YUT_LAND_RESULT_SEC = 0.3;
 
 /** 온도 0~100 → 음 높이: 0° 는 낮은 미(329.63Hz), 100° 는 그 두 옥타브 위. 5음계 계단에 맞춰 어느 온도든 고운 음이 난다. */
 export function tempPitch(level: number | undefined): number {

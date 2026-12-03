@@ -13,6 +13,7 @@ import { useSeatChatLines } from '@/features/chat/useSeatChatLines';
 import { TutorialDialog } from '@/features/tutorial/TutorialDialog';
 import { useTutorialGate } from '@/features/tutorial/useTutorialGate';
 import { useSfx } from '@/features/sound/useSfx';
+import { playTableSfx } from '@/features/sound/tableSfx';
 import { useCardAnimStore } from '@/features/theme/cardAnimStore';
 import { useEndHold } from '@/components/game/useEndHold';
 import type { YutCard, YutMoveOption, YutUseCard } from '@/types/yutmadang';
@@ -21,6 +22,7 @@ import { PENDING_GUARD_MS, SHAKE_STALE_MS, useYutMadangStore } from './yutMadang
 import { setYutMadangSfxSeat } from './yutMadangSfx';
 import { YutBoard, type NodeMark, type StackRef } from './YutBoard';
 import { YutSticks } from './YutSticks';
+import { useIdentitySeq } from './yutMadangArt';
 import { YutCardBacks, YutCardFace } from './YutCard';
 import { YutMadangMatchEnd } from './YutMadangMatchEnd';
 import { YutFinalCount, YutTurnCountdown, useDraftSecondsLeft } from './YutTurnClock';
@@ -179,11 +181,14 @@ export function YutMadangTable({
   const press = useRef<{ start: number; n: number; timer: number; shaking: boolean } | null>(null);
   const shakeN = useRef(0);
   const swallowClick = useRef(false);
+  // 내 흔들기는 ref 에 있다 — 시작·끝에 한 번씩 다시 그려 떨림 연출이 바로 보이게 한다(표시만).
+  const [, redrawShake] = useState(0);
   const stopShake = (throwNow: boolean) => {
     const p = press.current;
     press.current = null;
     if (!p) return;
     window.clearInterval(p.timer);
+    if (p.shaking) redrawShake((n) => n + 1);
     if (p.shaking) sendPreview({ '@action': 'SHAKE', shaking: false, n: ++shakeN.current });
     if (throwNow && canThrow) send({ '@action': 'THROW' });
   };
@@ -194,8 +199,14 @@ export function YutMadangTable({
     const timer = window.setInterval(() => {
       const p = press.current;
       if (!p) return;
-      if (!p.shaking && Date.now() - p.start >= SHAKE_HOLD_MS) p.shaking = true;
-      if (p.shaking) sendPreview({ '@action': 'SHAKE', shaking: true, n: ++shakeN.current });
+      if (!p.shaking && Date.now() - p.start >= SHAKE_HOLD_MS) {
+        p.shaking = true;
+        redrawShake((n) => n + 1);
+      }
+      if (p.shaking) {
+        sendPreview({ '@action': 'SHAKE', shaking: true, n: ++shakeN.current });
+        playTableSfx('yut.shake'); // 내 화면에서만(남의 흔들기는 소리 없음)
+      }
     }, Math.min(SHAKE_KEEPALIVE_MS, SHAKE_HOLD_MS));
     press.current = { start, n: 0, timer, shaking: false };
   };
@@ -332,6 +343,8 @@ export function YutMadangTable({
     (press.current?.shaking ?? false) ||
     (remoteShake !== undefined && remoteShake.shaking && Date.now() - remoteShake.at < SHAKE_STALE_MS);
   const lastThrow = s.lastThrow && turn && s.lastThrow.seat === turn.seat ? s.lastThrow : null;
+  // 떨어지는 연출은 새 던지기에만 다시 돈다(`fxSeq` 는 이동·카드에도 오른다).
+  const throwId = useIdentitySeq(s.lastThrow);
   const seats = Array.from({ length: seatCount }, (_, i) => i);
   const trail = s.lastMove?.path ?? [];
 
@@ -441,6 +454,7 @@ export function YutMadangTable({
             marks={marks}
             trail={trail}
             fxSeq={s.fxSeq}
+            lastMove={animate ? s.lastMove : null}
             onStack={onStack}
           />
           <YutFinalCount
@@ -457,7 +471,7 @@ export function YutMadangTable({
             sticks={lastThrow?.sticks ?? null}
             result={lastThrow?.result ?? null}
             shaking={shakingNow}
-            fxKey={s.fxSeq}
+            fxKey={throwId}
           />
           <div className="ym-results" aria-label="남은 결과">
             {(turn?.results ?? []).map((r, i) => (
