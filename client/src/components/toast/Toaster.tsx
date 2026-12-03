@@ -20,8 +20,10 @@ export function Toaster() {
       {toasts.map((t) => (
         <p
           key={t.id}
+          // D-362 — 표식 `ui-toast`·`data-tone`: 앱 화면(게임판 없음)에서만 B2 꼴(styles/app-pop.css), 게임판 위는 아래 클래스 그대로.
+          data-tone={t.tone}
           className={
-            'm-0 mb-2 box-border max-w-sm rounded-md px-4 py-2 text-center text-sm shadow-lg ' +
+            'ui-toast m-0 mb-2 box-border max-w-sm rounded-md px-4 py-2 text-center text-sm shadow-lg ' +
             (t.tone === 'error' ? 'bg-destructive text-destructive-foreground' : 'bg-foreground text-background')
           }
         >

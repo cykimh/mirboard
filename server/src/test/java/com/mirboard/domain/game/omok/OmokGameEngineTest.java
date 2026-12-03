@@ -149,6 +149,22 @@ class OmokGameEngineTest {
                 .as("합법수 밖").isInstanceOf(OmokAction.Place.class).isNotEqualTo(new OmokAction.Place(Board.SIZE - 1, Board.SIZE));
     }
 
+    /**
+     * D-365 — 봇 수가 예외·거절이면 인프라가 {@code botFallbackAction} 을 한 번 둔다. 기본({@code timeoutAction} = {@code TimeoutPlace})
+     * 이면 봇의 연속 시간 초과 수가 올라 두 번에 시간패하므로 정책 안전망과 같은 보통 착수로 덮어쓴다.
+     */
+    @Test
+    void the_bot_fallback_is_a_plain_place_so_the_bot_timeouts_do_not_climb() {
+        OmokGameEngine e = engine(Map.of());
+        OmokState s = fourInARow();
+        var fallback = e.botFallbackAction(s, 0);
+        assertThat(fallback).isInstanceOf(OmokAction.Place.class)
+                .isEqualTo(e.chooseBotAction(s, 0, (view, legal) -> null));
+        OmokState next = (OmokState) e.apply(s, 0, fallback).newState();
+        assertThat(next.timeouts()).containsExactly(0, 0);
+        assertThat(e.botFallbackAction(s, 1)).as("남의 차례").isNull();
+    }
+
     @Test
     void the_timeout_action_is_the_server_only_timeout_place() {
         assertThat(engine(Map.of()).timeoutAction(fourInARow(), 0)).isInstanceOf(OmokAction.TimeoutPlace.class);

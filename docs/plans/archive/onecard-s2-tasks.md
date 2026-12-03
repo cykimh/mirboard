@@ -13,7 +13,7 @@
 **Tech Stack:** Java 25(record·sealed·switch 패턴), Jackson 2 어노테이션(`@JsonTypeInfo` 등), JUnit 5 + AssertJ.
 
 **참고:** 설계 `docs/plans/onecard.md`(§4, §6 의 S2 행) · 룰 정본 `docs/rules-onecard.md`(D-125) · 앞 단계 계획
-`docs/plans/onecard-s0-s1-tasks.md`. 이 계획의 코드는 검증용 스파이크에서 옮겼고, 계획서만으로 깨끗한 체크아웃에서
+`docs/plans/archive/onecard-s0-s1-tasks.md`. 이 계획의 코드는 검증용 스파이크에서 옮겼고, 계획서만으로 깨끗한 체크아웃에서
 Task 1~9 를 다시 따라 해 각 단계의 실패·통과와 누적 테스트 수(아래 Global Constraints)가 계획대로임을 확인했다.
 
 ## Global Constraints

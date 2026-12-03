@@ -69,8 +69,9 @@ public class TichuRoundStarter {
             return;
         }
         if (event.playerIds().size() != TurnManager.SEATS) {
-            log.warn("Tichu round needs 4 players, got {} — skipping", event.playerIds().size());
-            return;
+            // D-364 — 조용히 건너뛰면 방이 판 상태 없는 IN_GAME 으로 남는다. 던지면 RoomService 가 방을 FINISHED 로 정리한다.
+            throw new IllegalStateException("Tichu round needs 4 players, got " + event.playerIds().size()
+                    + " — room=" + event.roomId());
         }
         TichuMatchState matchState =
                 TichuMatchState.initial(event.playerIds(), event.targetScore());

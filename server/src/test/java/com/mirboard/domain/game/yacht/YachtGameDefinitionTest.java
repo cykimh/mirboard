@@ -28,6 +28,8 @@ class YachtGameDefinitionTest {
         assertThat(def.supportedRoomOptions()).containsExactly(com.mirboard.domain.game.core.RoomOption.TURN_MODE); // D-202
         assertThat(def.status()).isEqualTo(GameStatus.COMING_SOON);
         assertThat(def.displayName()).doesNotContainIgnoringCase("yahtzee");
+        assertThat(def.displayName()).isEqualTo("얏추"); // D-207 — 화면 이름(코드 이름은 YACHT)
+        assertThat(def.playerCounts()).containsExactly(1, 2, 3, 4);
     }
 
     @Test

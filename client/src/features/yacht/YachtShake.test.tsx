@@ -1575,14 +1575,14 @@ describe('얏추 D-264', () => {
       vi.setSystemTime(2_000_000);
       seed({ turnRemainingMs: 2_900 });
       const { container } = renderTable({ turnSeconds: 45 });
-      expect(container.querySelector('.yt-felt .yt-final')).toHaveTextContent('3');
+      expect(container.querySelector('.yt-felt .game-final-count')).toHaveTextContent('3');
       act(() => {
         vi.advanceTimersByTime(1_000);
       });
       act(() => {
         vi.advanceTimersByTime(1_000);
       });
-      expect(container.querySelector('.yt-felt .yt-final')).toHaveTextContent('1');
+      expect(container.querySelector('.yt-felt .game-final-count')).toHaveTextContent('1');
       expect(clockCues()).toEqual(['clock.tick', 'clock.tick', 'clock.last']);
     });
 
@@ -1594,7 +1594,7 @@ describe('얏추 D-264', () => {
         vi.advanceTimersByTime(2_500);
       });
       expect(screen.getByRole('timer')).toBeInTheDocument();
-      expect(container.querySelector('.yt-final')).toBeNull();
+      expect(container.querySelector('.game-final-count')).toBeNull();
       expect(clockCues()).toEqual([]);
     });
 
@@ -1611,7 +1611,7 @@ describe('얏추 D-264', () => {
         ],
       });
       const first = renderTable({ turnSeconds: 45 });
-      expect(first.container.querySelector('.yt-final')).toHaveTextContent('2');
+      expect(first.container.querySelector('.game-final-count')).toHaveTextContent('2');
       expect(clockCues()).toEqual(['clock.tick']);
       first.unmount();
       playTableSfx.mockReset();
@@ -1626,7 +1626,7 @@ describe('얏추 D-264', () => {
         ],
       });
       const second = renderTable({ turnSeconds: 45 });
-      expect(second.container.querySelector('.yt-final')).toBeNull();
+      expect(second.container.querySelector('.game-final-count')).toBeNull();
       expect(clockCues()).toEqual([]);
     });
   });

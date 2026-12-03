@@ -102,8 +102,11 @@ describe('22-cloudroute-table.css — 판과 손가락', () => {
 describe('index.css — 캐스케이드 순서 (구름항로)', () => {
   const order = [...indexCssSource.matchAll(/@import '\.\/parts\/(\d+)-[^']+'/g)].map((m) => Number(m[1]));
 
-  it('21 이 19 뒤, 17 앞에 온다', () => {
-    expect(order.indexOf(21)).toBeGreaterThan(order.indexOf(19));
-    expect(order.indexOf(21)).toBeLessThan(order.indexOf(17));
+  // D-360 — 구름항로 part 는 22 다(21 은 오목). 존재와 순서를 같이 본다 — indexOf 가 -1 이면 "17 앞"이 늘 참이라
+  // 앞 part 의 존재부터 단정하고 22 > 19 로 22 의 존재까지 묶는다.
+  it('22 가 19 뒤, 17 앞에 온다', () => {
+    expect(order.indexOf(19)).toBeGreaterThan(-1);
+    expect(order.indexOf(22)).toBeGreaterThan(order.indexOf(19));
+    expect(order.indexOf(22)).toBeLessThan(order.indexOf(17));
   });
 });

@@ -22,6 +22,7 @@ import { applyOp, maskFromRuns, type Mask } from './terrain';
 import { terrainOps, type FrameUnit } from './replay';
 import type { WalkFollow } from './liveMove';
 import { errorNoticePatch } from '@/components/notice/errorNotice';
+import type { TurnClock } from '@/components/game/turnClock';
 
 /** 남의 조준 미리보기(D-229) — 받은 시각과 함께. 지금 차례 것만 둔다. */
 export interface AimPreview extends AimPreviewPayload {
@@ -37,11 +38,6 @@ export interface Replay {
   /** {@code masks[k]} = 대본의 지형 연산을 앞에서 k 개 적용한 지형(재생이 씨앗이 내려앉는 대로 고른다). */
   masks: Mask[];
   nonce: number;
-}
-
-export interface TurnClock {
-  since: number;
-  remainingMs: number | null;
 }
 
 export interface ArtilleryRoomState {

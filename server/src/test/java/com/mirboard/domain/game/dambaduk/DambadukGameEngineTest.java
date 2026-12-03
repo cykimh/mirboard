@@ -109,6 +109,19 @@ class DambadukGameEngineTest {
         assertThat(placing).isEqualTo(new DambadukAction.Place(StoneKind.STRAIGHT, 3, 3));
     }
 
+    /** D-365 — 인프라의 봇 폴백도 정책 안전망과 같은 보통 액션이다({@code TimeoutAct} 면 봇의 연속 시간 초과 수가 오른다). */
+    @Test
+    void the_bot_fallback_is_a_plain_action_not_a_timeout() {
+        DambadukGameEngine e = engine(2);
+        DambadukState s = DambadukStates.twoPlaying();
+        GameAction fallback = e.botFallbackAction(s, 0);
+        assertThat(fallback).isEqualTo(DambadukStates.ENGINE.timeoutMove(s, 0));
+        DambadukState next = (DambadukState) e.apply(s, 0, fallback).newState();
+        assertThat(next.timeouts()).containsOnly(0);
+        assertThat(e.botFallbackAction(DambadukStates.two(), 0)).isEqualTo(new DambadukAction.Place(StoneKind.STRAIGHT, 3, 3));
+        assertThat(e.botFallbackAction(s, 1)).as("남의 차례").isNull();
+    }
+
     @Test
     void advance_records_once_when_the_match_ends() {
         DambadukGameEngine e = engine(2);

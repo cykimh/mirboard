@@ -70,8 +70,8 @@ public class YutMadangRoundStarter {
         Mode mode = YutMadangSettings.from(event.options()).mode();
         int seats = players.size();
         if (seats < 2 || seats > 4 || (mode == Mode.TEAMS_2V2 && seats != 4)) {
-            log.error("Yut Madang got {} players in {} — skipping room={}", seats, mode, event.roomId());
-            return;
+            // D-364 — 시작 실패는 던져 RoomService 가 방을 FINISHED 로 정리하게 한다.
+            throw new IllegalStateException("Yut Madang got " + seats + " players in " + mode + " — room=" + event.roomId());
         }
         Set<Integer> botSeats = new HashSet<>();
         for (int i = 0; i < seats; i++) {

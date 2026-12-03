@@ -86,8 +86,9 @@ export function SpectateNotice({ kind, onClose }: SpectateNoticeProps) {
   }, [kind]);
 
   // D-269 — 재연결·오류 안내·토스트와 같은 층에 쌓는다(따로 고정하면 서로 겹친다). 카드 본문은 눌림을 통과시키고 [닫기]만 눌린다.
+  // D-362 — 표식 `ui-notice`: 앱 화면(게임판 없음)에서만 B2 꼴(styles/app-pop.css), 게임판 위는 그대로.
   return createPortal(
-    <div className="app-shell pointer-events-none mb-2 flex max-w-md items-center gap-3 rounded-lg border bg-background px-4 py-2 text-sm shadow-lg">
+    <div className="ui-notice app-shell pointer-events-none mb-2 flex max-w-md items-center gap-3 rounded-lg border bg-background px-4 py-2 text-sm shadow-lg">
       <span aria-hidden="true">{MESSAGES[kind]}</span>
       <Button
         type="button"

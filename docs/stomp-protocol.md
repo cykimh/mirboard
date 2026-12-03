@@ -43,7 +43,7 @@
 | --- | --- | --- | --- |
 | TOPIC | `/topic/lobby/rooms` | 서버→전체 | 방 목록 변경 (`ROOM_UPDATED`, `ROOM_DESTROYED`) |
 | TOPIC | `/topic/room/{roomId}` | 서버→방 | 게임 공개 이벤트 + `PLAYER_DIS/RECONNECTED` + `CHIPS_SETTLED` |
-| TOPIC | `/topic/room/{roomId}/meta` | 서버→방 | 대기실 메타 (`ROOM_META_UPDATED`, `ROOM_DESTROYED`, D-290 `ROOM_MEMBER_KICKED`) — Phase 13C, RoomPage 폴링 대체 |
+| TOPIC | `/topic/room/{roomId}/meta` | 서버→방 | 대기실 메타 (`ROOM_META_UPDATED`, `ROOM_DESTROYED`, D-290 `ROOM_MEMBER_KICKED`, D-333 `ROOM_START_COUNTDOWN`) — Phase 13C, RoomPage 폴링 대체 |
 | TOPIC | `/topic/room/{roomId}/chat` | 서버→방 | 인-게임 채팅 (`CHAT`) — 참가자+관전자 |
 | TOPIC | `/topic/room/{roomId}/reaction` | 서버→방 | 이모지 반응 (`REACTION`) |
 | QUEUE | `/user/queue/room/{roomId}` | 서버→본인 | `HAND_DEALT`, `CARDS_RECEIVED`(티츄), `HAND_UPDATED`(원카드), `ERROR` |
@@ -104,7 +104,8 @@
   `connected` 를 내린다. 언마운트도 세대를 올려 직전에 보낸 resync 의 늦은 응답을 닫는다.
 - **D-329 — 시작 알림은 판 상태 저장 뒤, 클라는 스냅샷 전 이벤트를 적용하지 않는다.** 서버(`RoomService.onGameStart`)는
   방이 IN_GAME 이 됐다는 `ROOM_META_UPDATED`·`ROOM_UPDATED` 를 `GameStartingEvent`(라운드 시작기가 판 상태 저장)를 처리한
-  **뒤에** 낸다 — 알림을 보고 붙은 게임판의 첫 resync 가 저장 전에 닿아 `RESYNC_NOT_AVAILABLE`(404)이 되던 틈. REST 로 방을
+  **뒤에** 낸다 — 알림을 보고 붙은 게임판의 첫 resync 가 저장 전에 닿아 `RESYNC_NOT_AVAILABLE`(404)이 되던 틈. 시작기가 던지면
+  방을 FINISHED 로 돌린 알림 하나만 나간다(D-364). REST 로 방을
   읽는 길에는 그 틈이 남으므로 클라(`useStompRoom`)는 `RESYNC_NOT_AVAILABLE` 을 250·500·1000·2000·4000ms 로 다시 묻고(타이머는
   하나), 끝내 실패한 resync 는 `errorText` 의 한국어 문구로 알린다(서버 영어 원문 금지). 같은 세대에서 스냅샷이 기준점을 세우기
   전에 온 **순번 있는** 이벤트는 스토어에 적용하지 않고 resync 를 청한다(그 이벤트 뒤에 읽은 스냅샷이 그것을 담는다). 순번 없는
@@ -150,7 +151,8 @@
 
 **별도 토픽의 메타 이벤트**: `ROOM_UPDATED`(방 요약, `/topic/lobby/rooms`),
 `ROOM_META_UPDATED`(방 요약, `/topic/room/{id}/meta`), `ROOM_DESTROYED`
-(`{ roomId }`, 위 두 토픽 모두), `ROOM_MEMBER_KICKED`(D-290 — `{ roomId, userId }`, `/topic/room/{id}/meta` 만. 방장이
+(`{ roomId }`, 위 두 토픽 모두), `ROOM_START_COUNTDOWN`(D-333 — `{ roomId, seconds }`, `/topic/room/{id}/meta` 만. 방장이 [N명으로 시작]을 눌렀다 — 화면이 3·2·1 을 띄우고
+방장 화면이 끝나면 `/start` 를 부른다. 상태 변화는 뒤따르는 `ROOM_META_UPDATED`), `ROOM_MEMBER_KICKED`(D-290 — `{ roomId, userId }`, `/topic/room/{id}/meta` 만. 방장이
 대기실에서 사람을 내보냈다 — `userId` 가 자기면 클라는 "방장이 내보냈어요"를 띄우고 메인으로 간다. 좌석 변화는 뒤따르는
 `ROOM_META_UPDATED` 가 싣는다), `CHAT`(`{ userId, username, message }`),
 `REACTION`(`{ fromSeat, emoji }`).
@@ -676,7 +678,7 @@ seats: [{seat, filled, lines, solved, solvePlace, elapsedMs, points, firsts, des
 | `HINT_REVEALED` | `{ attempt, text, temp, floor, floorMet }` | **힌트 단계 끝**(D-320) — 그 차수의 가장 높은 힌트(`text`·`temp`, 힌트가 없었으면 null·−1), 기준 온도 `floor`, 넘겼는지 `floorMet`. 못 넘겼어도 추리로 간다 — 전원 오답이면 출제자는 그 차수 0점. **확정 힌트가 0개(`text` null)면 추리 없이 곧바로 `TURN_ENDED{NO_HINTS}`** 가 뒤따른다(D-325 — `GUESS_PHASE_STARTED` 없음) |
 | `GUESS_PHASE_STARTED` | `{ attempt, remainingMs, seats }` | 추리 단계, 추리할 좌석들 |
 | `GUESS_SUBMITTED` | `{ seat }` | 냈다(내용 없음) |
-| `GUESSES_REVEALED` | `{ attempt, guesses: [{seat, text, pass, correct, masked}], setterSeat, setterGain, scores: [{seat, delta, total}], remainingMs }` | 동시 공개. 금칙어를 품은 답은 `text` 가 `···`(원문 없음) |
+| `GUESSES_REVEALED` | `{ attempt, guesses: [{seat, text, pass, correct, masked}], setterSeat, setterGain, guessGain, scores: [{seat, delta, total}], remainingMs }` | 동시 공개. 금칙어를 품은 답은 `text` 가 `···`(원문 없음). `setterGain` = 출제자가 받은 점수(차수 점수 1·1·2·2·3 × 라운드, 아무도 못 맞히고 기준을 넘겼을 때만), `guessGain` = 맞힌 사람마다 받은 점수(정답 점수 4·4·3·3·2 × 라운드, D-367 — 없으면 0), 둘 다 `scores` 의 증감과 같은 값. resync 공개 뷰의 `attempts[]` 도 같은 `setterGain`·`guessGain` 을 싣는다 |
 | `TURN_ENDED` | `{ turnNo, answer, hints: [{attempt, text, temp, revealed}], reason, totals, remainingMs }` | 정답 공개와 그 차례의 확정 힌트 전체(`revealed` = 기준을 넘긴 힌트). `reason`: `SOLVED`·`ALL_ATTEMPTS`(마지막 차수까지 못 맞힘)·`NO_HINTS`(D-325 — 확정 힌트 0개로 힌트 단계가 끝남, 출제자 그 차수 0점)·`SETTER_OUT` — `THREE_ATTEMPTS` 는 옛 판(룰 v1)의 기록에만 남는다. 결과 보기 5초·차례 끝 7초(D-330, 예전 8·10초) |
 | `WAIT_SKIPPED` | `{ seat, count, needed }` | D-330 — [다음으로]를 눌렀다(`count`/`needed` = 누른 사람 / 판에 남은 사람). 모두 눌렀으면 바로 뒤에 다음 단계 이벤트가 온다. resync 공개 뷰의 `skips`·`skipNeeded` |
 | `SEAT_OUT` | `{ seat }` | 탈주·강퇴 |

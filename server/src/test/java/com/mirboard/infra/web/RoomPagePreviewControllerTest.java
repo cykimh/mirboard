@@ -11,8 +11,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.mirboard.domain.game.core.GameContext;
 import com.mirboard.domain.game.core.GameDefinition;
+import com.mirboard.domain.game.core.GameEngine;
 import com.mirboard.domain.game.core.GameRegistry;
+import com.mirboard.domain.game.core.GameStatus;
 import com.mirboard.domain.lobby.auth.User;
 import com.mirboard.domain.lobby.auth.UserRepository;
 import com.mirboard.domain.lobby.room.Room;
@@ -63,13 +66,20 @@ class RoomPagePreviewControllerTest {
 
     private final RoomService rooms = mock(RoomService.class);
     private final UserRepository users = mock(UserRepository.class);
-    private final GameDefinition game = mock(GameDefinition.class);
+    /** 미리보기는 id·이름만 읽는다. D-360 — 레지스트리가 기동 때 정의를 검사하므로 모의 객체(인원 0) 대신 최소 정의. */
+    private final GameDefinition game = new GameDefinition() {
+        @Override public String id() { return "ONE_CARD"; }
+        @Override public String displayName() { return "원카드"; }
+        @Override public String shortDescription() { return ""; }
+        @Override public int minPlayers() { return 2; }
+        @Override public int maxPlayers() { return 6; }
+        @Override public GameStatus status() { return GameStatus.AVAILABLE; }
+        @Override public GameEngine newEngine(GameContext ctx) { throw new UnsupportedOperationException(); }
+    };
     private GameRegistry registry;
 
     @BeforeEach
     void setUp() {
-        when(game.id()).thenReturn("ONE_CARD");
-        when(game.displayName()).thenReturn("원카드");
         registry = new GameRegistry(List.of(game));
         when(users.findById(HOST_ID)).thenReturn(Optional.of(User.create("alice", "x", Clock.systemUTC())));
     }

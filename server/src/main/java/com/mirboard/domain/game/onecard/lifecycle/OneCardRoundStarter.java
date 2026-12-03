@@ -58,9 +58,9 @@ public class OneCardRoundStarter {
         }
         int seatCount = event.playerIds().size();
         if (seatCount < Dealer.MIN_SEATS || seatCount > Dealer.MAX_SEATS) {
-            log.warn("OneCard needs {}~{} players, got {} — skipping room={}",
-                    Dealer.MIN_SEATS, Dealer.MAX_SEATS, seatCount, event.roomId());
-            return;
+            // D-364 — 조용히 건너뛰면 방이 판 상태 없는 IN_GAME 으로 남는다. 던지면 RoomService 가 방을 FINISHED 로 정리한다.
+            throw new IllegalStateException("OneCard needs " + Dealer.MIN_SEATS + "~" + Dealer.MAX_SEATS + " players, got "
+                    + seatCount + " — room=" + event.roomId());
         }
 
         // 시작에는 경쟁 창이 없어 창 설정이 필요 없다 — 분배와 첫 차례만 난수를 쓴다.

@@ -18,7 +18,8 @@ import org.springframework.stereotype.Component;
  *       게스트면 rating 을 쓰지 않는다). 일회용 신원을 상대로 레이팅을 쌓을 수 있다는 것은 받아들인다.</li>
  * </ul>
  * 지금은 어느 판이든 0 보다 크다. {@link #UNRATED} 는 "이 판은 ELO·참가 점수 없음"을 뜻하는 값으로 남겨 둔다(기록기의
- * {@code rated} 판정과 배율 없는 {@code record} 가 쓴다).
+ * {@code rated} 판정이 쓰고, ELO 미적용 판을 기록할 때 {@code record}·{@code recordDraw} 에 이 값을 넘긴다 — D-360 으로 배율 없는
+ * 짧은 오버로드는 없다).
  */
 @Component
 public class RatedMatchPolicy {

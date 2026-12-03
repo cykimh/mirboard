@@ -4,6 +4,7 @@ import com.mirboard.domain.game.wordtemp.WordTempConfig;
 import com.mirboard.domain.game.wordtemp.event.WordTempEvent.CandidateInfo;
 import com.mirboard.domain.game.wordtemp.event.WordTempEvent.HintInfo;
 import com.mirboard.domain.game.wordtemp.event.WordTempEvent.RevealedGuess;
+import com.mirboard.domain.game.wordtemp.rules.GuessPoints;
 import com.mirboard.domain.game.wordtemp.state.WordTempState.AttemptResult;
 import com.mirboard.domain.game.wordtemp.state.WordTempState.Guess;
 import com.mirboard.domain.game.wordtemp.state.WordTempState.GuessEntry;
@@ -57,7 +58,8 @@ public final class WordTempViews {
                            boolean chosen) {
     }
 
-    public record PublicAttempt(int attempt, List<RevealedGuess> guesses, int setterGain) {
+    /** 끝난 차수 하나 — {@code setterGain} 출제자가 받은 점수, {@code guessGain} 맞힌 사람마다 받은 점수(D-367, 없으면 0). 둘 다 라운드 배수 포함. */
+    public record PublicAttempt(int attempt, List<RevealedGuess> guesses, int setterGain, int guessGain) {
     }
 
     public record TurnReveal(String answer, List<HintInfo> hints) {
@@ -85,8 +87,10 @@ public final class WordTempViews {
             seats.add(new SeatView(s, seat.alive(), config.bot(s), seat.setterPoints(), seat.guessPoints(),
                     seat.total(), seat.chosen() >= 0));
         }
+        // 이번 출제 차례의 차수들은 모두 지금 라운드다 — 정답 점수는 엔진이 지급한 것과 같은 식(GuessPoints.gain)으로 싣는다
         List<PublicAttempt> attempts = state.attempts().stream()
-                .map(a -> new PublicAttempt(a.attempt(), revealedGuesses(a), a.setterGain())).toList();
+                .map(a -> new PublicAttempt(a.attempt(), revealedGuesses(a), a.setterGain(),
+                        GuessPoints.gain(a.attempt(), !a.solvers().isEmpty(), state.round()))).toList();
         TurnReveal reveal = WordTempVisibility.turnSecretsPublic(state)
                 ? new TurnReveal(state.answer().word(), hintInfos(state)) : null;
         long remaining = state.ended() ? 0 : Math.max(0, state.phaseStartedAt() + config.phaseMs(state.phase()) - now);

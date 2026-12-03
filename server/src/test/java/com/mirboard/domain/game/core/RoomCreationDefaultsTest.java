@@ -1,14 +1,9 @@
 package com.mirboard.domain.game.core;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
 
-import com.mirboard.domain.game.onecard.OneCardGameDefinition;
-import com.mirboard.domain.game.onecard.persistence.OneCardStateStore;
 import com.mirboard.domain.game.skullking.SkullKingGameDefinition;
 import com.mirboard.domain.game.tichu.TichuGameDefinition;
-import java.time.Clock;
-import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -16,8 +11,10 @@ import org.junit.jupiter.api.Test;
  * 끔 — 이라 티츄·스컬킹은 한 줄도 바꾸지 않는다. 원카드만 4명·30초(설계 §3.1 의 기본 4, 버티기 대응 — 사용자 결정).
  *
  * <p>D-131 — 이 값은 서버의 생략 기본이기도 하다({@code RoomService} — {@code RoomServiceCreateDefaultsTest}). 정의는
- * 저장소를 생성자로 받지만 이 메서드는 쓰지 않으므로 null
- * (원카드는 모의 저장소)로 인스턴스를 만든다(예전 RematchSupportTest 와 같은 방식).
+ * 저장소를 생성자로 받지만 이 메서드는 쓰지 않으므로 null 로 인스턴스를 만든다(예전 RematchSupportTest 와 같은 방식).
+ *
+ * <p>D-360 — "선언값은 모달이 고를 수 있는 값"(기본 인원이 범위 안, 기본 턴이 선택지 안) 검사는 세 게임만 보던 것을 지우고
+ * {@code GameRegistry} 의 기동 검사(모든 정의 — {@code GameRegistryTest})로 옮겼다.
  */
 class RoomCreationDefaultsTest {
 
@@ -56,21 +53,35 @@ class RoomCreationDefaultsTest {
     }
 
     /**
-     * 선언값은 모달이 실제로 고를 수 있는 값이어야 한다 — 인원은 그 게임의 범위 안, 턴 제한은 모달 선택지(끔·30·60·90초) 중
-     * 하나. 밖이면 모달이 아무것도 고르지 않은 채 열리거나 서버가 인원을 거절한다.
+     * D-360 — 티츄·스컬킹은 정의 단위 테스트가 따로 없어 카탈로그 선언값을 여기서 본다(예전에는 {@code GameCatalogIntegrationTest}
+     * 가 위치 games[N] 으로 단정했다). 다른 게임은 각자의 *GameDefinitionTest 가 본다.
      */
     @Test
-    void every_declared_choice_is_one_the_modal_can_pick() {
-        List<GameDefinition> definitions = List.of(
-                new TichuGameDefinition(null, null, null, null),
-                new SkullKingGameDefinition(null, null, null),
-                new OneCardGameDefinition(mock(OneCardStateStore.class), Clock.systemUTC(), event -> { },
-                        GameStatus.COMING_SOON, 3_000, 1_000, 2_500, 1_000, 2_500));
+    void tichu_catalog_entry_is_a_four_player_team_game_with_three_room_options() {
+        TichuGameDefinition tichu = new TichuGameDefinition(null, null, null, null);
 
-        assertThat(definitions).allSatisfy(def -> {
-            assertThat(def.defaultPlayers()).as(def.id()).isBetween(def.minPlayers(), def.maxPlayers());
-            // D-154 — 처음 선택은 그 게임이 선언한 턴 제한 선택지 안이다.
-            assertThat(def.turnSecondsChoices()).as(def.id()).contains(def.defaultTurnSeconds());
-        });
+        assertThat(tichu.id()).isEqualTo("TICHU");
+        assertThat(tichu.displayName()).isEqualTo("티츄");
+        assertThat(tichu.minPlayers()).isEqualTo(4);
+        assertThat(tichu.maxPlayers()).isEqualTo(4);
+        assertThat(tichu.playerCounts()).containsExactly(4);
+        // D-106 — 티츄만 목표 점수·팀·내기를 다 쓴다.
+        assertThat(tichu.supportedRoomOptions())
+                .containsExactlyInAnyOrder(RoomOption.TARGET_SCORE, RoomOption.TEAMS, RoomOption.BETTING);
+    }
+
+    @Test
+    void skull_king_catalog_entry_is_a_two_to_eight_player_game_without_room_options() {
+        SkullKingGameDefinition skullKing = new SkullKingGameDefinition(null, null, null);
+
+        assertThat(skullKing.id()).isEqualTo("SKULL_KING");
+        assertThat(skullKing.displayName()).isEqualTo("스컬킹");
+        assertThat(skullKing.minPlayers()).isEqualTo(2);
+        assertThat(skullKing.maxPlayers()).isEqualTo(8);
+        assertThat(skullKing.playerCounts()).containsExactly(2, 3, 4, 5, 6, 7, 8);
+        // D-106 — 10라운드 고정·개인전·칩 미지원이라 쓰는 옵션이 없다.
+        assertThat(skullKing.supportedRoomOptions()).isEmpty();
+        // D-154 — 턴 제한 선택지 기본은 끔·30·60·90.
+        assertThat(skullKing.turnSecondsChoices()).containsExactly(0, 30, 60, 90);
     }
 }

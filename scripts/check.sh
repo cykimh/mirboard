@@ -48,13 +48,15 @@ Mirboard 검증 wrapper
 
 Usage: ./scripts/check.sh <subcommand> [args]
 
-  fast              빠른 회귀 (클라 tsc+vitest + 서버 compile, ~30s)
+  (시간은 로컬 실측 2026-12-03, Apple M4 Pro — 서버 2742건 / 클라 2294건 시점)
+  fast              빠른 회귀 (decisions + 클라 tsc+vitest + 서버 compile, ~15s)
                     pre-commit hook 과 동일 로직.
-  rules             서버 룰 도메인 단위 (티츄 + 스컬킹 + 원카드 단위 + 봇 강도 평가, ~20s)
+  decisions [파일]  docs/decisions.md 의 D 번호 중복·병합 충돌 표식 (D-360, 즉시)
+  rules             서버 단위 전부 = :server:unitTest (모든 게임의 룰·봇·시뮬레이션, ~3m30s)
                     Docker 불필요.
-  server            서버 풀 (단위 + IT, Docker 필요, ~1m20s)
-  client            클라 풀 (build:check + test + build, ~10s)
-  all               server + client (~1m30s)
+  server            서버 풀 = :server:unitTest + :server:integrationTest (Docker 필요, ~13m)
+  client            클라 풀 (build:check + test + build, ~25s)
+  all               server + client (~14m)
   bot-stress [N]    BotMatchSimulationIT N회 시뮬레이션 (기본 10, ~5s/매치)
   infra             docker compose ps + Postgres/Redis 헬스 (~2s)
   load [VUs]        k6 REST 스모크 부하 (기본 5 VU, ~35s). 서버가 :8080 에 떠 있어야 함.
@@ -73,10 +75,36 @@ OrbStack/Colima Docker socket 자동 감지 — DOCKER_HOST 수동 설정 불필
 EOF
 }
 
+# D-360 — decisions.md 는 모든 작업이 끝에 덧붙여 병렬 브랜치 병합마다 충돌하던 파일이라 .gitattributes 의
+# merge=union 으로 양쪽 줄을 다 남긴다. 그 대가로 (1) 두 브랜치가 같은 D 번호를 쓰거나 (2) 표식이 남은 채
+# 커밋되면 조용히 섞이므로 여기서 막는다. 병합 커밋에는 pre-commit 이 돌지 않을 수 있어 CI(docs.yml)가 본 방어선.
+check_decisions() {
+    local file="${1:-docs/decisions.md}" bad=0 dups markers d
+    log "$file — D 번호 중복·충돌 표식"
+    if [ ! -f "$file" ]; then
+        echo "ERROR: $file 이 없습니다" >&2
+        return 1
+    fi
+    dups="$(grep -o '^## D-[0-9]*' "$file" | sort | uniq -d || true)"
+    if [ -n "$dups" ]; then
+        echo "ERROR: 같은 D 번호 머리가 둘 이상 있습니다 — 늦게 들어온 쪽의 번호를 다음 빈 번호로 바꾸세요" >&2
+        printf '%s\n' "$dups" | while IFS= read -r d; do grep -n "^$d " "$file" >&2 || true; done
+        bad=1
+    fi
+    markers="$(grep -nE '^(<<<<<<<|>>>>>>>)' "$file" || true)"
+    if [ -n "$markers" ]; then
+        echo "ERROR: 병합 충돌 표식이 남아 있습니다" >&2
+        echo "$markers" >&2
+        bad=1
+    fi
+    return $bad
+}
+
 # ── 서브커맨드 dispatch ──
 SUBCMD="${1:-}"
 case "$SUBCMD" in
     fast)
+        check_decisions
         log "클라 tsc + vitest + 서버 compile"
         if [ -d "client/node_modules" ]; then
             npm --prefix client run build:check
@@ -88,37 +116,17 @@ case "$SUBCMD" in
         log "모두 통과"
         ;;
 
+    decisions)
+        check_decisions "${2:-}"
+        log "통과"
+        ;;
+
     rules)
-        log "서버 룰 도메인 단위 테스트 (Docker 불필요)"
-        # 스컬킹도 티츄처럼 하위 패키지를 명시한다 — skullking.* 로 쓸면 persistence 의
-        # SkullKingMatchRecorderIT(D-115, Testcontainers)까지 잡혀 "Docker 불필요"가 거짓이 된다.
-        # 원카드는 IT 가 기록기(persistence.OneCardMatchRecorderIT, Testcontainers)뿐이라 이름이 Test 로 끝나는
-        # 클래스만 묶는다(D-128). 새 IT 도 이름을 IT 로 끝내면 저절로 빠진다.
-        ./gradlew :server:test \
-            --tests "com.mirboard.domain.game.tichu.card.*" \
-            --tests "com.mirboard.domain.game.tichu.hand.*" \
-            --tests "com.mirboard.domain.game.tichu.scoring.*" \
-            --tests "com.mirboard.domain.game.tichu.action.*" \
-            --tests "com.mirboard.domain.game.tichu.invariant.*" \
-            --tests "com.mirboard.domain.game.tichu.TichuEngineRoundSimulationTest" \
-            --tests "com.mirboard.domain.game.tichu.TichuSpecialCardScenarioTest" \
-            --tests "com.mirboard.domain.game.tichu.TichuEngineWishClearedTest" \
-            --tests "com.mirboard.domain.game.tichu.event.*" \
-            --tests "com.mirboard.domain.game.tichu.DealingLifecycleTest" \
-            --tests "com.mirboard.domain.game.tichu.persistence.TichuMatchStateTest" \
-            --tests "com.mirboard.domain.game.tichu.bot.*" \
-            --tests "com.mirboard.domain.game.skullking.DealerTest" \
-            --tests "com.mirboard.domain.game.skullking.SkullKing*" \
-            --tests "com.mirboard.domain.game.skullking.action.*" \
-            --tests "com.mirboard.domain.game.skullking.bid.*" \
-            --tests "com.mirboard.domain.game.skullking.bot.*" \
-            --tests "com.mirboard.domain.game.skullking.card.*" \
-            --tests "com.mirboard.domain.game.skullking.invariant.*" \
-            --tests "com.mirboard.domain.game.skullking.scoring.*" \
-            --tests "com.mirboard.domain.game.skullking.state.*" \
-            --tests "com.mirboard.domain.game.skullking.trick.*" \
-            --tests "com.mirboard.domain.game.skullking.persistence.SkullKingJsonRoundTripTest" \
-            --tests "com.mirboard.domain.game.onecard.*Test"
+        log "서버 단위 테스트 전부 — :server:unitTest (Docker 불필요)"
+        # D-360 — 예전에는 티츄·스컬킹·원카드 패키지를 손으로 나열해 다른 게임의 룰 회귀를 못 봤다. 이제 이름이 IT·
+        # IntegrationTest 로 끝나지 않는 클래스 전부(server/build.gradle.kts 의 unitTest)라 새 게임이 저절로 들어간다.
+        # 새 IT 도 이름을 IT 로 끝내면 저절로 빠진다. 한 게임만 볼 때는 ./gradlew :server:test --tests 'com.mirboard.domain.game.<게임>.*'.
+        ./gradlew :server:unitTest
         log "모두 통과"
         ;;
 
@@ -127,7 +135,8 @@ case "$SUBCMD" in
         if [ -n "$DOCKER_HOST" ]; then
             log "${DIM}DOCKER_HOST=$DOCKER_HOST${RESET}"
         fi
-        ./gradlew :server:test
+        # D-360 — CI 의 두 서버 잡과 같은 두 태스크(합치면 :server:test 전부, 단위는 JVM 둘로 나눠 더 빠르다).
+        ./gradlew :server:unitTest :server:integrationTest
         log "모두 통과"
         ;;
 

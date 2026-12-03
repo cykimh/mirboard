@@ -80,8 +80,8 @@ class UserGameStatsServiceIT {
         long me = newUser();
         String game = freshGame();
 
-        stats.record(me, game, true, 16, false);
-        stats.record(me, game, false, null, true);   // 봇 매치처럼 ELO 미적용 + 탈주
+        stats.record(me, game, true, 16, false, RatedMatchPolicy.UNRATED);
+        stats.record(me, game, false, null, true, RatedMatchPolicy.UNRATED);   // 봇 매치처럼 ELO 미적용 + 탈주
 
         GameStats s = stats.get(me, game);
         assertThat(s.rating()).isEqualTo(1016);
@@ -96,7 +96,7 @@ class UserGameStatsServiceIT {
         long me = newUser();
         String game = freshGame();
 
-        stats.record(me, game, true, null, false);
+        stats.record(me, game, true, null, false, RatedMatchPolicy.UNRATED);
 
         assertThat(stats.get(me, game).rating()).isEqualTo(1000);
     }
@@ -124,9 +124,9 @@ class UserGameStatsServiceIT {
         String gameA = freshGame();
         String gameB = freshGame();
 
-        stats.record(me, gameA, true, 16, false);
-        stats.record(me, gameB, false, null, true);
-        stats.recordDraw(me, gameA);
+        stats.record(me, gameA, true, 16, false, RatedMatchPolicy.UNRATED);
+        stats.record(me, gameB, false, null, true, RatedMatchPolicy.UNRATED);
+        stats.recordDraw(me, gameA, RatedMatchPolicy.UNRATED);
 
         LocalDate month = stats.currentMonth();
         MonthlyRankRow a = stats.monthlyRanking(gameA, month, 100).stream()
@@ -151,7 +151,7 @@ class UserGameStatsServiceIT {
         String game = freshGame();
         LocalDate october = freshMonth();
         LocalDate november = october.plusMonths(1);
-        stats.record(me, game, true, 100, false);   // 누적(계급 근거)
+        stats.record(me, game, true, 100, false, RatedMatchPolicy.UNRATED);   // 누적(계급 근거)
         play(me, game, october, "WWL");
         play(me, game, november, "L");
 
@@ -222,9 +222,9 @@ class UserGameStatsServiceIT {
         play(spread, gameA, month, "WL");
         play(spread, gameB, month, "WW");
         // 통합 레이팅: 1000 → 1050(gameA) → 1210 → 1205(gameB).
-        stats.record(spread, gameA, true, 50, false);
-        stats.record(spread, gameB, true, 160, false);
-        stats.record(spread, gameB, false, -5, false);
+        stats.record(spread, gameA, true, 50, false, RatedMatchPolicy.UNRATED);
+        stats.record(spread, gameB, true, 160, false, RatedMatchPolicy.UNRATED);
+        stats.record(spread, gameB, false, -5, false, RatedMatchPolicy.UNRATED);
 
         List<MonthlyRankRow> rows = stats.monthlyRanking(null, month, 10);
 
@@ -253,9 +253,9 @@ class UserGameStatsServiceIT {
         String gameB = freshGame();
         assertThat(stats.ratingInput(me)).isEqualTo(new EloCalculator.PlayerInput(me, 1000, 0));
 
-        stats.record(me, gameA, true, 20, false);      // 통합 1000 → 1020
-        stats.record(me, gameB, false, -8, true);      // 통합 1020 → 1012 (gameB 에서 −8)
-        stats.record(me, gameA, true, null, false);    // ELO 미적용 — 그대로
+        stats.record(me, gameA, true, 20, false, RatedMatchPolicy.UNRATED);      // 통합 1000 → 1020
+        stats.record(me, gameB, false, -8, true, RatedMatchPolicy.UNRATED);      // 통합 1020 → 1012 (gameB 에서 −8)
+        stats.record(me, gameA, true, null, false, RatedMatchPolicy.UNRATED);    // ELO 미적용 — 그대로
 
         GameStats unified = stats.unified(me);
         assertThat(unified.rating()).isEqualTo(1012);
@@ -356,7 +356,7 @@ class UserGameStatsServiceIT {
                     gate.await();
                     tx.executeWithoutResult(t -> {
                         for (int seat : UserGameStatsService.seatsInUserIdOrder(seated)) {
-                            stats.record(seated.get(seat), gameA, seat == 0, seat == 0 ? 20 : -10, false);
+                            stats.record(seated.get(seat), gameA, seat == 0, seat == 0 ? 20 : -10, false, RatedMatchPolicy.UNRATED);
                         }
                     });
                     return null;
@@ -365,7 +365,7 @@ class UserGameStatsServiceIT {
                     gate.await();
                     tx.executeWithoutResult(t -> {
                         for (int seat : UserGameStatsService.seatsInUserIdOrder(reversed)) {
-                            stats.record(reversed.get(seat), gameB, seat == 0, seat == 0 ? 20 : -10, false);
+                            stats.record(reversed.get(seat), gameB, seat == 0, seat == 0 ? 20 : -10, false, RatedMatchPolicy.UNRATED);
                         }
                     });
                     return null;
@@ -402,8 +402,8 @@ class UserGameStatsServiceIT {
         // D-164·D-305 — 금훈장 이상이면 통합 레이팅 순위로 왕관. 이 DB 에서 가장 높은 값으로 1위를 만든다.
         long top = newUser();
         long second = newUser();
-        stats.record(top, freshGame(), true, 8_000, false);
-        stats.record(second, freshGame(), true, 7_999, false);
+        stats.record(top, freshGame(), true, 8_000, false, RatedMatchPolicy.UNRATED);
+        stats.record(second, freshGame(), true, 7_999, false, RatedMatchPolicy.UNRATED);
 
         assertThat(stats.tierOf(users.findById(top).orElseThrow())).isEqualTo(Tier.STAR_CROWN.name());
         assertThat(stats.tierOf(users.findById(second).orElseThrow())).isEqualTo(Tier.GOLD_CROWN.name());
