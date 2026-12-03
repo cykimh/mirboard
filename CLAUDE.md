@@ -90,7 +90,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   `features/tichu/seatView.viewPosOf` 한 곳뿐이다(+1 → `seat-e` 왼쪽 — 좌석·비행·말풍선·이모지가 같이 쓴다).
 - **튜토리얼도 게임이 선언한다 (D-121)**: 각 게임이 `features/{game}/tutorial` 에
   `GameTutorial{steps, description, seenKey, bodyClassName?}` 을 두고, 게임 id 매핑은
-  `features/tutorial/gameTutorials.ts` 한 곳뿐이다. 허브·대기실은 `tutorialFor(gameId)` 만 본다
+  `features/tutorial/gameTutorials.ts` 한 곳뿐이다 — 값은 게임 id → 동적 import 로더(`GAME_TUTORIAL_LOADERS`, D-363 — 정적 import 면
+  첫 화면에 게임 코드가 섞인다). 허브·대기실은 동기 `hasTutorial` 과 `LazyTutorialDialog`(열 때 받음, 대기실은 입장 때 `preloadTutorial`)만 본다
   (게임 튜토리얼 폴더 직접 import 금지 — `gameTutorials.test` 가 원문 검사). D-154 — 자동 노출은 없다
   (대기실 "게임 방법"·게임판 '규칙' 버튼으로만 연다). 다이얼로그는 body 포털이라 게임판 스코프
   밖이므로 게임 토큰은 `bodyClassName` 으로 푼다(스컬킹 `.sk-tokens`, 원카드 `.oc-tokens`).

@@ -331,8 +331,8 @@
   맨 위에 "…관전으로 들어왔어요" 안내(`SpectateNotice` — 세 렌더 분기 모두, 탭에서 한 번: 새로고침·허브 "구경하기"·패널 관전에는 안 뜸), 첫 입장이
   `ROOM_FULL`·`GAME_ALREADY_STARTED`(확인과 입장 사이 경합)면 "자리가 없어요 — 관전할까요?", `ROOM_NOT_FOUND` 면 "방이 없어졌어요" 패널. 방 화면을
   떠나면 탭 제목을 "Mirboard" 로 되돌린다.
-- **튜토리얼(D-121)**: 게임별 레지스트리(`features/tutorial/gameTutorials.ts`) + 게임 중립
-  `TutorialDialog`/`useTutorialGate`. 진입점은 허브 게임 카드 '게임 방법', 대기실 헤더 버튼 + 그 게임
+- **튜토리얼(D-121)**: 게임별 레지스트리(`features/tutorial/gameTutorials.ts` — D-363 부터 동적 import 로더, 허브·대기실은 `hasTutorial`·
+  `LazyTutorialDialog` 로 열 때 받는다. 첫 화면 JS 411→298KB) + 게임 중립 `TutorialDialog`/`useTutorialGate`. 진입점은 허브 게임 카드 '게임 방법', 대기실 헤더 버튼 + 그 게임
   대기실 첫 입장 1회 자동 노출(D-154 에서 폐지 — 버튼으로만), 스컬킹 게임판 '규칙'(수동). 스컬킹은 13단계(단계마다
   `rules-skullking.md` § 인용) + '누가 이길까?' 4문제. A2 의 허브 첫 방문 자동 노출은 여기로 옮겼다.
 - **Phase 20(D-76/77)**: Tailwind v3(`preflight:false`) + shadcn/ui(slate, CSS vars),

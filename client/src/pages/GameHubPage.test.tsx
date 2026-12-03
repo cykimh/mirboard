@@ -6,6 +6,7 @@ import { ApiError } from '@/api/client';
 import { useAuthStore } from '@/features/auth/authStore';
 import { spectateNoticeSeen } from '@/features/lobby/SpectateNotice';
 import type { GameSummary, Room } from '@/types/api';
+import { loadTutorial } from '@/features/tutorial/gameTutorials';
 
 /**
  * D-121 — 허브의 '게임 방법'은 게임 카드마다 달린다. 허브는 게임을 고를 수 없으므로
@@ -35,6 +36,11 @@ vi.mock('@/api/users', () => ({ usersApi: { stats } }));
 const isAdmin = vi.hoisted(() => vi.fn<() => boolean | null>(() => false));
 vi.mock('@/features/auth/useIsAdmin', () => ({ useIsAdmin: () => isAdmin() }));
 vi.mock('@/features/stats/RankingCard', () => ({ RankingCard: () => <section data-testid="ranking" /> }));
+// D-363 — 튜토리얼은 진짜 로더로 받되, 허브가 누르기 전에는 받지 않는지 볼 수 있게 받기만 감싼다.
+vi.mock('@/features/tutorial/gameTutorials', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/features/tutorial/gameTutorials')>();
+  return { ...actual, loadTutorial: vi.fn(actual.loadTutorial) };
+});
 
 function game(id: string, displayName: string, status: GameSummary['status'] = 'AVAILABLE'): GameSummary {
   return {
@@ -173,11 +179,21 @@ describe('GameHubPage — 게임별 튜토리얼 (D-121)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('D-363 — 허브는 [게임 방법]을 누르기 전에는 튜토리얼을 받지 않는다(첫 화면에 게임 코드를 싣지 않는다)', async () => {
+    vi.mocked(loadTutorial).mockClear();
+    renderHub();
+
+    await screen.findByRole('button', { name: '티츄 게임 방법' });
+    expect(loadTutorial).not.toHaveBeenCalled();
+  });
+
   it('닫으면 그 게임의 열람 키를 기록한다 — 대기실에서 다시 뜨지 않는다', async () => {
     renderHub();
 
     fireEvent.click(await screen.findByRole('button', { name: '스컬킹 게임 방법' }));
-    const dialog = await screen.findByRole('dialog');
+    // D-363 — 내용은 따로 받는 조각이라 받은 뒤(제목이 보인 뒤) 닫는다.
+    await screen.findByRole('heading', { name: '스컬킹에 오신 걸 환영합니다' });
+    const dialog = screen.getByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
 
     expect(localStorage.getItem('mirboard.tutorial.skull_king.seen.v1')).toBe('1');

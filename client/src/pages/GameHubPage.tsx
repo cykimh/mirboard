@@ -31,10 +31,9 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { avatarSrc } from '@/api/avatar';
-import { TutorialDialog } from '@/features/tutorial/TutorialDialog';
-import { tutorialFor } from '@/features/tutorial/gameTutorials';
+import { LazyTutorialDialog } from '@/features/tutorial/LazyTutorialDialog';
+import { hasTutorial } from '@/features/tutorial/gameTutorials';
 import { playerCountLabel } from '@/features/lobby/playerCountLabel';
-import { markTutorialSeen } from '@/features/tutorial/useTutorialGate';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { cn } from '@/lib/utils';
 
@@ -92,10 +91,9 @@ export function GameHubPage() {
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [spectateInput, setSpectateInput] = useState('');
-  // D-121 — 카드별 '게임 방법'으로 연 게임. 허브는 게임을 고를 수 없어 자동 노출하지 않는다
-  // (자동 노출은 그 게임 대기실 첫 입장 — RoomPage).
+  // D-121 — 카드별 '게임 방법'으로 연 게임. 허브는 게임을 고를 수 없어 자동 노출하지 않는다.
+  // D-363 — 튜토리얼은 누를 때 받는다(LazyTutorialDialog — 첫 화면 번들에 게임 코드를 싣지 않는다).
   const [tutorialGameId, setTutorialGameId] = useState<string | null>(null);
-  const hubTutorial = tutorialFor(tutorialGameId);
 
   const refreshRooms = useCallback(async () => {
     if (!token) return;
@@ -492,7 +490,7 @@ export function GameHubPage() {
                     {groupGamesList.map((game) => {
                       const available = game.status === 'AVAILABLE';
                       const wiki = gameWikiUrl(game.id);
-                      const hasTutorial = !!tutorialFor(game.id);
+                      const withTutorial = hasTutorial(game.id);
                       return (
                         <Card
                           key={game.id}
@@ -533,7 +531,7 @@ export function GameHubPage() {
                                 자세히 <ExternalLink aria-hidden className="h-3.5 w-3.5" />
                               </a>
                             )}
-                            {hasTutorial && (
+                            {withTutorial && (
                               <Button
                                 type="button"
                                 variant="outline"
@@ -592,17 +590,8 @@ export function GameHubPage() {
         />
       )}
 
-      {/* 마운트마다 0단계부터. 닫으면 그 게임을 본 것으로 기록해 대기실에서 다시 띄우지 않는다. */}
-      {hubTutorial && (
-        <TutorialDialog
-          tutorial={hubTutorial}
-          open
-          onClose={() => {
-            markTutorialSeen(hubTutorial.seenKey);
-            setTutorialGameId(null);
-          }}
-        />
-      )}
+      {/* 열 때마다 0단계부터. 닫으면 그 게임을 본 것으로 기록한다(LazyTutorialDialog 가 받은 튜토리얼의 seenKey 로). */}
+      <LazyTutorialDialog gameId={tutorialGameId} open={tutorialGameId !== null} onClose={() => setTutorialGameId(null)} />
     </div>
   );
 }

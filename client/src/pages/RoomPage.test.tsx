@@ -7,11 +7,10 @@ import type { JoinOrReconnectResponse } from '@/api/rooms';
 import { useAuthStore } from '@/features/auth/authStore';
 import { useToastStore } from '@/components/toast/toastStore';
 import { markSpectateNoticeSeen } from '@/features/lobby/SpectateNotice';
-import { GAME_TUTORIALS } from '@/features/tutorial/gameTutorials';
-import { markTutorialSeen } from '@/features/tutorial/useTutorialGate';
 import { useRoomMeta } from '@/ws/useRoomMeta';
 import { runResumeGate } from '@/ws/hiddenIdle';
 import { roomsApi } from '@/api/rooms';
+import { preloadTutorial } from '@/features/tutorial/gameTutorials';
 import type { GameSummary, Room, RoomOption } from '@/types/api';
 
 /**
@@ -27,6 +26,11 @@ import type { GameSummary, Room, RoomOption } from '@/types/api';
  */
 
 vi.mock('@/ws/useRoomMeta', () => ({ useRoomMeta: vi.fn() }));
+// D-363 — 튜토리얼은 진짜 로더로 받되, 대기실이 미리 받는지 볼 수 있게 미리 받기만 감싼다.
+vi.mock('@/features/tutorial/gameTutorials', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/features/tutorial/gameTutorials')>();
+  return { ...actual, preloadTutorial: vi.fn(actual.preloadTutorial) };
+});
 
 const { joinOrReconnect, spectate, loadGame, names, stats, headToHead } = vi.hoisted(() => ({
   joinOrReconnect: vi.fn(),
@@ -137,8 +141,6 @@ function renderRoom(room: Partial<Room> = {}, mode: JoinOrReconnectResponse['mod
 describe('RoomPage — 좌석 정책 라벨 (D-106 정정)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    // D-121 — 대기실 첫 입장 튜토리얼 자동 노출(모달)이 끼어들지 않게 전부 본 것으로 둔다.
-    Object.values(GAME_TUTORIALS).forEach((t) => markTutorialSeen(t.seenKey));
     // 실제 계약: { names: [{userId, username}] } — 배열이다.
     names.mockResolvedValue({ names: [{ userId: 1, username: 'host' }] });
     useAuthStore.setState({ token: 'tok', user: { userId: 1, username: 'host' } as never });
@@ -188,7 +190,6 @@ describe('RoomPage — 좌석 정책 라벨 (D-106 정정)', () => {
 describe('RoomPage — 대기실 헤더 라벨 (D-110)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    Object.values(GAME_TUTORIALS).forEach((t) => markTutorialSeen(t.seenKey));
     names.mockResolvedValue({ names: [{ userId: 1, username: 'host' }] });
     useAuthStore.setState({ token: 'tok', user: { userId: 1, username: 'host' } as never });
   });
@@ -410,12 +411,20 @@ describe('RoomPage — 대기실 첫 입장 튜토리얼 (D-121)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: '게임 방법' }));
-    const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByRole('heading', { name: SK_TITLE })).toBeInTheDocument();
+    // D-363 — 내용은 따로 받는 조각이라 받은 뒤(제목이 보인 뒤) 닫는다.
+    await screen.findByRole('heading', { name: SK_TITLE });
+    const dialog = screen.getByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
 
     expect(localStorage.getItem(SK_KEY)).toBe('1');
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('D-363 — 대기실에 들어오면 그 게임 튜토리얼을 미리 받는다(게임 방법을 열 때 기다리지 않게)', async () => {
+    renderRoom({ gameType: 'SKULL_KING' });
+
+    await screen.findByText('테스트 방');
+    expect(preloadTutorial).toHaveBeenCalledWith('SKULL_KING');
   });
 
   it('티츄는 레거시 키를 본 사람에게 다시 띄우지 않는다', async () => {
@@ -461,7 +470,7 @@ describe('RoomPage — 대기실 첫 입장 튜토리얼 (D-121)', () => {
     renderRoom({ gameType: 'SKULL_KING' });
 
     fireEvent.click(await screen.findByRole('button', { name: '게임 방법' }));
-    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: SK_TITLE })).toBeInTheDocument();
 
     act(() => pushRoom({ ...ROOM, gameType: 'SKULL_KING', status: 'IN_GAME' }));
     expect(await screen.findByText('스컬킹 게임판')).toBeInTheDocument();
@@ -482,7 +491,6 @@ describe('RoomPage — 대기실 첫 입장 튜토리얼 (D-121)', () => {
 describe('RoomPage — 초대 링크 (D-133)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    Object.values(GAME_TUTORIALS).forEach((t) => markTutorialSeen(t.seenKey));
     names.mockResolvedValue({ names: [{ userId: 1, username: 'host' }] });
     loadGame.mockResolvedValue({ ...game('ONE_CARD', []), displayName: '원카드' });
     useAuthStore.setState({ token: 'tok', user: { userId: 1, username: 'host' } as never });
@@ -578,7 +586,6 @@ describe('RoomPage — 초대 링크 (D-133)', () => {
 describe('RoomPage — 탭 제목 (D-133)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    Object.values(GAME_TUTORIALS).forEach((t) => markTutorialSeen(t.seenKey));
     names.mockResolvedValue({ names: [{ userId: 1, username: 'host' }] });
     loadGame.mockResolvedValue({ ...game('ONE_CARD', []), displayName: '원카드' });
     useAuthStore.setState({ token: 'tok', user: { userId: 1, username: 'host' } as never });
@@ -619,7 +626,6 @@ describe('RoomPage — 자리 없음·방 없음 (D-133)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     skullProps.length = 0;
-    Object.values(GAME_TUTORIALS).forEach((t) => markTutorialSeen(t.seenKey));
     names.mockResolvedValue({ names: [{ userId: 2, username: 'host' }] });
     loadGame.mockResolvedValue({ ...game('SKULL_KING', []), displayName: '스컬킹' });
     useAuthStore.setState({ token: 'tok', user: { userId: 1, username: 'friend' } as never });
@@ -729,7 +735,6 @@ describe('RoomPage — 관전으로 받아졌을 때 안내 (D-133 결정 A)', (
     skullProps.length = 0;
     tichuProps.length = 0;
     oneCardProps.length = 0;
-    Object.values(GAME_TUTORIALS).forEach((t) => markTutorialSeen(t.seenKey));
     names.mockResolvedValue({ names: [{ userId: 2, username: 'host' }] });
     loadGame.mockResolvedValue({ ...game('ONE_CARD', []), displayName: '원카드' });
     useAuthStore.setState({ token: 'tok', user: { userId: 1, username: 'friend' } as never });
@@ -893,7 +898,6 @@ describe('RoomPage — 대기실 화면 재동기화 (D-134)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     sessionStorage.clear();
-    Object.values(GAME_TUTORIALS).forEach((t) => markTutorialSeen(t.seenKey));
     names.mockResolvedValue({ names: [{ userId: 1, username: 'host' }] });
     loadGame.mockResolvedValue({ ...game('ONE_CARD', []), displayName: '원카드' });
     useAuthStore.setState({ token: 'tok', user: { userId: 1, username: 'host' } as never });
@@ -1281,7 +1285,6 @@ describe('RoomPage — 방장 시작 (D-143)', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    Object.values(GAME_TUTORIALS).forEach((t) => markTutorialSeen(t.seenKey));
     names.mockResolvedValue({ names: [{ userId: 1, username: 'host' }] });
     useAuthStore.setState({ token: 'tok', user: { userId: 1, username: 'host' } as never });
   });
@@ -1482,7 +1485,6 @@ describe('RoomPage — 관전자 자리에 앉기 (D-137)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     sessionStorage.clear();
-    Object.values(GAME_TUTORIALS).forEach((t) => markTutorialSeen(t.seenKey));
     names.mockResolvedValue({ names: [{ userId: 2, username: '방장' }] });
     loadGame.mockResolvedValue({ ...game('ONE_CARD', []), minPlayers: 2, maxPlayers: 6 });
     useAuthStore.setState({ token: 'tok', user: { userId: 1, username: 'me' } as never });
@@ -1556,7 +1558,6 @@ describe('RoomPage — 관전자 자리에 앉기 (D-137)', () => {
 describe('RoomPage — 참가자 카드 (D-146)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    Object.values(GAME_TUTORIALS).forEach((t) => markTutorialSeen(t.seenKey));
     loadGame.mockResolvedValue(game('ONE_CARD', []));
     names.mockResolvedValue({
       names: [
@@ -1609,7 +1610,6 @@ describe('RoomPage — 다음 판: 대기실 복귀 뒤 결과 화면 유지 (D-
 
   beforeEach(() => {
     vi.clearAllMocks();
-    Object.values(GAME_TUTORIALS).forEach((t) => markTutorialSeen(t.seenKey));
     skullProps.length = 0;
     tichuProps.length = 0;
     oneCardProps.length = 0;
@@ -1728,7 +1728,6 @@ describe('RoomPage — 다음 판: 대기실 복귀 뒤 결과 화면 유지 (D-
 describe('RoomPage — 참가자 카드의 상대 전적 (D-154)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    Object.values(GAME_TUTORIALS).forEach((t) => markTutorialSeen(t.seenKey));
     loadGame.mockResolvedValue(game('ONE_CARD', []));
     names.mockResolvedValue({ names: [{ userId: 1, username: 'host' }, { userId: 2, username: 'friend' }, { userId: 3, username: 'newbie' }] });
     headToHead.mockResolvedValue({
@@ -1753,7 +1752,6 @@ describe('RoomPage — 참가자 카드의 상대 전적 (D-154)', () => {
 describe('RoomPage — 대기실 설정·준비 (D-161)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    Object.values(GAME_TUTORIALS).forEach((t) => markTutorialSeen(t.seenKey));
     names.mockResolvedValue({ names: [{ userId: 1, username: 'host' }] });
   });
 
@@ -1823,7 +1821,6 @@ describe('RoomPage — 끊긴 사람 내보내기 (D-162)', () => {
     vi.clearAllMocks();
     oneCardProps.length = 0;
     tichuProps.length = 0;
-    Object.values(GAME_TUTORIALS).forEach((t) => markTutorialSeen(t.seenKey));
     names.mockResolvedValue({ names: [{ userId: 1, username: 'host' }, { userId: 2, username: '철수' }] });
     useAuthStore.setState({ token: 'tok', user: { userId: 1, username: 'host' } as never });
     useToastStore.getState().clear();
@@ -1897,7 +1894,6 @@ describe('RoomPage — 대기실 봇·강퇴·정원·시작 줄 (D-174·D-290)'
   beforeEach(() => {
     vi.clearAllMocks();
     useToastStore.getState().clear();
-    Object.values(GAME_TUTORIALS).forEach((t) => markTutorialSeen(t.seenKey));
     names.mockResolvedValue({
       names: [
         { userId: 1, username: 'host' },
@@ -2141,7 +2137,6 @@ describe('RoomPage — 대기실 입장 연출 (D-333)', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    Object.values(GAME_TUTORIALS).forEach((t) => markTutorialSeen(t.seenKey));
     names.mockResolvedValue({ names: [{ userId: 1, username: 'host' }] });
     useAuthStore.setState({ token: 'tok', user: { userId: 1, username: 'host' } as never });
   });
@@ -2168,7 +2163,6 @@ describe('RoomPage — 대기실 입장 연출 (D-333)', () => {
 describe('RoomPage — 빈자리 칸 (D-362)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    Object.values(GAME_TUTORIALS).forEach((t) => markTutorialSeen(t.seenKey));
     names.mockResolvedValue({
       names: [
         { userId: 1, username: 'host' },

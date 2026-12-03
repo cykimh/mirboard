@@ -36,9 +36,8 @@ import {
   spectateNoticeSeen,
   type SpectateNoticeKind,
 } from '@/features/lobby/SpectateNotice';
-import { TutorialDialog } from '@/features/tutorial/TutorialDialog';
-import { tutorialFor } from '@/features/tutorial/gameTutorials';
-import { useTutorialGate } from '@/features/tutorial/useTutorialGate';
+import { LazyTutorialDialog } from '@/features/tutorial/LazyTutorialDialog';
+import { hasTutorial, preloadTutorial } from '@/features/tutorial/gameTutorials';
 import { useRoomMeta } from '@/ws/useRoomMeta';
 import { StartCountdown } from '@/features/lobby/StartCountdown';
 import { MatchRatingCard, useMatchRatingChange } from '@/features/stats/MatchRatingChange';
@@ -794,20 +793,23 @@ export function RoomPage() {
   const canStart = !!room && room.status === 'WAITING' && room.playerCount >= startMin;
 
   // D-121 → D-154 — 튜토리얼(게임 소개)은 대기실 "게임 방법" 버튼으로만 연다. 방을 만들거나 처음 들어와도 저절로 띄우지 않는다
-  // (사용자 결정 — 방 만들 때마다 소개가 가렸다). 열람 기록은 그대로 남긴다.
-  const tutorial = tutorialFor(room?.gameType);
+  // (사용자 결정 — 방 만들 때마다 소개가 가렸다). 열람 기록은 그대로 남긴다(사용자가 닫을 때 — LazyTutorialDialog).
+  // D-363 — 튜토리얼 내용은 따로 받는 조각이다. 여기서는 "있나"만 동기로 안다.
+  const withTutorial = hasTutorial(room?.gameType);
   const waiting = room?.status === 'WAITING';
-  const tutorialGate = useTutorialGate(tutorial?.seenKey ?? null, false);
-  const hideTutorial = tutorialGate.hide;
+  const [tutorialOpen, setTutorialOpen] = useState(false);
   // 연 채로 게임이 시작되면 기록 없이 닫는다 — 리매치로 대기실에 돌아와도 다시 열려 있지 않게.
   useEffect(() => {
-    if (!waiting) hideTutorial();
-  }, [waiting, hideTutorial]);
+    if (!waiting) setTutorialOpen(false);
+  }, [waiting]);
 
-  // 게임판은 따로 받는 조각이다(gameTables) — 방에 들어오면 그 게임의 게임판을 미리 받아, 시작할 때 기다리지 않게 한다.
+  // 게임판·튜토리얼은 따로 받는 조각이다(gameTables·gameTutorials) — 방에 들어오면 그 게임의 것을 미리 받아, 시작하거나 "게임 방법"을
+  // 열 때 기다리지 않게 한다.
   const gameType = room?.gameType;
   useEffect(() => {
-    if (gameType) preloadGameTable(gameType);
+    if (!gameType) return;
+    preloadGameTable(gameType);
+    preloadTutorial(gameType);
   }, [gameType]);
 
   // FR-5 — 관전 안내를 읽어 주는 상태 영역. 영역과 문구를 함께 삽입하면 일부 스크린 리더가 읽지 않으므로 아래 모든 렌더 갈래의 맨
@@ -1006,8 +1008,8 @@ export function RoomPage() {
             </div>
           </div>
           <div className="flex flex-wrap gap-2 md:w-[400px] md:shrink-0 md:gap-2.5">
-            {tutorial && (
-              <Button type="button" variant="outline" className={HEAD_BUTTON} onClick={tutorialGate.show}>
+            {withTutorial && (
+              <Button type="button" variant="outline" className={HEAD_BUTTON} onClick={() => setTutorialOpen(true)}>
                 <HelpCircle aria-hidden className={HEAD_ICON} />
                 게임 방법
               </Button>
@@ -1199,13 +1201,7 @@ export function RoomPage() {
         )}
       </div>
 
-      {tutorial && (
-        <TutorialDialog
-          tutorial={tutorial}
-          open={tutorialGate.open}
-          onClose={tutorialGate.close}
-        />
-      )}
+      <LazyTutorialDialog gameId={room.gameType} open={tutorialOpen} onClose={() => setTutorialOpen(false)} />
     </div>,
   );
 }
