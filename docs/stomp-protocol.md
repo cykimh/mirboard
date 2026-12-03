@@ -104,7 +104,8 @@
   `connected` 를 내린다. 언마운트도 세대를 올려 직전에 보낸 resync 의 늦은 응답을 닫는다.
 - **D-329 — 시작 알림은 판 상태 저장 뒤, 클라는 스냅샷 전 이벤트를 적용하지 않는다.** 서버(`RoomService.onGameStart`)는
   방이 IN_GAME 이 됐다는 `ROOM_META_UPDATED`·`ROOM_UPDATED` 를 `GameStartingEvent`(라운드 시작기가 판 상태 저장)를 처리한
-  **뒤에** 낸다 — 알림을 보고 붙은 게임판의 첫 resync 가 저장 전에 닿아 `RESYNC_NOT_AVAILABLE`(404)이 되던 틈. REST 로 방을
+  **뒤에** 낸다 — 알림을 보고 붙은 게임판의 첫 resync 가 저장 전에 닿아 `RESYNC_NOT_AVAILABLE`(404)이 되던 틈. 시작기가 던지면
+  방을 FINISHED 로 돌린 알림 하나만 나간다(D-364). REST 로 방을
   읽는 길에는 그 틈이 남으므로 클라(`useStompRoom`)는 `RESYNC_NOT_AVAILABLE` 을 250·500·1000·2000·4000ms 로 다시 묻고(타이머는
   하나), 끝내 실패한 resync 는 `errorText` 의 한국어 문구로 알린다(서버 영어 원문 금지). 같은 세대에서 스냅샷이 기준점을 세우기
   전에 온 **순번 있는** 이벤트는 스토어에 적용하지 않고 resync 를 청한다(그 이벤트 뒤에 읽은 스냅샷이 그것을 담는다). 순번 없는

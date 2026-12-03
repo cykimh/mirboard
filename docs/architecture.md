@@ -193,7 +193,8 @@ envelope 규약과 토픽·큐·이벤트 카탈로그는 `docs/stomp-protocol.m
 
 - `infra.bot.BotScheduler` — 봇 차례에 백그라운드로 액션을 선택해 적용. 선택은 포트
   `GameEngine.botAction` 이 한다(티츄 = 공개 정보만 보는 결정적 `HeuristicBotPolicy`, D-118 /
-  포트 기본 = 합법 액션 균등 분포). 딜레이는 `mirboard.bot.delay-millis`(기본 700ms),
+  포트 기본 = `botFallbackAction`, D-365). 봇 수가 던지거나 거절되면 포트 `botFallbackAction`(기본 `timeoutAction`)을
+  한 번 두고, 그것도 안 되면 ERROR 후 그 루프를 끝낸다(D-365). 딜레이는 `mirboard.bot.delay-millis`(기본 700ms),
   봇 구동 통합 테스트는 0으로 override.
 - `infra.bot.TurnTimeoutScheduler` — 무응답 차례 자동 처리(자동 패스/스킵).
 

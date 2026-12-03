@@ -50,7 +50,7 @@ import org.springframework.stereotype.Component;
  *   engine.botAction(state, seat, random) → action
  *     ↓ (null 이면 종료)
  *   engine.apply(state, seat, action) → newState + events
- *     ↓
+ *     ↓ (예외·거절이면 engine.botFallbackAction 을 한 번 — 그것도 안 되면 ERROR 후 종료, D-365)
  *   engine.saveState + matchProgress.advance + broadcaster.broadcast
  *     ↓
  *   lock.release
@@ -64,6 +64,11 @@ import org.springframework.stereotype.Component;
  *
  * <p>안전망: 1 라운드 내 봇 액션 최대 {@value #MAX_BOT_ACTIONS_PER_ROOM} 회. 초과 시
  * 경고 로그 + 스케줄 중단 (무한 루프 방어).
+ *
+ * <p>D-365 — 봇 수({@code botAction})가 던지거나 {@code apply} 가 거절(또는 던짐)하면 ERROR 를 남기고 포트
+ * {@link GameEngine#botFallbackAction} 을 <b>한 번</b> 둔다. 예전엔 로그만 남기고 끝나(거절은 같은 수로 재귀) 턴 제한 없는 방이
+ * 멈췄다 — 게임마다 어댑터에 안전망을 쓰던 몫을 인프라가 진다(어댑터의 안전망은 그대로, D-118·D-119). 폴백도 실패하면 ERROR 후
+ * 이 루프를 끝낸다(같은 상태로 다시 돌지 않는다). 폴백 수도 저장·진행·방송·재무장 순서와 락은 보통 봇 수와 같다.
  *
  * <p>D-122 — <b>IN_GAME 인 방만</b> 진행한다(락 전·락 안 두 번 확인). 탈주 조기 종료·강제
  * 종료로 끝난 방에서 이미 돌던 루프가 버려진 라운드를 계속 두던 경로를 막는다. 게임 중립
@@ -227,15 +232,34 @@ public class BotScheduler {
                 return;
             }
 
-            GameAction action = engine.botAction(state, botSeat, random);
-            if (action == null) {
+            GameAction action = null;
+            GameEngine.Result result = null;
+            RuntimeException failure = null;
+            try {
+                action = engine.botAction(state, botSeat, random);
+                if (action != null) {
+                    result = engine.apply(state, botSeat, action);
+                }
+            } catch (RuntimeException e) {
+                failure = e;
+            }
+            if (failure == null && action == null) {
                 // 봇 차례인데 합법 액션 0개 — 데드락 위험. 진단 정보 dump.
                 log.warn("Bot has no legal action: roomId={} seat={} phase={} state={}",
                         roomId, botSeat, engine.phaseName(state), state);
                 return;
             }
+            if (failure != null) {
+                // D-365 — 정책 예외·거절이면 포트 폴백을 한 번. 그것도 안 되면 루프를 끝낸다(재귀하지 않는다).
+                BotMove fallback = fallbackMove(roomId, engine, state, botSeat, action, failure);
+                if (fallback == null) {
+                    return;
+                }
+                action = fallback.action();
+                result = fallback.result();
+            }
 
-            applyAndBroadcast(roomId, room, engine, botSeat, action, state);
+            commit(roomId, room, engine, botSeat, action, result);
         } catch (RuntimeException e) {
             log.error("BotScheduler error in room {}: {}", roomId, e.getMessage(), e);
             return;
@@ -269,16 +293,47 @@ public class BotScheduler {
         return -1;
     }
 
-    private void applyAndBroadcast(String roomId, Room room, GameEngine engine, int seat,
-                                   GameAction action, GameState state) {
-        GameEngine.Result result;
+    /** 폴백으로 둔 수와 그 결과. */
+    private record BotMove(GameAction action, GameEngine.Result result) {
+    }
+
+    /**
+     * D-365 — 봇 수가 실패했을 때 포트 폴백을 한 번 적용해 본다(락 안, 상태는 같은 것). 둘 수 없거나(null) 폴백도 던지거나 거절되면
+     * ERROR 를 남기고 null — 부르는 쪽이 루프를 끝낸다.
+     *
+     * @param failedAction 실패한 봇 수 — 정책이 던졌으면 null
+     */
+    private BotMove fallbackMove(String roomId, GameEngine engine, GameState state, int seat,
+                                 GameAction failedAction, RuntimeException failure) {
+        log.error("Bot move failed, trying the fallback once: roomId={} seat={} action={} err={}",
+                roomId, seat, nameOf(failedAction), describe(failure), failure);
+        GameAction fallback = null;
         try {
-            result = engine.apply(state, seat, action);
-        } catch (GameActionRejectedException rejected) {
-            log.warn("Bot action rejected: roomId={} seat={} action={} code={}",
-                    roomId, seat, action.getClass().getSimpleName(), rejected.code());
-            return;
+            fallback = engine.botFallbackAction(state, seat);
+            if (fallback == null) {
+                log.error("Bot move failed and the engine has no fallback, the bot loop stops: roomId={} seat={} phase={}",
+                        roomId, seat, engine.phaseName(state));
+                return null;
+            }
+            return new BotMove(fallback, engine.apply(state, seat, fallback));
+        } catch (RuntimeException e) {
+            log.error("Bot fallback failed too, the bot loop stops: roomId={} seat={} action={} err={}",
+                    roomId, seat, nameOf(fallback), describe(e), e);
+            return null;
         }
+    }
+
+    private static String nameOf(GameAction action) {
+        return action == null ? "-" : action.getClass().getSimpleName();
+    }
+
+    private static String describe(RuntimeException e) {
+        return e instanceof GameActionRejectedException rejected ? "rejected " + rejected.code() : e.toString();
+    }
+
+    /** 적용된 봇 수를 저장·진행·방송하고 다음 턴 데드라인을 다시 건다 — 락 안(D-131). */
+    private void commit(String roomId, Room room, GameEngine engine, int seat,
+                        GameAction action, GameEngine.Result result) {
         engine.saveState(result.newState());
         List<GameEvent> outbound = new ArrayList<>(result.events());
         matchProgress.advance(engine, room, result.newState(), outbound);

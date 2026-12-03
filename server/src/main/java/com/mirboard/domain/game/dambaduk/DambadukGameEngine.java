@@ -150,11 +150,29 @@ public final class DambadukGameEngine implements GameEngine {
         } catch (RuntimeException e) {
             log.error("Dambaduk bot policy failed, falling back: room={} seat={}", context.roomId(), seat, e);
         }
+        return plainTimeoutAction(state, seat);
+    }
+
+    /** 시간 초과 자동 수와 같은 수의 보통 액션({@code Place}·{@code Move}) — 봇의 연속 시간 초과 수를 올리지 않는다. */
+    private DambadukAction plainTimeoutAction(DambadukState state, int seat) {
         if (state.phase() == Phase.PLACING) {
             Cell c = rules.timeoutCell(state);
             return new DambadukAction.Place(rules.placeKinds(state, seat).getFirst(), c.x(), c.y());
         }
         return rules.timeoutMove(state, seat);
+    }
+
+    /**
+     * D-365 — 인프라의 봇 폴백(봇 수가 예외·거절일 때 한 번)도 정책 안전망과 같은 보통 액션이다. 기본({@link #timeoutAction} =
+     * {@code TimeoutAct})이면 봇의 연속 시간 초과 수가 오른다(오목과 같은 이유). 둘 수 없으면(남의 차례·끝난 판) null.
+     */
+    @Override
+    public GameAction botFallbackAction(GameState state, int seat) {
+        DambadukState s = dambaduk(state);
+        if (s.isOver() || seat != s.turnSeat() || rules.legalActions(s, seat).isEmpty()) {
+            return null;
+        }
+        return plainTimeoutAction(s, seat);
     }
 
     @Override

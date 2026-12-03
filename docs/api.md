@@ -358,7 +358,7 @@
 (`readyUserIds` 포함). 좌석에 앉은 플레이어만 호출 가능. 정원이 모두 모이고
 전원 ready(봇은 join 시 서버가 자동 ready) 가 되면 서버가 원자적으로
 WAITING→IN_GAME 전이 + 게임 시작. 에러: `ROOM_NOT_FOUND`,
-`GAME_ALREADY_STARTED`(이미 시작/종료), `NOT_IN_ROOM`(미착석). **D-161**: 정원+전원 준비로 시작하는 것은 봇과 연습 방(`fillWithBots`)뿐이다
+`GAME_ALREADY_STARTED`(이미 시작/종료), `NOT_IN_ROOM`(미착석), `GAME_NOT_AVAILABLE`(404 — D-364, `ready:true` 인데 게임이 `DISABLED`. 준비 풀기는 막지 않는다). **D-161**: 정원+전원 준비로 시작하는 것은 봇과 연습 방(`fillWithBots`)뿐이다
 (`room_ready.lua` 가 방 해시를 본다). 친구 방의 준비는 대기실 표시만 하고(손님의 [준비]/[준비 취소]) 시작은 늘 방장의 `/start` 다.
 
 ### PUT `/api/rooms/{roomId}/settings` *(D-161 — 대기실 게임 설정, 방장 전용)*
@@ -407,7 +407,8 @@ WAITING→IN_GAME 전이 + 게임 시작. 에러: `ROOM_NOT_FOUND`,
 시작한다**(D-143, 티츄 포함). `room_start_now.lua` 가 정원을 현재 인원으로 줄이고 WAITING→IN_GAME 을 한 번에 한다(`ZREM rooms:open`) — 이후는
 전원 준비로 시작할 때와 같다(좌석 섞기·게임 시작). 친구와 하기의 정원은 처음에 게임 최대 인원이다(클라가 `capacity=maxPlayers`).
 응답 `200` — 시작된 Room(`capacity` = 인원). 에러: `NOT_HOST`(403), `GAME_ALREADY_STARTED`(409), `NOT_ENOUGH_PLAYERS`(409, details
-`minPlayers`), `NOT_IN_ROOM`, `ROOM_NOT_FOUND`. (`PLAYERS_NOT_READY`·`ROOM_ALREADY_FULL` 은 D-143 에서 없앴다.)
+`minPlayers`), `NOT_IN_ROOM`, `ROOM_NOT_FOUND`, `GAME_NOT_AVAILABLE`(404 — 게임이 `DISABLED`, `/start-countdown` 도 같다. D-364). (`PLAYERS_NOT_READY`·`ROOM_ALREADY_FULL` 은 D-143 에서 없앴다.)
+전이 뒤 판 시작(게임 시작 리스너)이 판 상태를 저장하기 전에 실패하면 코드 없는 `500` 이고 방은 그때 FINISHED 로 정리돼 다시 시작할 수 없다(D-364, `/ready` 의 시작도 같다). 판 상태를 저장한 뒤의 실패(봇 예약·턴 재무장)는 ERROR 로그만 남고 판은 그대로 시작된다.
 
 ### POST `/api/rooms/{roomId}/bots?count=N` *(D-174·D-290 — 봇 앉히기, 방장 전용)*
 대기실(WAITING)에 봇을 `count` 명 앉힌다 — 화면의 [봇 추가]는 `count=1`. `count` 를 생략하면 예전처럼 정원까지 채운다. 이미 앉은 봇은 그대로

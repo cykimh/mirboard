@@ -143,7 +143,8 @@
   소원 해제는 공개 `WISH_CLEARED` 로 알리며, 클라 리듀서가 라운드 종료 뷰·종료 표시·에러 문구를 직접
   맞춘다 — 플레이당 0.036회, 남은 것은 라운드 경계(`ROUND_STARTED`)뿐(`TichuEventStreamIT` 가 단언).
   원카드 손패 이벤트(`HAND_DEALT`·`HAND_UPDATED`)도 같은 확장을 쓴다(D-129 — 손패 순서는 `handVersion` 이 지킨다).
-  스컬킹 `HAND_DEALT` 는 아직 순번을 쓴다(라운드당 1회 구멍, D-103 수용).
+  스컬킹 `HAND_DEALT` 는 아직 순번을 쓴다(라운드당 1회 구멍, D-103 수용). D-365 — "비공개 = 순번 없음"이 포트 기본값이 됐고(스컬킹만 true 고정,
+  브로드캐스터가 타입마다 한 번 WARN), `"private"` 키는 포트의 `@JsonIgnore` 로 어느 게임 payload 에도 없다.
 
 처리 흐름과 이벤트 카탈로그는 `docs/architecture.md` §4.2 / `docs/stomp-protocol.md`.
 관련 테스트: `GameStompControllerIntegrationTest`, `StompLobbyIntegrationTest`.
@@ -318,6 +319,7 @@
   (`features/lobby/quickJoin` — 이름 "{별명}님의 {게임} 방"). 준비 중 게임엔 버튼 없음. 서버 변경 0.
 - **앱 화면 B2 "캐주얼 팝"(D-361·D-362)**: 메인(D-361)·대기실(D-362 — 참가자 스티커·빈자리 칸 안 [＋ 봇 추가]·점선 설정 줄·이어 붙인 고르기 칸·
   휴대폰 sticky 시작 칸)·토스트·떠 있는 안내. 꼴은 `styles/app-pop.css` 한 곳(게임판이 없을 때만 — 게임판·`:root` shadcn 변수 불변), 서버 변경 0.
+  D-366 — 휴대폰 메인은 "열린 방"·게임 묶음 제목을 눌러 접고(기억), 열린 방 목록은 두 줄 높이, 스컬킹·구름항로·씨앗포는 맨 끝 "미출시" 묶음(플레이는 그대로).
 - **쉬던 서버 알림(D-197)**: 메인이 다시 보일 때·`online` 에 방 목록을 바로 받아 서버를 미리 깨우고, 방 만들기 모달·[참여하기]가 2초를
   넘기면 버튼이 "서버 깨우는 중… (최대 30초)"(`features/lobby/useSlowNotice`).
 - 게임판: `GameTable`, `SortableHand`(@dnd-kit 손패 정렬), `CardChip`, `SeatAvatar`,
@@ -435,7 +437,7 @@
   공개/비공개 뷰, 합법 액션·봇·타임아웃 액션, 라운드/매치 진행(`advance`)·탈주(`desert`).
   `GameState`/`GameAction` 은 마커, `GameEvent` 는 `envelopeType()`+`privateSeat()` 만 노출.
 - **디스패치**: `infra.ws.GameEngineProvider.forRoom(room)` →
-  `GameRegistry.require(gameType).newEngine(ctx)`. 인프라 코드에 게임 이름이 없다.
+  `GameRegistry.find(gameType).newEngine(ctx)`(D-364 — 공개 상태와 상관없이, 공개 상태는 새 방·시작만 막는다). 인프라 코드에 게임 이름이 없다.
 - **티츄 구현은 2계층**: 순수 룰 엔진 `TichuEngine`(저장소 없음) + 포트 어댑터
   `TichuGameEngine`. 룰 단위 테스트가 Redis 를 끌고 오지 않게 하는 분리.
 - **액션 역직렬화**: 목적지(`/app/room/{id}/action`)는 하나이고 방의 `gameType` 으로

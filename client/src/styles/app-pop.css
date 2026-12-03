@@ -17,7 +17,10 @@
  * 5. 토스트(`.ui-toast`)·떠 있는 안내(`.ui-notice`)(D-362) — body 포털이라 `.app-shell` 밖이다. 화면 바탕과 같은 조건(앱 화면 + 게임판
  *    없음)으로 고르므로 게임판 위에서는 예전 모습 그대로다.
  *
- * 움직임은 버튼 눌림(transform) 하나뿐이고 전환(transition)이 없어 동작 줄이기·연출 설정 규칙(17)에 걸 것이 없다(스티커 기울기는 멈춘 꼴).
+ * 6. 메인 칸 접기(`.hub-fold`, D-366) — 휴대폰 메인의 "열린 방"·게임 묶음 몸통이 위로 말린다(features/lobby/HubFold).
+ *
+ * 움직임은 버튼 눌림(transform)과 칸 접기 전환(6) 둘이다. 접기 전환은 명시도 0(`:where`)이라 동작 줄이기·연출 끄기면 17 의
+ * `.hub-fold` 블록이 끈다(바로 접힌다). 스티커 기울기는 멈춘 꼴.
  * 미디어 쿼리 0개 — 폭 규칙은 컴포넌트의 tailwind 반응형 클래스로.
  */
 
@@ -445,4 +448,31 @@ html:not(:has(.game-surface)):has(> body > #root > .app-shell) .ui-notice[data-f
 html:not(:has(.game-surface)):has(> body > #root > .app-shell) .ui-notice[data-floating-notice='error'] {
   background-color: hsl(var(--danger));
   color: hsl(var(--danger-foreground));
+}
+
+/* ── 6. 메인 칸 접기(D-366) ────────────────────────────────────────────── */
+/* 격자 행을 1fr → 0fr 로 말고, 다 말린 뒤에 visibility 로 숨겨 접힌 칸이 키보드·보조기기에서도 빠지게 한다(펼 때는 바로 보인다 —
+   전환 값은 도착하는 쪽 규칙의 것을 쓴다). 안쪽 상자의 -8px/8px 은 카드의 떨어지는 그림자·포커스 선이 말리는 상자에 잘리지 않게
+   하는 몫이다. 명시도 0 — 17 의 동작 줄이기·motion-off 규칙이 이긴다. */
+:where(html:not(:has(.game-surface)) .app-shell .hub-fold) {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows 220ms ease-out,
+    visibility 0s linear 0s;
+}
+
+:where(html:not(:has(.game-surface)) .app-shell .hub-fold[data-folded]) {
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows 220ms ease-in,
+    visibility 0s linear 220ms;
+}
+
+:where(html:not(:has(.game-surface)) .app-shell .hub-fold-inner) {
+  min-height: 0;
+  overflow: hidden;
+  margin: -8px;
+  padding: 8px;
 }
