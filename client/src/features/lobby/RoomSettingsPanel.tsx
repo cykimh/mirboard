@@ -79,7 +79,7 @@ const stakeLabel = (v: number) => (v === 0 ? '없음' : `${v}칩`);
 /**
  * D-161 — 대기실 게임 설정. 방 만들기에서 고르던 턴 제한·목표 점수·판돈과 원카드! 버튼 크기(D-165 — 찾기 난이도도)를 방장이 여기서 바꾼다. 게임이 선언한
  * 설정만 보인다(D-106 — 서버도 같은 집합으로 검증). 다른 사람 화면은 방 메타 갱신으로 바로 바뀐다. D-290 — 맨 위 줄은 "최대 인원"
- * −/＋(방이 준 범위 안에서, 지금 인원 아래로는 못 줄인다).
+ * −/＋(방이 준 범위 안에서, 지금 인원 아래로는 못 줄인다). D-362 — 좌석 순서(`seatPolicy`)를 받으면 그 줄이 맨 위, 최대 인원은 그 아래.
  */
 export function RoomSettingsPanel({ room, game, canEdit, onChange, pending = false, seatPolicy }: Props) {
   const options = game?.supportedRoomOptions ?? [];

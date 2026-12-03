@@ -965,7 +965,7 @@ export function RoomPage() {
 
   // D-161 — 준비 수(표시만). D-272 — 시작 줄 문구 위에 붙는다. D-362 — 시작 칸의 큰 글자.
   const readyLine = guests.length > 0 && (
-    <p className="m-0 font-display text-[19px] leading-[1.2] text-foreground lg:text-[26px]" data-testid="ready-count">
+    <p className="m-0 break-keep break-words font-display text-[19px] leading-[1.2] text-foreground lg:text-[26px]" data-testid="ready-count">
       준비 {readyGuests}/{guests.length}
       {allGuestsReady && <span className="text-[15px] lg:text-lg"> — 모두 준비됐어요</span>}
     </p>
@@ -1157,7 +1157,7 @@ export function RoomPage() {
                     <div className="flex min-w-0 flex-col gap-0.5 lg:items-center lg:gap-1 lg:text-center">
                       <SeatDots filled={room.playerCount} capacity={room.capacity} />
                       {readyLine}
-                      <p className="m-0 text-[13px] font-bold leading-snug text-muted-foreground lg:text-[15px]">
+                      <p className="m-0 break-keep break-words text-[13px] font-bold leading-snug text-muted-foreground lg:text-[15px]">
                         {iAmHost
                           ? canStart || !startMinKnown
                             ? `지금 ${room.playerCount}명 · 최대 ${room.capacity}명`
