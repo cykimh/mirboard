@@ -201,8 +201,11 @@ describe('GameHubPage — 대기 중인 방 목록 (D-130)', () => {
     list.mockResolvedValue({ rooms: [room('a', 'SKULL_KING', 8), room('b', 'MYSTERY', 4)] });
     renderHub();
 
-    expect(await screen.findByText(/스컬킹 · 1 \/ 8 · 대기 중/)).toBeInTheDocument();
-    expect(screen.getByText(/MYSTERY · 1 \/ 4 · 대기 중/)).toBeInTheDocument();
+    // D-361 — 상태는 줄 끝의 배지로 따로(대기 중 묶음 제목 "대기 중 2" 아래).
+    const skull = (await screen.findByText(/스컬킹 · 1\/8/)).closest('li')!;
+    expect(within(skull).getByText('대기 중')).toBeInTheDocument();
+    expect(screen.getByText(/MYSTERY · 1\/4/)).toBeInTheDocument();
+    expect(screen.getByText('대기 중 2')).toBeInTheDocument();
     expect(screen.queryByText(/SKULL_KING ·/)).toBeNull();
     expect(screen.queryByText(/WAITING/)).toBeNull(); // enum 원문이 아니라 한글 상태 라벨
   });
@@ -212,7 +215,7 @@ describe('GameHubPage — 대기 중인 방 목록 (D-130)', () => {
     list.mockResolvedValue({ rooms: [{ ...room('p', 'SKULL_KING', 8), fillWithBots: true, botSeats: [1, 2, 3, 4, 5, 6, 7] }] });
     renderHub();
 
-    expect(await screen.findByText(/스컬킹 · 1 \/ 8 · 대기 중/)).toBeInTheDocument();
+    expect(await screen.findByText(/스컬킹 · 1\/8/)).toBeInTheDocument();
     expect(screen.queryByText(/솔로/)).toBeNull();
   });
 });
@@ -457,7 +460,7 @@ describe('GameHubPage — 배치와 아바타 (D-154)', () => {
     renderHub();
     await screen.findByRole('button', { name: '티츄 게임 방법' });
     const box = screen.getByTestId('room-list');
-    for (const cls of ['h-56', 'overflow-y-auto', '[scrollbar-width:thin]', '[scrollbar-gutter:stable]']) {
+    for (const cls of ['h-[21.5rem]', 'overflow-y-auto', '[scrollbar-width:thin]', '[scrollbar-gutter:stable]']) {
       expect(box).toHaveClass(cls);
     }
     expect(within(box).getByText('아직 방이 없습니다.')).toBeTruthy();
@@ -468,7 +471,7 @@ describe('GameHubPage — 배치와 아바타 (D-154)', () => {
     });
     await screen.findByText('방 r7');
     expect(screen.getByTestId('room-list')).toBe(box);
-    expect(box).toHaveClass('h-56');
+    expect(box).toHaveClass('h-[21.5rem]');
     // 줄이 눌려 줄어들지 않고 넘치는 만큼 스크롤된다.
     expect(screen.getByText('방 r7').closest('li')).toHaveClass('shrink-0');
   });
@@ -480,12 +483,14 @@ describe('GameHubPage — 배치와 아바타 (D-154)', () => {
     expect(screen.getByTestId('ranking')).toBeTruthy();
   });
 
-  it('위쪽에는 아바타만 — 이름 버튼이 없고, 아바타를 누르면 내 프로필로 간다', async () => {
+  it('위쪽은 내 프로필 버튼 하나 — 이름 버튼이 따로 없고(D-361 — 아바타·별명은 그 알약 안), 누르면 내 프로필로 간다', async () => {
     renderHub();
     await screen.findByRole('button', { name: '티츄 게임 방법' });
 
     expect(screen.queryByRole('button', { name: 'me' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '내 프로필' }));
+    const profile = screen.getByRole('button', { name: '내 프로필 — me' });
+    expect(within(profile).getByText('me')).toBeInTheDocument();
+    fireEvent.click(profile);
     expect(await screen.findByText('PROFILE_PAGE')).toBeInTheDocument();
   });
 });
@@ -514,7 +519,7 @@ describe('GameHubPage — 게임 카드 인원 표기·참여하기 (D-189)', ()
 
     const count = await screen.findByTestId('player-count-SKULL_KING');
     expect(count).toHaveTextContent(/^2~8인$/);
-    expect(count.className).toContain('text-[11px]');
+    expect(count.className).toContain('text-xs');
     expect(count.className).toContain('whitespace-nowrap');
     // 제목과 같은 줄(양 끝 정렬)의 오른쪽 칸.
     const row = count.parentElement!;
@@ -682,5 +687,78 @@ describe('GameHubPage — 쉬던 서버 깨우기 (D-197)', () => {
     await waitFor(() => expect(button).toHaveTextContent('참여하기'));
     expect(button).not.toHaveTextContent('서버 깨우는 중');
     expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+});
+
+/** D-361 — 게임 소개 카드는 묶음 제목(표 한 곳 `features/lobby/gameGroups`)으로 나뉘고, 표에 없는 게임은 "새로 나온 게임" 묶음이다. */
+describe('GameHubPage — 게임 묶음 (D-361)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    list.mockResolvedValue({ rooms: [] });
+    stats.mockResolvedValue({ userId: 1, username: 'me', games: [] });
+    useAuthStore.setState({ token: 'tok', user: { userId: 1, username: 'me' } as never });
+  });
+
+  it('묶음 제목 아래에 그 묶음 게임 카드가 오고, 모르는 게임은 맨 끝 "새로 나온 게임"으로 떨어진다', async () => {
+    catalog.mockResolvedValue({
+      games: [game('TICHU', '티츄'), game('YACHT', '얏추'), game('BRAND_NEW', '새 게임'), game('ONE_CARD', '원카드')],
+    });
+    renderHub();
+    await screen.findByRole('button', { name: '티츄 참여하기' });
+
+    const titles = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(titles).toEqual(['열린 방', '가볍게 한 판', '눈치와 팀전', '새로 나온 게임']);
+    const light = screen.getByRole('region', { name: '가볍게 한 판' });
+    expect(within(light).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['얏추', '원카드']);
+    expect(within(screen.getByRole('region', { name: '새로 나온 게임' })).getByText('새 게임')).toBeInTheDocument();
+  });
+
+  it('열린 방은 "대기 중 N"·"게임 중 N" 묶음 제목으로 나뉘고 줄마다 상태 배지가 있다', async () => {
+    catalog.mockResolvedValue({ games: CATALOG });
+    list.mockResolvedValue({ rooms: [room('w', 'TICHU', 4)] });
+    listPlaying.mockResolvedValue({
+      rooms: [{ ...room('p', 'SKULL_KING', 3), status: 'IN_GAME', playerCount: 3, playerIds: [2, 3, 4] }],
+    });
+    renderHub();
+    await screen.findByText('방 p');
+
+    const box = screen.getByTestId('room-list');
+    expect(within(box).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['대기 중 1', '게임 중 1']);
+    expect(within(screen.getByText('방 w').closest('li')!).getByText('대기 중')).toBeInTheDocument();
+    expect(within(screen.getByText('방 p').closest('li')!).getByText('게임 중')).toBeInTheDocument();
+  });
+});
+
+/** D-361 — 위쪽 알약(아바타·계급·별명)이 넓어진 뒤에도 옆 배지·계급 아이콘이 제 모양을 지킨다. */
+describe('GameHubPage — 위쪽 알약 (D-361)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    catalog.mockResolvedValue({ games: CATALOG });
+    list.mockResolvedValue({ rooms: [] });
+    stats.mockResolvedValue({ userId: 1, username: 'me', rating: 1210, tier: 'SILVER_MEDAL', games: [] });
+    useAuthStore.setState({ token: 'tok', user: { userId: 1, username: 'me' } as never });
+  });
+
+  it('게스트 배지는 줄어들거나 줄을 바꾸지 않는다 — 긴 guest- 별명 옆 휴대폰 폭에서 "게스/트"로 깨지지 않게', async () => {
+    useAuthStore.setState({ token: 'tok', user: { userId: 1, username: 'guest-a1b2c3d4', guest: true } as never });
+    renderHub();
+    const pill = await screen.findByRole('button', { name: '내 프로필 — guest-a1b2c3d4' });
+    const badge = within(pill.parentElement as HTMLElement).getByText('게스트');
+    expect(badge).toHaveClass('shrink-0', 'whitespace-nowrap');
+  });
+
+  it('알약 안 계급 아이콘은 적은 크기(20px) — 버튼의 svg 16px 강제([&_svg]:size-4)를 알약에서 덮는다', async () => {
+    renderHub();
+    const pill = await screen.findByRole('button', { name: '내 프로필 — me' });
+    expect(within(pill).getByRole('img', { name: '은메달' }).querySelector('svg')).toHaveAttribute('width', '20');
+    expect(pill).toHaveClass('[&_svg]:size-5');
+  });
+
+  it('게임 목록을 받는 동안의 자리표시는 앱 화면 색(ui-skeleton)으로 그린다 — 흰 카드 위에서 보이게', async () => {
+    catalog.mockReturnValue(new Promise(() => {}));
+    const { container } = renderHub();
+    expect(container.querySelectorAll('.ui-skeleton').length).toBeGreaterThan(0);
   });
 });

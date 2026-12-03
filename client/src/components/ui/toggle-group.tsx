@@ -35,7 +35,8 @@ const ToggleGroupItem = React.forwardRef<
 >(({ className, children, ...props }, ref) => (
   <ToggleGroupPrimitive.Item
     ref={ref}
-    className={cn(toggleVariants(), 'border border-input', className)}
+    // D-361 — `ui-toggle`: 앱 화면(대기실 설정 칩)에서 B2 값 — 꺼짐 흰 칩 + 굵은 외곽선, 켜짐 sel(styles/app-pop.css).
+    className={cn(toggleVariants(), 'ui-toggle border border-input', className)}
     {...props}
   >
     {children}

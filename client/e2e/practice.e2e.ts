@@ -24,6 +24,22 @@ test('게스트로 바로 들어가면 허브가 보인다', async () => {
 
   await expect(page).toHaveURL(/\/games$/);
   await expect(page.getByRole('button', { name: '새 방 만들기' })).toBeVisible();
+
+  // D-361 — 휴대폰 폭(360)에서도 위쪽 "게스트" 배지는 한 줄이다(긴 guest- 별명 알약 옆에서 "게스/트"로 깨졌다).
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ width: 360, height: 800 });
+  const guestBadge = page.locator('header').getByText('게스트', { exact: true });
+  expect((await guestBadge.boundingBox())!.height).toBeLessThan(30);
+  if (viewport) await page.setViewportSize(viewport);
+
+  // D-361 — 누르면 내려앉는 버튼의 위 끝(1px)을 눌러도 click 이 버튼에서 난다(내려앉은 자리에서 손을 떼 부모로 빠졌다).
+  const howTo = page.getByRole('button', { name: '원카드 게임 방법' });
+  await howTo.scrollIntoViewIfNeeded();
+  const box = (await howTo.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + 1);
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
 });
 
 const GAMES = [

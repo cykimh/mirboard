@@ -62,6 +62,7 @@
 | `client/src/features/sound/tableSfx.ts` + `tableSfx.test.ts` 의 `ALL_CUES` | 새 소리가 필요할 때만: `TableCue` 유니온 + `RECIPES`(D-271 톤). 이벤트 → 소리 표는 게임 폴더의 `{game}Sfx.ts` | 유니온 ↔ `RECIPES` 짝은 `tsc`. `ALL_CUES` 는 손 목록이라 **테스트 없음** |
 | 게임판 루트(게임 폴더) — 공용 계약 | `ErrorNotice`·`ReconnectBanner`(D-269), 턴 제한이 있으면 멈춘 차례 복구 `components/game/turnClock.useStaleTurnRecovery`(D-360), `features/notify/useTurnTitleAlert(myTurn)`(D-332 병합 뒤 — 2026-12-03 main 에는 아직 없다), sink 는 모듈 상수·메서드마다 `getState()`(D-103) | `ErrorNotice`·`ReconnectBanner` 는 `pages/boardContract.test`(게임판 루트 = `gameTables` 의 동적 import). 나머지는 **테스트 없음** |
 | `client/src/features/lobby/gameWiki.ts` | 바깥 위키 문서가 있는 기존 게임만(독창 게임은 해당 없음) | **테스트 없음** |
+| `client/src/features/lobby/gameGroups.ts` | 메인 게임 소개 묶음 `GAME_GROUPS` 한 곳에 id 한 줄(D-361 — 가볍게 한 판·머리 쓰는 판·눈치와 팀전) | 빠뜨려도 메인 맨 끝 "새로 나온 게임" 묶음에 뜬다(**테스트 없음**). 서버에 없는 id(오타)는 `games/registryCompleteness.test` |
 | `client/src/types/{game}.ts` | 공개 뷰·이벤트·액션 타입(새 파일) | `tsc` |
 | `client/e2e/{game}.e2e.ts` | 봇 판 끝까지(새로 씀). 스크린샷 도구 `.mjs` 는 선택 | — |
 | 문서 | `docs/stomp-protocol.md`(클라가 읽는 payload 가 바뀌면), `CLAUDE.md`(part 번호·클라 테스트 명령) | **테스트 없음** |
