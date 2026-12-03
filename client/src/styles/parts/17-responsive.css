@@ -1130,18 +1130,19 @@
     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
     gap: 4px;
   }
+  /* D-339 — 카드 높이는 한 줄로 고정한다(남이 완성해 도장이 붙어도 두 줄이 되며 판·숫자판을 밀지 않게). 자리가 모자라면 이름이 줄어든다 */
   .sq-seat {
     flex-direction: row;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     gap: 2px 6px;
-    min-height: 26px;
+    height: 30px;
     padding: 2px 8px 5px;
     font-size: 12px;
   }
-  /* 이름 줄은 96px 아래로 줄지 않는다 — 끊김 표시·[내보내기]가 붙어 자리가 모자라면 그것들이 다음 줄로 내려간다 */
   .sq-seat-head {
-    flex: 1 1 96px;
+    flex: 1 1 0;
+    min-width: 0;
   }
   .sq-seat-points {
     flex: none;
@@ -1178,6 +1179,7 @@
     align-self: center;
     padding: 0 5px;
     font-size: 11px;
+    line-height: 15px;
   }
   /* 끊김·나감 표시와 [내보내기]도 한 줄 안에 들게 작게(누르는 [내보내기]만 높이를 남긴다) */
   .sq-seat .sq-badge {
@@ -1187,7 +1189,7 @@
     align-self: center;
   }
   .sq-seat button.sq-badge {
-    min-height: 28px;
+    min-height: 24px;
   }
   .sq-status {
     font-size: 12px;
@@ -1374,7 +1376,10 @@
     transition: none !important;
   }
   :root:not(.motion-forced) .sq-fx-layer,
-  :root:not(.motion-forced) .sq-seat-meteor {
+  :root:not(.motion-forced) .sq-seat-meteor,
+  :root:not(.motion-forced) .sq-fly-star,
+  :root:not(.motion-forced) .sq-cell-vacate,
+  :root:not(.motion-forced) .sq-seat-spark {
     display: none;
   }
 }
@@ -1389,7 +1394,10 @@
   transition: none !important;
 }
 :root.motion-off .sq-fx-layer,
-:root.motion-off .sq-seat-meteor {
+:root.motion-off .sq-seat-meteor,
+:root.motion-off .sq-fly-star,
+:root.motion-off .sq-cell-vacate,
+:root.motion-off .sq-seat-spark {
   display: none;
 }
 /* motion-off:end */

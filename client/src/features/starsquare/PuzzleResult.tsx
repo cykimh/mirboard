@@ -16,15 +16,17 @@ interface Props {
   nameOf: (seat: number) => string;
   /** 결과 보기 남은 시간(ms) — 다음 퍼즐까지. 마지막 퍼즐이면 없음. */
   nextInMs: number | null;
+  /** D-339 — 판이 끝났으면 판 끝 카드 아래에 접어 둔다(누르면 펼친다). */
+  folded?: boolean;
 }
 
 /**
  * 퍼즐 하나의 결과(§6.4) — 순위·점수·걸린 시간과 <b>모두의 판</b>(끝난 퍼즐은 공개)·정답 하나를 나란히 본다.
  */
-export function PuzzleResult({ outcome, n, clues, mySeat, nameOf, nextInMs }: Props) {
+export function PuzzleResult({ outcome, n, clues, mySeat, nameOf, nextInMs, folded = false }: Props) {
   const ordered = [...outcome.results].sort((a, b) => a.rank - b.rank || a.seat - b.seat);
-  return (
-    <section className="sq-result" aria-label={`퍼즐 ${outcome.index + 1} 결과`}>
+  const body = (
+    <>
       <header className="sq-result-head">
         <h3 className="sq-result-title">퍼즐 {outcome.index + 1} 결과</h3>
         <span className="sq-result-reason">{REASON_LABEL[outcome.reason]}</span>
@@ -66,6 +68,19 @@ export function PuzzleResult({ outcome, n, clues, mySeat, nameOf, nextInMs }: Pr
           <figcaption>정답 하나</figcaption>
         </figure>
       </div>
+    </>
+  );
+  if (folded) {
+    return (
+      <details className="sq-result sq-result-folded">
+        <summary className="sq-result-summary">퍼즐 {outcome.index + 1} 결과 · 모두의 판 보기</summary>
+        {body}
+      </details>
+    );
+  }
+  return (
+    <section className="sq-result" aria-label={`퍼즐 ${outcome.index + 1} 결과`}>
+      {body}
     </section>
   );
 }

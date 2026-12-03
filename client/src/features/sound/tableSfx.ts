@@ -54,6 +54,8 @@ export type TableCue =
   | 'star.solved'
   | 'star.closing'
   | 'star.open'
+  // 별자리 시간 끝(D-339) — 마감·제한 시간이 다 된 순간의 "땡" 한 음.
+  | 'star.timeup'
   // 낱말 온도(D-319) — 유리 온도계: 보내기 "뽁", 내 힌트 채점(온도만큼 높은 음), 공개(수은주가 차오르는 미끄럼 + 온도 음), 96 이상 보글보글,
   // 정답·오답, 차례 끝의 정답 공개.
   | 'temp.send'
@@ -383,6 +385,12 @@ const RECIPES: Record<TableCue, Recipe> = {
   'star.open': (ctx, t, g) => {
     tone(ctx, { f: 392, to: 523.25, at: t, dur: 0.22, peak: 0.07 * g });
     return 0.12 + plucks(ctx, t + 0.12, [783.99, 1174.66, 1567.98], 0.09, 0.14, 0.12 * g, 0.36);
+  },
+  // 시간 끝 — 둥근 종 "땡" 한 음(마림바풍 바탕음 + 다섯 도 위 여운, 길게 꺼진다).
+  'star.timeup': (ctx, t, g) => {
+    pluck(ctx, t, 587.33, 0.2 * g, 0.7);
+    tone(ctx, { f: 880, at: t + 0.01, dur: 0.5, peak: 0.05 * g });
+    return 0.7;
   },
   // ── 낱말 온도 ──
   // 낱말 보내기 — 종이쪽지를 내미는 작은 "뽁".
