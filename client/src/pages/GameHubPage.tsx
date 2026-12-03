@@ -59,6 +59,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { avatarSrc } from "@/api/avatar";
 import { LazyTutorialDialog } from "@/features/tutorial/LazyTutorialDialog";
+import { SupportDialog } from "@/features/support/SupportDialog";
 import { hasTutorial } from "@/features/tutorial/gameTutorials";
 import { playerCountLabel } from "@/features/lobby/playerCountLabel";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
@@ -130,6 +131,8 @@ export function GameHubPage() {
   // D-121 — 카드별 '게임 방법'으로 연 게임. 허브는 게임을 고를 수 없어 자동 노출하지 않는다.
   // D-363 — 튜토리얼은 누를 때 받는다(LazyTutorialDialog — 첫 화면 번들에 게임 코드를 싣지 않는다).
   const [tutorialGameId, setTutorialGameId] = useState<string | null>(null);
+  // D-368 — 맨 아래 한 줄로 여는 후원 창(열 때 받는 조각).
+  const [supportOpen, setSupportOpen] = useState(false);
 
   const refreshRooms = useCallback(async () => {
     if (!token) return;
@@ -751,6 +754,19 @@ export function GameHubPage() {
             )}
           </div>
         </main>
+
+        {/* D-368 — 서버비 후원은 맨 아래 작은 한 줄(늘 있음, 떠 있지 않음). 누르면 후원 창. */}
+        <footer className="flex justify-center">
+          <Button
+            type="button"
+            variant="ghost"
+            className="h-auto min-h-10 gap-1.5 whitespace-normal rounded-full bg-transparent px-4 py-1.5 text-center text-[14px] text-muted-foreground hover:text-foreground"
+            onClick={() => setSupportOpen(true)}
+          >
+            <span aria-hidden>☕</span>
+            광고 없이 운영해요 · 서버비 보태기
+          </Button>
+        </footer>
       </div>
 
       {token && (
@@ -771,6 +787,11 @@ export function GameHubPage() {
         gameId={tutorialGameId}
         open={tutorialGameId !== null}
         onClose={() => setTutorialGameId(null)}
+      />
+
+      <SupportDialog
+        open={supportOpen}
+        onClose={() => setSupportOpen(false)}
       />
     </div>
   );
