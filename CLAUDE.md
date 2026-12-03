@@ -339,10 +339,9 @@ npm --prefix client run test -- yacht       # 요트 게임판·스토어·튜�
 **이벤트 type 문자열은 게임 간 재사용된다**(`TURN_CHANGED` 등) — 토픽이 방 단위이고 방이
 게임을 하나만 가지므로 충돌이 없다.
 
-**비공개 이벤트는 순번을 쓰지 않는다 (D-126)** — `GameEvent.sequenced()`(기본 true)를 false 로.
+**비공개 이벤트는 순번을 쓰지 않는다 (D-126)** — `GameEvent.sequenced()` 기본값이 `!isPrivate()`(D-365 — `privateSeat()` 만 선언하면 된다, `isPrivate()` 는 `@JsonIgnore`).
 `seq` 는 클라가 공개 토픽에서 구멍을 찾는 기준이라, 비공개 이벤트가 쓰면 다른 클라에게 다음 공개
-이벤트가 항상 구멍이 된다(티츄는 카드를 낼 때마다 전원 resync 했다). 티츄·원카드(D-129)는 `!isPrivate()`, 스컬킹은
-아직 true. 공개 상태가 바뀌면 **반드시 공개 이벤트로** 알릴 것 — resync 가 우연히 고쳐 주는 것에 기대지
+이벤트가 항상 구멍이 된다(티츄는 카드를 낼 때마다 전원 resync 했다). 스컬킹만 `SkullKingEvent` 가 true 로 고정(브로드캐스터가 타입마다 한 번 WARN). 공개 상태가 바뀌면 **반드시 공개 이벤트로** 알릴 것 — resync 가 우연히 고쳐 주는 것에 기대지
 말 것(소원 해제가 그랬다 → `WISH_CLEARED`). resync 는 방 액션 락 안에서 상태·`eventSeq` 를 함께 읽는다.
 D-131 — 남은 턴 시간(`turnRemainingMs`)도 같은 락 안에서 읽으므로 진행 경로는 다음 턴 데드라인 재무장(`onTurnAdvanced`)을
 락을 풀기 전에 한다(실패는 잡아 ERROR — 봇 스케줄은 해제 뒤 그대로).

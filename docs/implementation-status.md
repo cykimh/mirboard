@@ -143,7 +143,8 @@
   소원 해제는 공개 `WISH_CLEARED` 로 알리며, 클라 리듀서가 라운드 종료 뷰·종료 표시·에러 문구를 직접
   맞춘다 — 플레이당 0.036회, 남은 것은 라운드 경계(`ROUND_STARTED`)뿐(`TichuEventStreamIT` 가 단언).
   원카드 손패 이벤트(`HAND_DEALT`·`HAND_UPDATED`)도 같은 확장을 쓴다(D-129 — 손패 순서는 `handVersion` 이 지킨다).
-  스컬킹 `HAND_DEALT` 는 아직 순번을 쓴다(라운드당 1회 구멍, D-103 수용).
+  스컬킹 `HAND_DEALT` 는 아직 순번을 쓴다(라운드당 1회 구멍, D-103 수용). D-365 — "비공개 = 순번 없음"이 포트 기본값이 됐고(스컬킹만 true 고정,
+  브로드캐스터가 타입마다 한 번 WARN), `"private"` 키는 포트의 `@JsonIgnore` 로 어느 게임 payload 에도 없다.
 
 처리 흐름과 이벤트 카탈로그는 `docs/architecture.md` §4.2 / `docs/stomp-protocol.md`.
 관련 테스트: `GameStompControllerIntegrationTest`, `StompLobbyIntegrationTest`.

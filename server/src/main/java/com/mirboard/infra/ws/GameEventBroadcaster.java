@@ -6,7 +6,11 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
@@ -20,9 +24,17 @@ import org.springframework.stereotype.Component;
  *
  * <p>D-98: 게임을 모른다. 라우팅에 필요한 두 질문("envelope type 은?", "누구에게?")을
  * {@link GameEvent} 가 답하고, payload 는 Jackson 이 런타임 타입 그대로 직렬화한다.
+ *
+ * <p>D-365: 비공개인데 순번을 쓰는 이벤트(포트 기본값을 덮어쓴 것 — 지금은 스컬킹 손패 하나, D-126 의 예외)는 그대로 보내되
+ * 이벤트 타입마다 한 번 WARN 을 남긴다. 받지 않는 클라에게 다음 공개 이벤트가 구멍이 된다는 표시다.
  */
 @Component
 public class GameEventBroadcaster {
+
+    private static final Logger log = LoggerFactory.getLogger(GameEventBroadcaster.class);
+
+    /** WARN 을 이미 남긴 이벤트 클래스 — 라운드마다 좌석 수만큼 쌓이지 않게(이 인스턴스가 살아 있는 동안 한 번). */
+    private final Set<Class<?>> warnedSequencedPrivate = ConcurrentHashMap.newKeySet();
 
     private final StompPublisher publisher;
     private final RoomSeq seqs;
@@ -38,6 +50,11 @@ public class GameEventBroadcaster {
         for (GameEvent ev : events) {
             // D-126 — 순번을 쓰지 않는 이벤트는 발급받지 않고 seq 를 비운다(NON_NULL 이라 JSON 에서 빠짐).
             Long seq = ev.sequenced() ? seqs.next(roomId) : null;
+            if (seq != null && ev.isPrivate() && warnedSequencedPrivate.add(ev.getClass())) {
+                log.warn("Private event takes a room seq — clients that don't receive it see a gap and resync (D-126; "
+                                + "port default is unsequenced, D-365): roomId={} type={} class={}",
+                        roomId, ev.envelopeType(), ev.getClass().getName());
+            }
             String eventId = UUID.randomUUID().toString();
             long ts = Instant.now(clock).toEpochMilli();
             var envelope = new StompEnvelope<>(eventId, ev.envelopeType(), ts, seq, ev);

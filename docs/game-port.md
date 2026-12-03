@@ -99,12 +99,18 @@ FINISHED 로 만들었다. 스컬킹의 "남은 사람끼리 계속"(D-104)은 2
 `sequenced()` 만 노출한다(브로드캐스터가 게임을 모른 채 라우팅할 최소치). `GameContext` 는
 `(roomId, playerIds, targetScore, stake, botSeats, options, turnSeconds)` — 방 설정이 엔진에 들어오는 유일한 창구다(`options` 는 D-176, `turnSeconds` 는 D-183).
 
-*(D-126)* `GameEvent.sequenced()`(기본 true)가 false 면 브로드캐스터는 방 순번을 발급하지
+*(D-126)* `GameEvent.sequenced()` 가 false 면 브로드캐스터는 방 순번을 발급하지
 않고 envelope 의 `seq` 를 비운다. 방 순번은 클라가 **공개 토픽**에서 구멍을 찾는 기준이라,
 비공개 이벤트가 순번을 쓰면 그 이벤트를 받지 않는 클라에게 다음 공개 이벤트가 항상 구멍으로
-보여 resync 를 부른다. 새 게임은 비공개 이벤트를 false 로 두는 것이 맞다(티츄·원카드는
-`!isPrivate()` — 원카드는 D-129). 기본값이 true 인 것은 스컬킹이 아직 그 구멍을 라운드 경계 resync 로 쓰고
-있어서다(D-103) — 옮기려면 그 resync 에 기대는 화면 상태를 먼저 이벤트로 옮겨야 한다.
+보여 resync 를 부른다.
+
+*(D-365)* 그래서 **기본값이 `!isPrivate()`** 다 — 새 게임은 비공개 이벤트에 `privateSeat()` 만 선언하면 순번 없음이 된다
+(예전 기본 true 라 티츄·원카드·낱말 온도·별자리 수판이 손으로 덮어썼다 — 그 덮어쓰기는 같은 값이라 그대로 둔다). 예외 둘:
+**스컬킹**은 비공개 손패 `HAND_DEALT` 도 순번을 쓰도록 `SkullKingEvent.sequenced()` 를 true 로 고정했다 — 클라가 그 구멍을 라운드 경계
+resync 로 쓰고 있어서다(D-103, 옮기려면 그 resync 에 기대는 화면 상태를 먼저 이벤트로 옮긴다). 브로드캐스터는 비공개인데 순번을 쓰는
+이벤트를 그대로 보내되 이벤트 타입마다 한 번 WARN 을 남긴다. **미리보기 이벤트**(⑧)는 공개인데 순번 없음이라 게임이 false 로 덮어쓴다.
+`isPrivate()` 는 `@JsonIgnore` 라 payload 에 `"private"` 키가 없다 — 게임마다 `@JsonAutoDetect(isGetterVisibility = NONE)` 를
+달 필요가 없다(이미 단 게임은 그대로).
 
 ### D-98 구현에서 고친 3곳
 
