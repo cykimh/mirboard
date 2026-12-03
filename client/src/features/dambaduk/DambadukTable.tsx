@@ -5,7 +5,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuthStore } from '@/features/auth/authStore';
 import { useStompRoom } from '@/ws/useStompRoom';
 import { ReconnectBanner } from '@/components/ReconnectBanner';
-import { ErrorNotice } from '@/components/notice/FloatingNotice';
+import { ErrorNotice, FloatingNotice } from '@/components/notice/FloatingNotice';
+import { TimeoutNotice } from '@/components/game/TimeoutNotice';
+import { useEndHold } from '@/components/game/useEndHold';
+import { useStaleTurnRecovery } from '@/components/game/turnClock';
+import { MATCH_END_EXIT } from '@/components/game/matchEnd';
+import { playTableSfx } from '@/features/sound/tableSfx';
+import { useCardAnimStore } from '@/features/theme/cardAnimStore';
 import { GameMenu } from '@/components/GameMenu';
 import { RoomChat } from '@/features/chat/RoomChat';
 import { useRoomChatStore } from '@/features/chat/roomChatStore';
@@ -17,22 +23,28 @@ import { useTurnTitleAlert } from '@/features/notify/useTurnTitleAlert';
 import type { DambadukCell, DambadukDir, DambadukMoveOption, DambadukStoneKind } from '@/types/dambaduk';
 import { dambadukRoomSink } from './dambadukRoomSink';
 import { PENDING_GUARD_MS, useDambadukStore, type PendingAt } from './dambadukStore';
-import { setDambadukSfxSeat } from './dambadukSfx';
+import { HOME_BLOOM_SEC, WALL_THUD_SEC, setDambadukSfxSeat } from './dambadukSfx';
 import { DambadukBoard, KIND_NAME, type Destination } from './DambadukBoard';
-import { DambadukMatchEnd, END_REASON_TEXT } from './DambadukMatchEnd';
-import { DambadukTurnCountdown } from './DambadukTurnCountdown';
+import { DambadukMatchEnd, END_REASON_TEXT, dambadukEndView, dambadukOutcomeCue } from './DambadukMatchEnd';
+import { DambadukFinalCount, DambadukTurnCountdown } from './DambadukTurnCountdown';
 import { DIR_LABEL, cellIndex, cellName, faceOf, pathLabel } from './dambadukGeometry';
 import { COLOR_KEY, COLOR_NAME, DAMBADUK_FX, DAMBADUK_TOKENS_CLASS } from './dambadukTheme';
 import { StoneArt } from './dambadukArt';
 import { DAMBADUK_TUTORIAL } from './tutorial/dambadukTutorial';
 
-/** D-140 — 오목과 같은 멈춘 차례 복구 유예·지터. */
-export const STALE_TURN_GRACE_MS = 2000;
-export const STALE_TURN_JITTER_MS = 1000;
 /** 종료 배너가 떠 있는 시간(화면 타이머 — 동작 줄이기에서도 같은 시간 뒤 사라진다). */
 export const END_BANNER_MS = 2400;
-
+/**
+ * D-338 — 판 끝 붙잡기(이벤트로 받은 결과만, 결과가 온 때부터). 마지막 담 착지(0.35초) → 집 번짐·"퐁"(0.41초부터 0.75초) 가 끝난 뒤
+ * 배너·결과 카드·승패음. 공용 상한 2초 안.
+ */
+export const END_HOLD_MS = 1400;
+/** D-338 — 내 차례 알림음은 담이 닿은 뒤(이만큼 더, 초). 집을 닫은 수면 "퐁" 뒤로. */
+export const CHIME_AFTER_LAND_SEC = 0.12;
+export const CHIME_AFTER_HOME_SEC = 0.35;
 const EXIT_BADGE = { TIMEOUT: '시간 초과로 빠짐', DESERTED: '나감' } as const;
+/** D-338 — 3인 판에서 빠진 사람에게(판은 계속된다). */
+export const OUT_TEXT = '빠졌어요 — 끝까지 볼 수 있어요';
 
 interface Props {
   roomId: string;
@@ -110,6 +122,10 @@ export function DambadukTable({
     dambadukRoomSink,
   );
   const [chatOpen, setChatOpen] = useState(false);
+  const [closedTimeout, setClosedTimeout] = useState<number | null>(null);
+  const [closedOut, setClosedOut] = useState<number | null>(null);
+  // D-338 — 연출 설정(cardAnimStore)과 게임 연출 단계를 같이 본다. 동작 줄이기는 보드가 `motionReduced()` 로 한 번 더 묻는다.
+  const animate = useCardAnimStore((st) => st.enabled) && DAMBADUK_FX === 'rich';
   const { muted, toggleMute, playChime } = useSfx();
   const chatLines = useSeatChatLines(playerIds);
   const chatUnread = useRoomChatStore((st) => st.unreadCount);
@@ -129,14 +145,27 @@ export function DambadukTable({
     return () => setDambadukSfxSeat(-1);
   }, [mySeat]);
 
-  // 내 차례가 되면 알림음 + 휴대폰 진동 한 번(오목·원카드와 같다).
+  // 내 차례가 되면 알림음 + 휴대폰 진동 한 번(오목·원카드와 같다). D-338 — 방금 받은 옮김이 있으면 담이 닿은 뒤(집을 닫았으면 "퐁" 뒤)로
+  // 미룬다 — 알림음이 "쿵"보다 먼저 울려 순서가 뒤집히던 것.
   const wasMyTurn = useRef(myTurn);
   useEffect(() => {
-    if (myTurn && !wasMyTurn.current) {
+    const became = myTurn && !wasMyTurn.current;
+    wasMyTurn.current = myTurn;
+    if (!became) return;
+    const st = useDambadukStore.getState();
+    const afterSec =
+      st.closingFx !== null && st.closingFx === st.fxSeq ? HOME_BLOOM_SEC + CHIME_AFTER_HOME_SEC : WALL_THUD_SEC + CHIME_AFTER_LAND_SEC;
+    const wait = st.lastMoveAt > 0 ? Math.max(0, st.lastMoveAt + afterSec * 1000 - Date.now()) : 0;
+    const ring = () => {
       playChime();
       if (!muted) navigator.vibrate?.(120);
+    };
+    if (wait <= 0) {
+      ring();
+      return;
     }
-    wasMyTurn.current = myTurn;
+    const timer = window.setTimeout(ring, wait);
+    return () => window.clearTimeout(timer);
   }, [myTurn, playChime, muted]);
   // D-332 — 다른 탭에 가 있는 동안 내 차례가 오면 탭 제목이 깜빡인다.
   useTurnTitleAlert(myTurn);
@@ -147,33 +176,37 @@ export function DambadukTable({
     if (resyncNonce > 0) requestResync();
   }, [resyncNonce, requestResync]);
 
-  // D-140 — 멈춘 차례 복구: 카운트다운이 0 + 유예 + 지터 뒤에도 같은 차례면 그 차례에 한 번 권위 스냅샷.
-  const turnClock = s.turnClock;
-  const turnEpoch = s.turnEpoch;
-  const counting = !roomFinished && turnSeat >= 0 && turnSeconds > 0 && turnClock !== null;
-  useEffect(() => {
-    if (!counting || turnClock === null) return;
-    const full = turnSeconds * 1000;
-    const deadline = turnClock.since + Math.min(turnClock.remainingMs ?? full, full);
-    const timer = window.setTimeout(
-      () => {
-        const st = useDambadukStore.getState();
-        if (st.turnEpoch === turnEpoch && st.result === null) st.requestTurnResync(turnEpoch);
-      },
-      Math.max(0, deadline + STALE_TURN_GRACE_MS + Math.random() * STALE_TURN_JITTER_MS - Date.now()),
-    );
-    return () => window.clearTimeout(timer);
-  }, [counting, turnClock, turnEpoch, turnSeconds]);
+  // D-140 — 멈춘 차례 복구(공용 `turnClock`, D-360): 카운트다운이 0 + 유예 + 지터 뒤에도 같은 차례면 그 차례에 한 번 권위 스냅샷.
+  useStaleTurnRecovery({
+    active: !roomFinished && turnSeat >= 0,
+    clock: s.turnClock,
+    turnSeconds,
+    turnKey: s.turnEpoch,
+    isStillSame: (epoch) => {
+      const st = useDambadukStore.getState();
+      return st.turnEpoch === epoch && st.result === null;
+    },
+    onStale: (epoch) => useDambadukStore.getState().requestTurnResync(epoch),
+  });
 
-  // 종료 배너 — 이 세션이 판이 끝나는 순간을 봤을 때만(끝난 판에 들어오면 현판만).
+  // D-338 — 판 끝: 마지막 담 착지·집 번짐을 붙잡아 보이고(이벤트로 받은 결과만) 그 뒤에 배너·결과 카드·승패음. 스냅샷으로 받은 결과는
+  // 바로 현판만(배너·소리 없음 — 그 순간은 이미 지났다).
   const result = s.result;
-  const hadResult = useRef(result !== null);
+  const endShown = useEndHold(result !== null, END_HOLD_MS, s.resultFromEvent);
   const [endBanner, setEndBanner] = useState(false);
+  const cuedResult = useRef<object | null>(null);
   useEffect(() => {
-    if (result && !hadResult.current && DAMBADUK_FX === 'rich') setEndBanner(true);
-    if (!result) setEndBanner(false);
-    hadResult.current = result !== null;
-  }, [result]);
+    if (!result) {
+      setEndBanner(false);
+      cuedResult.current = null;
+      return;
+    }
+    if (!endShown || !s.resultFromEvent || cuedResult.current === result) return;
+    cuedResult.current = result;
+    if (DAMBADUK_FX === 'rich') setEndBanner(true);
+    const { cue, gain } = dambadukOutcomeCue(dambadukEndView(result, mySeat, seatCount));
+    playTableSfx(cue, { gain });
+  }, [result, endShown, s.resultFromEvent, mySeat, seatCount]);
   useEffect(() => {
     if (!endBanner) return;
     const t = window.setTimeout(() => setEndBanner(false), END_BANNER_MS);
@@ -260,6 +293,7 @@ export function DambadukTable({
         toY: to.y,
         wallFace: faceOf(to, wall),
         jumpedFace: option.jumpedFace,
+        path: option.path,
         at,
       }),
     );
@@ -282,8 +316,29 @@ export function DambadukTable({
     return () => window.clearTimeout(timer);
   }, [pending, requestResync]);
 
+  // D-338 — 돌이 지나는 길(꺾은돌은 두 토막). 보낸 내 수는 바로, 받은 수는 그 이벤트로. 열쇠는 같은 수면 같다(보낸 수 → 받은 수로
+  // 바뀌어도 다시 움직이지 않게 — 보낼 때의 옮김 수 = 받은 뒤 옮김 수 − 1).
+  const slide = useMemo(() => {
+    const p = s.pending;
+    if (p?.type === 'move') {
+      const st = s.stones.find((x) => x.id === p.stoneId);
+      if (!st || !p.path) return null;
+      return { stoneId: p.stoneId, from: { x: st.x, y: st.y }, path: p.path, key: `${p.stoneId}@${p.at.moveCount}`, pending: true };
+    }
+    const m = s.lastMove;
+    if (!m) return null;
+    return { stoneId: m.stoneId, from: { x: m.fromX, y: m.fromY }, path: m.path, key: `${m.stoneId}@${s.moveCount - 1}`, pending: false };
+  }, [s.pending, s.lastMove, s.stones, s.moveCount]);
+
+  /** 아래 방향 버튼 — 글로 적힌 큰 버튼이라 한 번에 세운다. */
   const onWall = (dir: DambadukDir) => {
     if (s.choice && s.choice.walls.includes(dir)) sendMove(s.choice, dir);
+  };
+  /** D-338 — 판 위 손잡이: 첫 탭은 흐린 담(세워 보기), 같은 손잡이를 한 번 더 누르면 세운다(작은 손잡이 오탭 방지). */
+  const onWallPick = (dir: DambadukDir) => {
+    if (!s.choice || !s.choice.walls.includes(dir)) return;
+    if (s.wallPreview === dir) sendMove(s.choice, dir);
+    else s.previewWall(dir);
   };
 
   const exit = () => {
@@ -296,15 +351,24 @@ export function DambadukTable({
     onExit();
   };
 
+  // D-338 — 시간 초과·빠짐 안내(이 세션이 받은 이벤트에서 내 자리일 때만, 닫으면 같은 순번은 다시 띄우지 않는다).
+  const myTimeout = mySeat >= 0 ? s.freshTimeouts[mySeat] : undefined;
+  const timeoutSeq = myTimeout ? myTimeout.key : null;
+  const outSeq = s.freshOut && s.freshOut.seat === mySeat && mySeat >= 0 && !s.result ? s.freshOut.key : null;
+
   // ── 안내 줄 ──
   const selected = s.stones.find((x) => x.id === selectedId) ?? null;
   let status: string;
+  const iAmOut = mySeat >= 0 && out.has(mySeat);
   if (s.result) status = END_REASON_TEXT[s.result.reason];
   else if (roomFinished) status = '게임이 종료되었습니다.';
+  else if (iAmOut) status = `${OUT_TEXT} · ${turnSeat >= 0 ? `${nameOf(turnSeat)} 차례` : '다음 차례를 기다리는 중…'}`;
   else if (turnSeat < 0) status = '다음 차례를 기다리는 중…';
   else if (myTurn && s.pending) status = '보내는 중…';
   else if (myTurn && placing && s.placeCell) status = `${cellName(s.placeCell)} — 한 번 더 누르거나 [여기에 놓기]`;
   else if (myTurn && placing) status = `내 차례 — ${placeKind ? KIND_NAME[placeKind] : '돌'}을 놓을 빈 칸을 누르세요`;
+  else if (myTurn && s.choice && s.wallPreview)
+    status = `${cellName({ x: s.choice.toX, y: s.choice.toY })} ${DIR_LABEL[s.wallPreview]} 담 — 한 번 더 누르면 세워요`;
   else if (myTurn && s.choice) status = `${cellName({ x: s.choice.toX, y: s.choice.toY })} — 담을 세울 면을 고르세요`;
   else if (myTurn && selected)
     status = jumping ? '담을 넘어 갈 칸을 누르세요' : '갈 칸을 누르세요';
@@ -362,10 +426,9 @@ export function DambadukTable({
                 <span className={`db-dot db-c-${COLOR_KEY[colorOf(seat)]}`} aria-hidden="true" />
                 <span className="db-sr">{COLOR_NAME[colorOf(seat)]} </span>
                 {tiers[uid] && <TierBadge tier={tiers[uid]} size={16} />}
-                <span className="db-seat-name">
-                  {nameOf(seat)}
-                  {seat === mySeat ? ' (나)' : ''}
-                </span>
+                <span className="db-seat-name">{nameOf(seat)}</span>
+                {/* D-338 — 이름이 길어 줄여도 "(나)"는 남는다(줄임 밖, 시계 꼬리표 아래). */}
+                {seat === mySeat && <span className="db-seat-me-tag"> (나)</span>}
                 {isTurn && <DambadukTurnCountdown turnSeconds={turnSeconds} />}
               </span>
               <span className="db-seat-score">
@@ -387,6 +450,15 @@ export function DambadukTable({
                 )}
               </span>
               {exit && <span className="db-badge db-badge-warn">{EXIT_BADGE[exit.reason]}</span>}
+              {!exit && !s.result && (s.timeouts[seat] ?? 0) >= 1 && (
+                <span
+                  className="db-badge db-badge-warn db-badge-strike"
+                  title="시간 초과 — 연속 2번째면 빠집니다"
+                  aria-label={`시간 초과 경고 ${s.timeouts[seat]}/2`}
+                >
+                  경고 {s.timeouts[seat]}/2
+                </span>
+              )}
               {s.disconnectedSeats.has(seat) && !exit && <span className="db-badge db-badge-warn">끊김</span>}
               {onKick && !roomFinished && seat !== mySeat && s.disconnectedSeats.has(seat) && !exit && (
                 <button type="button" className="db-badge" onClick={() => onKick(uid)}>
@@ -407,6 +479,18 @@ export function DambadukTable({
         {/* D-269 — 끊김·거절 안내는 화면 위에 뜬다(FloatingNotice). 게임판 흐름에 오류 줄을 끼우지 않는다. */}
         <ReconnectBanner connected={connected} />
         <ErrorNotice message={s.errorMessage} seq={s.errorSeq} sticky={s.errorSticky} onClose={() => s.setError(null)} />
+        {/* D-338 — 내 자리의 자동 수(시간 초과) 안내. 남의 자동 수는 좌석 "경고 1/2"로 충분하다. */}
+        <TimeoutNotice
+          seq={timeoutSeq !== null && timeoutSeq !== closedTimeout ? timeoutSeq : null}
+          did={myTimeout?.kind === 'place' ? '놓았어요' : '옮겼어요'}
+          lastChance={seatCount === 2 ? 'lose' : 'out'}
+          onClose={() => setClosedTimeout(timeoutSeq)}
+        />
+        {outSeq !== null && outSeq !== closedOut && (
+          <FloatingNotice tone="warning" restartKey={outSeq} onClose={() => setClosedOut(outSeq)}>
+            {OUT_TEXT}
+          </FloatingNotice>
+        )}
         <div className={`db-board-wrap${myTurn ? ' db-board-myturn' : ''}${placing ? ' db-board-placing' : ''}`}>
           <DambadukBoard
             stones={s.stones}
@@ -434,8 +518,22 @@ export function DambadukTable({
                 : null
             }
             fxSeq={s.fxSeq}
+            lastStoneId={s.lastStoneId}
+            closing={s.closingFx !== null && s.closingFx === s.fxSeq}
+            lastMoveAt={s.lastMoveAt}
+            slide={slide}
+            animateMoves={animate}
+            wallPreview={canAct ? s.wallPreview : null}
             onCell={onCell}
-            onWall={onWall}
+            onWall={onWallPick}
+          />
+          {/* D-338 — 내 차례 마지막 3초. 판이 끝났거나 보낸 수를 기다리는 중이면 없다. */}
+          <DambadukFinalCount
+            turnSeconds={turnSeconds}
+            active={myTurn && s.pending === null}
+            turnKey={`${roomId}:${s.moveCount}:${s.stones.length}`}
+            ended={s.result !== null}
+            animate={animate}
           />
           {endBanner && s.result && (
             <div className="db-end-banner" aria-hidden="true" data-testid="db-end-banner">
@@ -543,10 +641,11 @@ export function DambadukTable({
         </div>
       )}
 
-      {s.result && (
+      {s.result && endShown && (
         <DambadukMatchEnd
           result={s.result}
           seatColors={s.seatColors}
+          seatCount={seatCount}
           mySeat={mySeat}
           nameOf={nameOf}
           onExit={onExit}
@@ -559,7 +658,7 @@ export function DambadukTable({
           <p>게임이 종료되었습니다.</p>
           {onExit && (
             <button type="button" className="db-primary" onClick={onExit}>
-              메인으로
+              {MATCH_END_EXIT}
             </button>
           )}
         </section>

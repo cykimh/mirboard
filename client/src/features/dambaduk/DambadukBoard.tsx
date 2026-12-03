@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   BOARD_SIZE,
   FACE_COUNT,
@@ -7,11 +7,16 @@ import {
   type DambadukMoveOption,
   type DambadukStone,
   type DambadukStoneKind,
+  type DambadukRegion,
   type DambadukTerritory,
 } from '@/types/dambaduk';
+import { motionReduced } from '@/features/theme/cardAnimStore';
 import { COLOR_KEY, COLOR_NAME } from './dambadukTheme';
-import { DIR_LABEL, cellIndex, cellName, faceOf, segmentOf } from './dambadukGeometry';
+import { DIR_LABEL, cellIndex, cellName, faceOf, pathWaypoints, segmentOf } from './dambadukGeometry';
 import { StoneArt, WallArt, WallImpactArt } from './dambadukArt';
+
+/** D-338 — 돌이 미끄러지는 시간(ms) — CSS `--db-slide` 와 같은 값(꺾은 길 두 토막도 같은 시간 안에). */
+export const SLIDE_MS = 220;
 
 /** 판 그림 좌표 — 칸 하나가 100. */
 const U = 100;
@@ -50,6 +55,18 @@ export interface DambadukBoardProps {
   lastWallFace?: number;
   lastTrail?: { from: DambadukCell; to: DambadukCell; jumpedFace: number } | null;
   fxSeq?: number;
+  /** D-338 — 마지막으로 놓거나 옮긴 돌(다음 수까지 작은 표식). */
+  lastStoneId?: number | null;
+  /** D-338 — 방금 세운 담이 집을 닫았다 — 한 단계 큰 착지. */
+  closing?: boolean;
+  /** D-338 — 마지막 옮김을 받은 시각(ms) — 큰 착지가 늦게 붙어도 같은 박자에 닿게 그만큼 앞당긴다. */
+  lastMoveAt?: number;
+  /** D-338 — 지금 움직이는 돌의 길. 꺾은 길이면 두 토막으로 간다(`pending` = 보낸 내 수 — 받기 전에도 움직인다). */
+  slide?: { stoneId: number; from: DambadukCell; path: DambadukDir[]; key: string; pending: boolean } | null;
+  /** D-338 — 돌 길 연출(Web Animations)을 돌릴지 — 게임판이 연출 설정으로 정한다. */
+  animateMoves?: boolean;
+  /** D-338 — 손잡이를 한 번 눌러 흐리게 세워 본 담(한 번 더 누르면 확정). */
+  wallPreview?: DambadukDir | null;
   onCell?: (cell: DambadukCell) => void;
   onWall?: (dir: DambadukDir) => void;
   /** 튜토리얼 그림처럼 작고 누를 수 없는 판. */
@@ -107,6 +124,67 @@ function newHomeRings(prev: Map<number, number>, now: Map<number, number>): Home
   }));
 }
 
+/** D-338 — 집 안쪽 테두리(주인 색) — 담에서 이만큼 들어와 이 두께로(칸 = 100). */
+const EDGE_INSET = 7;
+const EDGE_TH = 6;
+
+type Side = 'top' | 'right' | 'bottom' | 'left';
+const SIDE_STEP: Record<Side, DambadukCell> = { top: { x: 0, y: -1 }, right: { x: 1, y: 0 }, bottom: { x: 0, y: 1 }, left: { x: -1, y: 0 } };
+
+/**
+ * D-338 — 집 둘레의 안쪽 테두리 조각들(판 그림 좌표의 네모). 판정이 아니다 — 서버가 보낸 집 칸 묶음의 바깥 변을 따라 그린다. 변 끝은
+ * 이웃 변에 맞춰 줄이거나(볼록 모서리) 늘인다(오목 모서리) — 모서리가 비거나 삐져나오지 않게.
+ */
+function homeEdges(region: DambadukRegion): { key: string; x: number; y: number; width: number; height: number }[] {
+  const cells = new Set(region.cells);
+  const has = (x: number, y: number) => x >= 0 && y >= 0 && x < BOARD_SIZE && y < BOARD_SIZE && cells.has(y * BOARD_SIZE + x);
+  const out: { key: string; x: number; y: number; width: number; height: number }[] = [];
+  for (const idx of region.cells) {
+    const cx = idx % BOARD_SIZE;
+    const cy = Math.floor(idx / BOARD_SIZE);
+    for (const side of ['top', 'right', 'bottom', 'left'] as Side[]) {
+      const n = SIDE_STEP[side];
+      if (has(cx + n.x, cy + n.y)) continue; // 안쪽 변
+      const horizontal = side === 'top' || side === 'bottom';
+      // 변을 따라 앞(−)·뒤(+) 끝: 이웃 칸이 집 밖이면 줄이고, 집이고 그 칸도 같은 쪽이 변이면 이어 붙이고, 아니면(오목) 늘인다.
+      const end = (dir: -1 | 1) => {
+        const ax = horizontal ? cx + dir : cx;
+        const ay = horizontal ? cy : cy + dir;
+        if (!has(ax, ay)) return EDGE_INSET;
+        return has(ax + n.x, ay + n.y) ? -(EDGE_INSET + EDGE_TH) : 0;
+      };
+      const a0 = end(-1);
+      const a1 = end(1);
+      const x0 = cx * U;
+      const y0 = cy * U;
+      const along = U - a0 - a1;
+      const off = side === 'top' || side === 'left' ? EDGE_INSET : U - EDGE_INSET - EDGE_TH;
+      out.push(
+        horizontal
+          ? { key: `${idx}${side}`, x: x0 + a0, y: y0 + off, width: along, height: EDGE_TH }
+          : { key: `${idx}${side}`, x: x0 + off, y: y0 + a0, width: EDGE_TH, height: along },
+      );
+    }
+  }
+  return out;
+}
+
+/** D-338 — 집 크기 패를 둘 칸: 집 가운데에 가장 가까운, 돌이 없는 칸(모두 돌이면 가운데 칸 — 패가 돌 아래쪽에 붙는다). */
+function labelCell(region: DambadukRegion, occupied: ReadonlySet<number>): { cell: DambadukCell; onStone: boolean } {
+  const pts = region.cells.map((i) => ({ x: i % BOARD_SIZE, y: Math.floor(i / BOARD_SIZE), i }));
+  const mx = pts.reduce((a, p) => a + p.x, 0) / pts.length;
+  const my = pts.reduce((a, p) => a + p.y, 0) / pts.length;
+  const byNear = [...pts].sort((a, b) => (a.x - mx) ** 2 + (a.y - my) ** 2 - ((b.x - mx) ** 2 + (b.y - my) ** 2) || a.i - b.i);
+  const free = byNear.find((p) => !occupied.has(p.i));
+  const pick = free ?? byNear[0];
+  return { cell: { x: pick.x, y: pick.y }, onStone: !free };
+}
+
+/** D-338 — 빈 터 빗금: 칸 하나에 45° 선 넷(주기 50 — 이웃 칸과 이어진다). */
+const HATCH = [25, 75, 125, 175].map((c) =>
+  c <= U ? { x1: c, y1: 0, x2: 0, y2: c } : { x1: U, y1: c - U, x2: c - U, y2: U },
+);
+
 const cellPos = (c: DambadukCell): CSSProperties =>
   ({ '--db-x': c.x, '--db-y': c.y }) as CSSProperties;
 
@@ -133,6 +211,12 @@ export function DambadukBoard({
   lastWallFace = -1,
   lastTrail = null,
   fxSeq = 0,
+  lastStoneId = null,
+  closing = false,
+  lastMoveAt = 0,
+  slide = null,
+  animateMoves = false,
+  wallPreview = null,
   onCell,
   onWall,
   mini = false,
@@ -141,8 +225,11 @@ export function DambadukBoard({
 }: DambadukBoardProps) {
   const wallSet = new Set(walls);
   const owners = homeOwners(territory);
+  const homes = territory.regions.filter((r) => r.kind === 'HOME' && r.owner >= 0);
+  const emptyCells = territory.regions.filter((r) => r.kind === 'EMPTY').flatMap((r) => r.cells);
   const stoneAt = new Map<number, DambadukStone>();
   for (const st of stones) stoneAt.set(cellIndex(st), st);
+  const occupied = new Set(stoneAt.keys());
   const destAt = new Map<number, Destination>();
   for (const d of destinations) destAt.set(cellIndex(d.cell), d);
   const markSet = new Set(marks.map(cellIndex));
@@ -156,6 +243,34 @@ export function DambadukBoard({
   // `fxSeq` 를 기억해 두고, 판을 다시 그린 것(재입장·튜토리얼 작은 판)에는 돌지 않는다.
   const mountFx = useRef(fxSeq);
   const live = !mini && fxSeq !== mountFx.current;
+  // D-338 — 집을 닫는 담의 큰 착지. 터는 옮김 바로 뒤 이벤트가 실어 와 몇 ms 늦게 붙으므로, 그만큼 앞당겨 같은 박자에 닿게 한다(한 번 정한
+  // 값은 그 수 동안 고정 — 다시 그릴 때마다 바뀌면 도는 연출의 지연이 흔들린다).
+  const bigLand = live && closing && lastWallFace >= 0 && wallSet.has(lastWallFace);
+  const lateSec = useMemo(
+    () => (bigLand && lastMoveAt > 0 ? Math.min(0.3, Math.max(0, (Date.now() - lastMoveAt) / 1000)) : 0),
+    [bigLand, fxSeq, lastMoveAt],
+  );
+
+  // D-338 — 꺾은 길은 두 토막으로(대각선으로 미끄러지지 않게). 곧은 길은 CSS 미끄러짐(left·top 전환)이 그대로 한다.
+  const stoneEls = useRef(new Map<number, HTMLSpanElement>());
+  const bend = slide && (slide.pending || live) && pathWaypoints(slide.from, slide.path).length > 2 ? slide : null;
+  const bendKey = bend ? `${bend.key}` : null;
+  useLayoutEffect(() => {
+    if (!bend || !animateMoves || motionReduced()) return;
+    const el = stoneEls.current.get(bend.stoneId);
+    if (!el || typeof el.animate !== 'function') return;
+    const pts = pathWaypoints(bend.from, bend.path);
+    const to = pts[pts.length - 1];
+    const anim = el.animate(
+      pts.map((p, i) => ({
+        transform: `translate(${(p.x - to.x) * 100}%, ${(p.y - to.y) * 100}%)`,
+        offset: i / (pts.length - 1),
+      })),
+      { duration: SLIDE_MS, easing: 'ease-in-out' },
+    );
+    return () => anim.cancel();
+    // 같은 수(열쇠)면 다시 돌리지 않는다 — 보낸 수가 받은 수로 바뀌어도 열쇠가 같다.
+  }, [bendKey, animateMoves]);
   const impactFace = live && lastWallFace >= 0 && wallSet.has(lastWallFace) ? lastWallFace : -1;
   const goneFace = live && lastTrail && lastTrail.jumpedFace >= 0 && !wallSet.has(lastTrail.jumpedFace) ? lastTrail.jumpedFace : -1;
   // 새 집 고리 — 터는 옮김 뒤의 TURN_CHANGED 가 싣는다. 앞선 터와 견줘 새로 집이 된 칸이 있을 때만 한 번.
@@ -174,7 +289,8 @@ export function DambadukBoard({
     <div
       className={`db-board${mini ? ' db-board-mini' : ''}${interactive ? ' db-board-live' : ''}${
         impactFace >= 0 ? ` db-board-thud-${fxSeq % 2 === 0 ? 'a' : 'b'}` : ''
-      }`}
+      }${bigLand ? ' db-board-thud-big' : ''}`}
+      style={bigLand ? ({ '--db-fx-late': `${lateSec}s` } as CSSProperties) : undefined}
       role={mini ? 'img' : undefined}
       aria-label={mini ? label : undefined}
       data-fx={fxSeq}
@@ -196,6 +312,26 @@ export function DambadukBoard({
             />
           );
         })}
+        {/* D-338 — 빈 터(돌이 없는 터) 빗금: 아무의 땅도 아니다. */}
+        {emptyCells.length > 0 && (
+          <g className="db-empty-hatch">
+            {emptyCells.map((idx) => {
+              const x = (idx % BOARD_SIZE) * U;
+              const y = Math.floor(idx / BOARD_SIZE) * U;
+              return HATCH.map((h, k) => (
+                <line key={`e${idx}-${k}`} x1={x + h.x1} y1={y + h.y1} x2={x + h.x2} y2={y + h.y2} />
+              ));
+            })}
+          </g>
+        )}
+        {/* D-338 — 집 둘레의 주인 색 안쪽 테두리. */}
+        {homes.map((r) => (
+          <g key={`he${r.owner}-${r.cells[0]}`} className={`db-home-edge db-c-${COLOR_KEY[seatColors[r.owner] ?? 0]}`}>
+            {homeEdges(r).map((e) => (
+              <rect key={e.key} x={e.x} y={e.y} width={e.width} height={e.height} rx="2" />
+            ))}
+          </g>
+        ))}
         {/* 먹선 — 담을 세울 수 있는 빈 면. */}
         {faces
           .filter((f) => !wallSet.has(f))
@@ -231,7 +367,7 @@ export function DambadukBoard({
           );
         })}
         {/* D-307 — 새 담이 닿는 자리의 빛·먹 번짐·돌가루. 담 아래에 깐다(빛무리가 담을 가리지 않게). */}
-        {impactFace >= 0 && <WallImpactArt key={`i${fxSeq}`} {...scaled(segmentOf(impactFace))} />}
+        {impactFace >= 0 && <WallImpactArt key={`i${fxSeq}`} {...scaled(segmentOf(impactFace))} big={bigLand} />}
         {/* 담 — 돌담 결. 방금 세운 담은 위에서 떨어져 닿는 연출. */}
         {walls.map((f) => {
           const sg = segmentOf(f);
@@ -243,11 +379,16 @@ export function DambadukBoard({
               x2={sg.x2 * U}
               y2={sg.y2 * U}
               fresh={f === lastWallFace}
+              closing={bigLand && f === lastWallFace}
             />
           );
         })}
         {pendingMove && pendingMove.wallFace >= 0 && !wallSet.has(pendingMove.wallFace) && (
           <WallArt {...scaled(segmentOf(pendingMove.wallFace))} pending />
+        )}
+        {/* D-338 — 손잡이를 한 번 누른 담 — 흐리게 세워 본다(한 번 더 누르면 확정). */}
+        {choiceCell && wallPreview && choice?.walls.includes(wallPreview) && faceOf(choiceCell, wallPreview) >= 0 && (
+          <WallArt {...scaled(segmentOf(faceOf(choiceCell, wallPreview)))} pending />
         )}
         {/* D-307 — 담 넘기로 지운 담이 흩어지고, 새 집 둘레에 주인 색 고리가 퍼진다. */}
         {goneFace >= 0 && <WallArt key={`g${fxSeq}`} {...scaled(segmentOf(goneFace))} gone />}
@@ -278,9 +419,15 @@ export function DambadukBoard({
                 COLOR_KEY[seatColors[st.seat] ?? 0]
               }${st.seat === mySeat ? ' db-stone-mine' : ''}${st.id === selectedStoneId ? ' db-stone-selected' : ''}${
                 movableStoneIds?.has(st.id) && selectedStoneId === null ? ' db-stone-movable' : ''
-              }${moving ? ' db-stone-pending' : ''}`}
+              }${moving ? ' db-stone-pending' : ''}${st.id === lastStoneId && !moving ? ' db-stone-last' : ''}${
+                bend?.stoneId === st.id ? ' db-stone-bend' : ''
+              }`}
               style={cellPos(at)}
               data-stone-id={st.id}
+              ref={(el) => {
+                if (el) stoneEls.current.set(st.id, el);
+                else stoneEls.current.delete(st.id);
+              }}
             >
               <StoneArt kind={st.kind} />
             </span>
@@ -330,6 +477,20 @@ export function DambadukBoard({
         {marks.map((c) => (
           <span key={`m${cellIndex(c)}`} className="db-dest db-mark" style={cellPos(c)} />
         ))}
+        {/* D-338 — 집마다 크기 패 "N칸"(주인 색). 돌 위 층이라 돌에 가리지 않는다 — 빈 칸이 있으면 그 칸 가운데, 없으면 돌 아래쪽에. */}
+        {!mini &&
+          homes.map((r) => {
+            const { cell, onStone } = labelCell(r, occupied);
+            return (
+              <span
+                key={`hl${r.owner}-${r.cells[0]}`}
+                className={`db-home-size db-c-${COLOR_KEY[seatColors[r.owner] ?? 0]}${onStone ? ' db-home-size-low' : ''}`}
+                style={cellPos(cell)}
+              >
+                <span className="db-home-size-pill">{r.cells.length}칸</span>
+              </span>
+            );
+          })}
       </div>
 
       {!mini && (
@@ -374,9 +535,10 @@ export function DambadukBoard({
               <button
                 key={`p${d}`}
                 type="button"
-                className={`db-wall-pick db-wall-pick-${d.toLowerCase()}`}
+                className={`db-wall-pick db-wall-pick-${d.toLowerCase()}${wallPreview === d ? ' db-wall-pick-armed' : ''}`}
                 style={cellPos(choiceCell)}
-                aria-label={`${cellName(choiceCell)} ${DIR_LABEL[d]}에 담 세우기`}
+                aria-label={`${cellName(choiceCell)} ${DIR_LABEL[d]}에 담 ${wallPreview === d ? '세우기(확정)' : '세워 보기'}`}
+                aria-pressed={wallPreview === d}
                 onClick={() => onWall?.(d)}
               />
             ))}

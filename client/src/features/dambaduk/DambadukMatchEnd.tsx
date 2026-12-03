@@ -1,3 +1,4 @@
+import { MATCH_END_BACK, MATCH_END_EXIT, matchEndTitle, matchOutcomeCue, type MatchEndView } from '@/components/game/matchEnd';
 import type { DambadukMatchResult } from '@/types/dambaduk';
 import { COLOR_KEY, COLOR_NAME } from './dambadukTheme';
 
@@ -11,9 +12,31 @@ export const END_REASON_TEXT: Record<DambadukMatchResult['reason'], string> = {
 
 const EXIT_TEXT = { TIMEOUT: '시간 초과로 빠짐', DESERTED: '나감' } as const;
 
+/**
+ * D-336·D-338 — 담바둑 결과를 공용 판 끝 표(`matchEndTitle`·`matchOutcomeCue`)의 말로. 2인은 1:1(이김/짐), 3인은 순위전(1위!/N위 —
+ * 2위 이하는 패배음 대신 마침음). 순위·승패는 서버가 정한 값이다.
+ */
+export function dambadukEndView(result: DambadukMatchResult, mySeat: number, seatCount: number): MatchEndView {
+  const mine = result.standings.find((st) => st.seat === mySeat);
+  return {
+    spectator: mySeat < 0,
+    draw: result.draw,
+    ranked: seatCount >= 3,
+    won: mySeat >= 0 && result.winners.includes(mySeat),
+    rank: mine?.rank ?? null,
+  };
+}
+
+/** 판 끝 승패음 — 관전자는 작은 승리음(예전 그대로). */
+export function dambadukOutcomeCue(view: MatchEndView) {
+  const cue = matchOutcomeCue(view);
+  return cue ? { cue, gain: 1 } : { cue: 'match.win' as const, gain: 0.7 };
+}
+
 interface Props {
   result: DambadukMatchResult;
   seatColors: number[];
+  seatCount: number;
   mySeat: number;
   nameOf: (seat: number) => string;
   onExit?: () => void;
@@ -21,25 +44,20 @@ interface Props {
 }
 
 /**
- * 판 결과 (룰 §6·§7) — 순위표(집·가장 큰 집·빠짐). 판은 그대로 보이고(집 번짐) 이 현판이 아래에 붙는다. 순위·승패는 서버가 정한 값이다.
+ * 판 결과 (룰 §6·§7) — 순위표(집·가장 큰 집·빠짐). 판은 그대로 보이고(집 번짐) 이 현판이 아래에 붙는다. 제목·버튼 이름은 D-336 표,
+ * [대기실로](주) + [나가기](보조) — 대기실 복귀가 없는 판은 [나가기] 하나가 주.
  */
-export function DambadukMatchEnd({ result, seatColors, mySeat, nameOf, onExit, onBackToRoom }: Props) {
-  const iWon = mySeat >= 0 && result.winners.includes(mySeat);
-  const iLost = mySeat >= 0 && !result.draw && !iWon;
-  const headline = result.draw
-    ? '무승부'
-    : iWon
-      ? result.winners.length > 1
-        ? '공동 1위!'
-        : '이겼어요!'
-      : iLost
-        ? '졌어요'
-        : `${result.winners.map(nameOf).join(' · ')} 승리`;
+export function DambadukMatchEnd({ result, seatColors, seatCount, mySeat, nameOf, onExit, onBackToRoom }: Props) {
+  const view = dambadukEndView(result, mySeat, seatCount);
+  const cue = matchOutcomeCue(view);
+  const won = cue === 'match.win';
+  const lost = cue === 'match.lose';
+  const headline = matchEndTitle(view);
   const rows = [...result.standings].sort((a, b) => a.rank - b.rank || a.seat - b.seat);
 
   return (
     <section
-      className={`db-end${iWon ? ' db-end-won' : ''}${iLost ? ' db-end-lost' : ''}${result.draw ? ' db-end-draw' : ''}`}
+      className={`db-end${won ? ' db-end-won' : ''}${lost ? ' db-end-lost' : ''}${cue === 'match.draw' ? ' db-end-draw' : ''}`}
       aria-label="판 결과"
       role="status"
     >
@@ -79,12 +97,12 @@ export function DambadukMatchEnd({ result, seatColors, mySeat, nameOf, onExit, o
       <div className="db-end-actions">
         {onBackToRoom && (
           <button type="button" className="db-primary" onClick={onBackToRoom}>
-            대기실로
+            {MATCH_END_BACK}
           </button>
         )}
-        {!onBackToRoom && onExit && (
-          <button type="button" className="db-primary" onClick={onExit}>
-            나가기
+        {onExit && (
+          <button type="button" className={onBackToRoom ? 'db-secondary' : 'db-primary'} onClick={onExit}>
+            {MATCH_END_EXIT}
           </button>
         )}
       </div>
