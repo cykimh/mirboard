@@ -17,6 +17,7 @@ const imports = {
   DAMBADUK: () => import('@/features/dambaduk/DambadukTable'),
   STAR_SQUARE: () => import('@/features/starsquare/StarSquareTable'),
   WORD_TEMP: () => import('@/features/wordtemp/WordTempTable'),
+  YUT_MADANG: () => import('@/features/yutmadang/YutMadangTable'),
 };
 
 /** D-360 — 게임판이 있는 게임 id(서버 `GameDefinition.ID`). `games/registryCompleteness.test` 가 서버 게임 목록과 대조한다. */
@@ -91,6 +92,7 @@ export const ArtilleryTable = boardLazy('artillery', imports.ARTILLERY, (m) => m
 export const DambadukTable = boardLazy('dambaduk', imports.DAMBADUK, (m) => m.DambadukTable);
 export const StarSquareTable = boardLazy('starsquare', imports.STAR_SQUARE, (m) => m.StarSquareTable);
 export const WordTempTable = boardLazy('wordtemp', imports.WORD_TEMP, (m) => m.WordTempTable);
+export const YutMadangTable = boardLazy('yutmadang', imports.YUT_MADANG, (m) => m.YutMadangTable);
 
 /**
  * 이 게임의 게임판 조각을 미리 받는다(모르는 게임은 아무것도 안 한다). 실패는 삼키고 새로고침하지 않는다 — 대기실이 잠깐의 네트워크

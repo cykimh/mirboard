@@ -118,7 +118,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 | Build     | Gradle 9.4.1 (wrapper), Kotlin DSL                                                                   |
 | Auth      | JWT HS256 12h, BCrypt. 시크릿은 `MIRBOARD_JWT_SECRET` 환경변수                                     |
 | Migration | **Flyway** — JPA `ddl-auto` 사용 금지. 새 번호 = main 최대+1(운영 out-of-order 끔 — `check-migrations.sh` 가 막는다, D-360) |
-| Frontend  | Vite + React 18 + TypeScript, `@stomp/stompjs` + SockJS, `@dnd-kit`, Zustand. **Phase 20(D-76)**: Tailwind v3(`preflight:false`)+shadcn/ui(slate, CSS vars), 라이트/다크 토글(`themeStore`, `<html>.dark`, 기본 light — D-146). shadcn 화면은 `.app-shell` 로 감싼다(스코프 base). 게임판 기하는 `styles/parts/*` 유지(D-94 분할). **게임별 게임판 CSS 는 신규 part + 접두 네임스페이스**(스컬킹 `.sk-` D-103, 원카드 `.oc-` D-129, 요트 `.yt-` 20·오목 `.om-` 21·구름항로 `.cr-` 22·씨앗포 `.ar-` 23·담바둑 `.db-` 26 번 part — 번호는 불러오는 순서, 겹치지 않게) — 공용 클래스 재정의 금지, `17-responsive.css` 는 계속 마지막. 게임판은 `.app-shell` 밖이라 tailwind border-box 리셋이 안 닿으니 스코프에서 명시할 것. 전역 `button` hover 는 명시도 (0,0,1)이라 클래스 하나면 이긴다 — 게임별 재선언 불필요(D-360) |
+| Frontend  | Vite + React 18 + TypeScript, `@stomp/stompjs` + SockJS, `@dnd-kit`, Zustand. **Phase 20(D-76)**: Tailwind v3(`preflight:false`)+shadcn/ui(slate, CSS vars), 라이트/다크 토글(`themeStore`, `<html>.dark`, 기본 light — D-146). shadcn 화면은 `.app-shell` 로 감싼다(스코프 base). 게임판 기하는 `styles/parts/*` 유지(D-94 분할). **게임별 게임판 CSS 는 신규 part + 접두 네임스페이스**(스컬킹 `.sk-` D-103, 원카드 `.oc-` D-129, 요트 `.yt-` 20·오목 `.om-` 21·구름항로 `.cr-` 22·씨앗포 `.ar-` 23·담바둑 `.db-` 26·윷마당 `.ym-` 31 번 part — 번호는 불러오는 순서, 겹치지 않게) — 공용 클래스 재정의 금지, `17-responsive.css` 는 계속 마지막. 게임판은 `.app-shell` 밖이라 tailwind border-box 리셋이 안 닿으니 스코프에서 명시할 것. 전역 `button` hover 는 명시도 (0,0,1)이라 클래스 하나면 이긴다 — 게임별 재선언 불필요(D-360) |
 | Data      | PostgreSQL 16 (영속, Phase 7-1 부터 D-39), Redis 7 (실시간 세션/방 상태)                                        |
 | Test      | JUnit 5 + Mockito + Testcontainers / Vitest + RTL                                          |
 
@@ -332,6 +332,8 @@ npm --prefix client run e2e
 npm --prefix client run test -- authStore   # 특정 테스트만
 npm --prefix client run test -- onecard     # 원카드 게임판·스토어·튜토리얼 (D-129)
 npm --prefix client run test -- yacht       # 요트 게임판·스토어·튜토리얼·CSS 네임스페이스
+npm --prefix client run test -- yutmadang   # 윷마당 스토어·소리 표·튜토리얼·CSS 네임스페이스 (D-350)
+E2E_YUTMADANG=1 E2E_BASE_URL=http://localhost:5231 npm --prefix client run e2e -- yutmadang --project=phone   # 윷마당 한 판(공개 전 선택 실행, launch.json yutmadang-server·client)
 ```
 
 ## STOMP envelope 규약 (자주 참조됨)

@@ -20,6 +20,7 @@ export const GAME_TUTORIAL_LOADERS: Readonly<Record<string, () => Promise<GameTu
   DAMBADUK: () => import('@/features/dambaduk/tutorial/dambadukTutorial').then((m) => m.DAMBADUK_TUTORIAL),
   STAR_SQUARE: () => import('@/features/starsquare/tutorial/starSquareTutorial').then((m) => m.STAR_SQUARE_TUTORIAL),
   WORD_TEMP: () => import('@/features/wordtemp/tutorial/wordTempTutorial').then((m) => m.WORD_TEMP_TUTORIAL),
+  YUT_MADANG: () => import('@/features/yutmadang/tutorial/yutMadangTutorial').then((m) => m.YUT_MADANG_TUTORIAL),
 };
 
 /** 받은 튜토리얼(정규화한 id → 값). 미리 받은 대기실이 다이얼로그를 열 때 "불러오는 중"을 거치지 않게 한다. */

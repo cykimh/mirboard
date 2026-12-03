@@ -17,7 +17,7 @@ export interface GameGroupDef {
 }
 
 export const GAME_GROUPS: readonly GameGroupDef[] = [
-  { key: "light", title: "가볍게 한 판", gameIds: ["YACHT", "ONE_CARD"] },
+  { key: "light", title: "가볍게 한 판", gameIds: ["YACHT", "ONE_CARD", "YUT_MADANG"] },
   {
     key: "brain",
     title: "머리 쓰는 판",

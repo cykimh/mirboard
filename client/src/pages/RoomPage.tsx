@@ -20,6 +20,7 @@ import {
   StarSquareTable,
   WordTempTable,
   YachtTable,
+  YutMadangTable,
   preloadGameTable,
 } from '@/pages/gameTables';
 import { ROOM_STATUS_LABEL } from '@/features/lobby/roomStatusLabel';
@@ -94,6 +95,7 @@ const BOARD_HELD_GAMES: ReadonlySet<string> = new Set([
   'DAMBADUK',
   'STAR_SQUARE',
   'WORD_TEMP',
+  'YUT_MADANG',
 ]);
 
 /**
@@ -942,6 +944,8 @@ export function RoomPage() {
             <StarSquareTable {...board} />
           ) : room.gameType === 'WORD_TEMP' ? (
             <WordTempTable {...board} />
+          ) : room.gameType === 'YUT_MADANG' ? (
+            <YutMadangTable {...board} />
           ) : (
             <SkullKingTable {...board} />
           )}
