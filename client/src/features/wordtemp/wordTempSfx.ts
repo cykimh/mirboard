@@ -9,6 +9,7 @@ import type {
   TurnEndedPayload,
   WordSelectStartedPayload,
 } from '@/types/wordtemp';
+import { wordTempOutcomeCue } from './WordTempMatchEnd';
 import { BOIL_FROM } from './wordTempMath';
 import { floorOf, type WordTempRoomState } from './wordTempStore';
 
@@ -55,11 +56,11 @@ export function resultDelaySec(guessCount: number): number {
  *   <li>`HINT_VOID` — 내 힌트가 무효면 낮은 "봉-봉"(낸 사람만).</li>
  *   <li>`HINT_REVEALED` — 방금 통과음을 낸 그 힌트면 조용히. 앞 이벤트를 못 봤으면(다시 붙음) `temp.reveal`, 못 넘겼으면 식는 소리.</li>
  *   <li>`GUESS_PHASE_STARTED` — 내가 추리할 차례면 "추리 시작"(`temp.call`, 상한에 걸려도 울리는 알림).</li>
- *   <li>`GUESS_SUBMITTED` — 남이 답을 냈다(내용 없음): 아주 작은 "뽁".</li>
+ *   <li>`GUESS_SUBMITTED` — 남이 답을 냈다(내용 없음): 아주 작은 "뽁". 마지막 답이면 조용히(곧 뒤집는 "톡" — D-337).</li>
  *   <li>`GUESSES_REVEALED` — 답 줄이 뒤집히는 "톡"(`temp.flip`) 뒤에 결과음: 정답(`temp.correct`), 아무도 못 맞혀 출제자가 점수를 얻으면
- *       출제자 본인에게 `temp.setter`(남에게는 작은 식는 소리), 점수가 없으면 식는 소리.</li>
+ *       출제자 본인에게 `temp.setter`(남에게는 작은 식는 소리), 점수가 없으면 식는 소리. 정답·출제 득점은 우선권(D-337).</li>
  *   <li>`TURN_ENDED` — 정답이 드러나는 세 음(`temp.answer`). 누가 맞혀서 끝났으면 조용히(이미 정답 소리가 났다).</li>
- *   <li>`SEAT_OUT`·`MATCH_ENDED` — 공용 소리. 관전자에게는 판 끝에 조용한 세 음.</li>
+ *   <li>`SEAT_OUT`·`MATCH_ENDED` — 공용 소리(판 끝은 D-336 표 — 1위만 승리음, 2위 이하 조용한 마침음). 관전자에게는 조용한 세 음.</li>
  * </ul>
  */
 export function wordTempCues(
@@ -122,6 +123,8 @@ export function wordTempCues(
     case 'GUESS_SUBMITTED': {
       const { seat } = envelope.payload as { seat: number };
       if (seat === me || after.guessedSeats === before.guessedSeats) return [];
+      // 마지막 답이 들어왔다 — 곧바로 모두의 답이 뒤집힌다("톡"). 같은 순간의 "뽁"은 합친다(D-337 — 결과음 앞의 잔소리).
+      if (after.guessSeats.length > 0 && after.guessSeats.every((x) => after.guessedSeats.includes(x))) return [];
       return [{ cue: 'ui.tap', gain: OTHERS_GUESSED_GAIN }];
     }
     case 'GUESSES_REVEALED': {
@@ -131,12 +134,13 @@ export function wordTempCues(
       const delaySec = resultDelaySec(p.guesses.length);
       const cues: TableCueCall[] = p.guesses.length > 0 ? [{ cue: 'temp.flip', count: p.guesses.length }] : [];
       if (correct.length > 0) {
-        cues.push({ cue: 'temp.correct', gain: correct.some((g) => g.seat === me) ? 1 : OTHERS_CORRECT_GAIN, delaySec });
+        // 결과음은 우선권(D-336·D-337) — 동시 재생 상한에 걸려 절반쯤 빠졌다. 한 이벤트에 우선권 소리는 이것 하나.
+        cues.push({ cue: 'temp.correct', gain: correct.some((g) => g.seat === me) ? 1 : OTHERS_CORRECT_GAIN, delaySec, priority: true });
       } else if (p.setterGain > 0) {
         // 아무도 못 맞혔다 — 출제자가 점수를 얻는 순간이다. 출제자에게는 득점음, 남에게는 작은 식는 소리.
         cues.push(
           me >= 0 && p.setterSeat === me
-            ? { cue: 'temp.setter', level: p.attempt, delaySec }
+            ? { cue: 'temp.setter', level: p.attempt, delaySec, priority: true }
             : { cue: 'temp.wrong', gain: 0.5, delaySec },
         );
       } else {
@@ -153,11 +157,9 @@ export function wordTempCues(
       return [{ cue: 'seat.out', gain: 0.8 }];
     case 'MATCH_ENDED': {
       if (!after.result || before.result) return [];
-      const mine = me >= 0 ? after.result.standings.find((s) => s.seat === me) : undefined;
-      // 관전자 — 순위가 들어오는 조용한 세 음(D-328).
-      if (!mine) return [{ cue: 'temp.answer', gain: SPECTATOR_END_GAIN }];
-      if (after.result.draw) return [{ cue: 'match.draw' }];
-      return [{ cue: mine.rank === 1 && !mine.out ? 'match.win' : 'match.lose' }];
+      // D-336 표 — 1위 `match.win`, 2위 이하·비김 조용한 마침음 `match.draw`(순위전에 패배음 없음). 관전자는 순위가 들어오는 조용한 세 음(D-328).
+      const cue = wordTempOutcomeCue(after.result, me);
+      return cue ? [{ cue }] : [{ cue: 'temp.answer', gain: SPECTATOR_END_GAIN }];
     }
     default:
       return [];
