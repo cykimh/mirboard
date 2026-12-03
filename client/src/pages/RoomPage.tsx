@@ -575,7 +575,7 @@ export function RoomPage() {
     }
     if (err.code === 'GAME_ALREADY_STARTED') return; // 이미 시작 — 메타가 게임판으로 옮긴다.
     showToast(
-      err.code === 'NOT_ENOUGH_PLAYERS' ? `${minPlayers ?? 2}명 이상 모여야 해요` : '시작하지 못했어요 — 다시 눌러 주세요',
+      err.code === 'NOT_ENOUGH_PLAYERS' ? `${startMinKnown ? startMin : 2}명 이상 모여야 해요` : '시작하지 못했어요 — 다시 눌러 주세요',
       'error',
     );
   }
@@ -785,8 +785,10 @@ export function RoomPage() {
   const readyGuests = room ? guests.filter((id) => (room.readyUserIds ?? []).includes(id)).length : 0;
   const allGuestsReady = guests.length > 0 && readyGuests === guests.length;
   const iAmReady = !!(room && user && (room.readyUserIds ?? []).includes(user.userId));
-  // D-225 — 2:2 팀전(TEAM_MODE)은 4명이 다 차야 시작한다(서버 `playersToStart` — 오목·씨앗포 같음). 게임 최소 인원은 개인전 기준이다.
-  const startMin = room?.options?.TEAM_MODE === 'TEAMS_2V2' ? 4 : (minPlayers ?? 1);
+  // D-225 → D-363 — 시작 인원은 서버가 방 옵션으로 정한 값(방 응답 `minCapacity` = `playersToStart` — 2:2 팀전이면 4)을 그대로 쓴다.
+  // 화면이 옵션으로 다시 셈하지 않는다. 옛 서버라 없으면 게임 최소 인원.
+  const startMin = room?.minCapacity ?? minPlayers ?? 1;
+  const startMinKnown = room?.minCapacity != null || minPlayers !== null;
   // D-290 — 대기실 봇(방장만 한 명씩 앉히고 뺀다). 판돈 방은 봇 금지(D-81).
   const emptySeats = room ? room.capacity - room.playerIds.length : 0;
   const stakedRoom = !!room && (room.stake ?? 0) > 0;
@@ -1157,7 +1159,7 @@ export function RoomPage() {
                       {readyLine}
                       <p className="m-0 text-[13px] font-bold leading-snug text-muted-foreground lg:text-[15px]">
                         {iAmHost
-                          ? canStart || minPlayers === null
+                          ? canStart || !startMinKnown
                             ? `지금 ${room.playerCount}명 · 최대 ${room.capacity}명`
                             : `${startMin}명 이상 모이면 시작할 수 있어요 (지금 ${room.playerCount}명 · 최대 ${room.capacity}명)`
                           : `방장이 시작하면 게임이 시작돼요 (지금 ${room.playerCount}명 · 최대 ${room.capacity}명)`}

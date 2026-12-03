@@ -1382,12 +1382,39 @@ describe('RoomPage — 방장 시작 (D-143)', () => {
   });
 
   // D-225 — 2:2 팀전은 게임 최소 인원(개인전 2)이 아니라 4명이 다 차야 시작한다(서버 playersToStart 와 같다).
+  // D-363 — 그 값은 화면이 옵션으로 다시 셈하지 않고 방 응답의 minCapacity(서버 playersToStart)로 받는다.
   it('2:2 팀전이면 4명이 다 차야 시작할 수 있다고 알린다', async () => {
     loadGame.mockResolvedValue(oneCard);
-    renderRoom(waiting({ playerIds: [1, 2, 3], playerCount: 3, capacity: 4, options: { TEAM_MODE: 'TEAMS_2V2' } }));
+    renderRoom(
+      waiting({ playerIds: [1, 2, 3], playerCount: 3, capacity: 4, minCapacity: 4, maxCapacity: 4, options: { TEAM_MODE: 'TEAMS_2V2' } }),
+    );
 
     expect(await screen.findByRole('button', { name: '3명으로 시작' })).toBeDisabled();
     expect(screen.getByText('4명 이상 모이면 시작할 수 있어요 (지금 3명 · 최대 4명)')).toBeInTheDocument();
+  });
+
+  it('D-363 — 방 응답에 minCapacity 가 오면 게임 최소 인원·옵션 대신 그것을 시작 인원으로 쓴다', async () => {
+    loadGame.mockResolvedValue(oneCard); // 게임 최소 인원 2
+    renderRoom(waiting({ playerIds: [1, 2], playerCount: 2, capacity: 6, minCapacity: 3, maxCapacity: 6 }));
+
+    expect(await screen.findByRole('button', { name: '2명으로 시작' })).toBeDisabled();
+    expect(screen.getByText('3명 이상 모이면 시작할 수 있어요 (지금 2명 · 최대 6명)')).toBeInTheDocument();
+  });
+
+  it('D-363 — 인원이 모자라 거절된 안내도 minCapacity 로(2:2 는 "4명")', async () => {
+    const { roomsApi } = await import('@/api/rooms');
+    vi.mocked(roomsApi.startCountdown).mockRejectedValueOnce(
+      new ApiError(409, { error: { code: 'NOT_ENOUGH_PLAYERS', message: 'x' } }),
+    );
+    loadGame.mockResolvedValue(oneCard);
+    renderRoom(
+      waiting({ playerIds: [1, 2, 3, 4], playerCount: 4, capacity: 4, minCapacity: 4, maxCapacity: 4, options: { TEAM_MODE: 'TEAMS_2V2' } }),
+    );
+    const button = await screen.findByRole('button', { name: '4명으로 시작' });
+    await act(async () => {
+      fireEvent.click(button);
+    });
+    expect(useToastStore.getState().toasts.map((t) => t.message)).toContain('4명 이상 모여야 해요');
   });
 
   it('정원이 다 차도 저절로 시작하지 않고 방장 버튼으로 시작한다', async () => {
