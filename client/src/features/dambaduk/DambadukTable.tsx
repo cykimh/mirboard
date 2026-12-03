@@ -8,6 +8,7 @@ import { ReconnectBanner } from '@/components/ReconnectBanner';
 import { ErrorNotice, FloatingNotice } from '@/components/notice/FloatingNotice';
 import { TimeoutNotice } from '@/components/game/TimeoutNotice';
 import { useEndHold } from '@/components/game/useEndHold';
+import { useStaleTurnRecovery } from '@/components/game/turnClock';
 import { MATCH_END_EXIT } from '@/components/game/matchEnd';
 import { playTableSfx } from '@/features/sound/tableSfx';
 import { useCardAnimStore } from '@/features/theme/cardAnimStore';
@@ -30,9 +31,6 @@ import { COLOR_KEY, COLOR_NAME, DAMBADUK_FX, DAMBADUK_TOKENS_CLASS } from './dam
 import { StoneArt } from './dambadukArt';
 import { DAMBADUK_TUTORIAL } from './tutorial/dambadukTutorial';
 
-/** D-140 — 오목과 같은 멈춘 차례 복구 유예·지터. */
-export const STALE_TURN_GRACE_MS = 2000;
-export const STALE_TURN_JITTER_MS = 1000;
 /** 종료 배너가 떠 있는 시간(화면 타이머 — 동작 줄이기에서도 같은 시간 뒤 사라진다). */
 export const END_BANNER_MS = 2400;
 /**
@@ -175,23 +173,18 @@ export function DambadukTable({
     if (resyncNonce > 0) requestResync();
   }, [resyncNonce, requestResync]);
 
-  // D-140 — 멈춘 차례 복구: 카운트다운이 0 + 유예 + 지터 뒤에도 같은 차례면 그 차례에 한 번 권위 스냅샷.
-  const turnClock = s.turnClock;
-  const turnEpoch = s.turnEpoch;
-  const counting = !roomFinished && turnSeat >= 0 && turnSeconds > 0 && turnClock !== null;
-  useEffect(() => {
-    if (!counting || turnClock === null) return;
-    const full = turnSeconds * 1000;
-    const deadline = turnClock.since + Math.min(turnClock.remainingMs ?? full, full);
-    const timer = window.setTimeout(
-      () => {
-        const st = useDambadukStore.getState();
-        if (st.turnEpoch === turnEpoch && st.result === null) st.requestTurnResync(turnEpoch);
-      },
-      Math.max(0, deadline + STALE_TURN_GRACE_MS + Math.random() * STALE_TURN_JITTER_MS - Date.now()),
-    );
-    return () => window.clearTimeout(timer);
-  }, [counting, turnClock, turnEpoch, turnSeconds]);
+  // D-140 — 멈춘 차례 복구(공용 `turnClock`, D-360): 카운트다운이 0 + 유예 + 지터 뒤에도 같은 차례면 그 차례에 한 번 권위 스냅샷.
+  useStaleTurnRecovery({
+    active: !roomFinished && turnSeat >= 0,
+    clock: s.turnClock,
+    turnSeconds,
+    turnKey: s.turnEpoch,
+    isStillSame: (epoch) => {
+      const st = useDambadukStore.getState();
+      return st.turnEpoch === epoch && st.result === null;
+    },
+    onStale: (epoch) => useDambadukStore.getState().requestTurnResync(epoch),
+  });
 
   // D-338 — 판 끝: 마지막 담 착지·집 번짐을 붙잡아 보이고(이벤트로 받은 결과만) 그 뒤에 배너·결과 카드·승패음. 스냅샷으로 받은 결과는
   // 바로 현판만(배너·소리 없음 — 그 순간은 이미 지났다).

@@ -18,12 +18,10 @@ import type {
   StonePlacedPayload,
 } from '@/types/dambaduk';
 import { errorNoticePatch } from '@/components/notice/errorNotice';
+import type { TurnClock } from '@/components/game/turnClock';
 
-/** D-131 — 턴 카운트다운 기준(오목과 같은 모양). remainingMs null 이면 한 턴 전체. */
-export interface TurnClock {
-  since: number;
-  remainingMs: number | null;
-}
+/** D-131 — 턴 카운트다운 기준(공용 `turnClock`, D-360). */
+export type { TurnClock };
 
 /**
  * 응답을 기다리는 상한(ms) — 보낸 수가 이만큼 소식이 없으면(반쯤 끊긴 망 등) 흐린 수를 풀고 다시 맞춘다(얏추 D-270 `ROLL_GUARD_MS` 와 같은
