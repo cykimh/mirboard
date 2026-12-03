@@ -704,7 +704,7 @@ order, history, turnReveal, result }` — `turnReveal`(정답·힌트 전체)은
 `GUESSES_REVEALED`·`TURN_ENDED` 의 `remainingMs` 는 결과 보기·차례 끝 단계의 남은 시간이다(D-319).
 **판 시작 때는 공개 `WORD_SELECT_STARTED` 하나만 보낸다**(저장 뒤) — 내 후보는 resync 의 비공개 뷰로 받는다(시작 때 비공개 이벤트 없음).
 
-## 윷마당 (gameType=YUT_MADANG, D-344~D-349)
+## 윷마당 (gameType=YUT_MADANG, D-344~D-350)
 
 같은 목적지·같은 envelope 를 쓴다. 좌석은 **0 ~ seatCount−1** (2~4), 편(`side`)은 개인전이면 좌석, 2:2 면 `seat % 2`(편이 말 한 벌을 함께 쓴다).
 룰 정본은 `docs/rules-yutmadang.md`. **아직 공개 전** — 설정 `mirboard.yutmadang.status` 기본 `DISABLED`. 칸은 번호 0~28(룰 §1 그림),
@@ -734,13 +734,14 @@ order, history, turnReveal, result }` — `turnReveal`(정답·힌트 전체)은
 | `PIECE_MOVED` | `{ seat, side, pieces, result, card, path, to, captured: [[side, piece]], warded, bok, throwsLeft, results, board }` | 이동. `to` −1 = 났음, `bok` = 복 칸 카드 고르는 중 |
 | `RESULT_DISCARDED` | `{ seat, result, results }` | 쓸 말이 없는 결과를 버림 |
 | `CARD_USED` | `{ seat, card, targetSeat, node, handover, rethrow, rethrowSticks, sentHome, warded, throwsLeft, results, board, handCounts }` | 카드 쓰기(쓴 카드는 공개) |
-| `CARD_GAINED` | `{ seat, handCount }` | 복 칸 카드를 받음(무엇인지는 비공개) |
+| `CARD_GAINED` | `{ seat, handCount, took }` | 복 칸 고르기 끝 — `took` 이면 한 장 받음(무엇인지는 비공개), 아니면 안 받음(D-350) |
 | `CARD_DISCARDED` | `{ seat, card, reason, handCount }` | 버린 카드 공개 — `FULL_HAND`·`MAGPIE`(까치 소식)·`WARD`(액막이가 저절로) |
 | `SEAT_OUT` | `{ seat, board }` | 탈주로 빠짐(3~4인은 판 계속) |
 | `MATCH_ENDED` | `{ result: { reason, winnerSide, standings: [{seat, side, rank, finished, remaining, out}] } }` | `reason`: `FINISHED`·`DESERTED`·`LAST_STANDING` |
+| `TURN_OPTIONS` | `{ seat, turnNo, moves: [{piece, result, value, to, card}] }` | D-350 — 진행 중 전이마다 맨 끝에. 차례인 사람이 지금 할 수 있는 이동(카드 없이, `to` −1 = 나기). 공개 뷰 `moves` 와 같은 값 — 클라는 길을 계산하지 않는다 |
 | `YUT_SHAKING` | `{ seat, shaking, n }` | **순번 없음**·resync 에 없음(포트 ⑧) — 받는 쪽이 좌석별 `n` 보다 낡은 프레임을 버린다 |
 
-**서버 → 클라 (비공개, 순번 없음)**: `CARD_OFFER` `{ seat, options }`(복 칸 2장 — 시작 3장은 resync 로) · `HAND_UPDATED` `{ seat, hand }`(내 손 전체) ·
+**서버 → 클라 (비공개, 순번 없음)**: `CARD_OFFER` `{ seat, options }`(복 칸 2장 — 시작 3장은 resync 로) · `HAND_UPDATED` `{ seat, hand }`(내 손 전체) · `CARD_OPTIONS` `{ seat, cardMoves, cardUses }`(D-350 — 차례인 사람에게 진행 중 전이마다, 지금 쓸 수 있는 카드 = 비공개 뷰와 같은 값) ·
 `ERROR` — 윷마당 고유 코드 `MATCH_OVER`·`NOT_YOUR_TURN`·`WRONG_PHASE`·`PENDING_CHOICE`·`NO_CHOICE`·`MUST_THROW`·`NO_THROW_LEFT`·`BAD_RESULT`·
 `BAD_PIECE`·`BAD_PICK`·`CARD_NOT_IN_HAND`·`CARD_TIMING`·`CARD_ALREADY_USED`·`CARD_TARGET`·`INVALID_ACTION`.
 

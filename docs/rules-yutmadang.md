@@ -308,8 +308,8 @@
 - 공개(순번 있음): `DRAFT_PICKED{seat}` · `TURN_STARTED{seat, revealed[], expired[]}` · `YUT_THROWN{seat, sticks, result, forced}` ·
   `THROWS_OFFERED{seat, results[2]}`(오곡밥) · `THROW_CHOSEN{seat, index}` · `PIECE_MOVED{seat, side, pieces, path, to, captured[], finished[], card?}` ·
   `RESULT_DISCARDED{seat, result}` · `CARD_USED{seat, card, …효과}` · `CARD_GAINED{seat, handCount}` · `CARD_DISCARDED{seat, card, reason}` ·
-  `SEAT_OUT{seat}` · `MATCH_ENDED{standings, reason}`. 이름과 필드는 S1·S2 에서 확정한다.
-- 비공개(순번 없음, D-126): `CARD_OFFER{options}` · `HAND_UPDATED{cards}` · `ERROR`.
+  `SEAT_OUT{seat}` · `MATCH_ENDED{standings, reason}` · `TURN_OPTIONS{seat, turnNo, moves}`(D-350 — 진행 중 전이마다 끝에, 차례인 사람의 갈 곳). 필드 정본은 `docs/stomp-protocol.md`.
+- 비공개(순번 없음, D-126): `CARD_OFFER{options}` · `HAND_UPDATED{hand}` · `CARD_OPTIONS{cardMoves, cardUses}`(D-350) · `ERROR`.
 - 미리보기(포트 ⑧, 순번 없음·resync 에 없음): `SHAKE{shaking, n}` → 공개 `YUT_SHAKING{seat, shaking, n}` — **지금 던질 수 있는 좌석만**
   (얏추 D-268 과 같은 모양, 사용자 결정). 받는 쪽이 좌석별 `n` 으로 낡은 프레임을 버린다.
 - 공개 상태가 바뀌는 곳마다 공개 이벤트가 있어야 한다(D-126 교훈) — S1 시뮬레이션의 이벤트 거울로 검사한다.
