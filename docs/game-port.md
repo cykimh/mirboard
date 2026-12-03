@@ -19,6 +19,13 @@ D-97 시점에 `CLAUDE.md` 와 D-06/D-11 의 "새 게임 = 패키지 + `GameDefi
 CLAUDE.md 의 "새 게임 = Bean 추가" 문구는 이제 **인게임까지 참**이다. 남은 잔여 1파일의
 근거는 §2(칩은 포트 밖) 에 있다.
 
+**새 게임을 붙일 때의 공용 접점은 [`new-game-checklist.md`](new-game-checklist.md) 하나가 정본이다(D-360)** — 단계(S0~S4)마다
+'파일 | 무엇을 | 빠뜨리면 무엇이 잡나'. 이 문서는 포트가 왜 이 모양인지를 말하고, 무엇을 고쳐야 하는지는 체크리스트가 말한다.
+정의끼리 맞아야 하는 조건은 `GameRegistry` 가 **기동 때** 검사한다(D-360 — 모두 코드에서 나오는 값이라 운영 기동만 깨지는 일은 없고,
+조건을 모르는 새 게임 작성자도 테스트 컨텍스트에서 바로 멈춘다): id 는 영문 대문자 스네이크·중복 없음, `1 ≤ minPlayers ≤ maxPlayers`,
+`defaultPlayers` 는 그 안, `defaultTurnSeconds` 는 `turnSecondsChoices` 안, 지원 옵션의 모든 조합에서
+`minPlayers ≤ playersToStart ≤ capacityFor ≤ maxPlayers`. 어기면 게임 id 를 담은 `IllegalStateException`.
+
 ## 1. 포트 표면 — 티츄 구현에서 역산
 
 지금 인게임이 실제로 요구하는 것은 6가지이고, 기본값이 있는 **선택형 확장** 둘(⑦ 엔진 타이머 D-128, ⑧ 미리보기 D-229 — 구현 게임은 씨앗포·얏추 D-268)이 붙었다.
@@ -158,6 +165,9 @@ resync 로 쓰고 있어서다(D-103, 옮기려면 그 resync 에 기대는 화�
 "어느 팀이 이겼는가"에 붙어 있어서 포트로 올리려면 팀 개념을 다시 끌어올려야 하고, 신규
 게임은 `stake=0` 으로 시작하므로 지금 일반화하면 **쓰이지 않는 추상**이 된다. 스컬킹에
 내기를 붙이는 시점에 "승자 집합"만 다루는 게임 중립 정산 이벤트를 별건으로 검토한다.
+그래서 **`BETTING` 은 티츄만 선언할 수 있다** — `RoomChipService` 생성자가 기동 때 모든 정의를 보고 다른 게임이 선언하면
+`IllegalStateException` 으로 멈춘다(D-360 — 예전엔 선언해도 칩이 조용히 안 생겼다. 검사를 티츄를 아는 이 클래스에 둔 것은 core 에
+게임 이름을 넣지 않기 위해서다).
 
 ### 매치 기록기 계약 (D-115·D-117·D-131)
 
@@ -178,6 +188,9 @@ ELO·전적은 포트 밖이지만, 새 게임의 매치 기록기(`MatchResultR
    **같은 배율을 전적 기록에도 넘긴다(D-301)** — `UserGameStatsService.record(…, deserted, eloFactor)`·
    `recordDraw(…, eloFactor)` 가 참가 점수(`EloCalculator.participationBonus` — 사람끼리 +6·봇 판 +2, 탈주·게스트
    본인 0, 무승부도 받음)를 ELO 결과에 더해 저장한다. 기록기에서 따로 더하지 말 것.
+   **배율 없는 기록 함수는 없다(D-360)** — ELO 를 적용하지 않는 판을 기록할 때도 배율을 빼지 말고
+   `RatedMatchPolicy.UNRATED`(0 — ELO·참가 점수 없음)를 넘긴다. 예전의 짧은 오버로드(`record` 5인자·`recordDraw` 2인자)는
+   새 기록기가 고르면 참가 점수가 조용히 0 이 돼서 지웠다.
 2. **비봇 참가자마다 `user_game_stats` 행을 남긴다**(`UserGameStatsService.record` — 게스트도 승패 행은 남는다, rating 만 안 쓴다). 게스트 정리(`GuestAccountSweeper`)가 이 행을 "매치를 끝낸 증거"로 쓴다.
    참가자 테이블에만 쓰고 stats 를 빠뜨리면, 그 게스트는 48h 뒤 정리 대상이 됐다가 참가자 FK
    때문에 삭제가 매번 실패한다(그 행만 건너뛰고 warn — 정리 자체는 커서로 계속 진행).
@@ -197,6 +210,9 @@ ELO·전적은 포트 밖이지만, 새 게임의 매치 기록기(`MatchResultR
 `users` 를 FK 로 참조하는 테이블을 **매치와 무관한 용도**(신고·역할처럼)로 새로 만들면
 `UserRepository.findExpiredGuestIds` 에 `NOT EXISTS` 를 더할 것. 매치 참가자 테이블은 2번이
 지켜지는 한 수정이 필요 없다. `GuestAccountSweeperIT` 가 이 경계를 고정한다.
+회원 초기화(`ops/db/reset-members.sql`, `docs/deploy.md` "회원 초기화")도 같은 경계다 — 이름이 `*_match_participants`·`*_match_results`
+인 표는 지금 스키마에서 이름 규칙으로 찾아 지우므로(D-360) 새 게임의 매치 표는 그 이름을 따르면 손댈 것이 없다. 그 밖의 이름으로
+`users` 를 가리키는 표를 만들면 스크립트 위쪽에 `DELETE` 한 줄을 더할 것(빠지면 마지막 `DELETE FROM users` 가 FK 로 실패해 전체가 롤백된다).
 
 ### 그런데 "포트에 안 넣는다"가 UI 를 자동으로 고쳐주지는 않았다 (D-106)
 
@@ -420,7 +436,7 @@ default Optional<Result> onTimer(GameState state) { return Optional.empty(); }
 ### 턴 제한 선택지·상대 전적도 게임이 선언한다 (D-154)
 
 - `GameDefinition.turnSecondsChoices()` — 방 만들기 모달의 턴 제한 선택지(기본 끔·30·60·90). 원카드는 끔·5·10·20·30.
-  `defaultTurnSeconds()` 는 이 안이어야 한다(`RoomCreationDefaultsTest`). 서버는 선택지 밖 값을 거절하지 않는다(화면 목록).
+  `defaultTurnSeconds()` 는 이 안이어야 한다(`GameRegistry` 기동 검사 — D-360). 서버는 선택지 밖 값을 거절하지 않는다(화면 목록).
 - `HeadToHeadSource`(`domain.game.core`) — 게임이 자기 매치 기록에서 "나 대 상대" 승·패·무를 센다. `@Component` 로 두면
   `HeadToHeadService` 가 모은다(게스트·봇 거르기·이름 붙이기는 모으는 쪽). 무엇을 이긴 것으로 볼지는 게임이 정한다.
   - 티츄: 상대 팀만 센다(내 팀 승패).
@@ -429,6 +445,9 @@ default Optional<Result> onTimer(GameState state) { return Optional.empty(); }
 - `BestScoreSource`(`domain.game.core`, D-201) — 점수를 겨루는 게임이 자기 기록에서 한 사람의 개인 최고 점수를 낸다. 같은 모양으로
   `BestScoreService` 가 모으고(게스트·봇은 빈 결과) `GET /api/users/{id}/stats` 의 `games[].bestScore` 로 싣는다. 어떤 판을 셀지는 게임이
   정한다 — 요트: 혼자 끝까지 친 판(`yacht_solo_scores`, 승패·전적은 없음) + 탈주 없이 `FINISHED` 로 끝난 여럿 판의 총점. 승패만 있는 게임은 두지 않는다.
+- 두 소스 모두 **`gameType()` 은 그 게임 정의의 id 상수**(`OmokGameDefinition.ID` 처럼)를 돌려주고 **게임마다 하나**만 둔다. 모으는 쪽이
+  기동 때 등록된 게임 id 인지 본다(`GameRegistry.requireRegisteredGameType` — D-360, 공개 전 `DISABLED` 도 등록된 id. 예전엔 오타가 모으는 쪽
+  필터에서 조용히 빠졌다). 같은 게임에 둘을 두면 상대 전적은 같은 상대가 두 줄로, 최고 점수는 뒤의 것이 앞의 것을 덮는다.
 
 ### 방 설정이 엔진에 닿는다 — 게임 중립 확장 3건 (D-176)
 
