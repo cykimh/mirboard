@@ -305,7 +305,7 @@ export const useWordTempStore = create<WordTempRoomState & WordTempActions>((set
       turnReveal: t.turnReveal ?? null,
       result: t.result ?? null,
       skips: t.phase === 'ATTEMPT_RESULT' || t.phase === 'TURN_END' ? (t.skips ?? []) : [],
-      deltas: t.phase === 'ATTEMPT_RESULT' && last ? attemptDeltas(last, t.setterSeat, t.round) : {},
+      deltas: t.phase === 'ATTEMPT_RESULT' && last ? attemptDeltas(last, t.setterSeat) : {},
       // 본인 것 — 관전자·봇·빠진 좌석은 null 이라 전부 비운다.
       candidates: p?.candidates ?? [],
       candidatesRound: p ? t.round : 0,
@@ -558,7 +558,10 @@ export const useWordTempStore = create<WordTempRoomState & WordTempActions>((set
         set({
           phase: 'ATTEMPT_RESULT',
           skips: [],
-          attempts: [...state.attempts, { attempt: p.attempt, guesses: p.guesses, setterGain: p.setterGain }],
+          attempts: [
+            ...state.attempts,
+            { attempt: p.attempt, guesses: p.guesses, setterGain: p.setterGain, guessGain: p.guessGain },
+          ],
           seats: state.seats.map((s) => {
             const sc = delta.get(s.seat);
             if (!sc) return s;
