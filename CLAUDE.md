@@ -200,7 +200,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - D-154: 메인은 랭킹 → 대기 중인 방 → 작은 게임 소개 카드, 위쪽은 아바타(→ 내 프로필, 이미지 설정도 프로필에서). 상대 전적
   (`GET /api/users/{id}/head-to-head`, 게임별 `HeadToHeadSource`, 게스트·봇 제외)은 프로필과 대기실 카드. 턴 제한 선택지는
   `GameDefinition.turnSecondsChoices()`(원카드 끔·5·10·20·30). **D-361** — 앱 화면 꼴(B2 캐주얼 팝)은 `styles/app-pop.css` 한 곳이 게임판이 없는 화면의
-  `.app-shell` 에만 입힌다(`:root` shadcn 변수·게임판 불변), 제목·버튼은 `font-display`(Jua), 메인 게임 묶음은 `features/lobby/gameGroups` 표(없으면 "새로 나온 게임").
+  `.app-shell` 에만 입힌다(`:root` shadcn 변수·게임판 불변), 제목·버튼은 `font-display`(Jua), 메인 게임 묶음은 `features/lobby/gameGroups` 표(없으면 "새로 나온 게임", 맨 끝은 "미출시" `UNRELEASED` + 공개 안 된 게임 — D-366). D-366 — 휴대폰 메인은 "열린 방"·묶음 제목 줄을 눌러 접는다(`features/lobby/HubFold`, 넓은 화면은 접지 않음, 말림 `.hub-fold` 는 17 의 동작 줄이기·motion-off 짝).
   Jua 는 첫 화면 CSS(`styles/index.css`)에 싣지 않는다 — `styles/fonts.ts` 를 `main.tsx` 가 그린 뒤 불러오고, 글꼴은 CSS 에 끼워 넣지 않으며(`vite.config` `assetsInlineLimit`) woff 는 걷는다(`fontsourceWoff2Only`).
   내려앉는 버튼(`.ui-btn:active` translate)은 누르는 동안 위쪽 빈자리를 투명 층(`::before`)으로 메운다 — 위 끝을 누른 click 이 사라지지 않게(`appPopCss.test`·e2e `practice`).
   **D-362** — 대기실도 B2: 참가자 스티커(`ParticipantCard tone` → `.room-sticker[data-tone]`)·목록 끝 빈자리 칸 하나(그 안에 [＋ 봇 추가] — 자리 없음·판돈 방만 머리 줄)·좌석 순서는 `RoomSettingsPanel` 의 `seatPolicy`·시작 칸은 휴대폰 sticky. 토스트·떠 있는 안내는
