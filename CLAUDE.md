@@ -104,7 +104,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **봇 정책은 게임이 소유한다 (D-118·D-119)**: 어댑터가 포트 `botAction` 을 override 해 공개 정보만
   담은 뷰를 받는 결정적 정책에 위임한다(티츄 `HeuristicBotPolicy`, 스컬킹 `SkullKingBotPolicy`).
   정책이 예외·비합법 수를 내면 ERROR 로그 후 `timeoutAction` 으로 폴백 — `timeoutAction`·탈주 유령
-  자동조종(최약수)은 봇 정책과 섞지 않는다.
+  자동조종(최약수)은 봇 정책과 섞지 않는다. 그래도 봇 수가 던지거나 거절되면 `BotScheduler` 가 포트 `botFallbackAction`(기본
+  `timeoutAction` — 시간 초과 수를 세는 게임은 보통 수로 override)을 한 번 두고, 그것도 실패하면 ERROR 후 루프를 끝낸다(D-365).
 - 정적·이미지 서빙 엔드포인트는 `/api/**` **밖**에 둔다 — `<img>`/브라우저 직접 요청은 Bearer 토큰(localStorage JWT)을 못 싣고, SecurityConfig 가 비-`/api` 를 default-permit. 민감 API 는 여전히 `/api/**` 하위(예: 아바타 조회 `/avatars/{userId}` 공개, 업로드 `/api/me/avatar` 인증).
 
 ## 기술 스택 결정사항

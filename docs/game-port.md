@@ -62,9 +62,10 @@ public interface GameEngine {                       // per-room. newEngine(ctx) 
     Optional<Object> privateView(GameState state, int seat);  // 요트는 empty
 
     // ⑥ 봇 / 타임아웃
-    List<GameAction> legalActions(GameState state, int seat);
-    default GameAction botAction(GameState state, int seat, Random random) { ... }  // 기본 균등분포
+    default List<GameAction> legalActions(GameState state, int seat) { return List.of(); }  // 인프라는 부르지 않음(D-365)
+    default GameAction botAction(GameState state, int seat, Random random) { ... }  // 기본 botFallbackAction(D-365)
     GameAction timeoutAction(GameState state, int seat);
+    default GameAction botFallbackAction(GameState state, int seat) { ... }  // 봇 수 실패 때 인프라가 한 번. 기본 timeoutAction(D-365)
 
     // ⑦ 엔진 타이머 (D-128) — 기본 없음. 시간이 지나면 저절로 일어나는 전이(§2)
     default Optional<Duration> timer(GameState state) { return Optional.empty(); }  // 지금부터 남은 시간
@@ -400,16 +401,21 @@ default Optional<Result> onTimer(GameState state) { return Optional.empty(); }
    `engine.actionType()` 이 대상 타입을 주고 컨트롤러가 변환한다. 목적지는 하나로 유지되어
    클라 계약은 바뀌지 않았다. 알 수 없는 판별자는 `ERROR(INVALID_ACTION)`.
 3. **봇 정책은 포트 메서드 + 게임별 override 로 분리.** `botAction(state, seat, random)` 의
-   기본 구현이 "합법 액션 균등 분포"다. 세 게임 모두 이를 결정적 휴리스틱으로 override 한다 —
+   기본 구현은 `botFallbackAction`이다(*D-365* — 예전 기본 "합법 액션 균등 분포"는 모든 게임이 덮어써 쓰는 곳이 없었다). 게임마다 이를 결정적 휴리스틱으로 override 한다 —
    티츄는 `HeuristicBotPolicy`(D-118), 스컬킹은 `SkullKingBotPolicy`(D-119 → D-230 상대 모델 몬테카를로 — 표본 시드를 뷰에서 만든다), 원카드는 `OneCardBotPolicy`(D-128 — 경쟁 창의
    누름은 정책이 아니라 창을 열 때 추첨한 반응 시간으로 엔진 타이머가 한다). 셋 다 공개 정보만
    보고 `random` 인자를 쓰지 않으므로 같은 상태면 같은 수다(`rules-tichu.md` §16 ·
-   `rules-skullking.md` §16). 시드 `Random` 은 스케줄러가 계속 보유하므로 포트 기본 봇을 쓰는
-   새 게임에는 `mirboard.bot.seed` 재현성이 그대로 남는다.
+   `rules-skullking.md` §16). 시드 `Random` 은 스케줄러가 계속 보유한다(무작위를 쓰는 정책이 받는다 — `mirboard.bot.seed`).
    **새 게임 권장 패턴**: 봇 정책은 공개 정보만 담은 뷰를 받아 `legalActions` 의 원소를
    고르고, 어댑터는 정책이 예외·null·비합법 액션을 내면 ERROR 로그 후 `timeoutAction` 으로
-   폴백한다 — 턴 제한 0 방에선 스케줄러가 재시도하지 않아 정책 버그가 방 정지로 이어진다.
-   `timeoutAction`(사람·탈주 좌석 대리)은 봇 정책과 섞지 않는다.
+   폴백한다. `timeoutAction`(사람·탈주 좌석 대리)은 봇 정책과 섞지 않는다.
+   *(D-365)* 인프라도 안전망을 하나 진다 — `botAction` 이 던지거나 그 수를 `apply` 가 거절(또는 던짐)하면 `BotScheduler` 가 ERROR 를
+   남기고 `botFallbackAction(state, seat)` 을 **한 번** 적용한다(락·저장·진행·방송·턴 데드라인 재무장 순서는 보통 봇 수와 같다). 그것도
+   null 이거나 실패하면 ERROR 후 그 루프를 끝낸다 — 같은 상태로 다시 돌지 않는다(예전엔 거절 뒤 재귀해 같은 거절을 루프 상한까지
+   되풀이했고, 정책 예외는 그대로 멈췄다). 그래서 어댑터 안전망이 없는 새 게임도 정책 버그 한 번에 방이 서지 않는다(정책이 **null** 을
+   내면 "둘 것 없음"이라 폴백하지 않는다 — 둘 차례에 null 을 내지 말 것). 기본 폴백은 `timeoutAction` 이고, 시간 초과 수를 세어 벌을
+   주는 게임(오목 `TimeoutPlace`·담바둑 `TimeoutAct` — 연속 시간 초과면 빠진다)은 같은 자리의 보통 수로 override 했다. 기존 어댑터
+   안전망(D-118·D-119)은 그대로 둔다.
 
 ### 턴 제한 선택지·상대 전적도 게임이 선언한다 (D-154)
 
