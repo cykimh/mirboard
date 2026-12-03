@@ -61,9 +61,8 @@ public class SkullKingRoundStarter {
         }
         int seatCount = event.playerIds().size();
         if (seatCount < 2 || seatCount > 8) {
-            log.warn("SkullKing needs 2~8 players, got {} — skipping room={}",
-                    seatCount, event.roomId());
-            return;
+            // D-364 — 조용히 건너뛰면 방이 판 상태 없는 IN_GAME 으로 남는다. 던지면 RoomService 가 방을 FINISHED 로 정리한다.
+            throw new IllegalStateException("SkullKing needs 2~8 players, got " + seatCount + " — room=" + event.roomId());
         }
 
         int firstStartSeat = random.nextInt(seatCount);

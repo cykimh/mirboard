@@ -59,10 +59,9 @@ public class OmokRoundStarter {
         OmokMode mode = settings.mode();
         int seatCount = event.playerIds().size();
         if (seatCount != mode.seatCount()) {
-            // 정원·시작 인원을 모드가 정하므로(D-176) 오면 안 된다 — 판을 만들지 않고 드러낸다.
-            log.error("Omok {} needs {} players, got {} — skipping room={}",
-                    mode, mode.seatCount(), seatCount, event.roomId());
-            return;
+            // 정원·시작 인원을 모드가 정하므로(D-176) 오면 안 된다 — 판을 만들지 않고 드러낸다(D-364 — 던지면 RoomService 가 방을 FINISHED 로 정리한다).
+            throw new IllegalStateException("Omok " + mode + " needs " + mode.seatCount() + " players, got " + seatCount
+                    + " — room=" + event.roomId());
         }
         int blackTeam = random.nextInt(2);
         int firstSeat = mode == OmokMode.SOLO ? blackTeam : blackTeam + 2 * random.nextInt(2);

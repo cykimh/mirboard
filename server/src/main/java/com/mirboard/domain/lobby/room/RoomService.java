@@ -529,8 +529,11 @@ public class RoomService {
      * <p>D-329 — 방이 IN_GAME 이 됐다는 알림({@link RoomChangedEvent} → 방 메타 토픽·로비)은 {@code GameStartingEvent} 를
      * 처리한 **뒤에** 낸다. 그 리스너(게임별 라운드 시작기)가 판 상태를 저장하는데, 알림이 먼저 나가면 그 알림을 받고 게임판을 붙인
      * 클라의 첫 resync 가 상태 저장 전에 닿아 404(RESYNC_NOT_AVAILABLE)가 됐다 — 차가운 JVM 에서 자주 그랬다(CI 담바둑 E2E 막힘).
-     * 리스너가 던져도 알림은 낸다(예전처럼 IN_GAME 이 화면에 보인다). 이 전에 방 상태를 IN_GAME 으로 보는 길은 REST 조회뿐이고 그
-     * 틈은 클라 resync 가 다시 시도해 메운다.
+     * 이 전에 방 상태를 IN_GAME 으로 보는 길은 REST 조회뿐이고 그 틈은 클라 resync 가 다시 시도해 메운다.
+     *
+     * <p>D-364 — 리스너(라운드 시작기·칩 정산)는 동기 {@code @EventListener} 라 예외가 여기로 올라온다. 그러면 방은 판 상태 없이
+     * IN_GAME 으로 남아 탈주·나가기·resync 가 모두 헛돈다(방장 강제 종료로만 풀렸다). 그래서 던지면 ERROR 를 남기고 방을 FINISHED 로
+     * 돌린 뒤(room_finish — {@code rooms:playing} 정리 D-298 도 같은 원자 구간) 그 상태로 한 번 알리고 예외를 다시 던진다.
      */
     private Room onGameStart(Room room) {
         String roomId = room.roomId();
@@ -545,13 +548,37 @@ public class RoomService {
             events.publishEvent(new com.mirboard.domain.game.core.GameStartingEvent(
                     room.roomId(), room.gameType(), room.playerIds(), room.targetScore(),
                     effectiveOptions(games.require(room.gameType()), room)));
-        } finally {
-            events.publishEvent(RoomChangedEvent.updated(room));
+        } catch (RuntimeException e) {
+            log.error("Game start failed — finishing the room: roomId={} gameType={} players={}",
+                    roomId, room.gameType(), room.playerIds(), e);
+            finishFailedStart(room, e);
+            throw e;
         }
+        events.publishEvent(RoomChangedEvent.updated(room));
         metrics.gameStarted(room.gameType());
         log.info("Game starting: roomId={} gameType={} players={}",
                 roomId, room.gameType(), room.playerIds());
         return room;
+    }
+
+    /**
+     * D-364 — 시작에 실패한 방을 FINISHED 로 돌리고 알린다. 정리·알림이 또 실패해도 시작 실패의 예외를 가리지 않게 {@code cause} 에
+     * 덧붙이기만 한다(정리가 실패하면 알림은 IN_GAME 그대로 — 예전 동작).
+     */
+    private void finishFailedStart(Room room, RuntimeException cause) {
+        Room after = room;
+        try {
+            repository.markFinished(room.roomId(), Instant.now(clock).toEpochMilli());
+            after = repository.findById(room.roomId()).orElse(room);
+        } catch (RuntimeException e) {
+            cause.addSuppressed(e);
+            log.error("Failed to finish the room after a failed start: roomId={}", room.roomId(), e);
+        }
+        try {
+            events.publishEvent(RoomChangedEvent.updated(after));
+        } catch (RuntimeException e) {
+            cause.addSuppressed(e);
+        }
     }
 
     public void leaveRoom(String roomId, long userId) {
