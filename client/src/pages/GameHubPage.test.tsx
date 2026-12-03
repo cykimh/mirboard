@@ -1193,3 +1193,47 @@ describe("GameHubPage — 휴대폰 제목 접기 (D-366)", () => {
     }
   });
 });
+
+/**
+ * D-368 — 서버비 후원은 메인 맨 아래 작은 한 줄(늘 있음, 떠 있지 않음). 누르면 후원 창(열 때 받는 조각)이 열리고, 열면 대기실 후원
+ * 카드를 14일 숨긴다.
+ */
+describe("GameHubPage — 맨 아래 후원 한 줄 (D-368)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    catalog.mockResolvedValue({ games: CATALOG });
+    list.mockResolvedValue({ rooms: [] });
+    stats.mockResolvedValue({ userId: 1, username: "me", games: [] });
+    useAuthStore.setState({
+      token: "tok",
+      user: { userId: 1, username: "me" } as never,
+    });
+  });
+
+  it("맨 아래 footer 의 한 줄 — 누르면 후원 창이 열리고 숨김 기한을 남긴다", async () => {
+    renderHub();
+    await screen.findByRole("button", { name: "티츄 참여하기" });
+
+    const line = screen.getByRole("button", {
+      name: "광고 없이 운영해요 · 서버비 보태기",
+    });
+    // 페이지 맨 아래(footer) — 고정·떠 있는 버튼이 아니다.
+    expect(line.closest("footer")).not.toBeNull();
+    expect(line.className).not.toMatch(/\b(fixed|sticky)\b/);
+    // 누르는 곳 40px 이상(D-272)
+    expect(line).toHaveClass("min-h-10");
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    fireEvent.click(line);
+
+    // 받는 동안의 자리 창이 받은 창으로 바뀐다(다른 요소) — 화면 전체에서 찾는다.
+    expect(
+      await screen.findByText(/커피 한 잔 3,000원이면 충분해요/),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(
+      localStorage.getItem("mirboard.support.snoozedUntil"),
+    ).not.toBeNull();
+  });
+});

@@ -37,6 +37,9 @@ import {
   type SpectateNoticeKind,
 } from '@/features/lobby/SpectateNotice';
 import { LazyTutorialDialog } from '@/features/tutorial/LazyTutorialDialog';
+import { SupportDialog } from '@/features/support/SupportDialog';
+import { SupportCard } from '@/features/support/SupportCard';
+import { browserSupportStorage, recordCompletedMatch, snoozeSupport } from '@/features/support/supportPrompt';
 import { hasTutorial, preloadTutorial } from '@/features/tutorial/gameTutorials';
 import { useRoomMeta } from '@/ws/useRoomMeta';
 import { StartCountdown } from '@/features/lobby/StartCountdown';
@@ -284,6 +287,11 @@ export function RoomPage() {
     }
   }
   const boardHeld = heldSeats !== null;
+  // D-368 — 판을 끝까지 마치고 [대기실로] 돌아오면 이 브라우저의 마친 판 수를 하나 올리고(앉아서 한 사람만), 때가 되면 대기실 아래쪽에
+  // 후원 카드를 보인다. 같은 판(같은 유지 스냅샷)은 한 번만 센다.
+  const supportCountedRef = useRef<HeldSeats | null>(null);
+  const [supportCard, setSupportCard] = useState(false);
+  const [supportOpen, setSupportOpen] = useState(false);
   const roomRef = useRef<Room | null>(null);
   roomRef.current = room;
 
@@ -870,7 +878,16 @@ export function RoomPage() {
   // D-153 — 판이 끝나 대기실로 돌아온 방도 이 세션이 전이를 봤으면 결과 화면을 유지한다(세 게임 모두). [대기실로]가 유지를 푼다.
   const backInWaiting = boardHeld && room.status === 'WAITING';
   const roomFinished = room.status === 'FINISHED' || backInWaiting;
-  const onBackToRoom = backInWaiting ? () => setHeldSeats(null) : undefined;
+  const onBackToRoom = backInWaiting
+    ? () => {
+        // D-368 — 끝까지 마친 판으로 센다(관전하던 사람은 얼린 좌석에 없다 — 세지 않는다).
+        if (heldSeats && supportCountedRef.current !== heldSeats && heldSeats.playerIds.includes(user.userId)) {
+          supportCountedRef.current = heldSeats;
+          setSupportCard(recordCompletedMatch(browserSupportStorage(), Date.now()));
+        }
+        setHeldSeats(null);
+      }
+    : undefined;
   // D-122 — 유지된 게임판은 얼린 좌석 목록으로 그린다. 게임 중에는 라이브 메타 그대로. D-153 — 관전하다 자동으로 앉은 사람은 유지된
   // 게임판에서는 관전자 그대로다(얼린 좌석에 없다).
   const seats: HeldSeats =
@@ -1191,6 +1208,21 @@ export function RoomPage() {
                 )}
               </Card>
             )}
+
+            {/* D-368 — 판을 끝까지 마치고 돌아온 사람에게만 대기실 아래쪽 한 줄(시작 줄을 밀어내지 않는 자리). 관전자에게는 없다. */}
+            {supportCard && iAmPlayer && (
+              <SupportCard
+                className="lg:col-span-2"
+                onOpen={() => {
+                  setSupportCard(false);
+                  setSupportOpen(true);
+                }}
+                onLater={() => {
+                  snoozeSupport(browserSupportStorage(), Date.now());
+                  setSupportCard(false);
+                }}
+              />
+            )}
           </>
         )}
 
@@ -1204,6 +1236,7 @@ export function RoomPage() {
       </div>
 
       <LazyTutorialDialog gameId={room.gameType} open={tutorialOpen} onClose={() => setTutorialOpen(false)} />
+      <SupportDialog open={supportOpen} onClose={() => setSupportOpen(false)} />
     </div>,
   );
 }
