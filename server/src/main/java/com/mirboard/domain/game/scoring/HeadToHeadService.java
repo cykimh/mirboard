@@ -1,5 +1,6 @@
 package com.mirboard.domain.game.scoring;
 
+import com.mirboard.domain.game.core.GameRegistry;
 import com.mirboard.domain.game.core.HeadToHeadSource;
 import com.mirboard.domain.lobby.auth.GuestPolicy;
 import com.mirboard.domain.lobby.auth.User;
@@ -25,7 +26,9 @@ public class HeadToHeadService {
     private final List<HeadToHeadSource> sources;
     private final UserRepository users;
 
-    public HeadToHeadService(List<HeadToHeadSource> sources, UserRepository users) {
+    /** D-360 — 소스마다 gameType 이 등록된 게임 id 인지 기동 때 본다(오타면 그 게임 상대 전적이 조용히 사라졌다). */
+    public HeadToHeadService(List<HeadToHeadSource> sources, UserRepository users, GameRegistry games) {
+        sources.forEach(source -> games.requireRegisteredGameType(source.gameType(), "HeadToHeadSource", source));
         this.sources = sources;
         this.users = users;
     }

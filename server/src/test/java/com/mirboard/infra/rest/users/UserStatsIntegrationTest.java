@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.mirboard.domain.game.scoring.RatedMatchPolicy;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -91,9 +92,9 @@ class UserStatsIntegrationTest {
         long me = registerAndGetId("rkuser", "validpass1");
         String token = login("rkuser", "validpass1");
         // D-199·D-209 — 랭킹은 이번 달에 한 판이라도 기록된 사람만 싣는다. gameType 을 안 주면 전체(모든 게임 합).
-        gameStats.record(me, "TICHU", true, 20, false);
-        gameStats.record(me, "ONE_CARD", false, null, false);
-        gameStats.record(me, "TICHU", true, 20, false);
+        gameStats.record(me, "TICHU", true, 20, false, RatedMatchPolicy.UNRATED);
+        gameStats.record(me, "ONE_CARD", false, null, false, RatedMatchPolicy.UNRATED);
+        gameStats.record(me, "TICHU", true, 20, false, RatedMatchPolicy.UNRATED);
 
         mockMvc.perform(get("/api/users/ranking?limit=100")
                         .header("Authorization", "Bearer " + token))
@@ -126,8 +127,8 @@ class UserStatsIntegrationTest {
     void stats_lists_per_game_records_and_puts_the_unified_rating_at_top_level() throws Exception {
         long userId = registerAndGetId("gsmulti", "validpass1");
         String token = login("gsmulti", "validpass1");
-        gameStats.record(userId, "TICHU", true, 20, false);
-        gameStats.record(userId, "SKULL_KING", false, -35, true);
+        gameStats.record(userId, "TICHU", true, 20, false, RatedMatchPolicy.UNRATED);
+        gameStats.record(userId, "SKULL_KING", false, -35, true, RatedMatchPolicy.UNRATED);
 
         mockMvc.perform(get("/api/users/" + userId + "/stats")
                         .header("Authorization", "Bearer " + token))
@@ -151,8 +152,8 @@ class UserStatsIntegrationTest {
         long sk = registerAndGetId("gsskonly", "validpass1");
         long tc = registerAndGetId("gstconly", "validpass1");
         String token = login("gsskonly", "validpass1");
-        gameStats.record(sk, "SKULL_KING", true, 300, false);
-        gameStats.record(tc, "TICHU", true, 400, false);
+        gameStats.record(sk, "SKULL_KING", true, 300, false, RatedMatchPolicy.UNRATED);
+        gameStats.record(tc, "TICHU", true, 400, false, RatedMatchPolicy.UNRATED);
 
         mockMvc.perform(get("/api/users/ranking?gameType=SKULL_KING&limit=100")
                         .header("Authorization", "Bearer " + token))
@@ -180,7 +181,7 @@ class UserStatsIntegrationTest {
         long oc = registerAndGetId("gsocmany", "validpass1");
         String token = login("gsocmany", "validpass1");
         for (int i = 0; i < 6; i++) {
-            gameStats.record(oc, "ONE_CARD", i % 2 == 0, null, false);
+            gameStats.record(oc, "ONE_CARD", i % 2 == 0, null, false, RatedMatchPolicy.UNRATED);
         }
 
         mockMvc.perform(get("/api/users/ranking/games")
@@ -194,9 +195,9 @@ class UserStatsIntegrationTest {
     void me_win_lose_is_the_sum_over_games() throws Exception {
         long userId = registerAndGetId("gsme", "validpass1");
         String token = login("gsme", "validpass1");
-        gameStats.record(userId, "TICHU", true, null, false);
-        gameStats.record(userId, "SKULL_KING", false, null, false);
-        gameStats.record(userId, "SKULL_KING", true, null, false);
+        gameStats.record(userId, "TICHU", true, null, false, RatedMatchPolicy.UNRATED);
+        gameStats.record(userId, "SKULL_KING", false, null, false, RatedMatchPolicy.UNRATED);
+        gameStats.record(userId, "SKULL_KING", true, null, false, RatedMatchPolicy.UNRATED);
 
         mockMvc.perform(get("/api/me").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
@@ -209,7 +210,7 @@ class UserStatsIntegrationTest {
     void the_top_gold_badge_wears_the_star_crown() throws Exception {
         long top = registerAndGetId("gscrown", "validpass1");
         String token = login("gscrown", "validpass1");
-        gameStats.record(top, "ONE_CARD", true, 8000, false);
+        gameStats.record(top, "ONE_CARD", true, 8000, false, RatedMatchPolicy.UNRATED);
 
         mockMvc.perform(get("/api/users/" + top + "/stats").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
@@ -225,22 +226,22 @@ class UserStatsIntegrationTest {
      * 가입은 자모가 풀린(NFD) 이름으로 해서 NFC 비교까지 끝에서 끝으로 본다.
      */
     @Test
-    void honorary_user_wears_the_star_crown_everywhere_without_touching_rating_or_order() throws Exception {
+    void honorary_user_wears_the_honorary_tier_everywhere_without_touching_rating_or_order() throws Exception {
         String nfd = java.text.Normalizer.normalize("창엽2", java.text.Normalizer.Form.NFD);
         long hon = registerAndGetId(nfd, "validpass1");
         long other = registerAndGetId("hnother", "validpass1");
         String token = login(nfd, "validpass1");
-        gameStats.record(hon, "YACHT", false, -50, false);    // 점수로는 총알
-        gameStats.record(other, "YACHT", true, 100, false);  // 점수로는 은별
+        gameStats.record(hon, "YACHT", false, -50, false, RatedMatchPolicy.UNRATED);    // 점수로는 총알
+        gameStats.record(other, "YACHT", true, 100, false, RatedMatchPolicy.UNRATED);  // 점수로는 은별
 
         // 전적: 한 게임 줄·최상위(통합)·fixedTier 모두 명예 계급, 레이팅은 그대로.
         mockMvc.perform(get("/api/users/" + hon + "/stats").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("창엽2"))
-                .andExpect(jsonPath("$.tier").value("GOLD_MEDAL"))
+                .andExpect(jsonPath("$.tier").value("SKULL"))
                 .andExpect(jsonPath("$.rating").value(950))
-                .andExpect(jsonPath("$.fixedTier").value("GOLD_MEDAL"))
-                .andExpect(jsonPath("$.games[?(@.gameType == 'YACHT')].tier").value("GOLD_MEDAL"))
+                .andExpect(jsonPath("$.fixedTier").value("SKULL"))
+                .andExpect(jsonPath("$.games[?(@.gameType == 'YACHT')].tier").value("SKULL"))
                 .andExpect(jsonPath("$.games[?(@.gameType == 'YACHT')].rating").value(950));
 
         // 보통 계정은 그대로, fixedTier 없음.
@@ -248,10 +249,10 @@ class UserStatsIntegrationTest {
                 .andExpect(jsonPath("$.fixedTier").value(org.hamcrest.Matchers.nullValue()))
                 .andExpect(jsonPath("$.games[?(@.gameType == 'YACHT')].tier").value("SILVER_STAR"));
 
-        // 랭킹: 순서는 이번 달 승수 그대로(1승이 먼저), 계급 표시만 별왕관.
+        // 랭킹: 순서는 이번 달 승수 그대로(1승이 먼저), 계급 표시만 해골(D-335).
         mockMvc.perform(get("/api/users/ranking?gameType=YACHT&limit=100").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.entries[?(@.username == '창엽2')].tier").value("GOLD_MEDAL"))
+                .andExpect(jsonPath("$.entries[?(@.username == '창엽2')].tier").value("SKULL"))
                 .andExpect(jsonPath("$.entries[?(@.username == '창엽2')].rating").value(950))
                 .andExpect(jsonPath("$.entries[?(@.username == '창엽2')].rank").value(2))
                 .andExpect(jsonPath("$.entries[?(@.username == 'hnother')].rank").value(1))

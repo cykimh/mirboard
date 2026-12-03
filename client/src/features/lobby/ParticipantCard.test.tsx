@@ -88,3 +88,48 @@ describe('ParticipantCard — 방장의 [✕] (D-290)', () => {
     expect(screen.getByRole('button', { name: '철수 빼기' })).toBeDisabled();
   });
 });
+
+/**
+ * D-361 — 앱 화면의 배지는 2px 남색 외곽선(app-pop.css `.ui-badge`)이라 이 카드의 작은 배지가 꼴을 지키려면 색·줄 높이를 따로 정한다.
+ * "준비"는 초록 테두리를 남기고(중요도로 — `.ui-badge` 규칙의 명시도가 더 높다), 줄 높이 14px 로 늘어난 테두리 몫을 되돌려 D-272 의
+ * 촘촘한 카드 높이를 지킨다.
+ */
+describe('ParticipantCard — 작은 배지 (D-361)', () => {
+  it('"준비"는 초록 테두리를 지키고, "봇"·"준비" 모두 테두리 2px 만큼 줄 높이를 줄인다', () => {
+    renderCard({ ready: true });
+    expect(screen.getByText('준비')).toHaveClass('!border-emerald-600', 'leading-[14px]');
+  });
+
+  it('봇 배지도 같은 높이', () => {
+    renderCard({ bot: true });
+    expect(screen.getByText('봇')).toHaveClass('leading-[14px]');
+  });
+});
+
+/**
+ * D-362 — 대기실 B2(2단계): 참가자 카드는 스티커(파스텔 바탕 셋 중 하나 — 자리 순서로 돌려 쓴다, 뜻 없는 꾸밈)이고, 봇 얼굴은 이모지가 아니라
+ * 선 그림이다. 방장 띠는 카드 밖으로 살짝 나오는 리본이라 카드가 넘침을 자르지 않는다.
+ */
+describe('ParticipantCard — 스티커 꼴 (D-362)', () => {
+  it('tone 을 주면 그 바탕(data-tone)으로, 주지 않으면 흰 카드(data-tone 없음)', () => {
+    renderCard({ tone: 2 });
+    expect(screen.getByRole('listitem', { name: '철수' })).toHaveAttribute('data-tone', '2');
+  });
+
+  it('tone 이 없으면 data-tone 이 없다', () => {
+    renderCard({});
+    expect(screen.getByRole('listitem', { name: '철수' })).not.toHaveAttribute('data-tone');
+  });
+
+  it('봇 얼굴은 이모지가 아니라 선 그림(장식)', () => {
+    renderCard({ bot: true });
+    const card = screen.getByRole('listitem', { name: '철수' });
+    expect(card.textContent).not.toContain('🤖');
+    expect(card.querySelector('[data-testid="bot-face"] svg')).not.toBeNull();
+  });
+
+  it('방장 리본이 카드 밖으로 나오도록 카드는 넘침을 자르지 않는다', () => {
+    renderCard({ host: true });
+    expect(screen.getByRole('listitem', { name: '철수' })).not.toHaveClass('overflow-hidden');
+  });
+});

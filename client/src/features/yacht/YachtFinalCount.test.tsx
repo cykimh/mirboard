@@ -57,7 +57,7 @@ function mount(props: Partial<Parameters<typeof YachtFinalCount>[0]> = {}) {
     </>,
   );
 }
-const big = (c: HTMLElement) => c.querySelector('.yt-final');
+const big = (c: HTMLElement) => c.querySelector('.game-final-count');
 
 describe('얏추 D-293 — 마지막 3초', () => {
   beforeEach(() => {
@@ -86,7 +86,7 @@ describe('얏추 D-293 — 마지막 3초', () => {
     expect(cues()).toEqual(['clock.tick', 'clock.tick']);
     pass(1_000);
     expect(big(container)).toHaveTextContent('1');
-    expect(big(container)).toHaveClass('yt-final-last');
+    expect(big(container)).toHaveClass('game-final-count-last');
     expect(cues()).toEqual(['clock.tick', 'clock.tick', 'clock.last']);
     pass(1_000);
     // 0초 — 큰 숫자가 걷히고 더 울리지 않는다.
@@ -222,11 +222,11 @@ describe('얏추 D-293 — 마지막 3초', () => {
     expect(cues()).toEqual([]);
   });
 
-  it('연출을 끄면 큰 숫자는 움직임 없이 바뀌기만 하고(yt-final-live 없음) 소리는 그대로 난다', () => {
+  it('연출을 끄면 큰 숫자는 움직임 없이 바뀌기만 하고(game-final-count-live 없음) 소리는 그대로 난다', () => {
     snapshot(2_900);
     const { container } = mount({ animate: false });
     expect(big(container)).toHaveTextContent('3');
-    expect(big(container)).not.toHaveClass('yt-final-live');
+    expect(big(container)).not.toHaveClass('game-final-count-live');
     expect(cues()).toEqual(['clock.tick']);
   });
 });

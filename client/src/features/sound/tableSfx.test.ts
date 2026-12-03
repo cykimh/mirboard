@@ -240,6 +240,15 @@ describe('tableSfx — 재생 규칙', () => {
     expect(sfx.playTableSfx('temp.call', { priority: true })).toBe(false);
   });
 
+  it('D-336 — priority 결과음은 상한이 차 있어도 울리고, priority 가 없으면 상한에 막힌다', async () => {
+    const sfx = await fresh();
+    expect(sfx.playTableSfx('deck.shuffle')).toBe(true);
+    expect(sfx.playTableSfx('seat.out')).toBe(true);
+    expect(sfx.playTableSfx('card.reverse')).toBe(true);
+    expect(sfx.playTableSfx('score.commit')).toBe(false);
+    expect(sfx.playTableSfx('score.commit', { priority: true })).toBe(true);
+  });
+
   it('Web Audio 가 없는 환경에서는 조용히 넘어간다', async () => {
     vi.stubGlobal('AudioContext', undefined);
     const sfx = await fresh();

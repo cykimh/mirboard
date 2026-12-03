@@ -19,8 +19,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class HonoraryTierPolicy {
 
-    /** 명예 계정이 모든 게임에서 받는 계급 — D-263 으로 별왕관에서 금메달로 낮춤. */
-    public static final Tier HONORARY_TIER = Tier.GOLD_MEDAL;
+    /** 명예 계정이 모든 게임에서 받는 계급 — D-335 로 해골(운영자 요청). 예전 D-263 금메달, 처음 D-198 별왕관. */
+    public static final Tier HONORARY_TIER = Tier.SKULL;
 
     private final Set<String> usernames;
 

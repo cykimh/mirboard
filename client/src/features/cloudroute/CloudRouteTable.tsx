@@ -8,6 +8,7 @@ import { useStompRoom } from '@/ws/useStompRoom';
 import { ReconnectBanner } from '@/components/ReconnectBanner';
 import { ErrorNotice } from '@/components/notice/FloatingNotice';
 import { GameMenu } from '@/components/GameMenu';
+import { useStaleTurnRecovery } from '@/components/game/turnClock';
 import { RoomChat } from '@/features/chat/RoomChat';
 import { useRoomChatStore } from '@/features/chat/roomChatStore';
 import { TutorialDialog } from '@/features/tutorial/TutorialDialog';
@@ -33,10 +34,6 @@ import { CLOUD_ROUTE_FX_LEVEL, CLOUD_ROUTE_THEME } from './theme';
 import { tokenPoint } from './tokenLayout';
 import { CLOUD_ROUTE_TUTORIAL } from './tutorial/cloudrouteTutorial';
 import { useCloudRouteFx, type CardFx, type TokenFx } from './useCloudRouteFx';
-
-/** D-140 방식 — 카운트다운이 0 이 된 뒤 이만큼(+ 지터) 지나도 같은 차례면 권위 스냅샷을 한 번 다시 받는다. */
-export const STALE_TURN_GRACE_MS = 2000;
-export const STALE_TURN_JITTER_MS = 1000;
 
 interface Props {
   roomId: string;
@@ -237,21 +234,16 @@ export function CloudRouteTable({
   // D-332 — 다른 탭에 가 있는 동안 내 차례가 오면 탭 제목이 깜빡인다.
   useTurnTitleAlert(myTurn);
 
-  // 멈춘 차례 복구 — 카운트다운 0 + 유예 + 지터 뒤에도 같은 차례면 그 차례에 한 번 resync.
-  const turnClock = s.turnClock;
-  const turnEpoch = s.turnEpoch;
-  const counting = !roomFinished && turnSeat >= 0 && turnSeconds > 0 && turnClock !== null;
-  useEffect(() => {
-    if (!counting || turnClock === null) return;
-    const full = turnSeconds * 1000;
-    const deadline = turnClock.since + Math.min(turnClock.remainingMs ?? full, full);
-    const jitter = Math.random() * STALE_TURN_JITTER_MS;
-    const timer = window.setTimeout(() => {
-      const current = useCloudRouteStore.getState();
-      if (current.turnEpoch === turnEpoch) current.requestTurnResync(turnEpoch);
-    }, Math.max(0, deadline + STALE_TURN_GRACE_MS + jitter - Date.now()));
-    return () => window.clearTimeout(timer);
-  }, [counting, turnClock, turnEpoch, turnSeconds]);
+  // 멈춘 차례 복구(D-140 방식, 공용 훅 D-360) — 카운트다운 0 + 유예 + 지터 뒤에도 같은 차례(스토어 `turnEpoch`)면 그 차례에 한 번 resync.
+  const counting = !roomFinished && turnSeat >= 0 && turnSeconds > 0 && s.turnClock !== null;
+  useStaleTurnRecovery({
+    active: counting,
+    clock: s.turnClock,
+    turnSeconds,
+    turnKey: s.turnEpoch,
+    isStillSame: (epoch) => useCloudRouteStore.getState().turnEpoch === epoch,
+    onStale: (epoch) => useCloudRouteStore.getState().requestTurnResync(epoch),
+  });
 
   const handledResync = useRef(s.resyncNonce);
   useEffect(() => {

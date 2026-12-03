@@ -27,3 +27,5 @@ export const indexCssSource = readCss('./index.css');
 /** D-132 — 스컬킹 옆줄 손패 숨김이 맨 끝 블록인지 원문으로 본다. */
 export const responsiveCssSource = readCss('./parts/17-responsive.css');
 export const themeCssSource = readCss('./theme.css');
+/** D-361 — 앱 화면 "캐주얼 팝"(B2) 꼴. */
+export const appPopCssSource = readCss('./app-pop.css');

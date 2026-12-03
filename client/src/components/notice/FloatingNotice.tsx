@@ -64,8 +64,9 @@ export function FloatingNotice({
       // 역할의 기본값과 같지만 속성으로도 적는다 — 층이 생긴 뒤 뜬 안내도 보조 기술이 놓치지 않게.
       aria-live={tone === 'error' ? 'assertive' : 'polite'}
       data-floating-notice={tone}
+      // D-362 — 표식 `ui-notice`: 앱 화면(게임판 없음)에서만 B2 꼴(styles/app-pop.css). 게임판 위는 아래 색 그대로.
       className={
-        'pointer-events-none mb-2 box-border flex w-fit items-center gap-2 rounded-lg border border-solid px-3 py-2 text-left font-sans text-sm leading-snug shadow-lg ' +
+        'ui-notice pointer-events-none mb-2 box-border flex w-fit items-center gap-2 rounded-lg border border-solid px-3 py-2 text-left font-sans text-sm leading-snug shadow-lg ' +
         'motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2 motion-safe:duration-200 ' +
         TONE_CLASS[tone]
       }
@@ -78,7 +79,8 @@ export function FloatingNotice({
           aria-label="닫기"
           {...noticeButtonGuards}
           onClick={() => onCloseRef.current?.()}
-          // `!` — 01-base.css 의 `button:hover:not(:disabled)`(회색 바탕)가 유틸리티보다 세서 덮어쓴다.
+          // `!` — 전역 button 규칙(01-base)에 기대지 않고 바탕을 정한다. D-360 전에는 전역 회색 hover 가 (0,2,1)이라 유틸리티보다 셌다
+          // (지금은 `button:where(…)` 0,0,1).
           className="pointer-events-auto -my-1 -mr-1 box-border flex h-8 min-h-0 w-8 flex-none cursor-pointer items-center justify-center rounded-md border-0 !bg-transparent p-0 text-lg leading-none text-inherit hover:!bg-white/20"
         >
           ×

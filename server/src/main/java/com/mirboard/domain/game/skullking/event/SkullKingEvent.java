@@ -73,6 +73,16 @@ public sealed interface SkullKingEvent extends GameEvent
         return this instanceof HandDealt hd ? hd.seat() : -1;
     }
 
+    /**
+     * D-126 의 예외 — 스컬킹은 비공개 손패({@link HandDealt})도 방 순번을 쓴다. 포트 기본값(D-365 — 비공개는 순번 없음)을 따르지
+     * 않고 예전 동작을 고정한다: 클라가 그 순번 구멍을 라운드 경계 resync 로 쓰고 있어서다(D-103). 옮기려면 그 resync 에 기대는
+     * 화면 상태를 먼저 공개 이벤트로 옮긴 뒤 이 메서드를 지운다. 브로드캐스터가 타입마다 한 번 WARN 을 남긴다.
+     */
+    @Override
+    default boolean sequenced() {
+        return true;
+    }
+
     /** 비공개 — 본인 큐로만. 라운드마다 손패 장수가 달라진다 (§4). */
     record HandDealt(int seat, List<SkullCard> cards, int roundNumber) implements SkullKingEvent {
         public HandDealt {

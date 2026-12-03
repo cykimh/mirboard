@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gameSurfaceCssSource, indexCssSource } from './cssSources';
+import { gameSurfaceCssSource, indexCssSource, responsiveCssSource } from './cssSources';
 // @ts-ignore — 테스트에서만 쓰는 Node 모듈(cssSources 와 같은 이유).
 import { readFileSync } from 'node:fs';
 
@@ -40,10 +40,23 @@ describe('28-game-surface.css — 게임판 공통 조작(D-292)', () => {
   });
 
   it('모든 선택자가 .game- 클래스를 포함하고 미디어가 없다(공용 클래스 재정의 금지)', () => {
-    const groups = [...cssCode.matchAll(/(^|})\s*([^{}@]+?)\s*\{/g)].map((g) => g[2].trim());
+    // D-336 — 키프레임(`@keyframes game-…`)의 0%·16% 같은 단계는 선택자가 아니다. 이름만 `game-` 접두를 지키는지 보고 뺀 뒤 센다.
+    const keyframes = /@keyframes\s+([\w-]+)\s*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g;
+    expect([...cssCode.matchAll(keyframes)].map((k) => k[1]).filter((name) => !name.startsWith('game-'))).toEqual([]);
+    const groups = [...cssCode.replace(keyframes, '').matchAll(/(^|})\s*([^{}@]+?)\s*\{/g)].map((g) => g[2].trim());
     expect(groups.length).toBeGreaterThan(2);
     expect(groups.flatMap((g) => g.split(',')).filter((one) => !one.includes('.game-'))).toEqual([]);
     expect(cssCode).not.toMatch(/@media/);
+  });
+
+  it('D-336 — 마지막 3초의 큰 숫자(.game-final-count)는 눌림을 가로채지 않고, 움직임 줄이기·연출 끄기에서는 움직이지 않는다', () => {
+    expect(bodyOf('.game-final-count')).toContain('pointer-events: none');
+    expect(cssCode).toMatch(/\.game-final-count-live \{[^}]*animation: game-final-pop/);
+    const responsive = responsiveCssSource.replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(responsive).toMatch(
+      /@media \(prefers-reduced-motion: reduce\) \{\s*:root:not\(\.motion-forced\) \.game-final-count\.game-final-count-live \{\s*animation: none;/,
+    );
+    expect(responsive).toMatch(/:root\.motion-off \.game-final-count\.game-final-count-live \{\s*animation: none;/);
   });
 
   it('index.css 에서 게임판 part 뒤, 17 앞에 import 된다', () => {
@@ -65,5 +78,27 @@ describe('28-game-surface.css — 게임판 공통 조작(D-292)', () => {
   it('방 채팅 목록은 복사할 수 있게 game-selectable 을 단다', () => {
     const chat = source('../features/chat/RoomChat.tsx');
     expect(chat).toContain('className="room-chat-list game-selectable"');
+  });
+});
+
+/**
+ * D-360 — `01-base.css` 의 전역 회색 hover 는 명시도가 (0,2,1)이라, 클래스로 바탕을 정한 버튼(게임판 `.wt-primary`·`.ar-fire`, 허브 shadcn
+ * `hover:bg-primary/90` (0,2,0))의 바탕까지 덮어 hover 때 흰 글자가 회색 위에 놓였다. hover 조건을 `:where()` 안에 넣어 명시도를
+ * `button` 요소 하나(0,0,1)로 낮춘다 — 같은 파일의 `button { background }`(0,0,1)보다 뒤라서 맨 버튼에는 그대로 뜨고, 클래스 규칙(0,1,0)에는 진다.
+ * (`:where(button:hover…)` 로 통째 감싸면 (0,0,0)이 되어 맨 버튼의 `button { background }` 에도 져 hover 가 아예 사라진다.)
+ */
+describe('01-base.css — 전역 button hover 는 클래스 바탕을 덮지 않는다(D-360)', () => {
+  const base = source('./parts/01-base.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const selectors = [...base.matchAll(/(^|})\s*([^{}@]+?)\s*\{/g)].flatMap((m) => m[2].split(',').map((s) => s.trim()));
+
+  it('hover 규칙은 button:where(:hover:not(:disabled)) — :where 밖에 :hover 가 없다', () => {
+    expect(base).toMatch(/(^|})\s*button:where\(:hover:not\(:disabled\)\)\s*\{\s*background: var\(--color-border-subtle\);\s*\}/);
+    const hovers = selectors.filter((s) => s.includes(':hover'));
+    expect(hovers.length).toBeGreaterThan(0);
+    for (const s of hovers) expect(s, s).toMatch(/^button:where\([^{]*:hover[^{]*\)$/);
+  });
+
+  it('button:disabled(0,1,1)는 그대로 — 게임들이 꺼진 버튼 0.5 투명에 기댄다', () => {
+    expect(base).toMatch(/(^|})\s*button:disabled\s*\{[^}]*opacity: 0\.5;/);
   });
 });

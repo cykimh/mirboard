@@ -232,3 +232,42 @@ describe('RoomSettingsPanel (D-161)', () => {
     expect(screen.queryByRole('group', { name: '턴 제한' })).toBeNull();
   });
 });
+
+/**
+ * D-362 — 대기실 B2(2단계): 좌석 순서도 같은 설정 카드의 첫 줄이다(방장은 선택 상자, 손님은 값 요약의 첫 칸). 고르기 칩은 이어 붙인
+ * 칸(`ui-seg`)이다.
+ */
+describe('RoomSettingsPanel — 좌석 순서 줄·이어 붙인 칸 (D-362)', () => {
+  const seatPolicy = { label: '좌석 순서', value: 'RANDOM' as const, onChange: vi.fn() };
+
+  it('방장은 맨 위 줄에 좌석 순서 선택 상자(지금 값)', () => {
+    render(<RoomSettingsPanel room={room()} game={game('ONE_CARD', [])} canEdit onChange={() => {}} seatPolicy={seatPolicy} />);
+
+    const section = screen.getByRole('region', { name: '게임 설정' });
+    const select = within(section).getByRole('combobox', { name: '좌석 순서' });
+    expect(select).toHaveTextContent('랜덤 셔플');
+    expect(section.firstElementChild).toContainElement(select);
+  });
+
+  it('손님은 값 요약의 첫 칸이 좌석 순서', () => {
+    render(
+      <RoomSettingsPanel room={room()} game={game('ONE_CARD', [])} canEdit={false} onChange={() => {}} seatPolicy={seatPolicy} />,
+    );
+
+    const terms = screen.getAllByRole('term').map((t) => t.textContent);
+    expect(terms[0]).toBe('좌석 순서');
+    expect(screen.getByText('랜덤 셔플')).toBeInTheDocument();
+    expect(screen.queryByRole('combobox')).toBeNull();
+  });
+
+  it('좌석 정책을 주지 않으면(카탈로그 조회 전) 그 줄이 없다', () => {
+    render(<RoomSettingsPanel room={room()} game={game('ONE_CARD', [])} canEdit onChange={() => {}} />);
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.queryByText('좌석 순서')).toBeNull();
+  });
+
+  it('고르기 칩 묶음은 이어 붙인 칸(ui-seg)', () => {
+    render(<RoomSettingsPanel room={room()} game={game('ONE_CARD', [])} canEdit onChange={() => {}} />);
+    expect(screen.getByRole('group', { name: '턴 제한' })).toHaveClass('ui-seg');
+  });
+});

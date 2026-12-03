@@ -1,6 +1,7 @@
 package com.mirboard.domain.game.cloudroute.lifecycle;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -77,9 +78,11 @@ class CloudRouteRoundStarterTest {
     }
 
     @Test
-    void other_games_and_seat_counts_outside_two_to_four_are_skipped() {
+    void other_games_are_skipped_and_seat_counts_outside_two_to_four_throw() {
         starter(store, 1).onGameStarting(event("ONE_CARD", 4));
-        starter(store, 1).onGameStarting(event("CLOUD_ROUTE", 5));
+        // D-364 — 인원 밖은 조용히 건너뛰지 않고 던진다(RoomService 가 방을 FINISHED 로 정리한다).
+        assertThatThrownBy(() -> starter(store, 1).onGameStarting(event("CLOUD_ROUTE", 5)))
+                .isInstanceOf(IllegalStateException.class);
         verify(store, never()).save(anyString(), any());
         verifyNoInteractions(bots, timers);
     }

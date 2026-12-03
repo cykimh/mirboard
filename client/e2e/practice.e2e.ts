@@ -24,27 +24,43 @@ test('게스트로 바로 들어가면 허브가 보인다', async () => {
 
   await expect(page).toHaveURL(/\/games$/);
   await expect(page.getByRole('button', { name: '새 방 만들기' })).toBeVisible();
+
+  // D-361 — 휴대폰 폭(360)에서도 위쪽 "게스트" 배지는 한 줄이다(긴 guest- 별명 알약 옆에서 "게스/트"로 깨졌다).
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ width: 360, height: 800 });
+  const guestBadge = page.locator('header').getByText('게스트', { exact: true });
+  expect((await guestBadge.boundingBox())!.height).toBeLessThan(30);
+  if (viewport) await page.setViewportSize(viewport);
+
+  // D-361 — 누르면 내려앉는 버튼의 위 끝(1px)을 눌러도 click 이 버튼에서 난다(내려앉은 자리에서 손을 떼 부모로 빠졌다).
+  const howTo = page.getByRole('button', { name: '원카드 게임 방법' });
+  await howTo.scrollIntoViewIfNeeded();
+  const box = (await howTo.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + 1);
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
 });
 
 const GAMES = [
-  { name: '원카드', board: '.oc-table' },
+  { id: 'ONE_CARD', name: '원카드', board: '.oc-table' },
   // D-207 — 표시 이름은 얏추(코드 이름 YACHT).
-  { name: '얏추', board: '.yt-table' },
+  { id: 'YACHT', name: '얏추', board: '.yt-table' },
   // D-190 — 오목(1:1 기본 정원 2 — 봇 하나를 채워 [2명으로 시작]).
-  { name: '오목', board: '.om-table' },
+  { id: 'OMOK', name: '오목', board: '.om-table' },
   // D-223 — 씨앗포(2~4인 — 봇 셋을 채워 [4명으로 시작]).
-  { name: '씨앗포', board: '.ar-table' },
-  { name: '스컬킹', board: '.sk-table' },
-  { name: '티츄', board: '.game-table-layout' },
+  { id: 'ARTILLERY', name: '씨앗포', board: '.ar-table' },
+  { id: 'SKULL_KING', name: '스컬킹', board: '.sk-table' },
+  { id: 'TICHU', name: '티츄', board: '.game-table-layout' },
   // D-214 — 구름항로 공개. 2~4인이라 봇 3으로 4명 판.
-  { name: '구름항로', board: '.cr-table' },
+  { id: 'CLOUD_ROUTE', name: '구름항로', board: '.cr-table' },
   // D-281 — 담바둑 공개. 2~3인이라 봇 둘로 3명 판.
-  { name: '담바둑', board: '.db-table' },
+  { id: 'DAMBADUK', name: '담바둑', board: '.db-table' },
   // D-287 — 별자리 수판 공개. 1~4인이라 봇 3으로 4명 판(퍼즐은 준비 3초 뒤 열린다 — 게임판 틀은 바로 뜬다).
-  { name: '별자리 수판', board: '.sq-table' },
+  { id: 'STAR_SQUARE', name: '별자리 수판', board: '.sq-table' },
   // D-330 — 낱말 온도 공개. 3~6인이라 봇 다섯으로 6명 판(첫 단계는 출제자의 낱말 고르기 — 게임판 틀은 바로 뜬다). 실시간 채점이 꺼진
   // 곳(CI·로컬 기본)에서도 봇은 유사도 표의 힌트만 써서 판이 돈다.
-  { name: '낱말 온도', board: '.wt-table' },
+  { id: 'WORD_TEMP', name: '낱말 온도', board: '.wt-table' },
 ] as const;
 
 for (const game of GAMES) {
@@ -81,3 +97,21 @@ for (const game of GAMES) {
     await expect(page).toHaveURL(/\/games$/);
   });
 }
+
+/**
+ * D-360 — 위 표는 손 목록이라, 서버가 새 게임을 공개(AVAILABLE)하고 여기 줄을 빠뜨리면 그 게임판은 아무도 점검하지 않는다. 게스트 토큰으로
+ * 카탈로그(`GET /api/games`)를 불러 공개 게임 id 집합이 표와 같은지 본다 — 어긋나면 CI 가 빨개진다. 파일 맨 끝에 둔다 — serial 이라 앞에서
+ * 실패하면 뒤가 건너뛰어지므로, 표가 어긋나도 위 게임판 점검은 모두 돈다(게스트는 IP 당 발급 한도가 있어 같은 게스트 토큰을 쓴다).
+ */
+test('서버 카탈로그의 공개 게임이 이 파일의 GAMES 표와 같다', async () => {
+  const token = await page.evaluate(() => {
+    const raw = localStorage.getItem('mirboard.auth');
+    return raw ? (JSON.parse(raw) as { token?: string }).token ?? null : null;
+  });
+  expect(token, '게스트 토큰(localStorage mirboard.auth)').toBeTruthy();
+  const res = await page.request.get('/api/games', { headers: { Authorization: `Bearer ${token}` } });
+  expect(res.ok()).toBe(true);
+  const { games } = (await res.json()) as { games: { id: string; status: string }[] };
+  const available = games.filter((g) => g.status === 'AVAILABLE').map((g) => g.id);
+  expect([...available].sort()).toEqual(GAMES.map((g) => g.id).sort());
+});

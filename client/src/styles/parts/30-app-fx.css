@@ -21,7 +21,9 @@
   }
 }
 
-/* 시작 카운트다운 — 화면 가운데 큰 숫자(눌림 통과) */
+/* 시작 카운트다운 — 화면 가운데 큰 숫자(눌림 통과). D-362 — 대기실 B2 와 같은 꼴(앱 공통 팔레트 `--tile`·`--ink`·`--line`·`--drop`·`--pop`
+   — styles/app-pop.css 의 :root·.dark, 새 이름뿐이라 게임판 토큰과 겹치지 않는다). "시작!"이 게임판 위에 잠깐 남아도 같은 꼴이게 범위를
+   걸지 않는다. Jua 는 한 굵기라 굵게를 흉내 내지 않는다(대체 글꼴로 떨어질 때만 굵다). */
 .fx-countdown {
   position: fixed;
   inset: 0;
@@ -30,7 +32,7 @@
   align-items: center;
   justify-content: center;
   pointer-events: none;
-  background: rgba(15, 23, 42, 0.28);
+  background: hsl(var(--drop) / 0.35);
 }
 
 .fx-count-digit {
@@ -40,21 +42,25 @@
   min-width: 140px;
   height: 140px;
   padding: 0 24px;
+  border: 3px solid hsl(var(--line));
   border-radius: 999px;
-  background: #ffffff;
-  color: #0f172a;
+  background: hsl(var(--tile));
+  color: hsl(var(--ink));
+  font-family: var(--font-display);
   font-size: 84px;
-  font-weight: 900;
+  font-weight: 700;
+  font-synthesis: none;
   line-height: 1;
   font-variant-numeric: tabular-nums;
-  box-shadow: 0 12px 40px rgba(15, 23, 42, 0.35);
+  box-shadow: 0 8px 0 hsl(var(--drop));
   animation: fx-count-pop 900ms ease-out both;
 }
 
+/* "시작!" — 예전 초록 바탕 흰 글자는 2.5:1 이었다. 강조 노랑 + 진한 글자(7:1 이상). */
 .fx-count-go {
   font-size: 48px;
-  background: #10b981;
-  color: #ffffff;
+  background: hsl(var(--pop));
+  color: hsl(var(--pop-foreground));
 }
 
 @keyframes fx-count-pop {
@@ -226,15 +232,10 @@
   }
 }
 
-:root.dark .fx-count-digit,
+/* D-362 — 카운트다운 숫자·"시작!"의 다크는 B2 팔레트(.dark 의 --tile·--ink·--pop)가 맡는다 — 여기 덮어쓰기를 두지 않는다. */
 :root.dark .fx-rating {
   background: #1e293b;
   color: #f1f5f9;
-}
-
-:root.dark .fx-count-go {
-  background: #059669;
-  color: #ffffff;
 }
 
 :root.dark .fx-delta-up {

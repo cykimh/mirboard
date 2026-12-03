@@ -7,11 +7,10 @@ import type { JoinOrReconnectResponse } from '@/api/rooms';
 import { useAuthStore } from '@/features/auth/authStore';
 import { useToastStore } from '@/components/toast/toastStore';
 import { markSpectateNoticeSeen } from '@/features/lobby/SpectateNotice';
-import { GAME_TUTORIALS } from '@/features/tutorial/gameTutorials';
-import { markTutorialSeen } from '@/features/tutorial/useTutorialGate';
 import { useRoomMeta } from '@/ws/useRoomMeta';
 import { runResumeGate } from '@/ws/hiddenIdle';
 import { roomsApi } from '@/api/rooms';
+import { preloadTutorial } from '@/features/tutorial/gameTutorials';
 import type { GameSummary, Room, RoomOption } from '@/types/api';
 
 /**
@@ -27,6 +26,11 @@ import type { GameSummary, Room, RoomOption } from '@/types/api';
  */
 
 vi.mock('@/ws/useRoomMeta', () => ({ useRoomMeta: vi.fn() }));
+// D-363 — 튜토리얼은 진짜 로더로 받되, 대기실이 미리 받는지 볼 수 있게 미리 받기만 감싼다.
+vi.mock('@/features/tutorial/gameTutorials', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/features/tutorial/gameTutorials')>();
+  return { ...actual, preloadTutorial: vi.fn(actual.preloadTutorial) };
+});
 
 const { joinOrReconnect, spectate, loadGame, names, stats, headToHead } = vi.hoisted(() => ({
   joinOrReconnect: vi.fn(),
@@ -137,8 +141,6 @@ function renderRoom(room: Partial<Room> = {}, mode: JoinOrReconnectResponse['mod
 describe('RoomPage — 좌석 정책 라벨 (D-106 정정)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    // D-121 — 대기실 첫 입장 튜토리얼 자동 노출(모달)이 끼어들지 않게 전부 본 것으로 둔다.
-    Object.values(GAME_TUTORIALS).forEach((t) => markTutorialSeen(t.seenKey));
     // 실제 계약: { names: [{userId, username}] } — 배열이다.
     names.mockResolvedValue({ names: [{ userId: 1, username: 'host' }] });
     useAuthStore.setState({ token: 'tok', user: { userId: 1, username: 'host' } as never });
@@ -188,7 +190,6 @@ describe('RoomPage — 좌석 정책 라벨 (D-106 정정)', () => {
 describe('RoomPage — 대기실 헤더 라벨 (D-110)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    Object.values(GAME_TUTORIALS).forEach((t) => markTutorialSeen(t.seenKey));
     names.mockResolvedValue({ names: [{ userId: 1, username: 'host' }] });
     useAuthStore.setState({ token: 'tok', user: { userId: 1, username: 'host' } as never });
   });
@@ -410,12 +411,20 @@ describe('RoomPage — 대기실 첫 입장 튜토리얼 (D-121)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: '게임 방법' }));
-    const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByRole('heading', { name: SK_TITLE })).toBeInTheDocument();
+    // D-363 — 내용은 따로 받는 조각이라 받은 뒤(제목이 보인 뒤) 닫는다.
+    await screen.findByRole('heading', { name: SK_TITLE });
+    const dialog = screen.getByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
 
     expect(localStorage.getItem(SK_KEY)).toBe('1');
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('D-363 — 대기실에 들어오면 그 게임 튜토리얼을 미리 받는다(게임 방법을 열 때 기다리지 않게)', async () => {
+    renderRoom({ gameType: 'SKULL_KING' });
+
+    await screen.findByText('테스트 방');
+    expect(preloadTutorial).toHaveBeenCalledWith('SKULL_KING');
   });
 
   it('티츄는 레거시 키를 본 사람에게 다시 띄우지 않는다', async () => {
@@ -461,7 +470,7 @@ describe('RoomPage — 대기실 첫 입장 튜토리얼 (D-121)', () => {
     renderRoom({ gameType: 'SKULL_KING' });
 
     fireEvent.click(await screen.findByRole('button', { name: '게임 방법' }));
-    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: SK_TITLE })).toBeInTheDocument();
 
     act(() => pushRoom({ ...ROOM, gameType: 'SKULL_KING', status: 'IN_GAME' }));
     expect(await screen.findByText('스컬킹 게임판')).toBeInTheDocument();
@@ -482,7 +491,6 @@ describe('RoomPage — 대기실 첫 입장 튜토리얼 (D-121)', () => {
 describe('RoomPage — 초대 링크 (D-133)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    Object.values(GAME_TUTORIALS).forEach((t) => markTutorialSeen(t.seenKey));
     names.mockResolvedValue({ names: [{ userId: 1, username: 'host' }] });
     loadGame.mockResolvedValue({ ...game('ONE_CARD', []), displayName: '원카드' });
     useAuthStore.setState({ token: 'tok', user: { userId: 1, username: 'host' } as never });
@@ -578,7 +586,6 @@ describe('RoomPage — 초대 링크 (D-133)', () => {
 describe('RoomPage — 탭 제목 (D-133)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    Object.values(GAME_TUTORIALS).forEach((t) => markTutorialSeen(t.seenKey));
     names.mockResolvedValue({ names: [{ userId: 1, username: 'host' }] });
     loadGame.mockResolvedValue({ ...game('ONE_CARD', []), displayName: '원카드' });
     useAuthStore.setState({ token: 'tok', user: { userId: 1, username: 'host' } as never });
@@ -619,7 +626,6 @@ describe('RoomPage — 자리 없음·방 없음 (D-133)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     skullProps.length = 0;
-    Object.values(GAME_TUTORIALS).forEach((t) => markTutorialSeen(t.seenKey));
     names.mockResolvedValue({ names: [{ userId: 2, username: 'host' }] });
     loadGame.mockResolvedValue({ ...game('SKULL_KING', []), displayName: '스컬킹' });
     useAuthStore.setState({ token: 'tok', user: { userId: 1, username: 'friend' } as never });
@@ -729,7 +735,6 @@ describe('RoomPage — 관전으로 받아졌을 때 안내 (D-133 결정 A)', (
     skullProps.length = 0;
     tichuProps.length = 0;
     oneCardProps.length = 0;
-    Object.values(GAME_TUTORIALS).forEach((t) => markTutorialSeen(t.seenKey));
     names.mockResolvedValue({ names: [{ userId: 2, username: 'host' }] });
     loadGame.mockResolvedValue({ ...game('ONE_CARD', []), displayName: '원카드' });
     useAuthStore.setState({ token: 'tok', user: { userId: 1, username: 'friend' } as never });
@@ -893,7 +898,6 @@ describe('RoomPage — 대기실 화면 재동기화 (D-134)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     sessionStorage.clear();
-    Object.values(GAME_TUTORIALS).forEach((t) => markTutorialSeen(t.seenKey));
     names.mockResolvedValue({ names: [{ userId: 1, username: 'host' }] });
     loadGame.mockResolvedValue({ ...game('ONE_CARD', []), displayName: '원카드' });
     useAuthStore.setState({ token: 'tok', user: { userId: 1, username: 'host' } as never });
@@ -1281,7 +1285,6 @@ describe('RoomPage — 방장 시작 (D-143)', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    Object.values(GAME_TUTORIALS).forEach((t) => markTutorialSeen(t.seenKey));
     names.mockResolvedValue({ names: [{ userId: 1, username: 'host' }] });
     useAuthStore.setState({ token: 'tok', user: { userId: 1, username: 'host' } as never });
   });
@@ -1379,12 +1382,39 @@ describe('RoomPage — 방장 시작 (D-143)', () => {
   });
 
   // D-225 — 2:2 팀전은 게임 최소 인원(개인전 2)이 아니라 4명이 다 차야 시작한다(서버 playersToStart 와 같다).
+  // D-363 — 그 값은 화면이 옵션으로 다시 셈하지 않고 방 응답의 minCapacity(서버 playersToStart)로 받는다.
   it('2:2 팀전이면 4명이 다 차야 시작할 수 있다고 알린다', async () => {
     loadGame.mockResolvedValue(oneCard);
-    renderRoom(waiting({ playerIds: [1, 2, 3], playerCount: 3, capacity: 4, options: { TEAM_MODE: 'TEAMS_2V2' } }));
+    renderRoom(
+      waiting({ playerIds: [1, 2, 3], playerCount: 3, capacity: 4, minCapacity: 4, maxCapacity: 4, options: { TEAM_MODE: 'TEAMS_2V2' } }),
+    );
 
     expect(await screen.findByRole('button', { name: '3명으로 시작' })).toBeDisabled();
     expect(screen.getByText('4명 이상 모이면 시작할 수 있어요 (지금 3명 · 최대 4명)')).toBeInTheDocument();
+  });
+
+  it('D-363 — 방 응답에 minCapacity 가 오면 게임 최소 인원·옵션 대신 그것을 시작 인원으로 쓴다', async () => {
+    loadGame.mockResolvedValue(oneCard); // 게임 최소 인원 2
+    renderRoom(waiting({ playerIds: [1, 2], playerCount: 2, capacity: 6, minCapacity: 3, maxCapacity: 6 }));
+
+    expect(await screen.findByRole('button', { name: '2명으로 시작' })).toBeDisabled();
+    expect(screen.getByText('3명 이상 모이면 시작할 수 있어요 (지금 2명 · 최대 6명)')).toBeInTheDocument();
+  });
+
+  it('D-363 — 인원이 모자라 거절된 안내도 minCapacity 로(2:2 는 "4명")', async () => {
+    const { roomsApi } = await import('@/api/rooms');
+    vi.mocked(roomsApi.startCountdown).mockRejectedValueOnce(
+      new ApiError(409, { error: { code: 'NOT_ENOUGH_PLAYERS', message: 'x' } }),
+    );
+    loadGame.mockResolvedValue(oneCard);
+    renderRoom(
+      waiting({ playerIds: [1, 2, 3, 4], playerCount: 4, capacity: 4, minCapacity: 4, maxCapacity: 4, options: { TEAM_MODE: 'TEAMS_2V2' } }),
+    );
+    const button = await screen.findByRole('button', { name: '4명으로 시작' });
+    await act(async () => {
+      fireEvent.click(button);
+    });
+    expect(useToastStore.getState().toasts.map((t) => t.message)).toContain('4명 이상 모여야 해요');
   });
 
   it('정원이 다 차도 저절로 시작하지 않고 방장 버튼으로 시작한다', async () => {
@@ -1482,7 +1512,6 @@ describe('RoomPage — 관전자 자리에 앉기 (D-137)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     sessionStorage.clear();
-    Object.values(GAME_TUTORIALS).forEach((t) => markTutorialSeen(t.seenKey));
     names.mockResolvedValue({ names: [{ userId: 2, username: '방장' }] });
     loadGame.mockResolvedValue({ ...game('ONE_CARD', []), minPlayers: 2, maxPlayers: 6 });
     useAuthStore.setState({ token: 'tok', user: { userId: 1, username: 'me' } as never });
@@ -1556,7 +1585,6 @@ describe('RoomPage — 관전자 자리에 앉기 (D-137)', () => {
 describe('RoomPage — 참가자 카드 (D-146)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    Object.values(GAME_TUTORIALS).forEach((t) => markTutorialSeen(t.seenKey));
     loadGame.mockResolvedValue(game('ONE_CARD', []));
     names.mockResolvedValue({
       names: [
@@ -1609,7 +1637,6 @@ describe('RoomPage — 다음 판: 대기실 복귀 뒤 결과 화면 유지 (D-
 
   beforeEach(() => {
     vi.clearAllMocks();
-    Object.values(GAME_TUTORIALS).forEach((t) => markTutorialSeen(t.seenKey));
     skullProps.length = 0;
     tichuProps.length = 0;
     oneCardProps.length = 0;
@@ -1728,7 +1755,6 @@ describe('RoomPage — 다음 판: 대기실 복귀 뒤 결과 화면 유지 (D-
 describe('RoomPage — 참가자 카드의 상대 전적 (D-154)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    Object.values(GAME_TUTORIALS).forEach((t) => markTutorialSeen(t.seenKey));
     loadGame.mockResolvedValue(game('ONE_CARD', []));
     names.mockResolvedValue({ names: [{ userId: 1, username: 'host' }, { userId: 2, username: 'friend' }, { userId: 3, username: 'newbie' }] });
     headToHead.mockResolvedValue({
@@ -1753,7 +1779,6 @@ describe('RoomPage — 참가자 카드의 상대 전적 (D-154)', () => {
 describe('RoomPage — 대기실 설정·준비 (D-161)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    Object.values(GAME_TUTORIALS).forEach((t) => markTutorialSeen(t.seenKey));
     names.mockResolvedValue({ names: [{ userId: 1, username: 'host' }] });
   });
 
@@ -1823,7 +1848,6 @@ describe('RoomPage — 끊긴 사람 내보내기 (D-162)', () => {
     vi.clearAllMocks();
     oneCardProps.length = 0;
     tichuProps.length = 0;
-    Object.values(GAME_TUTORIALS).forEach((t) => markTutorialSeen(t.seenKey));
     names.mockResolvedValue({ names: [{ userId: 1, username: 'host' }, { userId: 2, username: '철수' }] });
     useAuthStore.setState({ token: 'tok', user: { userId: 1, username: 'host' } as never });
     useToastStore.getState().clear();
@@ -1897,7 +1921,6 @@ describe('RoomPage — 대기실 봇·강퇴·정원·시작 줄 (D-174·D-290)'
   beforeEach(() => {
     vi.clearAllMocks();
     useToastStore.getState().clear();
-    Object.values(GAME_TUTORIALS).forEach((t) => markTutorialSeen(t.seenKey));
     names.mockResolvedValue({
       names: [
         { userId: 1, username: 'host' },
@@ -2141,7 +2164,6 @@ describe('RoomPage — 대기실 입장 연출 (D-333)', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    Object.values(GAME_TUTORIALS).forEach((t) => markTutorialSeen(t.seenKey));
     names.mockResolvedValue({ names: [{ userId: 1, username: 'host' }] });
     useAuthStore.setState({ token: 'tok', user: { userId: 1, username: 'host' } as never });
   });
@@ -2158,5 +2180,79 @@ describe('RoomPage — 대기실 입장 연출 (D-333)', () => {
     const popped = [...list.querySelectorAll('.fx-pop-in')];
     expect(popped).toHaveLength(1);
     expect(popped[0]).toHaveAccessibleName('#3');
+  });
+});
+
+/**
+ * D-362 — 대기실 B2(2단계): 참가자 목록 끝에 빈자리 칸 하나("빈자리 N" — 남은 자리 수)를 그리고, 방장의 [＋ 봇 추가]는 그 칸 안으로 옮긴다
+ * (버튼 위치 이동 — 이름·동작 그대로, 버튼은 늘 하나). 자리가 없거나 판돈 방이면 버튼은 예전처럼 "참가자" 머리 줄에 잠긴 채 남는다.
+ */
+describe('RoomPage — 빈자리 칸 (D-362)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    names.mockResolvedValue({
+      names: [
+        { userId: 1, username: 'host' },
+        { userId: 2, username: '철수' },
+      ],
+    });
+    useAuthStore.setState({ token: 'tok', user: { userId: 1, username: 'host' } as never });
+    loadGame.mockResolvedValue({ ...game('ONE_CARD', []), minPlayers: 2, maxPlayers: 6 });
+  });
+
+  const waiting = (extra: Partial<Room>) =>
+    ({
+      ...ROOM,
+      gameType: 'ONE_CARD',
+      status: 'WAITING',
+      capacity: 4,
+      minCapacity: 2,
+      maxCapacity: 6,
+      playerIds: [1, 2],
+      playerCount: 2,
+      botSeats: [],
+      readyUserIds: [],
+      ...extra,
+    }) as Room;
+
+  it('방장 화면 — 남은 자리 수를 적은 빈자리 칸 하나, 그 안에 [＋ 봇 추가](하나뿐)', async () => {
+    renderRoom(waiting({}));
+
+    const list = await screen.findByRole('list', { name: '참가자' });
+    const empty = within(list).getByRole('listitem', { name: '빈자리 2' });
+    expect(within(empty).getByRole('button', { name: '＋ 봇 추가' })).toBeEnabled();
+    expect(screen.getAllByRole('button', { name: /봇 추가/ })).toHaveLength(1);
+    // 빈자리 칸은 맨 끝 — 참가자 카드 두 장 뒤.
+    expect(within(list).getAllByRole('listitem').at(-1)).toBe(empty);
+  });
+
+  it('손님 화면 — 빈자리 칸은 보이고 버튼은 없다', async () => {
+    useAuthStore.setState({ token: 'tok', user: { userId: 2, username: '철수' } as never });
+    renderRoom(waiting({}));
+
+    const list = await screen.findByRole('list', { name: '참가자' });
+    const empty = within(list).getByRole('listitem', { name: '빈자리 2' });
+    expect(within(empty).queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('button', { name: /봇 추가/ })).toBeNull();
+  });
+
+  it('자리가 다 차면 빈자리 칸이 없고, 잠긴 [＋ 봇 추가]는 머리 줄에 남는다', async () => {
+    renderRoom(waiting({ capacity: 2 }));
+
+    const list = await screen.findByRole('list', { name: '참가자' });
+    expect(within(list).queryByRole('listitem', { name: /^빈자리/ })).toBeNull();
+    const add = screen.getByRole('button', { name: '＋ 봇 추가' });
+    expect(add).toBeDisabled();
+    expect(list).not.toContainElement(add);
+  });
+
+  it('참가자 카드는 자리 순서로 세 가지 바탕을 돌려 쓴다(뜻 없는 꾸밈)', async () => {
+    renderRoom(waiting({ capacity: 6, playerIds: [1, 2, 3, 4], playerCount: 4 }));
+
+    const list = await screen.findByRole('list', { name: '참가자' });
+    const tones = within(list)
+      .getAllByRole('listitem')
+      .map((li) => li.getAttribute('data-tone'));
+    expect(tones).toEqual(['1', '2', '3', '1', null]);
   });
 });

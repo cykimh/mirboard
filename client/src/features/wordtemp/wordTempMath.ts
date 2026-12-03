@@ -22,6 +22,29 @@ export const BAND_LABEL: Record<TempBand, string> = {
   boil: '거의 정답',
 };
 
+/**
+ * 출제자 차수 점수(§3.4, D-334 — 서버 `SetterPoints` 와 같은 값, 서버가 정본): 그 차수에 기준을 넘기고 아무도 못 맞히면 출제자가 받는다(라운드
+ * 배수 전). 예전 D-320 은 차수 번호 그대로(1~5). 차수가 적은 판은 앞에서부터 쓴다.
+ */
+export const SETTER_POINTS = [1, 1, 2, 2, 3] as const;
+
+/** 차수(1 부터)의 출제자 점수 — 라운드 배수 전. */
+export function setterPointsOf(attempt: number): number {
+  return SETTER_POINTS[Math.min(Math.max(attempt, 1), SETTER_POINTS.length) - 1];
+}
+
+/**
+ * 정답 점수(§3.4, D-367 — 서버 `GuessPoints` 와 같은 값, 서버가 정본): 그 차수에 맞힌 사람이 각자 받는다(라운드 배수 전). 일찍 맞힐수록
+ * 더. 예전 D-320~D-334 는 몇 차든 1. 차수가 적은 판은 출제자 점수와 같은 방식으로 앞에서부터 쓴다(3차 판이면 4·4·3). 화면은 차수 알약의
+ * "맞히면 받는 점수"와 튜토리얼에만 쓴다 — 실제로 얻은 점수는 서버가 준 `guessGain`·점수 증감을 그대로 보인다.
+ */
+export const GUESS_POINTS = [4, 4, 3, 3, 2] as const;
+
+/** 차수(1 부터)의 정답 점수 — 라운드 배수 전. */
+export function guessPointsOf(attempt: number): number {
+  return GUESS_POINTS[Math.min(Math.max(attempt, 1), GUESS_POINTS.length) - 1];
+}
+
 /** 낱말 최대 길이(§5.1) — 서버 `WordNormalizer.MAX_LENGTH` 와 같다. */
 export const WORD_MAX = 10;
 
@@ -59,10 +82,13 @@ export function clockText(ms: number): string {
   return `${sec}`;
 }
 
-/** 그 차수에 좌석마다 얻은 점수(§3.4) — 맞힌 사람 +1×r, 출제자는 `setterGain`. 스냅샷으로 받은 결과 화면이 쓴다. */
-export function attemptDeltas(attempt: PublicAttempt, setterSeat: number, round: number): Record<number, number> {
+/**
+ * 그 차수에 좌석마다 얻은 점수(§3.4) — 맞힌 사람은 서버가 준 `guessGain`(정답 점수 × 라운드, D-367), 출제자는 `setterGain`. 스냅샷으로
+ * 받은 결과 화면이 쓴다(이벤트로 받으면 `GUESSES_REVEALED` 의 `scores` 를 그대로 쓴다).
+ */
+export function attemptDeltas(attempt: PublicAttempt, setterSeat: number): Record<number, number> {
   const out: Record<number, number> = {};
-  for (const g of attempt.guesses) if (g.correct) out[g.seat] = round;
+  if (attempt.guessGain > 0) for (const g of attempt.guesses) if (g.correct) out[g.seat] = attempt.guessGain;
   if (attempt.setterGain > 0) out[setterSeat] = attempt.setterGain;
   return out;
 }

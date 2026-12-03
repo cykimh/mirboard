@@ -213,4 +213,31 @@ class WordTempRulesTest {
         assertThat(MatchRanking.result(List.of(seat(true, 2, 1), seat(true, 0, 3), seat(true, 3, 1)),
                 EndReason.FINISHED).draw()).isFalse();
     }
+
+    // ---- §3.4 출제자 차수 점수(D-334) ----
+
+    @Test
+    void setter_points_are_one_one_two_two_three_and_nine_at_most_per_turn() {
+        assertThat(List.of(1, 2, 3, 4, 5).stream().map(SetterPoints::of)).containsExactly(1, 1, 2, 2, 3);
+        assertThat(SetterPoints.maxPerTurn(5)).isEqualTo(9);
+        assertThat(SetterPoints.maxPerTurn(3)).isEqualTo(4); // 차수가 적은 판은 앞에서부터
+        assertThat(SetterPoints.maxPerTurn(1)).isEqualTo(1);
+        assertThatThrownBy(() -> SetterPoints.of(0)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> SetterPoints.of(6)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    // ---- §3.4 정답 점수(D-367) ----
+
+    @Test
+    void guess_points_are_four_four_three_three_two_and_four_at_most_per_turn() {
+        assertThat(List.of(1, 2, 3, 4, 5).stream().map(GuessPoints::of)).containsExactly(4, 4, 3, 3, 2);
+        // 한 차례에 맞히는 차수는 하나뿐 — 차례 최대는 합이 아니라 가장 큰 값(1차)
+        assertThat(GuessPoints.maxPerTurn(5)).isEqualTo(4);
+        assertThat(GuessPoints.maxPerTurn(3)).isEqualTo(4); // 차수가 적은 판은 앞에서부터(4·4·3) — SetterPoints 와 같은 방식
+        assertThat(GuessPoints.maxPerTurn(1)).isEqualTo(4);
+        assertThatThrownBy(() -> GuessPoints.of(0)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> GuessPoints.of(6)).isInstanceOf(IllegalArgumentException.class);
+        // 같은 차수 수의 표 — 두 표는 길이가 같다(차수가 적은 판도 같은 자리에서 자른다)
+        assertThat(GuessPoints.BY_ATTEMPT).hasSameSizeAs(SetterPoints.BY_ATTEMPT);
+    }
 }

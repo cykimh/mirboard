@@ -7,9 +7,8 @@ import {
   OneCardTable,
   PRESS_RETRY_DELAY_MS,
   STALE_RACE_GRACE_MS,
-  STALE_TURN_GRACE_MS,
-  STALE_TURN_JITTER_MS,
 } from './OneCardTable';
+import { STALE_TURN_GRACE_MS, STALE_TURN_JITTER_MS } from '@/components/game/turnClock';
 import { TURN_URGENT_SECONDS } from './OneCardTurnCountdown';
 import { onecardRoomSink } from './onecardRoomSink';
 import { useReactionStore } from '@/features/chat/reactionStore';
@@ -1134,6 +1133,32 @@ describe('OneCardTable — 멈춘 차례 복구 (D-140)', () => {
   it('카운트다운이 없으면(턴 제한 끔·경쟁 창·끝난 방) 다시 받지 않는다', () => {
     seed({ seatCount: 3, mySeat: 0, turnSeat: 1, turnRemainingMs: 1_000 });
     renderTable({ playerIds: [100, 101, 102], turnSeconds: 0 });
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(requestResync).not.toHaveBeenCalled();
+  });
+
+  it('경쟁 창이 열린 동안은 차례 복구를 걸지 않는다(창 복구는 따로 — D-130)', () => {
+    // 창은 1분짜리 — 창 복구(마감 + 1.5초)가 이 시험 안에 끼지 않게.
+    seed({
+      seatCount: 3,
+      mySeat: 0,
+      turnSeat: 1,
+      turnRemainingMs: 1_000,
+      race: { ...RACE, windowMillis: 60_000, remainingMillis: 60_000 },
+    });
+    renderTable({ playerIds: [100, 101, 102], turnSeconds: 30 });
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(useOneCardStore.getState().staleTurnResyncFor).toBeNull();
+    expect(requestResync).not.toHaveBeenCalled();
+  });
+
+  it('끝난 방(강제 종료 — 결과 없음)은 다시 받지 않는다', () => {
+    seed({ seatCount: 3, mySeat: 0, turnSeat: 1, turnRemainingMs: 1_000 });
+    renderTable({ playerIds: [100, 101, 102], turnSeconds: 30, roomFinished: true });
     act(() => {
       vi.advanceTimersByTime(60_000);
     });

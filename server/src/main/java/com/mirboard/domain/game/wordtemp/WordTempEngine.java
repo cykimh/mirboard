@@ -8,8 +8,10 @@ import com.mirboard.domain.game.wordtemp.event.WordTempEvent;
 import com.mirboard.domain.game.wordtemp.event.WordTempEvent.ScoreChange;
 import com.mirboard.domain.game.wordtemp.rules.AnswerJudge;
 import com.mirboard.domain.game.wordtemp.rules.CandidateDealer;
+import com.mirboard.domain.game.wordtemp.rules.GuessPoints;
 import com.mirboard.domain.game.wordtemp.rules.HintRules;
 import com.mirboard.domain.game.wordtemp.rules.MatchRanking;
+import com.mirboard.domain.game.wordtemp.rules.SetterPoints;
 import com.mirboard.domain.game.wordtemp.rules.WordNormalizer;
 import com.mirboard.domain.game.wordtemp.state.Phase;
 import com.mirboard.domain.game.wordtemp.state.WordTempState;
@@ -777,12 +779,15 @@ public final class WordTempEngine {
             solved |= correct;
         }
         Revealed shown = d.revealed.get(d.revealed.size() - 1);
-        int setterGain = !solved && shown.floorMet() ? d.attempt * r : 0;
+        // D-334 — 차수 점수 1·1·2·2·3(SetterPoints) × 라운드. 예전 D-320 은 차수 번호 그대로.
+        int setterGain = !solved && shown.floorMet() ? SetterPoints.of(d.attempt) * r : 0;
+        // D-367 — 맞힌 사람마다 차수의 정답 점수 4·4·3·3·2(GuessPoints) × 라운드. 예전 D-320~D-334 는 몇 차든 1.
+        int guessGain = GuessPoints.gain(d.attempt, solved, r);
         int[] delta = new int[d.seats.size()];
         for (GuessEntry e : entries) {
             if (e.correct()) {
-                delta[e.seat()] = r;
-                d.seats.set(e.seat(), d.seats.get(e.seat()).plus(0, r));
+                delta[e.seat()] = guessGain;
+                d.seats.set(e.seat(), d.seats.get(e.seat()).plus(0, guessGain));
             }
         }
         if (setterGain > 0) {
@@ -801,7 +806,7 @@ public final class WordTempEngine {
             scores.add(new ScoreChange(seat, delta[seat], d.seats.get(seat).total()));
         }
         events.add(new WordTempEvent.GuessesRevealed(d.attempt, WordTempViews.revealedGuesses(result), d.setterSeat,
-                setterGain, scores, tuning.resultMs()));
+                setterGain, guessGain, scores, tuning.resultMs()));
     }
 
     // ---- 출제 차례 끝·판 끝 (§3·§8) ----

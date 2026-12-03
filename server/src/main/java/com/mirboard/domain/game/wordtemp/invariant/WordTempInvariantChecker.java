@@ -3,7 +3,9 @@ package com.mirboard.domain.game.wordtemp.invariant;
 import com.mirboard.domain.game.wordtemp.WordTempConfig;
 import com.mirboard.domain.game.wordtemp.WordTempTuning;
 import com.mirboard.domain.game.wordtemp.rules.CandidateDealer;
+import com.mirboard.domain.game.wordtemp.rules.GuessPoints;
 import com.mirboard.domain.game.wordtemp.rules.MatchRanking;
+import com.mirboard.domain.game.wordtemp.rules.SetterPoints;
 import com.mirboard.domain.game.wordtemp.state.Phase;
 import com.mirboard.domain.game.wordtemp.state.WordTempState;
 import com.mirboard.domain.game.wordtemp.state.WordTempState.AttemptResult;
@@ -107,15 +109,20 @@ public final class WordTempInvariantChecker {
 
     /**
      * 점수 = 끝난 차례들의 합 + 아직 요약되지 않은 차례의 끝난 차수 합. 추리자가 빠져 판이 차례 도중에 끝나면 그 차례는 요약 없이 남는다
-     * (받은 점수는 유지) — 그래서 "진행 중"이 아니라 "요약에 아직 없는가"로 가른다.
+     * (받은 점수는 유지) — 그래서 "진행 중"이 아니라 "요약에 아직 없는가"로 가른다. 맞힌 사람의 점수는 맞힌 차수의 정답 점수 × r(D-367).
      */
     private static void checkScores(WordTempState state, WordTempTuning tuning, List<String> v) {
         int[] setter = new int[state.seatCount()];
         int[] guess = new int[state.seatCount()];
+        int attempts = state.floorsOr(tuning.floors()).size();
         for (TurnSummary t : state.history()) {
             setter[t.setterSeat()] += t.setterGain();
+            int solvedAt = solvedAttempt(t);
+            if (solvedAt < 1 || solvedAt > attempts) {
+                continue; // checkHistory 가 알린다
+            }
             for (int solver : t.solvers()) {
-                guess[solver] += t.round();
+                guess[solver] += GuessPoints.of(solvedAt) * t.round();
             }
         }
         boolean summarized = !state.history().isEmpty()
@@ -123,8 +130,11 @@ public final class WordTempInvariantChecker {
         if (!summarized && state.inRange(state.setterSeat())) {
             for (AttemptResult a : state.attempts()) {
                 setter[state.setterSeat()] += a.setterGain();
+                if (a.attempt() < 1 || a.attempt() > attempts) {
+                    continue; // checkPhase 가 알린다
+                }
                 for (int solver : a.solvers()) {
-                    guess[solver] += state.round();
+                    guess[solver] += GuessPoints.of(a.attempt()) * state.round();
                 }
             }
         }
@@ -136,10 +146,14 @@ public final class WordTempInvariantChecker {
         }
     }
 
-    /** 한 차례 출제자 ≤ 차수 합 × r(5차면 15r), 추리자는 차례당 한 번만 맞힌다, 차수 ≤ 상한. */
+    /**
+     * 한 차례 출제자 ≤ 차수 점수 합 × r(5차면 9r, D-334), 추리자는 차례당 한 번만 맞히고 그 점수 ≤ 정답 점수 최대 × r(4r, D-367),
+     * 차수 ≤ 상한.
+     */
     private static void checkHistory(WordTempState state, WordTempTuning tuning, List<String> v) {
         int attempts = state.floorsOr(tuning.floors()).size(); // D-325 — 이 판의 기준 온도 개수
-        int maxGain = attempts * (attempts + 1) / 2;
+        int maxGain = SetterPoints.maxPerTurn(attempts);
+        int maxGuess = GuessPoints.maxPerTurn(attempts);
         int lastTurn = 0;
         for (TurnSummary t : state.history()) {
             if (t.turnNo() <= lastTurn) {
@@ -149,11 +163,19 @@ public final class WordTempInvariantChecker {
             if (t.setterGain() < 0 || t.setterGain() > maxGain * t.round()) {
                 v.add("turn " + t.turnNo() + " setter gain " + t.setterGain() + " > " + maxGain + "r");
             }
-            if (!t.solvers().isEmpty() && t.setterGain() > (maxGain - attempts) * t.round()) {
+            if (!t.solvers().isEmpty() && t.setterGain() > (maxGain - SetterPoints.of(attempts)) * t.round()) {
                 v.add("turn " + t.turnNo() + " was solved but the setter got all attempts");
             }
             if (new HashSet<>(t.solvers()).size() != t.solvers().size() || t.solvers().contains(t.setterSeat())) {
                 v.add("turn " + t.turnNo() + " solvers " + t.solvers());
+            }
+            if (!t.solvers().isEmpty()) {
+                int solvedAt = solvedAttempt(t);
+                if (solvedAt < 1 || solvedAt > attempts) {
+                    v.add("turn " + t.turnNo() + " was solved in attempt " + solvedAt);
+                } else if (GuessPoints.of(solvedAt) > maxGuess) {
+                    v.add("turn " + t.turnNo() + " guess gain " + GuessPoints.of(solvedAt) + "r > " + maxGuess + "r");
+                }
             }
             if (t.revealed().size() > attempts) {
                 v.add("turn " + t.turnNo() + " revealed " + t.revealed().size() + " hints");
@@ -162,6 +184,14 @@ public final class WordTempInvariantChecker {
         if (lastTurn > state.turnNo()) {
             v.add("history is ahead of turnNo");
         }
+    }
+
+    /**
+     * 맞힌 차례가 끝난 차수 — 누가 맞히면 그 차수의 결과 보기 뒤 차례가 끝나므로(출제자가 그 사이 나가도 같다) 차례 요약의 마지막 공개 힌트
+     * 요약이 그 차수다. 아무도 못 맞혔거나 요약이 비었으면 0.
+     */
+    private static int solvedAttempt(TurnSummary t) {
+        return t.solvers().isEmpty() || t.revealed().isEmpty() ? 0 : t.revealed().get(t.revealed().size() - 1).attempt();
     }
 
     private static void checkPhase(WordTempState state, WordTempConfig config, List<String> v) {
@@ -283,9 +313,9 @@ public final class WordTempInvariantChecker {
         }
         for (AttemptResult a : state.attempts()) {
             boolean solved = !a.solvers().isEmpty();
-            // D-320 — 전원 오답이고 그 차수가 기준 온도를 넘겼을 때만 출제자가 차수 × 라운드를 받는다. 그 밖에는 0.
+            // D-320 — 전원 오답이고 그 차수가 기준 온도를 넘겼을 때만 출제자가 차수 점수 × 라운드를 받는다(D-334 1·1·2·2·3). 그 밖에는 0.
             boolean floorMet = state.revealed().stream().anyMatch(r -> r.attempt() == a.attempt() && r.floorMet());
-            int expectedGain = !solved && floorMet ? a.attempt() * state.round() : 0;
+            int expectedGain = !solved && floorMet ? SetterPoints.of(a.attempt()) * state.round() : 0;
             if (a.setterGain() != expectedGain) {
                 v.add("attempt " + a.attempt() + " setter gain " + a.setterGain() + " != " + expectedGain);
             }
