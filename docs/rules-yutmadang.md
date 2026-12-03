@@ -295,7 +295,8 @@
 ### 12.1 숨기는 것
 
 - **손의 카드**: 본인 큐(비공개 뷰·`HAND_UPDATED`)로만. 공개 뷰·공개 이벤트에는 **장수만**.
-- **제시된 카드**(시작 3장·복 칸 2장): 본인 큐(`CARD_OFFER`)로만, 고르지 않은 것은 끝까지 공개하지 않는다.
+- **제시된 카드**: 시작 3장은 비공개 뷰(resync 의 `privateHand.offer` — 시작 이벤트는 없다, D-348), 복 칸 2장은 본인 큐 `CARD_OFFER` 로만. 고르지 않은 것은 끝까지 공개하지 않는다.
+- **지금 쓸 수 있는 카드·갈 곳**: 서버가 계산해 진행 중 전이마다 끝에 보낸다 — 공개 `TURN_OPTIONS`(카드 없는 이동), 차례인 사람의 본인 큐 `CARD_OPTIONS`(D-350).
 - 나머지 — 말 자리·길·보호·숨김·장승·떠넘긴 결과·쓴 카드·버린 카드 — 는 모두 공개다.
 - 공개 뷰와 비공개 뷰는 타입을 나눈다(`YutMadangPublicView` / `YutMadangPrivateView`) — 같은 객체를 두 경로로 쓰지 않는다.
 
@@ -308,8 +309,8 @@
 - 공개(순번 있음): `DRAFT_PICKED{seat}` · `TURN_STARTED{seat, revealed[], expired[]}` · `YUT_THROWN{seat, sticks, result, forced}` ·
   `THROWS_OFFERED{seat, results[2]}`(오곡밥) · `THROW_CHOSEN{seat, index}` · `PIECE_MOVED{seat, side, pieces, path, to, captured[], finished[], card?}` ·
   `RESULT_DISCARDED{seat, result}` · `CARD_USED{seat, card, …효과}` · `CARD_GAINED{seat, handCount}` · `CARD_DISCARDED{seat, card, reason}` ·
-  `SEAT_OUT{seat}` · `MATCH_ENDED{standings, reason}`. 이름과 필드는 S1·S2 에서 확정한다.
-- 비공개(순번 없음, D-126): `CARD_OFFER{options}` · `HAND_UPDATED{cards}` · `ERROR`.
+  `SEAT_OUT{seat}` · `MATCH_ENDED{standings, reason}` · `TURN_OPTIONS{seat, turnNo, moves}`(D-350 — 진행 중 전이마다 끝에, 차례인 사람의 갈 곳). 필드 정본은 `docs/stomp-protocol.md`.
+- 비공개(순번 없음, D-126): `CARD_OFFER{options}` · `HAND_UPDATED{hand}` · `CARD_OPTIONS{cardMoves, cardUses}`(D-350) · `ERROR`.
 - 미리보기(포트 ⑧, 순번 없음·resync 에 없음): `SHAKE{shaking, n}` → 공개 `YUT_SHAKING{seat, shaking, n}` — **지금 던질 수 있는 좌석만**
   (얏추 D-268 과 같은 모양, 사용자 결정). 받는 쪽이 좌석별 `n` 으로 낡은 프레임을 버린다.
 - 공개 상태가 바뀌는 곳마다 공개 이벤트가 있어야 한다(D-126 교훈) — S1 시뮬레이션의 이벤트 거울로 검사한다.
