@@ -1657,6 +1657,21 @@ button.sq-badge {
   }
 }
 
+/* 별이 내려앉는 칸 — 숫자는 별이 거의 닿을 때 켜진다(날아오는 별과 이미 켜진 숫자가 겹쳐 보이지 않게) */
+.sq-anim .sq-cell-arrive .sq-cell-value {
+  animation: sq-arrive 0.34s ease-in both;
+}
+
+@keyframes sq-arrive {
+  0%,
+  70% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
 /* 비운 칸 — 별이 떠난 자리가 잠깐 깜빡인다(투명도만) */
 .sq-cell-vacate {
   display: none;
@@ -1747,9 +1762,13 @@ button.sq-badge {
 
 /* 마지막 3초 — 시계가 3·2·1 에 맞춰 커진다(낱말 온도 D-328 방식). transform·색만 — 머리 줄을 밀지 않고 판·숫자판을 가리지 않는다 */
 .sq-clock-final {
+  position: relative;
+  z-index: 1;
   border-color: var(--sq-over);
   background: var(--sq-over);
+  /* 오른쪽(채팅·메뉴 단추) 쪽은 그대로 두고 왼쪽 빈 곳으로 커진다 — 머리 줄의 단추를 덮지 않게 */
   transform: scale(1.16);
+  transform-origin: 100% 50%;
 }
 
 .sq-clock-final-last {

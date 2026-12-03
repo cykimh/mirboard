@@ -119,6 +119,7 @@ export function StarGrid({ n, board, clues, selected, editable, onSelect, label 
                 if (dup) cls.push('sq-cell-dup');
                 if (linked.has(i)) cls.push('sq-cell-linked');
                 if (!mini && i === selected && editable) cls.push('sq-cell-selected');
+                if (flight && flight.to === i) cls.push('sq-cell-arrive');
                 return (
                   <button
                     key={c}
