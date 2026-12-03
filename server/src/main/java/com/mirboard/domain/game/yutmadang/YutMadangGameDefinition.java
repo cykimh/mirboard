@@ -20,7 +20,8 @@ import org.springframework.stereotype.Component;
 /**
  * 윷마당의 카탈로그 메타데이터 + 엔진 팩토리 (D-344·D-348). {@code GameRegistry} 가 자동 수집한다.
  *
- * <p><b>공개 상태는 설정이다</b>({@code mirboard.yutmadang.status} = {@code MIRBOARD_YUTMADANG_STATUS}, 공개 전 기본 {@code DISABLED}).
+ * <p><b>공개 상태는 설정이다</b>({@code mirboard.yutmadang.status} = {@code MIRBOARD_YUTMADANG_STATUS}, 기본 {@code AVAILABLE} — D-351 공개,
+ * 그전까지 {@code DISABLED}). 되돌리기는 운영 시크릿 {@code COMING_SOON}(`docs/deploy.md` "게임 공개 상태").
  * 기본값은 {@code application.yml} 과 아래 {@code @Value} 두 곳에 있고 같아야 한다({@code YutMadangGameDefinitionTest}).
  *
  * <p>개인전 2~4인(정원 4, 방장이 [N명으로 시작]) / 2:2 팀전(정확히 4) — 방 설정 {@code TEAM_MODE}(D-176, 오목과 같은 옵션)와 봇 난이도
@@ -40,7 +41,7 @@ public final class YutMadangGameDefinition implements GameDefinition {
     public YutMadangGameDefinition(YutMadangStateStore stateStore,
                                    Clock clock,
                                    ApplicationEventPublisher publisher,
-                                   @Value("${mirboard.yutmadang.status:DISABLED}") GameStatus status) {
+                                   @Value("${mirboard.yutmadang.status:AVAILABLE}") GameStatus status) {
         this.stateStore = stateStore;
         this.clock = clock;
         this.publisher = publisher;
