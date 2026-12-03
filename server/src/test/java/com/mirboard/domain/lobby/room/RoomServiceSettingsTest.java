@@ -51,11 +51,13 @@ class RoomServiceSettingsTest {
         when(oneCard.supportedRoomOptions())
                 .thenReturn(Set.of(RoomOption.RACE_BUTTON_SIZE, RoomOption.RACE_BUTTON_VISIBILITY));
         when(games.require("ONE_CARD")).thenReturn(oneCard);
+        when(games.find("ONE_CARD")).thenReturn(Optional.of(oneCard)); // D-364 — 설정은 공개 상태와 상관없이 find
         GameDefinition tichu = mock(GameDefinition.class);
         when(tichu.id()).thenReturn("TICHU");
         when(tichu.supportedRoomOptions())
                 .thenReturn(Set.of(RoomOption.TARGET_SCORE, RoomOption.TEAMS, RoomOption.BETTING));
         when(games.require("TICHU")).thenReturn(tichu);
+        when(games.find("TICHU")).thenReturn(Optional.of(tichu));
     }
 
     @Test

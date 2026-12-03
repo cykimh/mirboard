@@ -61,6 +61,9 @@ class OneCardGameDefinitionTest {
 
         assertThat(def.defaultPlayers()).isEqualTo(4).isBetween(def.minPlayers(), def.maxPlayers());
         assertThat(def.defaultTurnSeconds()).isEqualTo(30);
+        // D-154 — 원카드는 짧게: 끔·5·10·20·30.
+        assertThat(def.turnSecondsChoices()).containsExactly(0, 5, 10, 20, 30);
+        assertThat(def.playerCounts()).containsExactly(2, 3, 4, 5, 6);
     }
 
     /**

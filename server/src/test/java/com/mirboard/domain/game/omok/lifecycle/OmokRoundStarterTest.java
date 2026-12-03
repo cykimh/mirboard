@@ -1,6 +1,7 @@
 package com.mirboard.domain.game.omok.lifecycle;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -101,10 +102,13 @@ class OmokRoundStarterTest {
     }
 
     @Test
-    void other_games_and_a_seat_count_that_does_not_match_the_mode_are_ignored() {
+    void other_games_are_ignored_and_a_seat_count_that_does_not_match_the_mode_throws() {
         starter(1).onGameStarting(event("ONE_CARD", 2, Map.of()));
-        starter(1).onGameStarting(event("OMOK", 3, Map.of(RoomOption.TEAM_MODE, "TEAMS_2V2")));
-        starter(1).onGameStarting(event("OMOK", 4, Map.of(RoomOption.TEAM_MODE, "SOLO")));
+        // D-364 — 인원 밖은 조용히 건너뛰지 않고 던진다(RoomService 가 방을 FINISHED 로 정리한다).
+        assertThatThrownBy(() -> starter(1).onGameStarting(event("OMOK", 3, Map.of(RoomOption.TEAM_MODE, "TEAMS_2V2"))))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> starter(1).onGameStarting(event("OMOK", 4, Map.of(RoomOption.TEAM_MODE, "SOLO"))))
+                .isInstanceOf(IllegalStateException.class);
         verify(store, never()).save(anyString(), any());
         verify(bots, never()).scheduleBots(anyString());
     }

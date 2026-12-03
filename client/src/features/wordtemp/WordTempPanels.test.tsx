@@ -10,6 +10,7 @@ import {
   guessWarning,
   turnScoreLine,
 } from './WordTempPanels';
+import { guessPointsOf } from './wordTempMath';
 import { mine } from './wordTempTestFixtures';
 
 const NAMES: Record<number, string> = { 0: '가람', 1: '나래', 2: '다온', 3: '라온' };
@@ -33,7 +34,13 @@ function setter(over: Partial<React.ComponentProps<typeof SetterPanel>> = {}) {
   );
 }
 
-const miss = (attempt: number, setterGain: number, guesses: PublicAttempt['guesses'] = []): PublicAttempt => ({ attempt, setterGain, guesses });
+/** 끝난 차수 — 맞힌 사람이 있으면 서버처럼 guessGain 을 싣는다(정답 점수 × 1라운드, D-367). */
+const miss = (attempt: number, setterGain: number, guesses: PublicAttempt['guesses'] = []): PublicAttempt => ({
+  attempt,
+  setterGain,
+  guessGain: guesses.some((g) => g.correct) ? guessPointsOf(attempt) : 0,
+  guesses,
+});
 
 describe('낱말 온도 칸들 (D-327)', () => {
   it('낱말 고르기 — 후보마다 뜻풀이 한 줄(없으면 줄 없음)', () => {
@@ -121,7 +128,8 @@ describe('낱말 온도 칸들 (D-327)', () => {
       ]),
     ];
     const { unmount } = render(<TurnEndPanel reveal={reveal} reason="SOLVED" setterName="가람" attempts={solved} nameOf={nameOf} next="" />);
-    expect(screen.getByText('다온 · 라온 정답! · 출제자 가람 +1점(1차)')).toBeInTheDocument();
+    // D-367 — 맞힌 사람의 점수는 그 차수의 guessGain(2차 4점), 몇 차에 맞혔는지와 같이
+    expect(screen.getByText('다온 · 라온 정답! +4점씩(2차) · 출제자 가람 +1점(1차)')).toBeInTheDocument();
     unmount();
     render(
       <TurnEndPanel

@@ -153,7 +153,7 @@ describe('RankingCard (D-199 — 이번 달 랭킹, 전체·게임별)', () => {
     // 받는 중 — 카탈로그(게임 목록)가 아직 없어도 자리를 잡는다.
     const box = screen.getByTestId('ranking-scroll');
     expect(within(box).getByText('불러오는 중…')).toBeTruthy();
-    for (const cls of ['h-64', ...HUB_SCROLL.split(' ')]) expect(box).toHaveClass(cls);
+    for (const cls of ['h-[18.25rem]', ...HUB_SCROLL.split(' ')]) expect(box).toHaveClass(cls);
     expect(HUB_SCROLL).toContain('overflow-y-auto');
     expect(HUB_SCROLL).toContain('[scrollbar-width:thin]');
 
@@ -162,10 +162,38 @@ describe('RankingCard (D-199 — 이번 달 랭킹, 전체·게임별)', () => {
     expect(within(box).getByRole('table')).toBeTruthy();
   });
 
-  it('내 줄은 강조한다', async () => {
+  it('내 줄은 강조하고 별명 옆에 "나" 칩을 단다 (D-361)', async () => {
     render(<RankingCard token="tok" games={CATALOG} myUserId={1} />);
 
-    expect((await screen.findByText('all_top')).closest('tr')).toHaveClass('bg-accent');
+    const row = (await screen.findByText('all_top')).closest('tr')!;
+    expect(row).toHaveAttribute('data-me', 'true');
+    expect(within(row).getByText('나')).toBeTruthy();
+  });
+
+  it('1~3등은 메달 띠, 그 밖은 맨 줄 — 남의 줄에는 "나" 칩이 없다 (D-361)', async () => {
+    ranking.mockResolvedValue({
+      gameType: 'ALL',
+      entries: [1, 2, 3, 4].map((rank) => entry(10 + rank, `p${rank}`, { rank })),
+    });
+    render(<RankingCard token="tok" games={CATALOG} myUserId={1} />);
+    await screen.findByText('p1');
+
+    const medalOf = (name: string) => screen.getByText(name).closest('tr')!.getAttribute('data-medal');
+    expect(['p1', 'p2', 'p3', 'p4'].map(medalOf)).toEqual(['1', '2', '3', null]);
+    expect(screen.queryByText('나')).toBeNull();
+  });
+
+  it('최근 경기는 색이 아니라 모양으로 가른다 — 승 체크 원·패 빈 원·무 가로줄·빈 칸 점 (D-361)', async () => {
+    ranking.mockResolvedValue({ gameType: 'ALL', entries: [entry(1, 'shapes', { recent: 'WLD' })] });
+    render(<RankingCard token="tok" games={CATALOG} />);
+
+    const row = (await screen.findByText('shapes')).closest('tr')!;
+    const slots = Array.from(within(row).getByRole('img', { name: /최근 3경기/ }).children);
+    const shape = (el: Element) =>
+      Array.from(el.children)
+        .map((c) => `${c.tagName}${c.getAttribute('fill') === 'none' ? '-' : ''}`)
+        .join('+');
+    expect(slots.map(shape)).toEqual(['circle+path-', 'circle-', 'path-', 'circle', 'circle']);
   });
 });
 

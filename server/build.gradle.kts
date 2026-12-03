@@ -75,6 +75,32 @@ tasks.withType<Test>().configureEach {
     maxHeapSize = "1g"
 }
 
+// D-360 — CI 는 서버 테스트를 두 잡으로 나눠 병렬로 돈다(한 잡이 30분 한도에 다가갔다). 두 태스크는 이름 규칙 하나로 정확히
+// 나뉜다 — 이름이 IT·IntegrationTest 로 끝나는 클래스(Spring 컨텍스트·Testcontainers)와 그 밖(Docker 불필요). 중첩 클래스($)는
+// 바깥 클래스를 따른다. 기존 `test` 는 그대로 전부를 돌린다(문서의 `--tests` 명령이 그대로 통한다).
+val integrationTestPatterns = listOf(
+    "**/*IT.class", "**/*IT\$*.class",
+    "**/*IntegrationTest.class", "**/*IntegrationTest\$*.class",
+)
+
+val unitTest by tasks.registering(Test::class) {
+    description = "서버 단위 테스트 — 이름이 IT·IntegrationTest 로 끝나지 않는 클래스 전부(Docker 불필요)"
+    group = "verification"
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    exclude(integrationTestPatterns)
+    // 시뮬레이션·봇 강도 몇 클래스가 시간 대부분이다 — 두 JVM 으로 나눈다(JVM 마다 힙 1g).
+    maxParallelForks = 2
+}
+
+val integrationTest by tasks.registering(Test::class) {
+    description = "서버 통합 테스트 — 이름이 IT·IntegrationTest 로 끝나는 클래스(Testcontainers, Docker 필요)"
+    group = "verification"
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    include(integrationTestPatterns)
+}
+
 // Phase 7-4 (D-39) — Vite 클라이언트 번들을 Spring Boot jar 의 정적 리소스로 동봉.
 //
 // 사용 (옵션):

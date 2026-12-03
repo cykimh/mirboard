@@ -49,6 +49,38 @@ export default {
           DEFAULT: 'hsl(var(--card))',
           foreground: 'hsl(var(--card-foreground))',
         },
+        // D-361 — 앱 화면 "캐주얼 팝" 팔레트(styles/app-pop.css). 게임판에는 쓰지 않는다.
+        line: 'hsl(var(--line))',
+        drop: 'hsl(var(--drop))',
+        rule: 'hsl(var(--rule))',
+        row: 'hsl(var(--row))',
+        tile: 'hsl(var(--tile))',
+        pastel: 'hsl(var(--pastel))',
+        pop: {
+          DEFAULT: 'hsl(var(--pop))',
+          foreground: 'hsl(var(--pop-foreground))',
+        },
+        sel: {
+          DEFAULT: 'hsl(var(--sel))',
+          foreground: 'hsl(var(--sel-foreground))',
+        },
+        medal: {
+          gold: 'hsl(var(--medal-gold))',
+          silver: 'hsl(var(--medal-silver))',
+          bronze: 'hsl(var(--medal-bronze))',
+          foreground: 'hsl(var(--medal-foreground))',
+        },
+      },
+      // D-361 — 제목·버튼 글자만(본문은 그대로). `font-synthesis` 는 app-pop.css 의 `.font-display`.
+      fontFamily: {
+        display: ['Jua', 'system-ui', 'sans-serif'],
+      },
+      // D-361 — 아래로 떨어지는 단색 그림자(흐림 없음). 링 변수와 합쳐지는 tailwind 그림자라 포커스 링과 같이 그려진다.
+      // 이름을 위 색 이름(pop·drop 등)과 겹치지 말 것 — `shadow-<색>` 은 그림자 색 유틸이라 같은 클래스가 둘 생겨 색 쪽이 이긴다.
+      boxShadow: {
+        'lift-sm': '0 3px 0 hsl(var(--drop))',
+        lift: '0 4px 0 hsl(var(--drop))',
+        'lift-lg': '0 5px 0 hsl(var(--drop))',
       },
       borderRadius: {
         lg: 'var(--radius)',

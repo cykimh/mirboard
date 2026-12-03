@@ -1,6 +1,7 @@
 package com.mirboard.domain.game.dambaduk.lifecycle;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -77,10 +78,11 @@ class DambadukRoundStarterTest {
     }
 
     @Test
-    void other_games_and_bad_seat_counts_are_ignored() {
+    void other_games_are_ignored_and_bad_seat_counts_throw() {
         starter(1).onGameStarting(event("OMOK", 2));
-        starter(1).onGameStarting(event("DAMBADUK", 4));
-        starter(1).onGameStarting(event("DAMBADUK", 1));
+        // D-364 — 인원 밖은 조용히 건너뛰지 않고 던진다(RoomService 가 방을 FINISHED 로 정리한다).
+        assertThatThrownBy(() -> starter(1).onGameStarting(event("DAMBADUK", 4))).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> starter(1).onGameStarting(event("DAMBADUK", 1))).isInstanceOf(IllegalStateException.class);
         verify(store, never()).save(anyString(), any());
         verify(bots, never()).scheduleBots(anyString());
     }

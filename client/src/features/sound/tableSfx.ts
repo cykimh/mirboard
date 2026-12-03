@@ -72,7 +72,11 @@ export type TableCue =
   | 'temp.round'
   | 'temp.attempt'
   | 'temp.final'
-  | 'temp.flip';
+  | 'temp.flip'
+  // 대기실(D-333) — 누가 들어왔다(톡 튀는 두 음), 카운트다운 끝 "시작!". 판 끝(D-331) — 계급 상승 팡파르.
+  | 'lobby.join'
+  | 'lobby.go'
+  | 'tier.up';
 
 export interface TableCueCall {
   cue: TableCue;
@@ -285,6 +289,20 @@ const RECIPES: Record<TableCue, Recipe> = {
     tone(ctx, { f: 620, to: 230, at: t, dur: 0.3, peak: 0.14 * g });
     tone(ctx, { f: 175, to: 120, at: t + 0.28, dur: 0.1, peak: 0.14 * g });
     return 0.38;
+  },
+  // 대기실 입장(D-333) — 아래에서 톡 튀어 오르는 "뽁-뽁".
+  'lobby.join': (ctx, t, g) => {
+    pop(ctx, t, 520, 0.14 * g, 0.06);
+    pop(ctx, t + 0.07, 780, 0.12 * g, 0.07);
+    return 0.14;
+  },
+  // 카운트다운 끝 "시작!" — 위로 튀는 마림바 세 음.
+  'lobby.go': (ctx, t, g) => plucks(ctx, t, [523.25, 783.99, 1046.5], 0.06, 0.1, 0.16 * g, 0.3),
+  // 계급 상승(D-331) — 위로 달리는 아르페지오 + 길게 남는 화음.
+  'tier.up': (ctx, t, g) => {
+    const run = plucks(ctx, t, [587.33, 739.99, 880, 1174.66], 0.08, 0.12, 0.17 * g, 0.4);
+    [1174.66, 1479.98, 1760].forEach((f) => tone(ctx, { f, at: t + 0.34, dur: 0.6, peak: 0.06 * g }));
+    return Math.max(run, 0.94);
   },
   // 이김 — 위로 달리는 반짝 아르페지오 + 높은 반짝임 셋.
   'match.win': (ctx, t, g) => {

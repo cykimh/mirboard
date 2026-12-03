@@ -161,7 +161,7 @@ class WordTempEngineTimerAndDesertionTest {
         assertThat(left.state.phase()).isEqualTo(Phase.ATTEMPT_RESULT);
         WordTempEvent.GuessesRevealed r = left.event(WordTempEvent.GuessesRevealed.class);
         assertThat(r.guesses().stream().map(WordTempEvent.RevealedGuess::seat)).containsExactly(1, 2);
-        assertThat(left.state.totals()).containsExactly(0, 0, 1, 0);
+        assertThat(left.state.totals()).containsExactly(0, 0, 4, 0); // 1차 정답 4점(D-367)
     }
 
     @Test

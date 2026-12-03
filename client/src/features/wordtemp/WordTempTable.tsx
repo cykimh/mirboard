@@ -19,7 +19,7 @@ import { SeatStrip } from './SeatStrip';
 import { finalCountActive, finalCountKey, useFinalCount, useRemaining } from './WordTempFinalCount';
 import { WordTempMatchEnd } from './WordTempMatchEnd';
 import { AUTO_SUBMIT_LEAD_MS, AttemptResultPanel, GuessPanel, SetterPanel, TurnEndPanel, WordPicker } from './WordTempPanels';
-import { clockText, setterPointsOf } from './wordTempMath';
+import { clockText, guessPointsOf, setterPointsOf } from './wordTempMath';
 import { wordTempRoomSink } from './wordTempRoomSink';
 import {
   SEND_GUARD_MS,
@@ -332,8 +332,10 @@ export function WordTempTable({
     ended: s.result !== null,
   });
   const finalClass = finalCount === null ? '' : ` wt-clock-final${finalCount === 1 ? ' wt-clock-final-last' : ''}`;
-  // 걸린 점수(D-328) — 그 차수에 아무도 못 맞히면 출제자가 얻는 점수(차수 점수 1·1·2·2·3 × 라운드, 룰 §3.4·D-334). 보이기만 한다.
+  // 걸린 점수(D-328) — 그 차수에 아무도 못 맞히면 출제자가 얻는 점수(차수 점수 1·1·2·2·3 × 라운드, 룰 §3.4·D-334)와 맞히면 맞힌 사람이
+  // 받는 점수(정답 점수 4·4·3·3·2 × 라운드, D-367). 보이기만 한다 — 실제로 얻은 점수는 서버가 준 값으로 결과 칸에 나온다.
   const stakeOf = (a: number) => setterPointsOf(a) * s.round;
+  const guessStakeOf = (a: number) => guessPointsOf(a) * s.round;
   // 추리 마감 직전 자동 제출 시각(D-327) — 서버가 준 남은 시간으로 잰 마감에서 조금 앞.
   // 자동 제출 시각은 사람마다 0~400ms 흩뜨린다 — 모두가 같은 순간에 보내 방 락에서 부딪치지 않게(D-327 덧붙임). 차수마다 한 번 정한다.
   const autoJitter = useMemo(() => Math.floor(Math.random() * 400), [focusKey]);
@@ -457,8 +459,12 @@ export function WordTempTable({
                           </span>
                         )}
                       </span>
-                      <span className="wt-attempt-stake" aria-label={`아무도 못 맞히면 출제자 ${stakeOf(a)}점`}>
-                        +{stakeOf(a)}
+                      {/* D-367 — 걸린 점수 두 줄: 위는 맞힌 사람(정답), 아래는 아무도 못 맞혔을 때 출제자(출제) */}
+                      <span className="wt-attempt-stake wt-attempt-stake-guess" aria-label={`맞히면 ${guessStakeOf(a)}점`}>
+                        <span className="wt-attempt-stake-label">정답</span>+{guessStakeOf(a)}
+                      </span>
+                      <span className="wt-attempt-stake wt-attempt-stake-setter" aria-label={`아무도 못 맞히면 출제자 ${stakeOf(a)}점`}>
+                        <span className="wt-attempt-stake-label">출제</span>+{stakeOf(a)}
                       </span>
                     </li>
                   );
@@ -480,7 +486,6 @@ export function WordTempTable({
         {!s.result && s.phase === 'ATTEMPT_RESULT' && lastAttempt && (
           <AttemptResultPanel
             attempt={lastAttempt}
-            round={s.round}
             setterSeat={s.setterSeat}
             mySeat={mySeat}
             revealed={s.revealed.find((r) => r.attempt === lastAttempt.attempt)}

@@ -1,6 +1,7 @@
 package com.mirboard.domain.game.tichu.persistence;
 
 import com.mirboard.domain.game.core.HeadToHeadSource;
+import com.mirboard.domain.game.tichu.TichuGameDefinition;
 import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -17,7 +18,7 @@ public class TichuHeadToHead implements HeadToHeadSource {
 
     @Override
     public String gameType() {
-        return "TICHU";
+        return TichuGameDefinition.ID;
     }
 
     @Override

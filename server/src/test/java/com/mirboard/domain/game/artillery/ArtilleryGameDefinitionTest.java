@@ -24,6 +24,9 @@ class ArtilleryGameDefinitionTest {
         assertThat(def.displayName()).isEqualTo("씨앗포");
         assertThat(def.minPlayers()).isEqualTo(2);
         assertThat(def.maxPlayers()).isEqualTo(4);
+        assertThat(def.playerCounts()).containsExactly(2, 3, 4);
+        assertThat(def.defaultPlayers()).isEqualTo(4);
+        assertThat(def.defaultTurnSeconds()).isEqualTo(30);
         assertThat(def.status()).isEqualTo(GameStatus.DISABLED);
         assertThat(def.turnSecondsChoices()).containsExactly(20, 30, 45, 60).doesNotContain(0)
                 .contains(def.defaultTurnSeconds());

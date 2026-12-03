@@ -45,18 +45,18 @@ class StatsMonthTest {
                 new HonoraryTierPolicy(List.of()), at("2026-10-31T15:00:00Z"));
         LocalDate november = LocalDate.of(2026, 11, 1);
 
-        service.record(7L, "ONE_CARD", true, 16, false);
+        service.record(7L, "ONE_CARD", true, 16, false, RatedMatchPolicy.UNRATED);
         // D-305 — 증감(+16)을 게임 행과 통합 행에 같이.
         verify(repo).record(7L, "ONE_CARD", 16, 1, 0, 0);
         verify(repo).record(7L, UserGameStats.ALL_GAMES, 16, 1, 0, 0);
         verify(monthly).record(7L, "ONE_CARD", november, 1, 0, 0, "W");
         verify(monthly).record(7L, UserMonthlyStats.ALL_GAMES, november, 1, 0, 0, "W");
 
-        service.record(7L, "ONE_CARD", false, null, true);
+        service.record(7L, "ONE_CARD", false, null, true, RatedMatchPolicy.UNRATED);
         verify(monthly).record(7L, "ONE_CARD", november, 0, 1, 1, "L");
         verify(monthly).record(7L, UserMonthlyStats.ALL_GAMES, november, 0, 1, 1, "L");
 
-        service.recordDraw(7L, "OMOK");
+        service.recordDraw(7L, "OMOK", RatedMatchPolicy.UNRATED);
         verify(monthly).record(7L, "OMOK", november, 0, 0, 0, "D");
         verify(monthly).record(7L, UserMonthlyStats.ALL_GAMES, november, 0, 0, 0, "D");
     }

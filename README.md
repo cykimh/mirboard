@@ -8,7 +8,7 @@
 [![Deploy](https://github.com/cykimh/mirboard/actions/workflows/deploy.yml/badge.svg)](https://github.com/cykimh/mirboard/actions/workflows/deploy.yml)
 
 Spring Boot 4 / Java 25 · PostgreSQL · Redis · React + TypeScript ·
-서버 테스트 2691건 / 클라 2258건
+서버 테스트 2770건 / 클라 2358건
 
 **라이브**: https://mirboard.fly.dev — 로그인 화면 「게스트로 바로 체험하기」로 가입 없이 들어갈 수 있습니다. 지금 운영에는
 열 게임(티츄·스컬킹·원카드·얏추·오목·구름항로·씨앗포·담바둑·별자리 수판·낱말 온도)이 모두 열려 있습니다(D-184·D-207·D-281·D-287·D-330 — 얏추의 코드 이름은 `yacht`. 게임마다 설정 한 줄로 닫고 연다).

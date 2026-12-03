@@ -1745,4 +1745,4 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
   평소처럼 갱신되는지 본다(순번 판정이 옮겨졌을 뿐 화면 동작은 같아야 한다).
 - [ ] 사용자에게 S0·S1 변경 요약을 보고하고 승인을 받는다. 승인되면 `docs/onecard-plan` 브랜치를 main 에
   병합한다(병합·푸시는 사용자 승인 뒤).
-- [ ] 다음: S2(순수 엔진) 계획 `docs/plans/onecard-s2-tasks.md` 를 `docs/rules-onecard.md` 기준으로 작성한다.
+- [ ] 다음: S2(순수 엔진) 계획 `docs/plans/archive/onecard-s2-tasks.md` 를 `docs/rules-onecard.md` 기준으로 작성한다.

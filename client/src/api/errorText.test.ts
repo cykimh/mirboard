@@ -32,7 +32,7 @@ describe('errorText (D-138)', () => {
 
 /** 저장소 안에서만(클라 단독 체크아웃이면 건너뜀) — 서버 소스의 `ApiErrorEnvelope.of("CODE", "영어 원문"` 은 모두 옮겨져 있어야 한다. */
 describe('errorText — 서버 오류 코드와 대조 (D-138)', () => {
-  // 리터럴 `new URL('…', import.meta.url)` 은 Vite 가 자산 주소로 바꾼다 — 인자로 받아 넘긴다(chatBoundary.test 와 같은 방식).
+  // 리터럴 `new URL('…', import.meta.url)` 은 Vite 가 자산 주소로 바꾼다 — 인자로 받아 넘긴다(features/sharedBoundary.test 와 같은 방식).
   const here = (relative: string) => new URL(relative, import.meta.url);
   const serverMain = here('../../../server/src/main/java/');
   const exists = (existsSync as unknown as (p: URL) => boolean)(serverMain);
