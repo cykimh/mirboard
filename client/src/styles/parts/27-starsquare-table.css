@@ -1581,3 +1581,251 @@ button.sq-badge {
   /* 아래 모서리의 대각선 합 알약(판 밖으로 9px)이 잘리거나 다이얼로그 본문에 스크롤을 만들지 않게 그만큼 자리를 준다 */
   padding: 0 12px 12px;
 }
+
+/* ── D-339 게임 손맛 ── */
+
+/* 목표 합 "합 N" — 합 행 오른쪽 아래 빈 모서리에 늘 붙어 있다(마감 중에도). 아래 모서리의 ↘ 알약과 겹치지 않게 위쪽에 붙인다 */
+.sq-sum-target {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 1px;
+  line-height: 1;
+  color: var(--sq-plate-star);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sq-sum-target-label {
+  font-size: 8px;
+  font-weight: 700;
+  color: var(--sq-plate-muted);
+}
+
+.sq-sum-target-value {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+}
+
+/* 숫자 옮기기 — 별이 원래 칸에서 새 칸으로 날아간다(판 좌표, 칸 = 칸 크기 + 틈). 연출이 켜졌을 때만 보이고, 끝나면 투명하게 남는다 */
+.sq-fly-star {
+  display: none;
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  width: var(--sq-cs);
+  height: var(--sq-cs);
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: #fff6d6;
+  font-size: calc(var(--sq-cs) * 0.36);
+  font-weight: 900;
+  text-shadow: 0 0 8px var(--sq-plate-star), 0 0 2px rgba(12, 14, 50, 0.9);
+  background: radial-gradient(circle, rgba(255, 215, 114, 0.55) 0%, rgba(255, 215, 114, 0) 62%);
+  pointer-events: none;
+  opacity: 0;
+}
+
+.sq-anim .sq-fly-star {
+  display: flex;
+  animation: sq-fly-star 0.34s cubic-bezier(0.3, 0.7, 0.4, 1) both;
+}
+
+@keyframes sq-fly-star {
+  from {
+    opacity: 1;
+    transform: translate(
+        calc(var(--sq-fc) * (var(--sq-cs) + var(--sq-gap))),
+        calc(var(--sq-fr) * (var(--sq-cs) + var(--sq-gap)))
+      )
+      scale(0.9);
+  }
+  80% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translate(
+        calc(var(--sq-tc) * (var(--sq-cs) + var(--sq-gap))),
+        calc(var(--sq-tr) * (var(--sq-cs) + var(--sq-gap)))
+      )
+      scale(1.15);
+  }
+}
+
+/* 비운 칸 — 별이 떠난 자리가 잠깐 깜빡인다(투명도만) */
+.sq-cell-vacate {
+  display: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(circle, rgba(255, 215, 114, 0.5) 0%, rgba(255, 215, 114, 0) 70%);
+  pointer-events: none;
+  opacity: 0;
+}
+
+.sq-anim .sq-cell-vacate {
+  display: block;
+  animation: sq-vacate 0.5s ease-out both;
+}
+
+@keyframes sq-vacate {
+  0% {
+    opacity: 0.9;
+  }
+  35% {
+    opacity: 0.2;
+  }
+  60% {
+    opacity: 0.6;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* 남이 새 줄을 맞춘 순간 — 그 좌석 카드에 별빛이 한 번 스친다(무음, 투명도·transform 만) */
+.sq-seat {
+  overflow: hidden;
+}
+
+/* 카드가 넘침을 자르더라도 말풍선(카드 위)은 떠야 한다 */
+.sq-seat:has(.sq-seat-chat) {
+  overflow: visible;
+}
+
+.sq-seat-spark {
+  display: none;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 40%;
+  background: linear-gradient(100deg, transparent 0%, rgba(255, 215, 114, 0.5) 50%, transparent 100%);
+  pointer-events: none;
+  opacity: 0;
+}
+
+.sq-anim .sq-seat-spark {
+  display: block;
+  animation: sq-seat-spark 0.7s ease-out both;
+}
+
+@keyframes sq-seat-spark {
+  from {
+    opacity: 1;
+    transform: translateX(-100%);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(260%);
+  }
+}
+
+/* 좌석 카드 높이 고정 — 완성 도장과 진행 글자가 같은 줄 높이(넓은 화면). 좁은 화면은 17 의 `.sq-` 블록이 한 줄 높이로 묶는다 */
+.sq-seat-count {
+  line-height: 17px;
+}
+
+.sq-seat-stamp {
+  line-height: 14px;
+}
+
+/* 퍼즐 제한 30초 전 — 시계 색이 바뀐다(마감 전이라도 서두를 때). 마감의 빨강보다 한 단계 약한 새벽빛 */
+.sq-clock-low:not(.sq-clock-closing) {
+  border-color: var(--sq-under);
+  background: var(--sq-dawn);
+}
+
+.sq-clock-low:not(.sq-clock-closing) .sq-clock-value {
+  color: var(--sq-under);
+}
+
+/* 마지막 3초 — 시계가 3·2·1 에 맞춰 커진다(낱말 온도 D-328 방식). transform·색만 — 머리 줄을 밀지 않고 판·숫자판을 가리지 않는다 */
+.sq-clock-final {
+  border-color: var(--sq-over);
+  background: var(--sq-over);
+  transform: scale(1.16);
+}
+
+.sq-clock-final-last {
+  transform: scale(1.28);
+}
+
+.sq-clock-final .sq-clock-value,
+.sq-clock-final .sq-clock-label {
+  display: inline-block;
+  color: #ffffff;
+}
+
+.sq-anim .sq-clock-final {
+  animation: none;
+}
+
+.sq-anim .sq-clock-final .sq-clock-value {
+  animation: sq-clock-tick 0.3s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+
+@keyframes sq-clock-tick {
+  from {
+    transform: scale(1.6);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+/* 완성 무대 — 판이 잠깐 머문다. 시간으로 끝난 판은 별빛이 가라앉고 "시간 끝" 도장 */
+.sq-play-timeup .sq-grid {
+  opacity: 0.7;
+}
+
+.sq-fx-stamp-timeup {
+  border-color: var(--sq-plate-muted);
+  color: var(--sq-plate-ink);
+  font-size: 26px;
+}
+
+.sq-fx-stamp-timeup::before {
+  content: '시간 끝';
+}
+
+/* 판이 끝나면 퍼즐 결과는 판 끝 카드 아래에 접혀 있다 */
+.sq-result-folded {
+  padding: 0;
+}
+
+.sq-result-summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  font-weight: 700;
+  cursor: pointer;
+  color: var(--sq-accent);
+}
+
+.sq-result-folded[open] {
+  padding-bottom: 12px;
+}
+
+.sq-result-folded[open] > :not(summary) {
+  margin-left: 12px;
+  margin-right: 12px;
+}
+
+/* 혼자 판 — 이 기기 최고 기록 */
+.sq-end-best {
+  margin: 0 0 10px;
+  font-weight: 700;
+  color: var(--sq-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.sq-end-best-new {
+  color: var(--sq-accent);
+}
