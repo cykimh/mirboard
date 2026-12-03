@@ -5,7 +5,7 @@
 위치를 단다. 경로는 `server/src/{main,test}/java/com/mirboard/domain/game/yutmadang/` 기준.
 클라는 판정하지 않는다 — 윷 결과·말이 갈 수 있는 칸·잡기·카드 효과는 모두 서버가 계산해 보낸 것을 그린다.
 
-> **상태:** 채택(D-344) · 룰 v1(D-345) · 카드 v1(D-346) · S0 사용자 승인(2026-12-02) · **S1 순수 엔진·시뮬레이션(D-347)**. 설계·단계는 `docs/plans/yutmadang.md`.
+> **상태:** 채택(D-344) · 룰 v1(D-345) · 카드 v1(D-346) · S0 사용자 승인(2026-12-02) · S1 순수 엔진·시뮬레이션(D-347) · **S2 어댑터·기록 V27·봇(D-348·D-349) — 공개 전 `DISABLED`**. 설계·단계는 `docs/plans/yutmadang.md`.
 > **독창 게임.** 바탕은 누구의 것도 아닌 **전통 윷놀이**이고, 그 위에 Mirboard 가 새로 만든 카드 16장(정월 대보름 민속 주제)을 얹는다.
 > 출발점이 된 상용 게임(스팀의 카드·증강 윷놀이)의 이름·증강 목록·문구·그림·카드 얻는 방식은 쓰지 않는다 — 저장소 어디에도 그 게임 이름을
 > 적지 않는다. 전통 윷놀이에서 그대로 온 것은 판 29칸·윷 다섯 결과와 빽도·업기·잡기·한 번 더·지름길이고, 집집마다 다른 놀이법 가운데
@@ -288,12 +288,15 @@
 - 시작 카드 고르기 20초(§4)와 봇 행동 시각도 같은 엔진 타이머가 맡는다(가장 이른 것).
 - 턴 제한 "끔"이면 차례 마감이 없다(카드 고르기 20초는 그대로).
 
+**코드(S2):** `YutMadangGameEngine.timer`·`onTimer`(엔진 타이머 — `YutMadangEngine.remainingMillis`·`expire`), `timeoutAction` = 폴백 수 · **테스트:** `YutMadangGameEngineTest.the_whole_turn_timer_counts_from_the_turn_start_and_expiry_plays_the_turn_out`, `infra.bot.YutMadangServerFlowIT.an_idle_human_is_carried_by_the_draft_deadline_and_the_whole_turn_timer`
+
 ## 12. 공개 정보·액션·이벤트 (개요 — 프로토콜 정본은 S2 의 `docs/stomp-protocol.md`)
 
 ### 12.1 숨기는 것
 
 - **손의 카드**: 본인 큐(비공개 뷰·`HAND_UPDATED`)로만. 공개 뷰·공개 이벤트에는 **장수만**.
-- **제시된 카드**(시작 3장·복 칸 2장): 본인 큐(`CARD_OFFER`)로만, 고르지 않은 것은 끝까지 공개하지 않는다.
+- **제시된 카드**: 시작 3장은 비공개 뷰(resync 의 `privateHand.offer` — 시작 이벤트는 없다, D-348), 복 칸 2장은 본인 큐 `CARD_OFFER` 로만. 고르지 않은 것은 끝까지 공개하지 않는다.
+- **지금 쓸 수 있는 카드·갈 곳**: 서버가 계산해 진행 중 전이마다 끝에 보낸다 — 공개 `TURN_OPTIONS`(카드 없는 이동), 차례인 사람의 본인 큐 `CARD_OPTIONS`(D-350).
 - 나머지 — 말 자리·길·보호·숨김·장승·떠넘긴 결과·쓴 카드·버린 카드 — 는 모두 공개다.
 - 공개 뷰와 비공개 뷰는 타입을 나눈다(`YutMadangPublicView` / `YutMadangPrivateView`) — 같은 객체를 두 경로로 쓰지 않는다.
 
@@ -306,11 +309,13 @@
 - 공개(순번 있음): `DRAFT_PICKED{seat}` · `TURN_STARTED{seat, revealed[], expired[]}` · `YUT_THROWN{seat, sticks, result, forced}` ·
   `THROWS_OFFERED{seat, results[2]}`(오곡밥) · `THROW_CHOSEN{seat, index}` · `PIECE_MOVED{seat, side, pieces, path, to, captured[], finished[], card?}` ·
   `RESULT_DISCARDED{seat, result}` · `CARD_USED{seat, card, …효과}` · `CARD_GAINED{seat, handCount}` · `CARD_DISCARDED{seat, card, reason}` ·
-  `SEAT_OUT{seat}` · `MATCH_ENDED{standings, reason}`. 이름과 필드는 S1·S2 에서 확정한다.
-- 비공개(순번 없음, D-126): `CARD_OFFER{options}` · `HAND_UPDATED{cards}` · `ERROR`.
+  `SEAT_OUT{seat}` · `MATCH_ENDED{standings, reason}` · `TURN_OPTIONS{seat, turnNo, moves}`(D-350 — 진행 중 전이마다 끝에, 차례인 사람의 갈 곳). 필드 정본은 `docs/stomp-protocol.md`.
+- 비공개(순번 없음, D-126): `CARD_OFFER{options}` · `HAND_UPDATED{hand}` · `CARD_OPTIONS{cardMoves, cardUses}`(D-350) · `ERROR`.
 - 미리보기(포트 ⑧, 순번 없음·resync 에 없음): `SHAKE{shaking, n}` → 공개 `YUT_SHAKING{seat, shaking, n}` — **지금 던질 수 있는 좌석만**
   (얏추 D-268 과 같은 모양, 사용자 결정). 받는 쪽이 좌석별 `n` 으로 낡은 프레임을 버린다.
 - 공개 상태가 바뀌는 곳마다 공개 이벤트가 있어야 한다(D-126 교훈) — S1 시뮬레이션의 이벤트 거울로 검사한다.
+
+**코드(S2):** 프로토콜 정본 `docs/stomp-protocol.md` "윷마당" 절 · 어댑터 `privateView`(손·제시·`cardMoves`·`cardUses`)·`preview` · **테스트:** `YutMadangGameEngineTest`(비공개 뷰·공개 뷰에 카드 이름 0·흔들기), `YutMadangServerFlowIT.resync_carries_my_offer_privately_and_only_counts_publicly`
 
 ## 13. 끝·순위
 
@@ -329,6 +334,10 @@
     그 좌석이 세운 장승·붙인 부적은 바로 치우고, 숨긴 말은 말과 함께 사라진다(상태에서는 대기로 돌려 두지만 그 편 차례가 오지 않는다). 그 좌석 차례는 오지 않는다. 1명만 남으면 그 사람이 1위(`LAST_STANDING`). 카드 고르기 단계였으면 고르기에서 뺀다.
   - **2:2**: 탈주자 편 패, 판 끝(오목 D-176 과 같다). 탈주하지 않은 팀원은 일반 패.
 - 탈주자만 탈주 수(`desert_count`)가 오른다. 끝난 판의 나가기는 `NOT_APPLICABLE`.
+
+**코드(S2):** 기록 `persistence/YutMadangMatchRecorder`(V27 — 개인전 `freeForAllDeltas`·2:2 `matchDeltas`)·`YutMadangHeadToHead`(다른 편만) · 탈주 `YutMadangGameEngine.desert` ·
+**테스트:** `YutMadangMatchRecorderIT`(3건 — 2인 ELO·상대 전적, 2:2 두 사람 승·팀원은 상대 아님, 탈주 + 봇 판 1/4), `infra.ws.YutMadangRecorderFailureTest`(기록 실패에도 방송·대기실 복귀),
+`infra.bot.YutMadangServerFlowIT`(6건 — 봇 2·4인·2:2 완주, 고르기 중 탈주, 손 놓은 사람, resync 은닉)
 
 ## 15. 우리가 정한 것 (전통 놀이법에서 고른 것·초안이 비운 칸)
 

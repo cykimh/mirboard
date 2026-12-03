@@ -15,6 +15,7 @@ import { useTutorialGate } from '@/features/tutorial/useTutorialGate';
 import { useLiveReactions } from '@/features/chat/reactionStore';
 import { useSeatChatLines } from '@/features/chat/useSeatChatLines';
 import { useSfx } from '@/features/sound/useSfx';
+import { useTurnTitleAlert } from '@/features/notify/useTurnTitleAlert';
 import { playVoice, type VoiceKey } from '@/features/sound/voiceClips';
 import { playTableSfx } from '@/features/sound/tableSfx';
 import { useVoiceChat, voiceStatusOf } from '@/features/voice/useVoiceChat';
@@ -289,6 +290,8 @@ export function YachtTable({
     }
     wasMyTurn.current = myTurn;
   }, [myTurn, playChime, muted]);
+  // D-332 — 다른 탭에 가 있는 동안 내 차례(모두 같이면 이번 라운드를 아직 기록 안 함)가 오면 탭 제목이 깜빡인다.
+  useTurnTitleAlert(myTurn);
 
   // D-205 — 구경하다 새 라운드가 시작되면(내가 다시 굴릴 차례) 바로 내 판으로 돌아온다. 위 알림음·진동과 같은 순간이다.
   const wasMyTurnForWatch = useRef(myTurn);

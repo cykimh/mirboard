@@ -36,14 +36,17 @@ import java.util.List;
         @JsonSubTypes.Type(value = YutMadangEvent.MatchEnded.class, name = "MATCH_ENDED"),
         @JsonSubTypes.Type(value = YutMadangEvent.CardOffer.class, name = "CARD_OFFER"),
         @JsonSubTypes.Type(value = YutMadangEvent.HandUpdated.class, name = "HAND_UPDATED"),
-        @JsonSubTypes.Type(value = YutMadangEvent.YutShaking.class, name = "YUT_SHAKING")
+        @JsonSubTypes.Type(value = YutMadangEvent.YutShaking.class, name = "YUT_SHAKING"),
+        @JsonSubTypes.Type(value = YutMadangEvent.TurnOptions.class, name = "TURN_OPTIONS"),
+        @JsonSubTypes.Type(value = YutMadangEvent.CardOptions.class, name = "CARD_OPTIONS")
 })
 public sealed interface YutMadangEvent extends GameEvent
         permits YutMadangEvent.DraftPicked, YutMadangEvent.TurnStarted, YutMadangEvent.YutThrown,
         YutMadangEvent.ThrowsOffered, YutMadangEvent.ThrowChosen, YutMadangEvent.PieceMoved,
         YutMadangEvent.ResultDiscarded, YutMadangEvent.CardUsed, YutMadangEvent.CardGained,
         YutMadangEvent.CardDiscarded, YutMadangEvent.SeatOut, YutMadangEvent.MatchEnded,
-        YutMadangEvent.CardOffer, YutMadangEvent.HandUpdated, YutMadangEvent.YutShaking {
+        YutMadangEvent.CardOffer, YutMadangEvent.HandUpdated, YutMadangEvent.YutShaking, YutMadangEvent.TurnOptions,
+        YutMadangEvent.CardOptions {
 
     @Override
     default String envelopeType() {
@@ -63,6 +66,8 @@ public sealed interface YutMadangEvent extends GameEvent
             case CardOffer __ -> "CARD_OFFER";
             case HandUpdated __ -> "HAND_UPDATED";
             case YutShaking __ -> "YUT_SHAKING";
+            case TurnOptions __ -> "TURN_OPTIONS";
+            case CardOptions __ -> "CARD_OPTIONS";
         };
     }
 
@@ -71,6 +76,7 @@ public sealed interface YutMadangEvent extends GameEvent
         return switch (this) {
             case CardOffer e -> e.seat();
             case HandUpdated e -> e.seat();
+            case CardOptions e -> e.seat();
             default -> -1;
         };
     }
@@ -147,8 +153,8 @@ public sealed interface YutMadangEvent extends GameEvent
                     List<YutResult> results, BoardView board, List<Integer> handCounts) implements YutMadangEvent {
     }
 
-    /** 복 칸 카드를 받았다(무엇인지는 비공개). */
-    record CardGained(int seat, int handCount) implements YutMadangEvent {
+    /** 복 칸 고르기 끝 — {@code took} 이면 한 장 받았다(무엇인지는 비공개), 아니면 안 받았다. */
+    record CardGained(int seat, int handCount, boolean took) implements YutMadangEvent {
     }
 
     /** 카드가 버려졌다 — 공개. */
@@ -177,6 +183,20 @@ public sealed interface YutMadangEvent extends GameEvent
 
     /** 비공개 — 내 손 전체. */
     record HandUpdated(int seat, List<Card> hand) implements YutMadangEvent {
+    }
+
+    /**
+     * D-350 — 차례인 사람이 지금 할 수 있는 이동(카드 없이, 서버 계산 — 클라는 길을 계산하지 않는다). 차례 중 상태가 바뀌는 전이마다 맨 끝에 낸다.
+     * 공개 뷰의 {@code moves} 와 같은 값.
+     */
+    record TurnOptions(int seat, int turnNo, List<com.mirboard.domain.game.yutmadang.state.MoveOption> moves)
+            implements YutMadangEvent {
+    }
+
+    /** D-350 — 비공개: 차례인 사람이 지금 쓸 수 있는 카드(붙이는 이동·대상). 비공개 뷰의 {@code cardMoves}·{@code cardUses} 와 같은 값. */
+    record CardOptions(int seat, List<com.mirboard.domain.game.yutmadang.state.MoveOption> cardMoves,
+                       List<com.mirboard.domain.game.yutmadang.action.YutMadangAction.UseCard> cardUses)
+            implements YutMadangEvent {
     }
 
     /** 미리보기 — 흔드는 중(공개·순번 없음). */

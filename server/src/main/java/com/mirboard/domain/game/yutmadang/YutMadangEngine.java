@@ -76,7 +76,23 @@ public final class YutMadangEngine {
     public Result apply(YutMadangState state, int seat, YutMadangAction action, YutRandom rng, long now) {
         Table t = Table.of(state, rng, dealer, now, turnSeconds);
         t.apply(seat, action);
-        return new Result(t.state(), t.events());
+        return withOptions(t.state(), t.events());
+    }
+
+    /**
+     * D-350 — 판이 진행 중이면 전이 끝에 차례인 사람의 할 수 있는 이동(공개 {@code TURN_OPTIONS})과 쓸 수 있는 카드(비공개
+     * {@code CARD_OPTIONS})를 덧붙인다 — 클라가 길·카드 대상을 계산하지 않고 매 수 resync 하지 않게.
+     */
+    private Result withOptions(YutMadangState s, List<YutMadangEvent> events) {
+        if (s.phase() != Phase.PLAYING || s.turn() == null) {
+            return new Result(s, events);
+        }
+        List<YutMadangEvent> out = new ArrayList<>(events);
+        int seat = s.turn().seat();
+        out.add(new YutMadangEvent.TurnOptions(seat, s.turn().no(), moves(s, false)));
+        YutMadangPrivateView pv = privateView(s, seat);
+        out.add(new YutMadangEvent.CardOptions(seat, pv.cardMoves(), pv.cardUses()));
+        return new Result(s, out);
     }
 
     /** 포트 ⑧ — 흔들기 미리보기. 시작·유지는 지금 던질 수 있는 좌석만, 멈춤은 빠지지 않은 좌석이면. */
@@ -120,7 +136,7 @@ public final class YutMadangEngine {
         } else {
             t.expireTurn();
         }
-        return new Result(t.state(), t.events());
+        return withOptions(t.state(), t.events());
     }
 
     /** 결정적 폴백 수(포트 {@code timeoutAction}·봇 정책 실패). 할 일이 없으면 null. */
@@ -131,7 +147,7 @@ public final class YutMadangEngine {
     public Desertion desert(YutMadangState state, int seat, YutRandom rng, long now) {
         Table t = Table.of(state, rng, dealer, now, turnSeconds);
         Table.DesertOutcome outcome = t.desert(seat);
-        return new Desertion(t.state(), outcome, t.events());
+        return new Desertion(t.state(), outcome, withOptions(t.state(), t.events()).events());
     }
 
     // ---------------------------------------------------------------- 질의
