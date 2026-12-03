@@ -1509,6 +1509,157 @@
   }
 }
 
+/* D-337 — PC(1024px~): 화면을 쓴다. 판 폭 1440px 까지, 글자·온도계·알약 한 단계 크게. 판이 진행 중이면(판 끝 카드가 없으면) 게임판이
+   화면 높이에 맞춰 서고, 왼쪽 힌트 판 칸이 남은 높이를 다 채우며 그 안에서만 스크롤한다(최신이 위 그대로). 오른쪽 칸(입력·차수 결과·
+   정답 공개·[다음으로])은 같은 줄 위에 붙어 따라 내려올 필요가 없다 — 넘치면 그 칸만 스크롤. 휴대폰·태블릿(~1023px)은 그대로.
+   무대의 직계 자식: 단계 머리(.wt-phase)·라운드 띠·낱말 고르기·기다림은 전체 폭, 힌트 판은 왼쪽, 결과·정답 공개·출제자·추리 칸은 오른쪽. */
+@media (min-width: 1024px) {
+  /* 앱 뿌리(#root)의 폭 상한 1080px 을 이 게임판에서만 푼다(별자리 `#root:has(.sq-table)` 와 같은 길). 위아래 여백도 줄여 판이 화면 높이를 쓴다 */
+  #root:has(.wt-table) {
+    max-width: 1488px;
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+  .wt-table {
+    max-width: 1440px;
+    gap: 12px;
+    padding: 0 24px 20px;
+  }
+  .wt-header {
+    margin: 0 -24px;
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+  .wt-stage {
+    grid-template-columns: minmax(0, 1.35fr) minmax(380px, 1fr);
+    gap: 16px 20px;
+  }
+  .wt-stage > .wt-turn-end {
+    grid-column: 2;
+  }
+  /* 글자 한 단계 */
+  .wt-badge {
+    font-size: 15px;
+  }
+  .wt-seat {
+    padding: 8px 12px;
+    font-size: 15px;
+  }
+  .wt-seat-status {
+    font-size: 14px;
+  }
+  .wt-phase-title {
+    font-size: 20px;
+  }
+  .wt-attempt {
+    padding: 4px 12px 3px;
+    font-size: 15px;
+  }
+  .wt-attempt-stake {
+    font-size: 12.5px;
+  }
+  .wt-board-title,
+  .wt-round-head {
+    font-size: 15px;
+  }
+  .wt-round-wrong {
+    font-size: 14px;
+  }
+  .wt-round-no {
+    font-size: 17px;
+  }
+  .wt-panel-title {
+    font-size: 18px;
+  }
+  .wt-panel-help,
+  .wt-verdict,
+  .wt-status,
+  .wt-guess-name,
+  .wt-input-why {
+    font-size: 15px;
+  }
+  .wt-result-summary {
+    font-size: 17px;
+  }
+  .wt-guess-word {
+    font-size: 21px;
+  }
+  .wt-input {
+    height: 50px;
+    font-size: 18px;
+  }
+  .wt-secondary,
+  .wt-primary {
+    min-height: 50px;
+    font-size: 16px;
+  }
+  /* 힌트 줄 — 낱말·온도계·숫자 */
+  .wt-hint {
+    min-height: 42px;
+    padding: 5px 12px;
+    gap: 12px;
+  }
+  .wt-hint-word {
+    font-size: 21px;
+  }
+  .wt-gauge-sm {
+    --wt-h: 14px;
+  }
+  .wt-gauge-sm .wt-gauge-num {
+    font-size: 21px;
+  }
+  .wt-hint-tags {
+    width: 58px;
+  }
+  .wt-hint-tag,
+  .wt-hint-near {
+    font-size: 13px;
+  }
+  .wt-latest {
+    font-size: 16px;
+  }
+  /* 판 끝 카드는 가운데 한 칸 — 1440px 로 퍼지면 순위 줄의 이름과 점수가 너무 멀다 */
+  .wt-table > .wt-end {
+    width: 100%;
+    max-width: 880px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+
+/* PC 에서 판이 진행 중이면 화면 높이에 맞춘다 — 힌트 판 칸이 남은 높이를 채우고 안에서 스크롤. 판 끝(.wt-end)은 평소처럼 길게 흐른다.
+   높이가 낮은 창(600px 미만)은 예전처럼 페이지가 스크롤한다. */
+@media (min-width: 1024px) and (min-height: 600px) {
+  .wt-table:not(:has(> .wt-end)) {
+    height: calc(100dvh - 24px);
+  }
+  .wt-table:not(:has(> .wt-end)) > .wt-stage {
+    flex: 1 1 auto;
+    min-height: 0;
+    grid-template-rows: auto minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .wt-table:not(:has(> .wt-end)) > .wt-stage > .wt-phase {
+    grid-row: 1;
+  }
+  .wt-table:not(:has(> .wt-end)) > .wt-stage > .wt-board {
+    grid-row: 2;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .wt-table:not(:has(> .wt-end)) > .wt-stage > .wt-result,
+  .wt-table:not(:has(> .wt-end)) > .wt-stage > .wt-turn-end,
+  .wt-table:not(:has(> .wt-end)) > .wt-stage > .wt-setter,
+  .wt-table:not(:has(> .wt-end)) > .wt-stage > .wt-guess {
+    grid-row: 2;
+    align-self: start;
+    max-height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
 @media (hover: hover) {
   .wt-cand:not(:disabled):not([aria-disabled='true']):hover {
     border-color: var(--wt-accent);
