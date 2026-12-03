@@ -57,6 +57,8 @@
   --db-slide: 0.22s;
   /* D-307 — 담이 떨어져 닿기까지(`db-wall-drop` 0.325s 의 40%). `dambadukSfx.WALL_DROP_SEC` 와 같은 값. */
   --db-drop: 0.13s;
+  /* D-338 — 집 번짐·"퐁"은 담이 닿은 바로 뒤(소리 `HOME_BLOOM_SEC` 와 같은 값). */
+  --db-home-at: calc(var(--db-slide) + var(--db-drop) + 0.06s);
   --db-wall-glow: #fff0bd;
 }
 /* 다크 — 방(바깥)만 어두워진다. 판은 눈부심만 한 톤 낮춘 밝은 나무. */
@@ -173,6 +175,15 @@
 .db-seat-me .db-seat-name {
   font-weight: 800;
 }
+/* D-338 — "(나)"는 이름 줄임 밖 — 이름이 길어도 남는다. */
+.db-seat-me-tag {
+  flex: none;
+  margin-left: -3px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--db-accent-ink);
+  white-space: nowrap;
+}
 .db-seat-score {
   display: flex;
   flex-wrap: wrap;
@@ -194,10 +205,11 @@
 }
 .db-seat .db-countdown {
   position: absolute;
-  top: -9px;
+  /* D-338 — 카드 윗테 위에 올려 이름 줄(끝의 "(나)")을 덮지 않는다. */
+  top: -15px;
   right: 6px;
   z-index: 2;
-  min-height: 20px;
+  min-height: 18px;
   padding: 1px 7px;
   gap: 0;
   border-color: transparent;
@@ -425,7 +437,8 @@
 .db-stone,
 .db-dest,
 .db-cell,
-.db-wall-pick {
+.db-wall-pick,
+.db-home-size {
   position: absolute;
   left: calc(var(--db-x) * 100% / 7);
   top: calc(var(--db-y) * 100% / 7);
@@ -532,52 +545,189 @@
   outline: 3px solid var(--db-accent);
   outline-offset: -3px;
 }
-/* 담 고르기 손잡이 — 도착 칸의 면 위에 길쭉하게(면 길이의 60%·두께 22px). 네 개가 서로 겹치지 않는다. */
+/* 담 고르기 손잡이 — 보이는 손잡이는 도착 칸의 면 위에 길쭉하게(면 길이의 60%·두께 22px, `::before`). D-338 — 누르는 영역은 두께 44px:
+   면 안쪽으로 11px(보이는 손잡이 절반), 바깥쪽(이웃 칸)으로 33px 를 더 받는다 — 네 손잡이의 누르는 영역이 서로 거의 겹치지 않는다. */
 .db-wall-pick,
 .db-cells .db-wall-pick:hover:not(:disabled) {
   margin: 0;
   padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.db-wall-pick::before {
+  content: '';
+  position: absolute;
+  box-sizing: border-box;
   border: 2px solid var(--db-accent);
   border-radius: 8px;
   background: color-mix(in srgb, var(--db-paper) 78%, var(--db-accent));
   box-shadow: 0 2px 5px rgba(60, 20, 0, 0.35);
-  cursor: pointer;
+}
+/* 한 번 누른 손잡이 — 진하게(한 번 더 누르면 세운다). */
+.db-wall-pick-armed::before {
+  background: var(--db-accent);
+  border-color: var(--db-accent-deep);
 }
 .db-wall-pick:focus-visible {
   outline: 3px solid var(--db-ink);
-  outline-offset: 2px;
+  outline-offset: -6px;
 }
 .db-wall-pick-up,
 .db-wall-pick-down,
 .db-cells .db-wall-pick-up:hover:not(:disabled),
 .db-cells .db-wall-pick-down:hover:not(:disabled) {
   width: calc(100% / 7 * 0.6);
-  height: 22px;
+  height: 44px;
   margin-left: calc(100% / 7 * 0.2);
+}
+.db-wall-pick-up::before,
+.db-wall-pick-down::before {
+  left: 0;
+  right: 0;
+  height: 22px;
 }
 .db-wall-pick-up,
 .db-cells .db-wall-pick-up:hover:not(:disabled) {
-  margin-top: -11px;
+  margin-top: -33px;
+}
+.db-wall-pick-up::before {
+  bottom: 0;
 }
 .db-wall-pick-down,
 .db-cells .db-wall-pick-down:hover:not(:disabled) {
   margin-top: calc(100% / 7 - 11px);
 }
+.db-wall-pick-down::before {
+  top: 0;
+}
 .db-wall-pick-left,
 .db-wall-pick-right,
 .db-cells .db-wall-pick-left:hover:not(:disabled),
 .db-cells .db-wall-pick-right:hover:not(:disabled) {
-  width: 22px;
+  width: 44px;
   height: calc(100% / 7 * 0.6);
   margin-top: calc(100% / 7 * 0.2);
 }
+.db-wall-pick-left::before,
+.db-wall-pick-right::before {
+  top: 0;
+  bottom: 0;
+  width: 22px;
+}
 .db-wall-pick-left,
 .db-cells .db-wall-pick-left:hover:not(:disabled) {
-  margin-left: -11px;
+  margin-left: -33px;
+}
+.db-wall-pick-left::before {
+  right: 0;
 }
 .db-wall-pick-right,
 .db-cells .db-wall-pick-right:hover:not(:disabled) {
   margin-left: calc(100% / 7 - 11px);
+}
+.db-wall-pick-right::before {
+  left: 0;
+}
+
+/* ── D-338 집·빈 터·마지막 수 ── */
+/* 집 둘레의 주인 색 안쪽 테두리 — 흰 집은 밝은 판에서 묻히지 않게 가는 먹 테를 두른다. */
+.db-home-edge rect {
+  stroke: rgba(30, 18, 6, 0.35);
+  stroke-width: 1.5;
+}
+.db-home-edge.db-c-black rect {
+  fill: var(--db-black);
+  stroke: none;
+}
+.db-home-edge.db-c-white rect {
+  fill: var(--db-white);
+  stroke: rgba(30, 18, 6, 0.55);
+}
+.db-home-edge.db-c-blue rect {
+  fill: var(--db-blue);
+  stroke: none;
+}
+/* 빈 터(돌 없는 터) — 옅은 먹 빗금. */
+.db-empty-hatch line {
+  stroke: var(--db-ink);
+  stroke-width: 3;
+  stroke-opacity: 0.16;
+  stroke-linecap: square;
+}
+/* 집 크기 패 "N칸" — 칸 가운데(돌이 있으면 돌 아래쪽). */
+.db-home-size {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.db-home-size-low {
+  align-items: flex-end;
+  padding-bottom: 1px;
+}
+.db-home-size-pill {
+  min-width: 26px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.3;
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 3px rgba(40, 20, 0, 0.35);
+}
+.db-home-size.db-c-black .db-home-size-pill {
+  background: var(--db-black);
+  color: #fff;
+}
+.db-home-size.db-c-white .db-home-size-pill {
+  background: var(--db-white);
+  color: #1b1208;
+  box-shadow:
+    0 0 0 1px rgba(30, 18, 6, 0.45),
+    0 1px 3px rgba(40, 20, 0, 0.35);
+}
+.db-home-size.db-c-blue .db-home-size-pill {
+  background: var(--db-blue);
+  color: #fff;
+}
+.db-board-placing .db-home-edge,
+.db-board-placing .db-empty-hatch,
+.db-board-placing .db-home-size {
+  display: none;
+}
+/* 마지막으로 놓거나 옮긴 돌 — 오른쪽 위의 작은 붉은 점(다음 수까지 남는다). */
+.db-stone-last::before {
+  content: '';
+  position: absolute;
+  top: 6%;
+  right: 6%;
+  z-index: 1;
+  width: 22%;
+  height: 22%;
+  border-radius: 50%;
+  background: var(--db-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--db-paper) 90%, transparent);
+  pointer-events: none;
+}
+/* 꺾은 길 — 두 토막 움직임(Web Animations)이 하므로 left·top 전환은 끈다(대각선으로 미끄러지지 않게). */
+.db-stone-bend {
+  transition: none;
+}
+
+/* D-338 — 마지막 3초 큰 숫자(공용 `.game-final-count`) — 밝은 나무판 위라 먹색 숫자 + 밝은 테. */
+.db-board-wrap {
+  --game-final-color: var(--db-ink);
+  --game-final-last-color: var(--db-accent-deep);
+  --game-final-size: clamp(110px, 34vw, 220px);
+}
+.db-board-wrap .db-final-count {
+  text-shadow:
+    0 0 3px rgba(255, 246, 225, 0.95),
+    0 2px 14px rgba(255, 240, 205, 0.8);
 }
 
 /* ── 안내·조작 ── */
@@ -1320,7 +1470,7 @@
   transform-box: fill-box;
   transform-origin: center;
   animation: db-home-bloom 0.75s cubic-bezier(0.2, 0.7, 0.3, 1) both;
-  animation-delay: calc(var(--db-slide) + 0.5s);
+  animation-delay: var(--db-home-at);
 }
 @keyframes db-home-bloom {
   from {
@@ -1341,7 +1491,7 @@
   transform-box: fill-box;
   transform-origin: center;
   animation: db-home-ring 0.95s cubic-bezier(0.2, 0.7, 0.3, 1) both;
-  animation-delay: calc(var(--db-slide) + 0.5s);
+  animation-delay: var(--db-home-at);
 }
 @keyframes db-home-ring {
   0% {
@@ -1453,7 +1603,7 @@
     stroke-dashoffset: -18;
   }
 }
-.db-fx-rich .db-wall-pick {
+.db-fx-rich .db-wall-pick::before {
   animation: db-pick-breathe 1.4s ease-in-out infinite;
 }
 @keyframes db-pick-breathe {
@@ -1501,7 +1651,7 @@
 
 /* 종료 배너·결과 현판 등장. */
 .db-fx-rich .db-end-banner {
-  animation: db-banner-in 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) 0.3s both;
+  animation: db-banner-in 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both;
 }
 @keyframes db-banner-in {
   from {
@@ -1514,7 +1664,7 @@
   }
 }
 .db-fx-rich .db-end {
-  animation: db-end-in 0.4s ease-out 0.5s both;
+  animation: db-end-in 0.4s ease-out 0.15s both;
 }
 @keyframes db-end-in {
   from {
@@ -1525,6 +1675,110 @@
     opacity: 1;
     transform: none;
   }
+}
+
+/* D-338 — 집 테두리·크기 패는 집 번짐과 같은 박자에 나타난다. */
+.db-fx-rich .db-home-edge,
+.db-fx-rich .db-home-size-pill {
+  animation: db-home-mark-in 0.45s ease-out both;
+  animation-delay: var(--db-home-at);
+}
+@keyframes db-home-mark-in {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.db-fx-rich .db-home-edge {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+/* 마지막 수 표식 — 돌이 닿은 뒤 톡. */
+.db-fx-rich .db-stone-last::before {
+  animation: db-last-in 0.3s ease-out both;
+  animation-delay: var(--db-slide);
+}
+@keyframes db-last-in {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* D-338 — 집을 닫는 담: 한 단계 큰 착지(더 높이서 떨어져 크게 튀고, 판이 더 꾹, 먹 고리가 크게). 터가 몇 ms 늦게 와 이름이 바뀌므로
+   `--db-fx-late`(게임판이 잰 늦음)만큼 앞당겨 같은 박자에 닿는다. */
+.db-fx-rich .db-wall-fresh.db-wall-closing {
+  animation-name: db-wall-drop-big;
+  animation-delay: calc(var(--db-slide) - var(--db-fx-late, 0s));
+}
+@keyframes db-wall-drop-big {
+  0% {
+    opacity: 0;
+    transform: translateY(-170px) scale(2.2);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5);
+  }
+  14% {
+    opacity: 1;
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  60% {
+    transform: translateY(-24px) scale(1.12);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4);
+  }
+  80% {
+    transform: translateY(0) scale(1);
+    animation-timing-function: ease-out;
+  }
+  90% {
+    transform: translateY(-7px) scale(1.03);
+    animation-timing-function: ease-in;
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.db-fx-rich .db-board-thud-big > *,
+.db-fx-rich .db-board-thud-big::before {
+  animation: db-board-thud-big 0.42s ease-out both;
+  animation-delay: calc(var(--db-slide) + var(--db-drop) - var(--db-fx-late, 0s));
+}
+@keyframes db-board-thud-big {
+  0% {
+    transform: none;
+  }
+  12% {
+    transform: translate(0, 9px) scale(0.995);
+  }
+  30% {
+    transform: translate(-4px, -4px);
+  }
+  50% {
+    transform: translate(3px, 3px);
+  }
+  70% {
+    transform: translate(-1.5px, 0);
+  }
+  100% {
+    transform: none;
+  }
+}
+/* 큰 고리는 늦게 붙는 새 조각이라 늦음만큼 앞당긴다(이미 도는 빛·돌가루는 그대로 둔다 — 지연만 바꾸면 박자가 어긋난다). */
+.db-fx-rich .db-wall-fx-big .db-wall-ring-big {
+  animation-duration: 0.85s;
+  animation-delay: calc(var(--db-slide) + var(--db-drop) - var(--db-fx-late, 0s));
 }
 
 /* 다크 — 좌석 색 점(특히 흑)이 어두운 카드에 묻히지 않게 밝은 테. */

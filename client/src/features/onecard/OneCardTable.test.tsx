@@ -18,6 +18,7 @@ import { useRoomChatStore } from '@/features/chat/roomChatStore';
 import { useAuthStore } from '@/features/auth/authStore';
 import { useCardAnimStore } from '@/features/theme/cardAnimStore';
 import { neonTheme } from './oneCardTheme';
+import { TURN_TITLE_INTERVAL_MS, TURN_TITLE_TEXT, resetTurnTitleAlert } from '@/features/notify/useTurnTitleAlert';
 import type {
   OneCardCard,
   OneCardMatchResult,
@@ -1353,6 +1354,58 @@ describe('OneCardTable — 차례 강조 (D-160)', () => {
     clickMenuItem('효과음');
     act(() => useOneCardStore.setState({ turnSeat: 0 }));
     expect(vibrate).toHaveBeenCalledTimes(1);
+  });
+});
+
+/** D-332 — 다른 탭에 가 있는 동안 내 차례가 오면 탭 제목이 깜빡인다(공용 훅 `useTurnTitleAlert`). */
+describe('OneCardTable — 숨긴 탭 제목 깜빡임 (D-332)', () => {
+  const setHidden = (hidden: boolean) => {
+    Object.defineProperty(document, 'hidden', { value: hidden, configurable: true });
+    Object.defineProperty(document, 'visibilityState', { value: hidden ? 'hidden' : 'visible', configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  };
+
+  beforeEach(() => {
+    // 바깥 beforeEach 는 interval 을 흉내 내지 않는다 — 이미 켜진 가짜 시계는 다시 부르면 그대로라 한 번 끄고 다시 켠다.
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+    vi.setSystemTime(NOW);
+    document.title = '원카드 방';
+  });
+  afterEach(() => {
+    resetTurnTitleAlert();
+    Object.defineProperty(document, 'hidden', { value: false, configurable: true });
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+  });
+
+  it('숨긴 탭에서 내 차례가 되면 제목이 깜빡이고, 다시 보이면 원래 제목으로 돌아온다', () => {
+    seed({ seatCount: 3, mySeat: 0, turnSeat: 1, hand: [c('HEART', 3)] });
+    renderTable({ playerIds: [100, 101, 102] });
+    act(() => setHidden(true));
+    expect(document.title).toBe('원카드 방');
+
+    act(() => {
+      onecardRoomSink.applyEvent({ type: 'TURN_CHANGED', seq: 2, payload: { seat: 0, direction: 1, attackStack: 0 } } as never);
+    });
+    expect(document.title).toBe(TURN_TITLE_TEXT);
+    act(() => vi.advanceTimersByTime(TURN_TITLE_INTERVAL_MS));
+    expect(document.title).toBe('원카드 방');
+    act(() => vi.advanceTimersByTime(TURN_TITLE_INTERVAL_MS));
+    expect(document.title).toBe(TURN_TITLE_TEXT);
+
+    act(() => setHidden(false));
+    expect(document.title).toBe('원카드 방');
+  });
+
+  it('남의 차례·관전자에게는 깜빡이지 않는다', () => {
+    seed({ seatCount: 3, mySeat: -1, turnSeat: 1 });
+    renderTable({ playerIds: [100, 101, 102], spectator: true });
+    act(() => setHidden(true));
+    act(() => {
+      onecardRoomSink.applyEvent({ type: 'TURN_CHANGED', seq: 2, payload: { seat: 0, direction: 1, attackStack: 0 } } as never);
+    });
+    act(() => vi.advanceTimersByTime(TURN_TITLE_INTERVAL_MS * 3));
+    expect(document.title).toBe('원카드 방');
   });
 });
 
