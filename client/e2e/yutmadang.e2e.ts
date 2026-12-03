@@ -6,10 +6,10 @@ import { fillBots } from './lobbyBots';
  * 화면으로만 둔다 — 시작 카드(첫 장), [던지기], 말(또는 [새 말 내기]) → 판의 첫 도착 표시, 복 칸은 [안 받기], 오곡밥은 첫 결과. 카드는 쓰지
  * 않는다(배선 점검이지 실력 점검이 아니다). 끝나면 결과 카드와 [대기실로].
  *
- * <p>공개 전(`MIRBOARD_YUTMADANG_STATUS` 기본 DISABLED)이라 선택 실행이다 — `E2E_YUTMADANG=1`, 띄우는 곳은 `.claude/launch.json` 의
- * yutmadang-server·yutmadang-client 스택(`E2E_BASE_URL=http://localhost:5231`).
+ * <p>한 판이 약 1분이라 선택 실행이다 — `E2E_YUTMADANG=1` 일 때만(게임판이 뜨는지는 `practice.e2e.ts` 가 늘 본다, D-351). 다른 스택은
+ * `E2E_BASE_URL`(공개 전 브랜치라면 서버를 `MIRBOARD_YUTMADANG_STATUS=AVAILABLE` 로 띄운다).
  */
-test.skip(process.env.E2E_YUTMADANG !== '1', '공개 전 — E2E_YUTMADANG=1 일 때만');
+test.skip(process.env.E2E_YUTMADANG !== '1', '한 판이 길어 E2E_YUTMADANG=1 일 때만');
 test.describe.configure({ mode: 'serial', timeout: 420_000 });
 
 async function step(page: Page): Promise<boolean> {
