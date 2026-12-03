@@ -2,7 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { OMOK_TUTORIAL_STEPS } from './omokTutorialSteps';
 import { ForbiddenQuiz } from './ForbiddenQuiz';
-import { tutorialFor } from '@/features/tutorial/gameTutorials';
+import { loadTutorial } from '@/features/tutorial/gameTutorials';
+import { OMOK_TUTORIAL } from './omokTutorial';
 
 /** 룰을 바꾸면 여기가 먼저 빨개진다 — 핵심 문구를 붙잡는다(`docs/rules-omok.md`). */
 describe('오목 튜토리얼', () => {
@@ -13,9 +14,10 @@ describe('오목 튜토리얼', () => {
     return t;
   };
 
-  it('레지스트리에 등록돼 있다', () => {
-    expect(tutorialFor('OMOK')?.seenKey).toBe('mirboard.tutorial.omok.seen.v1');
-    expect(tutorialFor('OMOK')?.bodyClassName?.split(' ')).toContain('om-tokens');
+  it('레지스트리에 등록돼 있다', async () => {
+    await expect(loadTutorial('OMOK')).resolves.toBe(OMOK_TUTORIAL);
+    expect(OMOK_TUTORIAL.seenKey).toBe('mirboard.tutorial.omok.seen.v1');
+    expect(OMOK_TUTORIAL.bodyClassName?.split(' ')).toContain('om-tokens');
   });
 
   it('두 단계 확정·2:2 번갈아·룰 셋·금수·시간 초과 두 번을 설명한다', () => {

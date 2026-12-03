@@ -105,3 +105,31 @@ describe('ParticipantCard — 작은 배지 (D-361)', () => {
     expect(screen.getByText('봇')).toHaveClass('leading-[14px]');
   });
 });
+
+/**
+ * D-362 — 대기실 B2(2단계): 참가자 카드는 스티커(파스텔 바탕 셋 중 하나 — 자리 순서로 돌려 쓴다, 뜻 없는 꾸밈)이고, 봇 얼굴은 이모지가 아니라
+ * 선 그림이다. 방장 띠는 카드 밖으로 살짝 나오는 리본이라 카드가 넘침을 자르지 않는다.
+ */
+describe('ParticipantCard — 스티커 꼴 (D-362)', () => {
+  it('tone 을 주면 그 바탕(data-tone)으로, 주지 않으면 흰 카드(data-tone 없음)', () => {
+    renderCard({ tone: 2 });
+    expect(screen.getByRole('listitem', { name: '철수' })).toHaveAttribute('data-tone', '2');
+  });
+
+  it('tone 이 없으면 data-tone 이 없다', () => {
+    renderCard({});
+    expect(screen.getByRole('listitem', { name: '철수' })).not.toHaveAttribute('data-tone');
+  });
+
+  it('봇 얼굴은 이모지가 아니라 선 그림(장식)', () => {
+    renderCard({ bot: true });
+    const card = screen.getByRole('listitem', { name: '철수' });
+    expect(card.textContent).not.toContain('🤖');
+    expect(card.querySelector('[data-testid="bot-face"] svg')).not.toBeNull();
+  });
+
+  it('방장 리본이 카드 밖으로 나오도록 카드는 넘침을 자르지 않는다', () => {
+    renderCard({ host: true });
+    expect(screen.getByRole('listitem', { name: '철수' })).not.toHaveClass('overflow-hidden');
+  });
+});

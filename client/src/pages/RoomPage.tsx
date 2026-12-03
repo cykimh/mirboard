@@ -36,9 +36,8 @@ import {
   spectateNoticeSeen,
   type SpectateNoticeKind,
 } from '@/features/lobby/SpectateNotice';
-import { TutorialDialog } from '@/features/tutorial/TutorialDialog';
-import { tutorialFor } from '@/features/tutorial/gameTutorials';
-import { useTutorialGate } from '@/features/tutorial/useTutorialGate';
+import { LazyTutorialDialog } from '@/features/tutorial/LazyTutorialDialog';
+import { hasTutorial, preloadTutorial } from '@/features/tutorial/gameTutorials';
 import { useRoomMeta } from '@/ws/useRoomMeta';
 import { StartCountdown } from '@/features/lobby/StartCountdown';
 import { MatchRatingCard, useMatchRatingChange } from '@/features/stats/MatchRatingChange';
@@ -51,13 +50,31 @@ import {
 import { Button } from '@/components/ui/button';
 import { setHiddenIdleInGame, setResumeGate } from '@/ws/hiddenIdle';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { HelpCircle, LogOut, Play, Plus } from 'lucide-react';
+import { ICON_STICKER } from '@/features/lobby/iconSticker';
+
+/** D-362 — 대기실 머리 버튼 셋([게임 방법][초대 링크][나가기]) — 같은 폭으로 나눠 쓰고 누르는 곳 44px. */
+const HEAD_BUTTON = 'h-11 min-w-0 flex-1 gap-1.5 px-2.5 text-base md:px-3.5';
+/** 아주 좁은 휴대폰(380px 아래)은 버튼 글이 들어가게 아이콘을 뺀다. */
+const HEAD_ICON = 'max-[379px]:hidden';
+/** D-362 — 시작 칸의 큰 버튼(방장 [N명으로 시작]·손님 [준비]). 넓은 화면은 칸 폭을 다 쓴다. */
+const START_BUTTON =
+  'ml-auto h-[52px] shrink-0 gap-2 rounded-[18px] px-5 text-xl lg:ml-0 lg:h-[68px] lg:w-full lg:rounded-[20px] lg:text-[26px] lg:[&_svg]:size-5';
+
+/** D-362 — 시작 칸의 자리 점(넓은 화면만, 장식): 앉은 자리는 채운 원, 빈자리는 점선 원. 같은 수는 옆 글("지금 N명 · 최대 M명")이 말한다. */
+function SeatDots({ filled, capacity }: { filled: number; capacity: number }) {
+  return (
+    <div aria-hidden className="mb-2.5 hidden gap-2.5 lg:flex">
+      {Array.from({ length: capacity }, (_, i) =>
+        i < filled ? (
+          <span key={i} className="h-[26px] w-[26px] rounded-full border-2 border-line bg-pop" />
+        ) : (
+          <span key={i} className="h-[26px] w-[26px] rounded-full border-[2.5px] border-dashed border-muted-foreground" />
+        ),
+      )}
+    </div>
+  );
+}
 
 /**
  * D-120·D-129 — 종료 화면을 가진 게임. 이 세션이 IN_GAME→FINISHED 전이를 보면 게임판을 내리지 않고 결과를
@@ -558,7 +575,7 @@ export function RoomPage() {
     }
     if (err.code === 'GAME_ALREADY_STARTED') return; // 이미 시작 — 메타가 게임판으로 옮긴다.
     showToast(
-      err.code === 'NOT_ENOUGH_PLAYERS' ? `${minPlayers ?? 2}명 이상 모여야 해요` : '시작하지 못했어요 — 다시 눌러 주세요',
+      err.code === 'NOT_ENOUGH_PLAYERS' ? `${startMinKnown ? startMin : 2}명 이상 모여야 해요` : '시작하지 못했어요 — 다시 눌러 주세요',
       'error',
     );
   }
@@ -768,28 +785,33 @@ export function RoomPage() {
   const readyGuests = room ? guests.filter((id) => (room.readyUserIds ?? []).includes(id)).length : 0;
   const allGuestsReady = guests.length > 0 && readyGuests === guests.length;
   const iAmReady = !!(room && user && (room.readyUserIds ?? []).includes(user.userId));
-  // D-225 — 2:2 팀전(TEAM_MODE)은 4명이 다 차야 시작한다(서버 `playersToStart` — 오목·씨앗포 같음). 게임 최소 인원은 개인전 기준이다.
-  const startMin = room?.options?.TEAM_MODE === 'TEAMS_2V2' ? 4 : (minPlayers ?? 1);
+  // D-225 → D-363 — 시작 인원은 서버가 방 옵션으로 정한 값(방 응답 `minCapacity` = `playersToStart` — 2:2 팀전이면 4)을 그대로 쓴다.
+  // 화면이 옵션으로 다시 셈하지 않는다. 옛 서버라 없으면 게임 최소 인원.
+  const startMin = room?.minCapacity ?? minPlayers ?? 1;
+  const startMinKnown = room?.minCapacity != null || minPlayers !== null;
   // D-290 — 대기실 봇(방장만 한 명씩 앉히고 뺀다). 판돈 방은 봇 금지(D-81).
   const emptySeats = room ? room.capacity - room.playerIds.length : 0;
   const stakedRoom = !!room && (room.stake ?? 0) > 0;
   const canStart = !!room && room.status === 'WAITING' && room.playerCount >= startMin;
 
   // D-121 → D-154 — 튜토리얼(게임 소개)은 대기실 "게임 방법" 버튼으로만 연다. 방을 만들거나 처음 들어와도 저절로 띄우지 않는다
-  // (사용자 결정 — 방 만들 때마다 소개가 가렸다). 열람 기록은 그대로 남긴다.
-  const tutorial = tutorialFor(room?.gameType);
+  // (사용자 결정 — 방 만들 때마다 소개가 가렸다). 열람 기록은 그대로 남긴다(사용자가 닫을 때 — LazyTutorialDialog).
+  // D-363 — 튜토리얼 내용은 따로 받는 조각이다. 여기서는 "있나"만 동기로 안다.
+  const withTutorial = hasTutorial(room?.gameType);
   const waiting = room?.status === 'WAITING';
-  const tutorialGate = useTutorialGate(tutorial?.seenKey ?? null, false);
-  const hideTutorial = tutorialGate.hide;
+  const [tutorialOpen, setTutorialOpen] = useState(false);
   // 연 채로 게임이 시작되면 기록 없이 닫는다 — 리매치로 대기실에 돌아와도 다시 열려 있지 않게.
   useEffect(() => {
-    if (!waiting) hideTutorial();
-  }, [waiting, hideTutorial]);
+    if (!waiting) setTutorialOpen(false);
+  }, [waiting]);
 
-  // 게임판은 따로 받는 조각이다(gameTables) — 방에 들어오면 그 게임의 게임판을 미리 받아, 시작할 때 기다리지 않게 한다.
+  // 게임판·튜토리얼은 따로 받는 조각이다(gameTables·gameTutorials) — 방에 들어오면 그 게임의 것을 미리 받아, 시작하거나 "게임 방법"을
+  // 열 때 기다리지 않게 한다.
   const gameType = room?.gameType;
   useEffect(() => {
-    if (gameType) preloadGameTable(gameType);
+    if (!gameType) return;
+    preloadGameTable(gameType);
+    preloadTutorial(gameType);
   }, [gameType]);
 
   // FR-5 — 관전 안내를 읽어 주는 상태 영역. 영역과 문구를 함께 삽입하면 일부 스크린 리더가 읽지 않으므로 아래 모든 렌더 갈래의 맨
@@ -941,36 +963,56 @@ export function RoomPage() {
     );
   }
 
-  // D-161 — 준비 수(표시만). D-272 — 시작 줄 문구 위에 붙는다.
+  // D-161 — 준비 수(표시만). D-272 — 시작 줄 문구 위에 붙는다. D-362 — 시작 칸의 큰 글자.
   const readyLine = guests.length > 0 && (
-    <p className="m-0 text-xs font-medium leading-4 text-foreground" data-testid="ready-count">
+    <p className="m-0 break-keep break-words font-display text-[19px] leading-[1.2] text-foreground lg:text-[26px]" data-testid="ready-count">
       준비 {readyGuests}/{guests.length}
-      {allGuestsReady && ' — 모두 준비됐어요'}
+      {allGuestsReady && <span className="text-[15px] lg:text-lg"> — 모두 준비됐어요</span>}
     </p>
   );
 
+  // D-290 — 대기실 봇은 방장이 한 명씩. D-362 — [＋ 봇 추가]는 빈자리 칸 안으로 옮긴다(자리가 있고 판돈 방이 아닐 때). 자리가 없거나 판돈
+  // 방이면 예전처럼 "참가자" 머리 줄에 잠긴 채 남는다 — 버튼은 늘 하나다(정원은 아래 "최대 인원"으로 늘린다).
+  const canAddBots = iAmPlayer && iAmHost;
+  const botInSeat = canAddBots && emptySeats > 0 && !stakedRoom;
+  const addBotButton = (
+    <Button
+      type="button"
+      variant="outline"
+      className="h-11 shrink-0 px-3.5 text-[15px]"
+      onClick={handleAddBot}
+      disabled={botsPending || stakedRoom || emptySeats <= 0}
+    >
+      ＋ 봇 추가
+    </Button>
+  );
+  const spectatorCount = (room.spectatorIds ?? []).length;
+  // 시작 칸 — 앉은 사람은 시작 줄, 관전자는 준비 수만(준비할 손님이 있을 때).
+  const showStart = iAmPlayer || guests.length > 0;
+
+  // D-362 — 대기실 B2(시안 B2-room): 머리 카드(스티커 아이콘·방 이름·버튼 셋) → 참가자 스티커 + 빈자리 칸 → 설정 카드 | 시작 칸. 넓은
+  // 화면(lg)은 설정 왼쪽·시작 오른쪽 두 칸, 휴대폰은 한 줄로 쌓고 시작 칸이 화면 아래에 붙어 따라온다(sticky — 칸이 페이지 틀의 직계라
+  // 참가자가 길어도 따라온다). 꼴은 styles/app-pop.css 와 tailwind 토큰(B2 팔레트), 게임판에는 닿지 않는다.
   return withLiveRegion(
-    <div className="app-shell min-h-screen bg-background text-foreground">
+    <div className="room-wait app-shell min-h-screen bg-background text-foreground">
       {notice}
-      {/* D-272 — 대기실은 촘촘하게: 휴대폰(375×812) 한 화면에 참가자·설정·시작 줄이 들어오게 여백·머리 줄을 줄인다. 누르는 것은 높이 40px. */}
-      <div className="mx-auto flex max-w-3xl flex-col gap-2.5 px-3 py-3 sm:gap-3 sm:px-4 sm:py-4">
-        <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
-          <div className="flex min-w-0 items-center gap-2">
-            <GameIcon gameId={room.gameType} size={36} />
+      <div className="mx-auto flex max-w-[1080px] flex-col gap-3.5 px-4 pb-6 pt-3.5 md:gap-5 md:px-8 md:pt-6 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-x-6 lg:gap-y-5">
+        <header className="flex flex-col gap-2.5 rounded-[22px] border-2 border-line bg-card px-3 pb-3.5 pt-2.5 text-card-foreground shadow-lift-lg md:flex-row md:items-center md:gap-4 md:rounded-3xl md:px-5 md:pb-[18px] md:pt-4 lg:col-span-2">
+          <div className="flex min-w-0 flex-1 items-center gap-3 md:gap-4">
+            <GameIcon gameId={room.gameType} size={68} className={`${ICON_STICKER} h-12 w-12 md:h-[68px] md:w-[68px]`} />
             <div className="min-w-0">
-              <h1 className="m-0 break-words text-lg font-bold leading-6 tracking-tight">{room.name}</h1>
-              <p className="m-0 text-xs leading-4 text-muted-foreground">
-                {gameName ?? room.gameType} ·{' '}
-                {ROOM_STATUS_LABEL[room.status] ?? room.status} · {room.playerCount}/
+              <h1 className="m-0 line-clamp-2 break-words font-display text-[26px] leading-[1.15] md:text-[34px]">{room.name}</h1>
+              <p className="m-0 mt-0.5 text-sm font-bold leading-snug md:mt-1 md:text-base">
+                {gameName ?? room.gameType} · {ROOM_STATUS_LABEL[room.status] ?? room.status} · {room.playerCount}/
                 {room.capacity}
-                {(room.spectatorIds ?? []).length > 0 &&
-                  ` · 👁 관전 ${(room.spectatorIds ?? []).length}`}
+                {spectatorCount > 0 && ` · 관전 ${spectatorCount}`}
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap gap-1.5">
-            {tutorial && (
-              <Button type="button" variant="outline" className="h-10 px-3" onClick={tutorialGate.show}>
+          <div className="flex flex-wrap gap-2 md:w-[400px] md:shrink-0 md:gap-2.5">
+            {withTutorial && (
+              <Button type="button" variant="outline" className={HEAD_BUTTON} onClick={() => setTutorialOpen(true)}>
+                <HelpCircle aria-hidden className={HEAD_ICON} />
                 게임 방법
               </Button>
             )}
@@ -982,21 +1024,24 @@ export function RoomPage() {
                 roomName={room.name}
                 gameName={gameName ?? room.gameType}
                 full={room.playerCount >= room.capacity}
+                className={HEAD_BUTTON}
+                iconClassName={HEAD_ICON}
               />
             )}
-            <Button type="button" variant="outline" className="h-10 px-3" onClick={handleLeave}>
+            <Button type="button" variant="outline" className={HEAD_BUTTON} onClick={handleLeave}>
+              <LogOut aria-hidden className={HEAD_ICON} />
               나가기
             </Button>
           </div>
         </header>
 
         {iAmSpectator && (
-          <Alert className="px-3 py-2">
-            <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+          <Alert className="rounded-[18px] border-2 border-line bg-row px-3.5 py-2.5 lg:col-span-2">
+            <AlertDescription className="flex flex-wrap items-center justify-between gap-2 font-bold">
               <span>관전 중 — 본인 손패는 표시되지 않습니다.</span>
               {/* D-137 — 대기실에 빈자리가 있으면 관전자가 앉는다(꽉 찬 방 링크로 관전하게 된 친구). */}
               {room.status === 'WAITING' && room.playerCount < room.capacity && (
-                <Button type="button" className="h-10 px-3" onClick={handleSit} disabled={sitPending}>
+                <Button type="button" className="h-11 px-4 text-base" onClick={handleSit} disabled={sitPending}>
                   자리에 앉기
                 </Button>
               )}
@@ -1005,38 +1050,34 @@ export function RoomPage() {
         )}
 
         {room.status === 'WAITING' && (
-          <Card>
-            <CardContent className="flex flex-col gap-2.5 p-3 sm:p-4">
-              {/* D-272 — 머리 줄 하나: "참가자 N/정원" 왼쪽, 방장의 [봇 추가] 오른쪽(D-290 — 한 명씩 앉힌다. 빼기는 봇 카드의 [✕],
-                  시작은 아래 [N명으로 시작]). 자리가 없으면 버튼을 잠근다 — 정원은 아래 "최대 인원"으로 늘린다. */}
-              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                <h2 className="m-0 text-sm font-semibold leading-5">
+          <>
+            {/* D-272 — 머리 줄 하나: "참가자 N/정원"(D-362 — 숫자 알약). [＋ 봇 추가]는 빈자리 칸 안, 자리가 없거나 판돈 방이면 여기 오른쪽. */}
+            <div className="flex flex-col gap-2 md:gap-3 lg:col-span-2">
+              <div className="flex min-h-11 flex-wrap items-center gap-2">
+                <h2 className="m-0 inline-flex items-center gap-2 font-display text-xl leading-none md:text-2xl">
                   참가자{' '}
-                  <span className="font-normal text-muted-foreground">
+                  <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full border-2 border-line bg-card px-2 font-sans text-[12.5px] font-bold leading-none text-card-foreground">
                     {room.playerCount}/{room.capacity}
                   </span>
                 </h2>
-                {iAmPlayer && iAmHost && (
-                  <div className="flex flex-wrap items-center justify-end gap-1.5">
+                <span aria-hidden className="hidden flex-1 border-t-2 border-dashed border-muted-foreground/60 md:block" />
+                {canAddBots && !botInSeat && (
+                  <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5 md:ml-0">
                     {stakedRoom && (
-                      <span className="text-xs text-muted-foreground">판돈 방에는 봇을 앉힐 수 없어요</span>
+                      <span className="text-xs font-bold text-muted-foreground">판돈 방에는 봇을 앉힐 수 없어요</span>
                     )}
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="h-10 px-3 text-xs"
-                      onClick={handleAddBot}
-                      disabled={botsPending || stakedRoom || emptySeats <= 0}
-                    >
-                      ＋ 봇 추가
-                    </Button>
+                    {addBotButton}
                   </div>
                 )}
               </div>
 
-              {/* D-146 — 목록 줄 대신 카드(아바타·이름·봇/준비·이 방 게임의 계급·전적). D-272 — 가로 배치 카드 2열(넓으면 3열), 방장은
-                  카드 맨 위 띠. */}
-              <ul aria-label="참가자" className="m-0 grid list-none grid-cols-2 gap-1.5 p-0 sm:grid-cols-3">
+              {/* D-146 — 목록 줄 대신 카드(아바타·이름·봇/준비·이 방 게임의 계급·전적). D-272 — 휴대폰은 가로 배치 카드 2열, 방장은 카드 맨 위
+                  띠. D-362 — 스티커(자리 순서로 파스텔 셋을 돌려 쓴다) + 끝에 빈자리 칸, 넓으면 3열·lg 4열 세로 카드. 좌우 여백 10px 은 방장
+                  리본이 카드 밖으로 나오는 몫. */}
+              <ul
+                aria-label="참가자"
+                className="m-0 grid list-none grid-cols-2 gap-x-3.5 gap-y-3 px-2.5 py-0 sm:grid-cols-3 lg:grid-cols-4 lg:gap-[22px]"
+              >
                 {room.playerIds.map((id, seat) => {
                   const isBot = (room.botSeats ?? []).includes(seat);
                   return (
@@ -1051,105 +1092,110 @@ export function RoomPage() {
                       ready={(room.readyUserIds ?? []).includes(id)}
                       // D-290 — 방장만: 봇은 빼고 사람은 내보낸다(자기 카드에는 없다).
                       onRemove={
-                        iAmPlayer && iAmHost && id !== user.userId
+                        canAddBots && id !== user.userId
                           ? () => (isBot ? handleRemoveBot(id) : handleLobbyKick(id))
                           : undefined
                       }
                       removePending={botsPending}
                       fresh={freshIds.includes(id)}
+                      tone={((seat % 3) + 1) as 1 | 2 | 3}
                     />
                   );
                 })}
-              </ul>
-
-              {/* D-272 — 좌석 정책과 게임 설정은 한 묶음: "이름 왼쪽 · 고르는 것 오른쪽" 한 줄씩. */}
-              <div className="flex flex-col gap-1.5 border-t pt-2.5">
-                {roomOptions !== null && (
-                  <div
-                    className={
-                      iAmHost ? 'flex items-center justify-between gap-3' : 'flex items-baseline gap-1.5'
-                    }
+                {emptySeats > 0 && (
+                  <li
+                    aria-label={`빈자리 ${emptySeats}`}
+                    className="flex min-h-24 min-w-0 flex-col items-center justify-center gap-1 rounded-[20px] border-[2.5px] border-dashed border-muted-foreground px-2.5 pb-2.5 pt-1.5 lg:min-h-[236px] lg:gap-3"
                   >
-                    <span className="text-xs font-medium text-muted-foreground">{seatPolicyLabel}</span>
+                    <span
+                      aria-hidden
+                      className="hidden h-[72px] w-[72px] items-center justify-center rounded-full border-2 border-dashed border-muted-foreground text-muted-foreground lg:flex"
+                    >
+                      <Plus className="h-7 w-7" strokeWidth={2.2} />
+                    </span>
+                    <span aria-hidden className="font-display text-[15px] leading-tight text-muted-foreground lg:text-lg">
+                      빈자리 {emptySeats}
+                    </span>
+                    {botInSeat && addBotButton}
+                  </li>
+                )}
+              </ul>
+            </div>
+
+            {/* D-272 — 좌석 정책과 게임 설정은 한 묶음: "이름 왼쪽 · 고르는 것 오른쪽" 한 줄씩(D-362 — 좌석 정책도 설정 칸의 첫 줄, 줄 사이 점선). */}
+            {/* 손님은 값 요약 두세 줄이라 넓은 화면에서 옆 시작 칸 높이로 늘이지 않는다(빈 카드가 크게 남았다). */}
+            <Card
+              className={`px-3.5 pb-1.5 pt-1 lg:pb-2 lg:pt-1.5${showStart ? '' : ' lg:col-span-2'}${iAmHost ? '' : ' lg:self-start'}`}
+            >
+              <RoomSettingsPanel
+                room={room}
+                game={gameMeta}
+                canEdit={iAmHost}
+                onChange={handleSettingsChange}
+                pending={settingsPending}
+                seatPolicy={
+                  roomOptions !== null
+                    ? { label: seatPolicyLabel, value: room.teamPolicy, onChange: handleTeamPolicyChange }
+                    : undefined
+                }
+              />
+            </Card>
+
+            {/* D-161 — 준비는 표시만 한다. 방장은 준비와 상관없이 시작하고, 다 준비되면 시작 버튼을 알린다. D-272 — 준비 수는 시작 줄
+                문구 위에 붙인다(관전자에게는 그 줄만). D-362 — 시작 칸: 휴대폰은 화면 아래에 붙어 따라오는 줄, 넓은 화면은 오른쪽 칸. */}
+            {showStart && (
+              <Card
+                className={`sticky bottom-3 z-10 bg-row px-3.5 pb-3 pt-2 lg:static lg:flex lg:flex-col lg:justify-center lg:px-[22px] lg:pb-[26px] lg:pt-[22px]${iAmHost ? '' : ' lg:self-start'}`}
+              >
+                {!iAmPlayer && readyLine}
+                {/* D-174 — 시작 줄: 안내 문구는 왼쪽, 버튼(방장 [N명으로 시작] / 손님 [준비])은 같은 줄 오른쪽(lg 는 위아래). */}
+                {iAmPlayer && (
+                  <div
+                    data-testid="start-row"
+                    className="flex items-center justify-between gap-2.5 lg:flex-col lg:items-stretch lg:gap-3.5"
+                  >
+                    <div className="flex min-w-0 flex-col gap-0.5 lg:items-center lg:gap-1 lg:text-center">
+                      <SeatDots filled={room.playerCount} capacity={room.capacity} />
+                      {readyLine}
+                      <p className="m-0 break-keep break-words text-[13px] font-bold leading-snug text-muted-foreground lg:text-[15px]">
+                        {iAmHost
+                          ? canStart || !startMinKnown
+                            ? `지금 ${room.playerCount}명 · 최대 ${room.capacity}명`
+                            : `${startMin}명 이상 모이면 시작할 수 있어요 (지금 ${room.playerCount}명 · 최대 ${room.capacity}명)`
+                          : `방장이 시작하면 게임이 시작돼요 (지금 ${room.playerCount}명 · 최대 ${room.capacity}명)`}
+                      </p>
+                    </div>
                     {iAmHost ? (
-                      <Select
-                        value={room.teamPolicy}
-                        onValueChange={(v) =>
-                          handleTeamPolicyChange(v as TeamPolicy)
-                        }
+                      <Button
+                        type="button"
+                        variant="pop"
+                        className={`${START_BUTTON}${allGuestsReady && canStart ? ' ring-2 ring-emerald-500 ring-offset-2 ring-offset-row' : ''}`}
+                        onClick={handleStartNow}
+                        disabled={!canStart || startPending}
                       >
-                        <SelectTrigger className="h-10 w-32" aria-label={seatPolicyLabel}>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent className="app-shell">
-                          <SelectItem value="SEQUENTIAL">입장 순서</SelectItem>
-                          <SelectItem value="RANDOM">랜덤 셔플</SelectItem>
-                        </SelectContent>
-                      </Select>
+                        <Play aria-hidden className="fill-current" />
+                        {countdownEndsAt !== null && startPending ? '곧 시작…' : `${room.playerCount}명으로 시작`}
+                      </Button>
                     ) : (
-                      <span className="text-sm font-medium">
-                        {room.teamPolicy === 'RANDOM' ? '랜덤 셔플' : '입장 순서'}
-                      </span>
+                      <Button
+                        type="button"
+                        className={START_BUTTON}
+                        variant={iAmReady ? 'outline' : 'pop'}
+                        onClick={() => handleReady(!iAmReady)}
+                        disabled={readyPending}
+                      >
+                        {iAmReady ? '준비 취소' : '준비'}
+                      </Button>
                     )}
                   </div>
                 )}
-                <RoomSettingsPanel
-                  room={room}
-                  game={gameMeta}
-                  canEdit={iAmHost}
-                  onChange={handleSettingsChange}
-                  pending={settingsPending}
-                />
-              </div>
-
-              {/* D-161 — 준비는 표시만 한다. 방장은 준비와 상관없이 시작하고, 다 준비되면 시작 버튼을 알린다. D-272 — 준비 수는 시작 줄
-                  문구 위에 붙인다(관전자에게는 그 줄만). */}
-              {(iAmPlayer || guests.length > 0) && (
-                <div className="border-t pt-2.5">
-                  {!iAmPlayer && readyLine}
-                  {/* D-174 — 시작 줄: 안내 문구는 왼쪽, 버튼(방장 [N명으로 시작] / 손님 [준비])은 같은 줄 오른쪽. */}
-                  {iAmPlayer && (
-                    <div data-testid="start-row" className="flex items-center justify-between gap-2">
-                      <div className="flex min-w-0 flex-col gap-0.5">
-                        {readyLine}
-                        <p className="m-0 text-xs leading-4 text-muted-foreground">
-                          {iAmHost
-                            ? canStart || minPlayers === null
-                              ? `지금 ${room.playerCount}명 · 최대 ${room.capacity}명`
-                              : `${startMin}명 이상 모이면 시작할 수 있어요 (지금 ${room.playerCount}명 · 최대 ${room.capacity}명)`
-                            : `방장이 시작하면 게임이 시작돼요 (지금 ${room.playerCount}명 · 최대 ${room.capacity}명)`}
-                        </p>
-                      </div>
-                      {iAmHost ? (
-                        <Button
-                          type="button"
-                          className={`ml-auto h-10 shrink-0 px-4${allGuestsReady && canStart ? ' ring-2 ring-emerald-500 ring-offset-2' : ''}`}
-                          onClick={handleStartNow}
-                          disabled={!canStart || startPending}
-                        >
-                          {countdownEndsAt !== null && startPending ? '곧 시작…' : `${room.playerCount}명으로 시작`}
-                        </Button>
-                      ) : (
-                        <Button
-                          type="button"
-                          className="ml-auto h-10 shrink-0 px-4"
-                          variant={iAmReady ? 'outline' : 'default'}
-                          onClick={() => handleReady(!iAmReady)}
-                          disabled={readyPending}
-                        >
-                          {iAmReady ? '준비 취소' : '준비'}
-                        </Button>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-            </CardContent>
-          </Card>
+              </Card>
+            )}
+          </>
         )}
 
         {room.status === 'FINISHED' && (
-          <Card>
+          <Card className="lg:col-span-2">
             <CardContent className="pt-6 text-muted-foreground">
               게임이 종료되었습니다.
             </CardContent>
@@ -1157,13 +1203,7 @@ export function RoomPage() {
         )}
       </div>
 
-      {tutorial && (
-        <TutorialDialog
-          tutorial={tutorial}
-          open={tutorialGate.open}
-          onClose={tutorialGate.close}
-        />
-      )}
+      <LazyTutorialDialog gameId={room.gameType} open={tutorialOpen} onClose={() => setTutorialOpen(false)} />
     </div>,
   );
 }

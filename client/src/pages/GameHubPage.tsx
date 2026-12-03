@@ -15,6 +15,7 @@ import { TierBadge } from '@/components/TierBadge';
 import { CreateRoomModal } from '@/features/lobby/CreateRoomModal';
 import { gameWikiUrl } from '@/features/lobby/gameWiki';
 import { groupGames } from '@/features/lobby/gameGroups';
+import { ICON_STICKER } from '@/features/lobby/iconSticker';
 import { createCapacity, joinCandidates, quickRoomName } from '@/features/lobby/quickJoin';
 import { WAKING_LABEL, useSlowNotice } from '@/features/lobby/useSlowNotice';
 import { ROOM_STATUS_LABEL } from '@/features/lobby/roomStatusLabel';
@@ -30,18 +31,14 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { avatarSrc } from '@/api/avatar';
-import { TutorialDialog } from '@/features/tutorial/TutorialDialog';
-import { tutorialFor } from '@/features/tutorial/gameTutorials';
+import { LazyTutorialDialog } from '@/features/tutorial/LazyTutorialDialog';
+import { hasTutorial } from '@/features/tutorial/gameTutorials';
 import { playerCountLabel } from '@/features/lobby/playerCountLabel';
-import { markTutorialSeen } from '@/features/tutorial/useTutorialGate';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { cn } from '@/lib/utils';
 
-/**
- * D-361 — 게임 아이콘 스티커(메인에서만): 외곽선 + 아래로 떨어지는 그림자. 아이콘 타일 바깥 1px 테두리 칸을 외곽선 색으로 칠하고
- * 그림자로 1px 더 두른다. 알록달록함은 아이콘 그림에만 남기고 카드·줄 바탕은 통일한다.
- */
-const STICKER = 'rounded-[25%] bg-line shadow-[0_0_0_1px_hsl(var(--line)),0_4px_0_1px_hsl(var(--drop))]';
+/** D-361 — 게임 아이콘 스티커(대기실 머리와 같은 꼴 — features/lobby/iconSticker). */
+const STICKER = ICON_STICKER;
 
 /** 숫자 알약(묶음·열린 방 개수). */
 function CountChip({ children }: { children: ReactNode }) {
@@ -94,10 +91,9 @@ export function GameHubPage() {
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [spectateInput, setSpectateInput] = useState('');
-  // D-121 — 카드별 '게임 방법'으로 연 게임. 허브는 게임을 고를 수 없어 자동 노출하지 않는다
-  // (자동 노출은 그 게임 대기실 첫 입장 — RoomPage).
+  // D-121 — 카드별 '게임 방법'으로 연 게임. 허브는 게임을 고를 수 없어 자동 노출하지 않는다.
+  // D-363 — 튜토리얼은 누를 때 받는다(LazyTutorialDialog — 첫 화면 번들에 게임 코드를 싣지 않는다).
   const [tutorialGameId, setTutorialGameId] = useState<string | null>(null);
-  const hubTutorial = tutorialFor(tutorialGameId);
 
   const refreshRooms = useCallback(async () => {
     if (!token) return;
@@ -494,7 +490,7 @@ export function GameHubPage() {
                     {groupGamesList.map((game) => {
                       const available = game.status === 'AVAILABLE';
                       const wiki = gameWikiUrl(game.id);
-                      const hasTutorial = !!tutorialFor(game.id);
+                      const withTutorial = hasTutorial(game.id);
                       return (
                         <Card
                           key={game.id}
@@ -535,7 +531,7 @@ export function GameHubPage() {
                                 자세히 <ExternalLink aria-hidden className="h-3.5 w-3.5" />
                               </a>
                             )}
-                            {hasTutorial && (
+                            {withTutorial && (
                               <Button
                                 type="button"
                                 variant="outline"
@@ -594,17 +590,8 @@ export function GameHubPage() {
         />
       )}
 
-      {/* 마운트마다 0단계부터. 닫으면 그 게임을 본 것으로 기록해 대기실에서 다시 띄우지 않는다. */}
-      {hubTutorial && (
-        <TutorialDialog
-          tutorial={hubTutorial}
-          open
-          onClose={() => {
-            markTutorialSeen(hubTutorial.seenKey);
-            setTutorialGameId(null);
-          }}
-        />
-      )}
+      {/* 열 때마다 0단계부터. 닫으면 그 게임을 본 것으로 기록한다(LazyTutorialDialog 가 받은 튜토리얼의 seenKey 로). */}
+      <LazyTutorialDialog gameId={tutorialGameId} open={tutorialGameId !== null} onClose={() => setTutorialGameId(null)} />
     </div>
   );
 }

@@ -58,3 +58,21 @@ describe('Toaster', () => {
     expect(useToastStore.getState().toasts).toHaveLength(3);
   });
 });
+
+/**
+ * D-362 — 앱 화면(게임판 없음)에서는 토스트가 B2 꼴(2px 외곽선·떨어지는 그림자 — styles/app-pop.css `.ui-toast`)이다. 꼴은 표식 클래스와
+ * 종류(data-tone)로 고르고, 게임판 위에서는 표식 규칙이 걸리지 않아 예전 그대로다.
+ */
+describe('Toaster — B2 표식 (D-362)', () => {
+  afterEach(() => useToastStore.getState().clear());
+
+  it('토스트마다 표식 ui-toast 와 종류(data-tone)', () => {
+    render(<Toaster />);
+
+    act(() => showToast('링크를 복사했어요'));
+    act(() => showToast('마이크를 쓸 수 없어요', 'error'));
+    expect(screen.getByText('링크를 복사했어요')).toHaveClass('ui-toast');
+    expect(screen.getByText('링크를 복사했어요')).toHaveAttribute('data-tone', 'info');
+    expect(screen.getByText('마이크를 쓸 수 없어요')).toHaveAttribute('data-tone', 'error');
+  });
+});
