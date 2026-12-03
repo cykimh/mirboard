@@ -20,7 +20,7 @@ const RESULT_WORD: Record<string, string> = { W: '승', L: '패', D: '무' };
 
 /**
  * 최근 결과 다섯 칸. 왼쪽이 오래된 경기, 오른쪽이 가장 최근. D-361 — 색만으로 가르지 않고 **모양**으로: 승 = 체크가 든 채운 원,
- * 패 = 빈 원, 무 = 가로줄, 아직 없는 칸 = 작은 점. 글자색(`currentColor`)으로 그리고 체크는 줄 바탕색(`--pip-in`)으로 파낸다.
+ * 패 = 빈 원, 무 = 가로줄, 아직 없는 칸 = 작은 점(글자색 40% — 메달 띠 위에서도 보이게). 글자색(`currentColor`)으로 그리고 체크는 줄 바탕색(`--pip-in`)으로 파낸다.
  */
 function RecentDots({ recent }: { recent: string }) {
   const results = recent.slice(-RECENT_SLOTS).split('').filter((c) => c in RESULT_WORD);
@@ -49,7 +49,7 @@ function RecentDots({ recent }: { recent: string }) {
             )}
             {c === 'L' && <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="2" />}
             {c === 'D' && <path d="M4.5 8h7" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />}
-            {c === undefined && <circle cx="8" cy="8" r="1.6" fill="currentColor" opacity="0.35" />}
+            {c === undefined && <circle cx="8" cy="8" r="1.6" fill="currentColor" className="opacity-40" />}
           </svg>
         );
       })}
@@ -173,8 +173,9 @@ export function RankingCard({ token, games, myUserId }: Props) {
           </select>
         </div>
       </div>
-      {/* 받는 중·빈 목록·긴 목록 모두 같은 높이의 상자 안에서 — 카드 높이가 바뀌지 않는다. */}
-      <div data-testid="ranking-scroll" className={cn('h-64 pr-1 lg:h-[26rem]', HUB_SCROLL)}>
+      {/* 받는 중·빈 목록·긴 목록 모두 같은 높이의 상자 안에서 — 카드 높이가 바뀌지 않는다.
+          D-361 — 휴대폰은 다섯 줄이 잘리지 않는 높이: 줄 간격 6 + 머리 줄 23 + 6 + (줄 46 + 6) × 5 − 6 = 289px → 18.25rem(292px). */}
+      <div data-testid="ranking-scroll" className={cn('h-[18.25rem] pr-1 lg:h-[26rem]', HUB_SCROLL)}>
         {entries === null ? (
           <p className="m-0 flex h-full items-center justify-center text-sm text-muted-foreground">불러오는 중…</p>
         ) : entries.length === 0 ? (
@@ -197,7 +198,8 @@ export function RankingCard({ token, games, myUserId }: Props) {
                 >
                   최근 5경기
                 </th>
-                <th className={cn(WIDE_COL, 'whitespace-nowrap px-1.5 py-1 text-right font-bold')}>탈주</th>
+                {/* 탈주는 좁은 숫자 칸이라 왼쪽을 띄워 "최근 5경기" 제목과 붙지 않게 한다. */}
+                <th className={cn(WIDE_COL, 'w-12 whitespace-nowrap py-1 pl-3 pr-1.5 text-right font-bold')}>탈주</th>
               </tr>
             </thead>
             <tbody>
@@ -249,7 +251,8 @@ export function RankingCard({ token, games, myUserId }: Props) {
                       className={cn(
                         CELL,
                         WIDE_COL,
-                        'whitespace-nowrap rounded-r-[14px] border-r-2 pr-2.5 text-right font-bold',
+                        // 칸(CELL)의 sm:px 를 이기도록 왼쪽 여백도 sm: 로(이 칸은 sm 위에서만 보인다).
+                        'w-12 whitespace-nowrap rounded-r-[14px] border-r-2 pr-2.5 text-right font-bold sm:pl-3',
                       )}
                     >
                       {e.desertCount}

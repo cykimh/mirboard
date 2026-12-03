@@ -153,7 +153,7 @@ describe('RankingCard (D-199 — 이번 달 랭킹, 전체·게임별)', () => {
     // 받는 중 — 카탈로그(게임 목록)가 아직 없어도 자리를 잡는다.
     const box = screen.getByTestId('ranking-scroll');
     expect(within(box).getByText('불러오는 중…')).toBeTruthy();
-    for (const cls of ['h-64', ...HUB_SCROLL.split(' ')]) expect(box).toHaveClass(cls);
+    for (const cls of ['h-[18.25rem]', ...HUB_SCROLL.split(' ')]) expect(box).toHaveClass(cls);
     expect(HUB_SCROLL).toContain('overflow-y-auto');
     expect(HUB_SCROLL).toContain('[scrollbar-width:thin]');
 

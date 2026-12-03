@@ -19,6 +19,7 @@ import { createCapacity, joinCandidates, quickRoomName } from '@/features/lobby/
 import { WAKING_LABEL, useSlowNotice } from '@/features/lobby/useSlowNotice';
 import { ROOM_STATUS_LABEL } from '@/features/lobby/roomStatusLabel';
 import { markSpectateNoticeSeen } from '@/features/lobby/SpectateNotice';
+import { useStickyTop } from '@/features/lobby/useStickyTop';
 import { t } from '@/i18n/messages';
 import type { GameSummary, Room } from '@/types/api';
 import { Button } from '@/components/ui/button';
@@ -82,6 +83,8 @@ export function GameHubPage() {
   // D-265 — 관리자에게만 관리 화면(게임 음성) 버튼을 보인다.
   const isAdmin = useIsAdmin();
   const navigate = useNavigate();
+  // D-361 — 넓은 화면(두 단)의 왼쪽 단은 긴 오른쪽 단을 따라온다(화면보다 길면 아래 끝이 보인 뒤에 붙는다).
+  const side = useStickyTop<HTMLDivElement>();
   const [games, setGames] = useState<GameSummary[] | null>(null);
   const [stats, setStats] = useState<UserStats | null>(null);
   const [rooms, setRooms] = useState<Room[]>([]);
@@ -307,7 +310,7 @@ export function GameHubPage() {
 
         {/* D-154 — 순서: 랭킹 → 열린 방(D-298 — 대기 중 + 게임 중) → 게임 소개. D-361 — 넓은 화면은 앞의 둘이 왼쪽 단, 게임 소개가 오른쪽 단. */}
         <main className="grid grid-cols-1 items-start gap-[18px] lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)] lg:gap-6 xl:grid-cols-[500px_minmax(0,1fr)]">
-          <div className="flex min-w-0 flex-col gap-[18px] lg:gap-5">
+          <div ref={side.ref} style={{ top: side.top }} className="flex min-w-0 flex-col gap-[18px] lg:sticky lg:gap-5">
             {/* 랭킹 — D-199 이번 달, 전체·게임별. 카탈로그를 받기 전에도 자리를 잡아 둔다(나중에 끼어들어 아래 카드를 밀지 않게). */}
             {token && <RankingCard token={token} games={availableGames} myUserId={user?.userId} />}
 
@@ -327,8 +330,9 @@ export function GameHubPage() {
                   <Plus />새 방 만들기
                 </Button>
               </div>
-              {/* D-199 — 방 목록은 5초마다 길이가 바뀐다. 높이를 고정하고 안에서만 스크롤해 아래 카드가 밀리지 않게 한다. */}
-              <div data-testid="room-list" className={cn('flex h-56 flex-col gap-2 pr-1 lg:h-[24rem]', HUB_SCROLL)}>
+              {/* D-199 — 방 목록은 5초마다 길이가 바뀐다. 높이를 고정하고 안에서만 스크롤해 아래 카드가 밀리지 않게 한다.
+                  D-361 — 휴대폰도 방 세 줄 + 다음 묶음 제목("게임 중")까지 보이는 높이(아래에 묶음이 더 있는지 알 수 있게). */}
+              <div data-testid="room-list" className={cn('flex h-[21.5rem] flex-col gap-2 pr-1 lg:h-[24rem]', HUB_SCROLL)}>
                 {rooms.length === 0 && playingList.length === 0 && (
                   <p className="m-0 flex flex-1 items-center justify-center rounded-[18px] border-2 border-dashed border-muted-foreground/60 p-4 text-center text-sm font-bold text-muted-foreground">
                     아직 방이 없습니다.
@@ -365,7 +369,7 @@ export function GameHubPage() {
                             <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[13px] font-bold">
                               {/* D-130 — 대기실 헤더(D-110)처럼 카탈로그 표시 이름. 모르는 게임·상태는 원문. */}
                               <span className="min-w-0 truncate whitespace-nowrap">
-                                {gameName(room.gameType)} · {room.playerCount} / {room.capacity}
+                                {gameName(room.gameType)} · {room.playerCount}/{room.capacity}
                               </span>
                               <RoomStatusChip playing={false}>{ROOM_STATUS_LABEL[room.status] ?? room.status}</RoomStatusChip>
                             </div>
@@ -508,8 +512,9 @@ export function GameHubPage() {
                               {playerCountLabel(game)}
                             </span>
                           </div>
-                          {/* D-154 — 소개는 두 줄까지. 한 줄이어도 두 줄 자리를 잡아 카드 높이를 맞춘다. */}
-                          <p className="m-0 line-clamp-2 h-[2.9em] text-[13.5px] font-medium leading-[1.45]">
+                          {/* D-154 — 소개는 두 줄까지. 두 장씩 나란할 때(md·xl)만 한 줄이어도 두 줄 자리를 잡아 옆 카드와 높이를 맞춘다 —
+                              한 장씩(휴대폰·lg) 쌓일 때 빈 줄을 남기지 않게. */}
+                          <p className="m-0 line-clamp-2 h-auto text-[13.5px] font-medium leading-[1.45] md:h-[2.9em] lg:h-auto xl:h-[2.9em]">
                             {game.shortDescription}
                           </p>
                           <div className="mt-auto flex flex-wrap items-center gap-2">

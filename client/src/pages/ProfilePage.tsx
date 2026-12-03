@@ -19,6 +19,12 @@ import { cn } from '@/lib/utils';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { t } from '@/i18n/messages';
 
+/**
+ * D-361 — 프로필 칸은 메인 카드와 같은 B2 꼴(채운 흰 카드·굵은 외곽선·떨어지는 그림자). 칸이 `section`(이름 있는 영역)이라
+ * Card(div) 대신 같은 표식 클래스 `ui-card` 를 달아 꼴을 함께 받는다(styles/app-pop.css).
+ */
+const PANEL = 'ui-card rounded-lg border bg-card p-4 text-card-foreground';
+
 /** M1/A4 — 프로필/설정 페이지. 전적·아바타·비밀번호 변경 통합(D-85). D-303 — 촘촘한 배치, D-305 — 머리에 통합 계급·레이팅. */
 export function ProfilePage() {
   const navigate = useNavigate();
@@ -67,7 +73,7 @@ export function ProfilePage() {
           </Button>
         </header>
 
-        <section className="flex items-center gap-4 rounded-lg border p-4">
+        <section className={cn(PANEL, 'flex items-center gap-4')}>
           {/* D-302·D-303 — 프로필 이미지는 아바타를 눌러 바꾼다(따로 버튼 없음). 오른쪽 아래 작은 연필로 누를 수 있음을 보인다.
               게스트는 못 바꾸므로(D-117) 연필 없이, 눌러도 안내 토스트만 뜬다. */}
           <button
@@ -77,21 +83,24 @@ export function ProfilePage() {
             title={user.guest ? undefined : '눌러서 이미지 바꾸기'}
             className="group relative shrink-0 rounded-full border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
-            <Avatar className={cn('h-16 w-16', !user.guest && 'transition-opacity group-hover:opacity-85')}>
+            <Avatar className={cn('h-16 w-16 border-2 border-line', !user.guest && 'transition-opacity group-hover:opacity-85')}>
               <AvatarImage src={avatarSrc(user.userId, avatarVersion || undefined)} alt="" />
-              <AvatarFallback>{user.username.slice(0, 2).toUpperCase()}</AvatarFallback>
+              {/* D-361 — 메인 위쪽 알약의 아바타와 같은 빈 얼굴(파스텔·Jua). */}
+              <AvatarFallback className="bg-pastel font-display text-xl text-foreground">
+                {user.username.slice(0, 2).toUpperCase()}
+              </AvatarFallback>
             </Avatar>
             {!user.guest && (
               <span
                 aria-hidden="true"
-                className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-background bg-primary text-primary-foreground"
+                className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-card bg-primary text-primary-foreground"
               >
                 <Pencil className="h-3 w-3" />
               </span>
             )}
           </button>
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className="truncate text-lg font-semibold">{user.username}</span>
+            <span className="truncate font-display text-xl leading-tight">{user.username}</span>
             {/* D-305 — 통합 계급 + 레이팅 숫자. D-266 — 옆에 [계급표](내 계급 강조, 게스트는 강조 없음). */}
             <div className="flex flex-wrap items-center gap-2">
               {headerTier && <TierBadge tier={headerTier} size={24} />}
@@ -118,13 +127,13 @@ export function ProfilePage() {
         )}
 
         {/* D-303 — 전적 두 카드는 촘촘하게: 작은 머리 줄 + 한 줄 칩 2열. */}
-        <section aria-labelledby="records-title" className="rounded-lg border p-3">
-          <h2 id="records-title" className="mb-2 text-sm font-semibold">게임별 전적</h2>
+        <section aria-labelledby="records-title" className={PANEL}>
+          <h2 id="records-title" className="mb-2 mt-0 text-sm font-semibold">게임별 전적</h2>
           {stats && <GameRecords records={stats.games ?? []} names={gameNames} />}
         </section>
 
-        <section aria-labelledby="rivals-title" className="rounded-lg border p-3">
-          <h2 id="rivals-title" className="mb-2 text-sm font-semibold">상대 전적</h2>
+        <section aria-labelledby="rivals-title" className={PANEL}>
+          <h2 id="rivals-title" className="mb-2 mt-0 text-sm font-semibold">상대 전적</h2>
           {rivals !== null && rivals.length === 0 && (
             <p className="m-0 text-sm text-muted-foreground">아직 함께한 사람이 없어요</p>
           )}
@@ -134,7 +143,7 @@ export function ProfilePage() {
               {rivals.map((r) => (
                 <li
                   key={`${r.gameType}-${r.opponentId}`}
-                  className="flex min-w-0 items-center gap-2 rounded-md border px-2.5 py-1.5"
+                  className="flex min-w-0 items-center gap-2 rounded-xl border-2 border-line bg-row px-2.5 py-1.5"
                 >
                   <span title={gameNames[r.gameType] ?? r.gameType} className="inline-flex shrink-0">
                     <GameIcon gameId={r.gameType} size={18} />
@@ -150,8 +159,8 @@ export function ProfilePage() {
           )}
         </section>
 
-        <section className="rounded-lg border p-3">
-          <h2 className="mb-2 text-sm font-semibold">비밀번호 변경</h2>
+        <section className={PANEL}>
+          <h2 className="mb-2 mt-0 text-sm font-semibold">비밀번호 변경</h2>
           {/* D-117 — 게스트는 비밀번호가 없다(서버도 403 GUEST_FORBIDDEN). */}
           {user.guest ? (
             <p className="text-sm text-muted-foreground">{t('profile.guest.noPassword')}</p>

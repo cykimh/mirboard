@@ -202,9 +202,9 @@ describe('GameHubPage — 대기 중인 방 목록 (D-130)', () => {
     renderHub();
 
     // D-361 — 상태는 줄 끝의 배지로 따로(대기 중 묶음 제목 "대기 중 2" 아래).
-    const skull = (await screen.findByText(/스컬킹 · 1 \/ 8/)).closest('li')!;
+    const skull = (await screen.findByText(/스컬킹 · 1\/8/)).closest('li')!;
     expect(within(skull).getByText('대기 중')).toBeInTheDocument();
-    expect(screen.getByText(/MYSTERY · 1 \/ 4/)).toBeInTheDocument();
+    expect(screen.getByText(/MYSTERY · 1\/4/)).toBeInTheDocument();
     expect(screen.getByText('대기 중 2')).toBeInTheDocument();
     expect(screen.queryByText(/SKULL_KING ·/)).toBeNull();
     expect(screen.queryByText(/WAITING/)).toBeNull(); // enum 원문이 아니라 한글 상태 라벨
@@ -215,7 +215,7 @@ describe('GameHubPage — 대기 중인 방 목록 (D-130)', () => {
     list.mockResolvedValue({ rooms: [{ ...room('p', 'SKULL_KING', 8), fillWithBots: true, botSeats: [1, 2, 3, 4, 5, 6, 7] }] });
     renderHub();
 
-    expect(await screen.findByText(/스컬킹 · 1 \/ 8/)).toBeInTheDocument();
+    expect(await screen.findByText(/스컬킹 · 1\/8/)).toBeInTheDocument();
     expect(screen.queryByText(/솔로/)).toBeNull();
   });
 });
@@ -460,7 +460,7 @@ describe('GameHubPage — 배치와 아바타 (D-154)', () => {
     renderHub();
     await screen.findByRole('button', { name: '티츄 게임 방법' });
     const box = screen.getByTestId('room-list');
-    for (const cls of ['h-56', 'overflow-y-auto', '[scrollbar-width:thin]', '[scrollbar-gutter:stable]']) {
+    for (const cls of ['h-[21.5rem]', 'overflow-y-auto', '[scrollbar-width:thin]', '[scrollbar-gutter:stable]']) {
       expect(box).toHaveClass(cls);
     }
     expect(within(box).getByText('아직 방이 없습니다.')).toBeTruthy();
@@ -471,7 +471,7 @@ describe('GameHubPage — 배치와 아바타 (D-154)', () => {
     });
     await screen.findByText('방 r7');
     expect(screen.getByTestId('room-list')).toBe(box);
-    expect(box).toHaveClass('h-56');
+    expect(box).toHaveClass('h-[21.5rem]');
     // 줄이 눌려 줄어들지 않고 넘치는 만큼 스크롤된다.
     expect(screen.getByText('방 r7').closest('li')).toHaveClass('shrink-0');
   });
