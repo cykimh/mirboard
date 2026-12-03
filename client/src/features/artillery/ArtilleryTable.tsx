@@ -16,6 +16,7 @@ import { useTutorialGate } from '@/features/tutorial/useTutorialGate';
 import { useLiveReactions } from '@/features/chat/reactionStore';
 import { useSeatChatLines } from '@/features/chat/useSeatChatLines';
 import { useSfx } from '@/features/sound/useSfx';
+import { useTurnTitleAlert } from '@/features/notify/useTurnTitleAlert';
 import { useVoiceChat, voiceStatusOf } from '@/features/voice/useVoiceChat';
 import {
   FUEL,
@@ -269,6 +270,9 @@ export function ArtilleryTable({
   };
   const picking = s.phase === 'PICKING' && s.result === null && !roomFinished;
   const canPick = picking && !spectator && mySeat >= 0 && connected && !!me?.alive && !me.picked && s.myPick === null;
+  // D-332 — 다른 탭에 가 있는 동안 내가 할 일이 오면 탭 제목이 깜빡인다: 조준 차례가 나, 또는 포대 고르기에서 아직 안 고름.
+  const pickPending = picking && !spectator && mySeat >= 0 && !!me?.alive && !me.picked && s.myPick === null;
+  useTurnTitleAlert(myTurn || pickPending);
   const pick = (kind: UnitKind) => {
     if (!canPick) return;
     s.setMyPick(kind);

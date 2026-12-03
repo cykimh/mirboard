@@ -23,6 +23,7 @@ import { SkullRoundHistoryModal } from './SkullRoundHistoryModal';
 import { TutorialDialog } from '@/features/tutorial/TutorialDialog';
 import { useTutorialGate } from '@/features/tutorial/useTutorialGate';
 import { useVoiceChat, voiceStatusOf } from '@/features/voice/useVoiceChat';
+import { useTurnTitleAlert } from '@/features/notify/useTurnTitleAlert';
 import { useSeatChatLines } from '@/features/chat/useSeatChatLines';
 import { SKULL_KING_TUTORIAL } from './tutorial/skullkingTutorial';
 import { cabinTheme, skThemeClass } from './skullKingTheme';
@@ -168,6 +169,16 @@ export function SkullKingTable({
   };
 
   const mySeatView = s.seats.find((x) => x.seat === mySeat) ?? null;
+  // D-332 — 다른 탭에 가 있는 동안 내가 할 일이 오면 탭 제목이 깜빡인다: 예측 단계에서 아직 안 냈거나, 플레이 차례가 나.
+  const myBidPending = s.phase === 'BIDDING' && !(mySeatView?.hasBid ?? false) && s.myBid === null;
+  useTurnTitleAlert(
+    !spectator &&
+      mySeat >= 0 &&
+      !roomFinished &&
+      s.matchEnded === null &&
+      !s.desertedSeats.includes(mySeat) &&
+      (myBidPending || (s.phase === 'PLAYING' && myTurn)),
+  );
   const completedTricks = s.seats.reduce((n, x) => n + x.tricksWon, 0);
   const pendingBids = s.seats.filter((x) => !x.hasBid).length;
   const allSeats = Array.from({ length: seatCount }, (_, i) => i);

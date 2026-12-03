@@ -10,6 +10,7 @@ import { GiveDragonTrickModal, opponentSeatsOf } from './GiveDragonTrickModal';
 import { EffectsOverlay } from './EffectsOverlay';
 import { useEffectStore } from './effectStore';
 import { useSfx } from '@/features/sound/useSfx';
+import { useTurnTitleAlert } from '@/features/notify/useTurnTitleAlert';
 import { useCardAnimStore } from '@/features/theme/cardAnimStore';
 import { Button } from '@/components/ui/button';
 import { ReconnectBanner } from '@/components/ReconnectBanner';
@@ -113,6 +114,15 @@ export function GameTable({
   const m = useGameTableModel({ playerIds, myUserId });
   // D-240 — 끝난 방에서는 진행 중 단계로 그리지 않는다(카드·버튼·타이머·차례 알림이 끝난 방에 남지 않게).
   const live = !roomFinished;
+  // D-332 — 다른 탭에 가 있는 동안 내가 할 일이 오면 탭 제목이 깜빡인다: 플레이 차례, 그리고 모두가 같이 하는 단계(그랜드 티츄·준비,
+  // 카드 넘기기)에서 아직 안 한 것.
+  useTurnTitleAlert(
+    !spectator &&
+      live &&
+      m.mySeat >= 0 &&
+      !m.matchEnded &&
+      (m.myTurn || (m.isInDealing && !m.iAmReady) || (m.isInPassing && !m.iAmPassSubmitted)),
+  );
 
   const { arenaRef, centerTrickRef, fly } = useGameTableEffects({
     mySeat: m.mySeat,

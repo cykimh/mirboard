@@ -14,6 +14,7 @@ import { useRoomChatStore } from '@/features/chat/roomChatStore';
 import { TutorialDialog } from '@/features/tutorial/TutorialDialog';
 import { useTutorialGate } from '@/features/tutorial/useTutorialGate';
 import { useSfx } from '@/features/sound/useSfx';
+import { useTurnTitleAlert } from '@/features/notify/useTurnTitleAlert';
 import type {
   CloudRouteAction,
   CloudRouteMatchResult,
@@ -230,6 +231,8 @@ export function CloudRouteTable({
     }
     wasMyTurn.current = myTurn;
   }, [myTurn, playChime, muted]);
+  // D-332 — 다른 탭에 가 있는 동안 내 차례가 오면 탭 제목이 깜빡인다.
+  useTurnTitleAlert(myTurn);
 
   // 멈춘 차례 복구(D-140 방식, 공용 훅 D-360) — 카운트다운 0 + 유예 + 지터 뒤에도 같은 차례(스토어 `turnEpoch`)면 그 차례에 한 번 resync.
   const counting = !roomFinished && turnSeat >= 0 && turnSeconds > 0 && s.turnClock !== null;
