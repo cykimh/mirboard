@@ -9,8 +9,10 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import ch.qos.logback.classic.Level;
 import com.mirboard.domain.game.core.GameEvent;
 import com.mirboard.infra.messaging.StompPublisher;
+import com.mirboard.testsupport.LogCapture;
 import java.time.Clock;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -80,5 +82,41 @@ class GameEventBroadcasterTest {
 
         verify(publisher, times(0)).publishToUser(anyLong(), any(), any());
         verify(publisher, times(0)).publishToTopic(any(), any());
+    }
+
+    /**
+     * D-365 — 비공개인데 순번을 쓰는 이벤트(지금은 스컬킹 {@code HAND_DEALT} 하나 — D-126 예외)는 그대로 보내되 WARN 을 남긴다.
+     * 같은 이벤트 타입은 한 번만(라운드마다 좌석 수만큼 쌓이지 않게). 동작은 그대로 — 순번을 받고 본인 큐로만 간다.
+     */
+    @Test
+    void a_private_event_that_takes_a_seq_is_sent_as_before_with_one_warning() {
+        when(seqs.next(ROOM)).thenReturn(3L, 4L);
+
+        try (LogCapture logs = LogCapture.of(GameEventBroadcaster.class)) {
+            broadcaster.broadcast(ROOM, List.of(
+                    new Ev("HAND_DEALT", 0, true),
+                    new Ev("HAND_DEALT", 1, true),
+                    new Ev("PLAYED", -1, true)), PLAYERS);
+
+            assertThat(logs.messages(Level.WARN))
+                    .singleElement()
+                    .satisfies(m -> assertThat(m).contains("HAND_DEALT").contains("D-126"));
+        }
+        ArgumentCaptor<Object> queue = ArgumentCaptor.forClass(Object.class);
+        verify(publisher).publishToUser(eq(11L), eq("/queue/room/" + ROOM), queue.capture());
+        verify(publisher).publishToUser(eq(12L), eq("/queue/room/" + ROOM), queue.capture());
+        assertThat(queue.getAllValues()).extracting(e -> ((StompEnvelope<?>) e).seq()).containsExactly(3L, 4L);
+        verify(publisher, times(1)).publishToTopic(eq("/topic/room/" + ROOM), any());
+    }
+
+    @Test
+    void ordinary_events_leave_no_warning() {
+        when(seqs.next(ROOM)).thenReturn(1L);
+
+        try (LogCapture logs = LogCapture.of(GameEventBroadcaster.class)) {
+            broadcaster.broadcast(ROOM, List.of(new Ev("PLAYED", -1, true), new Ev("HAND_DEALT", 2, false)), PLAYERS);
+
+            assertThat(logs.messages(Level.WARN)).isEmpty();
+        }
     }
 }

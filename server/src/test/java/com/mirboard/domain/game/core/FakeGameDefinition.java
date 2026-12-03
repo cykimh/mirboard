@@ -1,18 +1,27 @@
 package com.mirboard.domain.game.core;
 
 /**
- * Test-only stub implementation of {@link GameDefinition}.
+ * Test-only stub implementation of {@link GameDefinition}. 인원 2~4, 방 옵션 없음.
+ *
+ * <p>D-364 — 공개 상태별 동작(DISABLED 게임의 진행 중인 방 등)을 다른 패키지 테스트에서도 실제 {@link GameRegistry} 로 보려고
+ * 공개했다. 엔진을 넘기면 {@link #newEngine} 이 그것을 돌려준다(안 넘기면 예전처럼 던진다).
  */
-final class FakeGameDefinition implements GameDefinition {
+public final class FakeGameDefinition implements GameDefinition {
 
     private final String id;
     private final String displayName;
     private final GameStatus status;
+    private final GameEngine engine;
 
-    FakeGameDefinition(String id, String displayName, GameStatus status) {
+    public FakeGameDefinition(String id, String displayName, GameStatus status) {
+        this(id, displayName, status, null);
+    }
+
+    public FakeGameDefinition(String id, String displayName, GameStatus status, GameEngine engine) {
         this.id = id;
         this.displayName = displayName;
         this.status = status;
+        this.engine = engine;
     }
 
     @Override
@@ -47,6 +56,9 @@ final class FakeGameDefinition implements GameDefinition {
 
     @Override
     public GameEngine newEngine(GameContext ctx) {
-        throw new UnsupportedOperationException("Fake — no engine");
+        if (engine == null) {
+            throw new UnsupportedOperationException("Fake — no engine");
+        }
+        return engine;
     }
 }

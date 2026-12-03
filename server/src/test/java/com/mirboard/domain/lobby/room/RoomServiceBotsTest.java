@@ -323,6 +323,7 @@ class RoomServiceBotsTest {
     private RoomService gamesWith(com.mirboard.domain.game.core.GameDefinition def) {
         GameRegistry games = mock(GameRegistry.class);
         when(games.require("ONE_CARD")).thenReturn(def);
+        when(games.find("ONE_CARD")).thenReturn(Optional.of(def)); // D-364 — 대기실 복귀는 공개 상태와 상관없이 find
         return new RoomService(repository, games, Clock.systemUTC(), events, mock(MirboardMetrics.class), bots);
     }
 }

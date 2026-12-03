@@ -18,7 +18,7 @@ import org.springframework.stereotype.Component;
  * 티츄의 카탈로그 메타데이터 + 엔진 팩토리.
  *
  * <p>D-98: {@link #newEngine} 이 드디어 호출부를 갖는다 — 인게임 디스패치가
- * {@code GameEngineProvider} → {@code GameRegistry.require(gameType).newEngine(ctx)} 로
+ * {@code GameEngineProvider} → {@code GameRegistry.find(gameType).newEngine(ctx)} 로
  * 흐르므로, 티츄 어댑터가 필요한 저장소/이벤트 발행자를 여기서 주입받아 넘긴다.
  */
 @Component

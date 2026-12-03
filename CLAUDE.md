@@ -55,7 +55,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `domain.game.tichu` 는 `domain.game.core` 인터페이스만 의존.
 - `infra/ws/*`, `infra/rest/*` 컨트롤러는 도메인 서비스를 호출만 한다. **룰 로직 금지**.
 - **인게임은 `GameEngine` 포트만 본다 (D-98)**: 인프라는 `GameEngineProvider.forRoom(room)` →
-  `GameRegistry.require(gameType).newEngine(ctx)` 한 경로로 엔진을 얻고 게임 이름을 쓰지 않는다.
+  `GameRegistry.find(gameType).newEngine(ctx)` 한 경로로 엔진을 얻고 게임 이름을 쓰지 않는다(D-364 — 공개 상태는 새 방·시작만
+  막는다, `DISABLED` 게임도 진행 중인 판은 끝까지).
   포트 계약 정본은 `docs/game-port.md`. 게임별 구현은 **2계층** — 순수 룰 엔진(`TichuEngine`,
   저장소 없음)을 포트 어댑터(`TichuGameEngine`)가 감싼다. 룰 단위 테스트가 Redis 를 끌고
   오지 않게 하려는 분리이므로 새 게임도 이 형태를 따를 것.
@@ -104,7 +105,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **봇 정책은 게임이 소유한다 (D-118·D-119)**: 어댑터가 포트 `botAction` 을 override 해 공개 정보만
   담은 뷰를 받는 결정적 정책에 위임한다(티츄 `HeuristicBotPolicy`, 스컬킹 `SkullKingBotPolicy`).
   정책이 예외·비합법 수를 내면 ERROR 로그 후 `timeoutAction` 으로 폴백 — `timeoutAction`·탈주 유령
-  자동조종(최약수)은 봇 정책과 섞지 않는다.
+  자동조종(최약수)은 봇 정책과 섞지 않는다. 그래도 봇 수가 던지거나 거절되면 `BotScheduler` 가 포트 `botFallbackAction`(기본
+  `timeoutAction` — 시간 초과 수를 세는 게임은 보통 수로 override)을 한 번 두고, 그것도 실패하면 ERROR 후 루프를 끝낸다(D-365).
 - 정적·이미지 서빙 엔드포인트는 `/api/**` **밖**에 둔다 — `<img>`/브라우저 직접 요청은 Bearer 토큰(localStorage JWT)을 못 싣고, SecurityConfig 가 비-`/api` 를 default-permit. 민감 API 는 여전히 `/api/**` 하위(예: 아바타 조회 `/avatars/{userId}` 공개, 업로드 `/api/me/avatar` 인증).
 
 ## 기술 스택 결정사항
@@ -341,15 +343,15 @@ npm --prefix client run test -- yacht       # 요트 게임판·스토어·튜�
 **이벤트 type 문자열은 게임 간 재사용된다**(`TURN_CHANGED` 등) — 토픽이 방 단위이고 방이
 게임을 하나만 가지므로 충돌이 없다.
 
-**비공개 이벤트는 순번을 쓰지 않는다 (D-126)** — `GameEvent.sequenced()`(기본 true)를 false 로.
+**비공개 이벤트는 순번을 쓰지 않는다 (D-126)** — `GameEvent.sequenced()` 기본값이 `!isPrivate()`(D-365 — `privateSeat()` 만 선언하면 된다, `isPrivate()` 는 `@JsonIgnore`).
 `seq` 는 클라가 공개 토픽에서 구멍을 찾는 기준이라, 비공개 이벤트가 쓰면 다른 클라에게 다음 공개
-이벤트가 항상 구멍이 된다(티츄는 카드를 낼 때마다 전원 resync 했다). 티츄·원카드(D-129)는 `!isPrivate()`, 스컬킹은
-아직 true. 공개 상태가 바뀌면 **반드시 공개 이벤트로** 알릴 것 — resync 가 우연히 고쳐 주는 것에 기대지
+이벤트가 항상 구멍이 된다(티츄는 카드를 낼 때마다 전원 resync 했다). 스컬킹만 `SkullKingEvent` 가 true 로 고정(브로드캐스터가 타입마다 한 번 WARN). 공개 상태가 바뀌면 **반드시 공개 이벤트로** 알릴 것 — resync 가 우연히 고쳐 주는 것에 기대지
 말 것(소원 해제가 그랬다 → `WISH_CLEARED`). resync 는 방 액션 락 안에서 상태·`eventSeq` 를 함께 읽는다.
 D-131 — 남은 턴 시간(`turnRemainingMs`)도 같은 락 안에서 읽으므로 진행 경로는 다음 턴 데드라인 재무장(`onTurnAdvanced`)을
 락을 풀기 전에 한다(실패는 잡아 ERROR — 봇 스케줄은 해제 뒤 그대로).
 D-329 — 방이 IN_GAME 이 됐다는 알림(`RoomChangedEvent`)은 `RoomService.onGameStart` 가 `GameStartingEvent`(판 상태 저장)
-**뒤에** 낸다 — 방을 IN_GAME 으로 만드는 새 길도 이 함수를 거칠 것(먼저 알리면 첫 resync 가 404). 클라 `useStompRoom` 은
+**뒤에** 낸다 — 방을 IN_GAME 으로 만드는 새 길도 이 함수를 거칠 것(먼저 알리면 첫 resync 가 404). 시작기가 판 상태 저장 전에 던지면 방을 FINISHED 로 돌려 알리고
+예외를 다시 던진다(저장 뒤의 실패는 ERROR 만 — 판은 산다. D-364 — 인원 밖도 warn 후 return 이 아니라 `IllegalStateException`). 클라 `useStompRoom` 은
 `RESYNC_NOT_AVAILABLE` 을 잠시 뒤 다시 묻고, 스냅샷이 기준점을 세우기 전의 순번 있는 이벤트는 적용하지 않는다(resync 를 청한다).
 
 - 서버 → 클라 공개 `/topic/room/{roomId}`
