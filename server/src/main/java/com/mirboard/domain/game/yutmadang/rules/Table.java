@@ -211,10 +211,11 @@ public final class Table {
             }
             hand.add(card);
             seats.set(seat, st.withHand(hand).withOffer(List.of()));
-            events.add(new YutMadangEvent.CardGained(seat, hand.size()));
+            events.add(new YutMadangEvent.CardGained(seat, hand.size(), true));
             events.add(new YutMadangEvent.HandUpdated(seat, hand));
         } else {
             seats.set(seat, st.withOffer(List.of()));
+            events.add(new YutMadangEvent.CardGained(seat, st.hand().size(), false));
         }
         bokPending = false;
         settleTurn();

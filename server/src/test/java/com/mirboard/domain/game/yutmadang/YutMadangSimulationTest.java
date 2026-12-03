@@ -83,11 +83,32 @@ class YutMadangSimulationTest {
                     int seat = pending.get(rnd.nextInt(pending.size()));
                     List<YutMadangAction> legal = engine.legalActions(s, seat);
                     assertThat(legal).as(c.name() + " legal moves for pending seat").isNotEmpty();
-                    s = engine.apply(s, seat, legal.get(rnd.nextInt(legal.size())), yr, now).newState();
+                    YutMadangState before = s;
+                    var res = engine.apply(s, seat, legal.get(rnd.nextInt(legal.size())), yr, now);
+                    s = res.newState();
+                    assertEventMirror(engine, before, s, res.events(), now);
                 }
                 YutMadangInvariantChecker.check(s);
                 assertThat(s.result().standings()).hasSize(c.seats());
             }
+        }
+    }
+
+    private static final com.fasterxml.jackson.databind.ObjectMapper MAPPER = new com.fasterxml.jackson.databind.ObjectMapper();
+
+    /**
+     * 이벤트 거울(룰 §12.3, D-126) — 공개 뷰가 바뀐 액션은 순번 있는 공개 이벤트를 하나 이상 낸다. 같은 시각으로 두 뷰를 그려 시계 값은 같다.
+     */
+    private static void assertEventMirror(YutMadangEngine engine, YutMadangState before, YutMadangState after,
+                                          List<YutMadangEvent> events, long now) {
+        try {
+            String a = MAPPER.writeValueAsString(engine.publicView(before, now));
+            String b = MAPPER.writeValueAsString(engine.publicView(after, now));
+            if (!a.equals(b)) {
+                assertThat(events).as("public view changed without a public event").anyMatch(e -> !e.isPrivate() && e.sequenced());
+            }
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new IllegalStateException(e);
         }
     }
 

@@ -256,7 +256,7 @@ UPDATE users SET password_hash = '__retired_no_login__' WHERE username = 'demo';
 ## 게임 공개 상태 (`MIRBOARD_<GAME>_STATUS`, D-128·D-364)
 
 게임마다 카탈로그 상태가 설정이다(`mirboard.<게임>.status`). 코드 기본값은 `application.yml` 과 그 게임 `*GameDefinition` 의 `@Value` 두 곳에
-있고 같아야 한다(지금은 열 게임 모두 같다 — 두 곳을 대조하는 정의 테스트는 원카드·구름항로·담바둑·별자리 수판·낱말 온도뿐이라 나머지 다섯은 바꿀 때
+있고 같아야 한다(지금은 열한 게임 모두 같다 — 두 곳을 대조하는 정의 테스트는 원카드·구름항로·담바둑·별자리 수판·낱말 온도뿐이라 나머지 다섯은 바꿀 때
 손으로 맞춘다). 운영에서는 **시크릿으로만** 덮어쓰고 `fly.toml [env]` 에는 같은 키를 두지 않는다(두 곳에 있으면 어느 값이 이기는지 헷갈린다). 평소에는
 시크릿을 두지 않는다 — 운영 `fly.toml` 에는 덮어쓰기가 없지만 시크릿은 이 문서로 알 수 없으니 바꾸기 전에 아래 `flyctl secrets list` 로 본다(공개 전에
 넣어 둔 시크릿이 남았을 수 있다 — 표의 낱말 온도 줄).
@@ -273,6 +273,7 @@ UPDATE users SET password_hash = '__retired_no_login__' WHERE username = 'demo';
 | 담바둑 | `MIRBOARD_DAMBADUK_STATUS` | `AVAILABLE` | D-281 공개(그전까지 `DISABLED`). 매치 표 `V21__dambaduk_match.sql` |
 | 별자리 수판 | `MIRBOARD_STAR_SQUARE_STATUS` | `AVAILABLE` | D-287 공개. 매치 표 `V22__star_square_match.sql`, 퍼즐은 jar 안 자원 4개(약 140KB — 기동 때 읽고 하나라도 없으면 기동 실패), 시간 배율 `mirboard.starsquare.time-scale` 은 운영 1.0(통합 테스트 전용) |
 | 낱말 온도 | `MIRBOARD_WORD_TEMP_STATUS` | `AVAILABLE` | D-330 공개(그전까지 `DISABLED`). 공개 전에 넣어 둔 시크릿 `=AVAILABLE` 은 값이 같아 지워도 된다. 자원·실시간 채점은 아래 "낱말 온도" |
+| 윷마당 | `MIRBOARD_YUTMADANG_STATUS` | `DISABLED` | 공개 전(D-344·D-348 — S4 에서 `AVAILABLE`). 매치 표 `V27__yut_madang.sql`(배포 때 Flyway — `DISABLED` 여도 생긴다). 공개 전 운영 시험판은 시크릿 `=AVAILABLE` 을 넣었다가 지운다 |
 
 | 값 | 허브 카탈로그 | 새 방 만들기 | 이미 있는 대기 중인 방 | 진행 중인 판 |
 | --- | --- | --- | --- | --- |

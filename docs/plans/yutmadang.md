@@ -1,6 +1,6 @@
 # 윷마당 — 열한 번째 게임 설계 (S0)
 
-> 상태: S0 승인(2026-12-02) · **S1 순수 엔진·시뮬레이션(D-347)** · 작성 2026-12-02 · main 병합·운영 공개는 관제가 한다(이 세션은 PR 까지).
+> 상태: S0·S1 승인(2026-12-02) · **S2 서버 연결(D-348·D-349)** · 작성 2026-12-02 · main 병합·운영 공개는 관제가 한다(이 세션은 PR 까지).
 > 결정: D-344(채택·자원 예약) · D-345(룰 v1) · D-346(카드 v1). 룰 정본 `docs/rules-yutmadang.md`.
 > 근거: 초안 페이지(전통 윷놀이 + Mirboard 원작 카드 16장, 2026-12-02 사용자 승인 — "이대로 진행, 수치는 봇 시뮬레이션 뒤") · 포트 계약
 > `docs/game-port.md` · 선례 얏추(차례 전체 마감 D-183·흔들기 미리보기 D-268)·오목(2:2 `TEAM_MODE` D-176)·담바둑(단계 흐름 D-274~D-281)·
@@ -79,7 +79,7 @@ domain.game.yutmadang
 └─ persistence/ StateStore·MatchRecorder(V27)·HeadToHead
 ```
 
-- 인프라에 게임 이름 0: `grep -rniE 'yutmadang|yut_madang|윷' server/src/main/java/com/mirboard/infra` 0건이 S2 완료 조건.
+- 인프라·공용 코드에 게임 이름 0: `ArchitectureBoundaryTest`(D-360) 통과가 S2 완료 조건(`grep -rn '윷' server/src/main/java/com/mirboard/infra` 0건도).
 
 ## 3. 상태 스케치
 
@@ -165,6 +165,9 @@ results 빔 & throwsLeft 0 & pending 없음 → 다음 좌석  /  편 말 모두
 - **S1 결과(D-347)**: 구조는 §2 그대로이되 `rules/` 는 한 작업대 `Table`(전이 전부)로 모았다 — 카드 효과가 이동·잡기·차례 흐름과 얽혀 파일을 나누면 상태를
   주고받는 코드가 더 많아졌다. 합법 수는 후보를 만들어 실제로 적용해 보고 거른다(`YutMadangEngine.legalActions` — 카드 대상까지 정확, 판이 작아 비용이 작다).
   판 길이·카드 표는 룰 §17.1. 말 수·가중치 그대로, 어려움 봇 보강은 S2.
+- **S2 결과(D-348·D-349)**: §1 표 그대로 붙었다 — 포트 변경 0·인프라 grep 0·새 `RoomOption` 0·새 Redis 키 0, 시작 이벤트 없음(resync). 봇 좌석 판별은
+  스타터가 `BotUserRegistry` 로(시작 고르기의 봇 시각 때문에 상태에 `bot` 을 적는다). 어려움 봇 보강은 효과가 없어 걷었다(D-349 — 운의 천장).
+  Docker 테스트: 서버 경로 6건·기록기 3건, Docker 없이: 정의 4·어댑터 6·기록 실패 격리 1.
 
 ## 9. 위험
 

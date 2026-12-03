@@ -493,6 +493,9 @@ default Optional<GameEvent> preview(GameState state, int seat, GameAction input)
   `YachtShakePreviewTest`·`YachtGameEngineTest.preview_…`, `GameEnginePreviewDefaultTest`(이제 씨앗포·얏추 둘만 override — 나머지 다섯은 그대로),
   인프라 `grep -rniE 'yacht|요트' server/src/main/java/com/mirboard/infra` 0건 유지.
 
+- **세 번째 구현 — 윷마당 윷 흔들기(D-348)**: 얏추와 같은 모양(`YutMadangAction.Shake{shaking, n}` → 공개·순번 없음 `YUT_SHAKING{seat, shaking, n}`,
+  시작·유지는 지금 던질 수 있는 좌석만, 멈춤은 빠지지 않은 좌석이면). 포트·인프라 변경 0, `GameEnginePreviewDefaultTest` 가 세 어댑터를 확인한다.
+
 ### 비공개 뷰 없음 — 오목에서 실증 (D-175)
 
 §1 설계 판단 2 의 "요트는 empty" 가 오목에서 처음 실제 경로를 탔다. `OmokGameEngine.privateView` 는 늘 `Optional.empty()` 이고,
