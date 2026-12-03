@@ -105,14 +105,16 @@ export function ParticipantCard({
           </span>
           <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs leading-4 text-muted-foreground">
             {bot && (
-              <Badge variant="secondary" className="px-1.5 py-0 text-[11px] leading-4">
+              // D-361 — 앱 화면의 배지 테두리가 2px(app-pop.css)라 줄 높이 14px 로 카드 높이를 지킨다(D-272).
+              <Badge variant="secondary" className="px-1.5 py-0 text-[11px] leading-[14px]">
                 봇
               </Badge>
             )}
             {ready && !host && (
               <Badge
                 variant="outline"
-                className="border-emerald-600 px-1.5 py-0 text-[11px] leading-4 text-emerald-700 dark:text-emerald-400"
+                // D-361 — 초록 테두리는 중요도로(app-pop.css 의 `.ui-badge` 남색 외곽선이 명시도로 이긴다).
+                className="!border-emerald-600 px-1.5 py-0 text-[11px] leading-[14px] text-emerald-700 dark:text-emerald-400"
               >
                 준비
               </Badge>

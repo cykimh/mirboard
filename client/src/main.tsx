@@ -22,3 +22,6 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <App />
   </React.StrictMode>,
 );
+
+// D-361 — 제목·버튼 글꼴(Jua)의 @font-face 는 첫 화면 CSS 밖 따로 받는 CSS 로(styles/fonts.ts). 오기 전에는 대체 글꼴로 그린다.
+void import('./styles/fonts');

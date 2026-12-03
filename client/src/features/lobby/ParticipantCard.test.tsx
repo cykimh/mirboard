@@ -88,3 +88,20 @@ describe('ParticipantCard — 방장의 [✕] (D-290)', () => {
     expect(screen.getByRole('button', { name: '철수 빼기' })).toBeDisabled();
   });
 });
+
+/**
+ * D-361 — 앱 화면의 배지는 2px 남색 외곽선(app-pop.css `.ui-badge`)이라 이 카드의 작은 배지가 꼴을 지키려면 색·줄 높이를 따로 정한다.
+ * "준비"는 초록 테두리를 남기고(중요도로 — `.ui-badge` 규칙의 명시도가 더 높다), 줄 높이 14px 로 늘어난 테두리 몫을 되돌려 D-272 의
+ * 촘촘한 카드 높이를 지킨다.
+ */
+describe('ParticipantCard — 작은 배지 (D-361)', () => {
+  it('"준비"는 초록 테두리를 지키고, "봇"·"준비" 모두 테두리 2px 만큼 줄 높이를 줄인다', () => {
+    renderCard({ ready: true });
+    expect(screen.getByText('준비')).toHaveClass('!border-emerald-600', 'leading-[14px]');
+  });
+
+  it('봇 배지도 같은 높이', () => {
+    renderCard({ bot: true });
+    expect(screen.getByText('봇')).toHaveClass('leading-[14px]');
+  });
+});

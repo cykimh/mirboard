@@ -196,6 +196,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   (`GET /api/users/{id}/head-to-head`, 게임별 `HeadToHeadSource`, 게스트·봇 제외)은 프로필과 대기실 카드. 턴 제한 선택지는
   `GameDefinition.turnSecondsChoices()`(원카드 끔·5·10·20·30). **D-361** — 앱 화면 꼴(B2 캐주얼 팝)은 `styles/app-pop.css` 한 곳이 게임판이 없는 화면의
   `.app-shell` 에만 입힌다(`:root` shadcn 변수·게임판 불변), 제목·버튼은 `font-display`(Jua), 메인 게임 묶음은 `features/lobby/gameGroups` 표(없으면 "새로 나온 게임").
+  Jua 는 첫 화면 CSS(`styles/index.css`)에 싣지 않는다 — `styles/fonts.ts` 를 `main.tsx` 가 그린 뒤 불러오고, 글꼴은 CSS 에 끼워 넣지 않으며(`vite.config` `assetsInlineLimit`) woff 는 걷는다(`fontsourceWoff2Only`).
+  내려앉는 버튼(`.ui-btn:active` translate)은 누르는 동안 위쪽 빈자리를 투명 층(`::before`)으로 메운다 — 위 끝을 누른 click 이 사라지지 않게(`appPopCss.test`·e2e `practice`).
 - D-153: **다음 판** — 친구 방은 판이 끝나면 대기실로 돌아가고, 판 도중 링크로 들어와 관전하던 사람은 그때 자동으로 앉는다
   (`spectators_since` 순서, 게임 최대 인원까지). 클라는 이 세션이 IN_GAME→WAITING 을 보면 결과 화면을 유지하고 [대기실로](`onBackToRoom`)로
   넘어간다(세 게임 공통). 그 사이 방이 다시 IN_GAME 이 되면(방장이 다음 판 시작) 유지를 풀고 게임판을 **새로 붙인다**(D-327 — `RoomPage` 의 `boardGen` 이 `<Suspense key>`, 같은 게임판을 그대로 두면 reset·resync 가 돌지 않아 지난 결과에 멈춘다). 진행 중 방의 관전 안내는 "이 판이 끝나면 다음 판에 함께해요".

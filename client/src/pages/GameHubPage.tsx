@@ -251,7 +251,8 @@ export function GameHubPage() {
                 // 보이는 별명이 이름에 들어가게(음성 조작 — 보이는 글자로 부를 수 있게).
                 aria-label={`내 프로필 — ${user.username}`}
                 title={`내 프로필 — ${user.username}`}
-                className="h-12 min-w-0 max-w-full justify-start gap-2 rounded-full pl-1 pr-4"
+                // [&_svg]:size-5 — 버튼 기본의 svg 16px 강제([&_svg]:size-4)를 덮어 계급 아이콘을 적은 크기(20px)로.
+                className="h-12 min-w-0 max-w-full justify-start gap-2 rounded-full pl-1 pr-4 [&_svg]:size-5"
               >
                 <Avatar className="h-[38px] w-[38px] border-2 border-line">
                   <AvatarImage src={avatarSrc(user.userId)} alt="" />
@@ -263,7 +264,12 @@ export function GameHubPage() {
                 {stats?.tier && !user.guest && <TierBadge tier={stats.tier} size={20} />}
                 <span className="min-w-0 truncate text-[18px] leading-tight">{user.username}</span>
               </Button>
-              {user.guest && <Badge variant="secondary">{t('hub.guest.badge')}</Badge>}
+              {/* 알약이 min-w-0 으로 줄어드는 줄이라 배지는 줄지도 줄을 바꾸지도 않는다(긴 guest- 별명 옆 휴대폰 폭에서 "게스/트"로 깨졌다). */}
+              {user.guest && (
+                <Badge variant="secondary" className="shrink-0 whitespace-nowrap">
+                  {t('hub.guest.badge')}
+                </Badge>
+              )}
             </div>
           ) : (
             <span />

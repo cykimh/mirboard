@@ -14,8 +14,7 @@
  *   shadcn Button(h-8)을 이긴다.
  */
 
-/* D-361 — 제목·버튼 글꼴 Jua(한 굵기). 글자가 쓰일 때만 그 유니코드 조각을 받는다. 게임판은 쓰지 않는다. */
-@import '@fontsource/jua/400.css';
+/* D-361 — 제목·버튼 글꼴 Jua 는 여기서 싣지 않는다(@font-face 87개가 첫 화면을 막는다) — styles/fonts.ts 를 main.tsx 가 그린 뒤 불러온다. */
 @import './tailwind.css';
 @import './tokens.css';
 @import './theme.css';

@@ -729,3 +729,36 @@ describe('GameHubPage — 게임 묶음 (D-361)', () => {
     expect(within(screen.getByText('방 p').closest('li')!).getByText('게임 중')).toBeInTheDocument();
   });
 });
+
+/** D-361 — 위쪽 알약(아바타·계급·별명)이 넓어진 뒤에도 옆 배지·계급 아이콘이 제 모양을 지킨다. */
+describe('GameHubPage — 위쪽 알약 (D-361)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    catalog.mockResolvedValue({ games: CATALOG });
+    list.mockResolvedValue({ rooms: [] });
+    stats.mockResolvedValue({ userId: 1, username: 'me', rating: 1210, tier: 'SILVER_MEDAL', games: [] });
+    useAuthStore.setState({ token: 'tok', user: { userId: 1, username: 'me' } as never });
+  });
+
+  it('게스트 배지는 줄어들거나 줄을 바꾸지 않는다 — 긴 guest- 별명 옆 휴대폰 폭에서 "게스/트"로 깨지지 않게', async () => {
+    useAuthStore.setState({ token: 'tok', user: { userId: 1, username: 'guest-a1b2c3d4', guest: true } as never });
+    renderHub();
+    const pill = await screen.findByRole('button', { name: '내 프로필 — guest-a1b2c3d4' });
+    const badge = within(pill.parentElement as HTMLElement).getByText('게스트');
+    expect(badge).toHaveClass('shrink-0', 'whitespace-nowrap');
+  });
+
+  it('알약 안 계급 아이콘은 적은 크기(20px) — 버튼의 svg 16px 강제([&_svg]:size-4)를 알약에서 덮는다', async () => {
+    renderHub();
+    const pill = await screen.findByRole('button', { name: '내 프로필 — me' });
+    expect(within(pill).getByRole('img', { name: '은메달' }).querySelector('svg')).toHaveAttribute('width', '20');
+    expect(pill).toHaveClass('[&_svg]:size-5');
+  });
+
+  it('게임 목록을 받는 동안의 자리표시는 앱 화면 색(ui-skeleton)으로 그린다 — 흰 카드 위에서 보이게', async () => {
+    catalog.mockReturnValue(new Promise(() => {}));
+    const { container } = renderHub();
+    expect(container.querySelectorAll('.ui-skeleton').length).toBeGreaterThan(0);
+  });
+});
