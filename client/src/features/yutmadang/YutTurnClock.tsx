@@ -1,39 +1,17 @@
-import { useEffect, useState } from 'react';
 import { FinalCount } from '@/components/game/FinalCount';
-import { useYutMadangStore, type Clock } from './yutMadangStore';
+import { deadlineOf, useSecondsLeft } from '@/components/game/turnClock';
+import { useYutMadangStore } from './yutMadangStore';
 
 export const TURN_URGENT_SECONDS = 5;
 
-function useSecondsLeft(clock: Clock | null, fullSeconds: number): number | null {
-  const fullMs = fullSeconds * 1000;
-  const deadline = fullSeconds > 0 && clock !== null ? clock.since + Math.min(clock.remainingMs ?? fullMs, fullMs) : null;
-  const [tick, setTick] = useState(() => ({ deadline, now: Date.now() }));
-  useEffect(() => {
-    if (deadline === null) return;
-    let timer = 0;
-    const run = () => {
-      const current = Date.now();
-      setTick({ deadline, now: current });
-      const left = deadline - current;
-      if (left <= 0) return;
-      timer = window.setTimeout(run, left % 1000 || 1000);
-    };
-    run();
-    return () => window.clearTimeout(timer);
-  }, [deadline]);
-  if (deadline === null) return null;
-  const now = tick.deadline === deadline ? tick.now : Date.now();
-  return Math.ceil(Math.max(0, deadline - now) / 1000);
-}
-
 /** 차례 전체 남은 초(D-183 — 던지기·옮기기로 다시 세지 않는다, 서버와 같다). 턴 제한이 없으면 null. */
 export function useTurnSecondsLeft(turnSeconds: number): number | null {
-  return useSecondsLeft(useYutMadangStore((s) => s.turnClock), turnSeconds);
+  return useSecondsLeft(deadlineOf(useYutMadangStore((s) => s.turnClock), turnSeconds));
 }
 
 /** 시작 카드 고르기 남은 초(20초, 룰 §4). */
 export function useDraftSecondsLeft(): number | null {
-  return useSecondsLeft(useYutMadangStore((s) => s.draftClock), 20);
+  return useSecondsLeft(deadlineOf(useYutMadangStore((s) => s.draftClock), 20));
 }
 
 export function YutTurnCountdown({ turnSeconds }: { turnSeconds: number }) {

@@ -95,7 +95,7 @@ class TichuRecorderFailureTest {
     private final RoomChipStore chipStore = mock(RoomChipStore.class);
     private final StompPublisher stomp = mock(StompPublisher.class);
     private final RoomChipService chips =
-            new RoomChipService(chipStore, mock(RoomService.class), bots, stomp, Clock.systemUTC());
+            new RoomChipService(chipStore, mock(RoomService.class), bots, stomp, Clock.systemUTC(), List.of());
 
     private final TichuMatchStateStore matchStateStore = mock(TichuMatchStateStore.class);
     private final RoomService roomService = mock(RoomService.class);

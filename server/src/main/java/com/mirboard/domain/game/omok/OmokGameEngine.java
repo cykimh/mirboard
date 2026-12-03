@@ -148,8 +148,26 @@ public final class OmokGameEngine implements GameEngine {
         } catch (RuntimeException e) {
             log.error("Omok bot policy failed, falling back: room={} seat={}", context.roomId(), seat, e);
         }
+        return plainTimeoutPlace(state);
+    }
+
+    /** 시간 초과 자동 수와 같은 자리의 보통 착수 — 봇의 연속 시간 초과 수를 올리지 않는다. */
+    private OmokAction plainTimeoutPlace(OmokState state) {
         Point p = rules.timeoutPoint(state);
         return new OmokAction.Place(p.x(), p.y());
+    }
+
+    /**
+     * D-365 — 인프라의 봇 폴백(봇 수가 예외·거절일 때 한 번)도 정책 안전망과 같은 보통 착수다. 기본({@link #timeoutAction} =
+     * {@code TimeoutPlace})이면 봇의 연속 시간 초과 수가 오른다. 둘 수 없으면(남의 차례·끝난 판) null.
+     */
+    @Override
+    public GameAction botFallbackAction(GameState state, int seat) {
+        OmokState s = omok(state);
+        if (s.isOver() || seat != s.turnSeat() || rules.legalActions(s, seat).isEmpty()) {
+            return null;
+        }
+        return plainTimeoutPlace(s);
     }
 
     @Override

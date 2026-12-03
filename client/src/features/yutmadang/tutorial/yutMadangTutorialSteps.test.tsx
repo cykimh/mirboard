@@ -1,7 +1,8 @@
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { YUT_MADANG_TUTORIAL_STEPS } from './yutMadangTutorialSteps';
-import { tutorialFor } from '@/features/tutorial/gameTutorials';
+import { loadTutorial } from '@/features/tutorial/gameTutorials';
+import { YUT_MADANG_TUTORIAL } from './yutMadangTutorial';
 
 /** 룰을 바꾸면 여기가 먼저 빨개진다 — 핵심 문구를 붙잡는다(`docs/rules-yutmadang.md`). */
 describe('윷마당 튜토리얼', () => {
@@ -13,9 +14,10 @@ describe('윷마당 튜토리얼', () => {
       return t;
     }).join('\n');
 
-  it('레지스트리에 등록돼 있고 판 토큰을 푼다', () => {
-    expect(tutorialFor('YUT_MADANG')?.seenKey).toBe('mirboard.tutorial.yutmadang.seen.v1');
-    expect(tutorialFor('YUT_MADANG')?.bodyClassName?.split(' ')).toContain('ym-tokens');
+  it('레지스트리에 등록돼 있고 판 토큰을 푼다', async () => {
+    await expect(loadTutorial('YUT_MADANG')).resolves.toBe(YUT_MADANG_TUTORIAL);
+    expect(YUT_MADANG_TUTORIAL.seenKey).toBe('mirboard.tutorial.yutmadang.seen.v1');
+    expect(YUT_MADANG_TUTORIAL.bodyClassName?.split(' ')).toContain('ym-tokens');
   });
 
   it('말 수·빽도·업기·잡기·지름길·카드 얻기와 쓰기·차례 전체 시간을 설명한다', () => {

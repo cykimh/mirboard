@@ -23,7 +23,10 @@ export const wordtempCssSource = readCss('./parts/29-wordtemp-table.css');
 export const yutmadangCssSource = readCss('./parts/31-yutmadang-table.css');
 export const gameMenuCssSource = readCss('./parts/24-game-menu.css');
 export const gameSurfaceCssSource = readCss('./parts/28-game-surface.css');
+export const appFxCssSource = readCss('./parts/30-app-fx.css');
 export const indexCssSource = readCss('./index.css');
 /** D-132 — 스컬킹 옆줄 손패 숨김이 맨 끝 블록인지 원문으로 본다. */
 export const responsiveCssSource = readCss('./parts/17-responsive.css');
 export const themeCssSource = readCss('./theme.css');
+/** D-361 — 앱 화면 "캐주얼 팝"(B2) 꼴. */
+export const appPopCssSource = readCss('./app-pop.css');

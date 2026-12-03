@@ -54,8 +54,7 @@
 - 게임 디스패치는 반드시 `domain.game.core.GameRegistry` 를 거친다 (`GameDefinition` Bean 자동 수집).
 - `domain.game.tichu` 는 `domain.game.core` 인터페이스만 의존한다.
 - `infra/ws/*`, `infra/rest/*` 컨트롤러는 도메인 서비스를 **호출만** 하고 룰 로직을 담지 않는다.
-- 새 게임 추가: `domain.game.{newgame}` 패키지 + `GameDefinition @Component` 등록 →
-  카탈로그·방 생성·엔진 디스패치가 자동 연결(로비/허브 컨트롤러 수정 불필요).
+- 새 게임 추가: 게임 폴더 밖에서 고치는 곳과 빠뜨리면 무엇이 잡는지는 [new-game-checklist.md](new-game-checklist.md) 가 정본이다(D-360).
 
 ---
 
@@ -194,7 +193,8 @@ envelope 규약과 토픽·큐·이벤트 카탈로그는 `docs/stomp-protocol.m
 
 - `infra.bot.BotScheduler` — 봇 차례에 백그라운드로 액션을 선택해 적용. 선택은 포트
   `GameEngine.botAction` 이 한다(티츄 = 공개 정보만 보는 결정적 `HeuristicBotPolicy`, D-118 /
-  포트 기본 = 합법 액션 균등 분포). 딜레이는 `mirboard.bot.delay-millis`(기본 700ms),
+  포트 기본 = `botFallbackAction`, D-365). 봇 수가 던지거나 거절되면 포트 `botFallbackAction`(기본 `timeoutAction`)을
+  한 번 두고, 그것도 안 되면 ERROR 후 그 루프를 끝낸다(D-365). 딜레이는 `mirboard.bot.delay-millis`(기본 700ms),
   봇 구동 통합 테스트는 0으로 override.
 - `infra.bot.TurnTimeoutScheduler` — 무응답 차례 자동 처리(자동 패스/스킵).
 

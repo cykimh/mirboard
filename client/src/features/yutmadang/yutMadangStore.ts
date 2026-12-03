@@ -26,12 +26,10 @@ import type {
   YutUseCard,
 } from '@/types/yutmadang';
 import { errorNoticePatch } from '@/components/notice/errorNotice';
+import type { TurnClock } from '@/components/game/turnClock';
 
-/** 차례 시계 기준 — remainingMs null 이면 차례 전체(D-183, 공개 뷰가 실어 준 차례 남은 시간이 아니면). */
-export interface Clock {
-  since: number;
-  remainingMs: number | null;
-}
+/** 차례 시계 기준(공용 `turnClock` — D-360). remainingMs null 이면 차례 전체(D-183). */
+export type Clock = TurnClock;
 
 /** 보낸 액션의 응답을 기다리는 상한(ms) — 담바둑·얏추와 같은 생각(소식이 없으면 풀고 다시 맞춘다). */
 export const PENDING_GUARD_MS = 3000;

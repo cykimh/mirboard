@@ -1,6 +1,7 @@
 package com.mirboard.domain.game.skullking.persistence;
 
 import com.mirboard.domain.game.core.HeadToHeadSource;
+import com.mirboard.domain.game.skullking.SkullKingGameDefinition;
 import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -17,7 +18,7 @@ public class SkullKingHeadToHead implements HeadToHeadSource {
 
     @Override
     public String gameType() {
-        return "SKULL_KING";
+        return SkullKingGameDefinition.ID;
     }
 
     @Override

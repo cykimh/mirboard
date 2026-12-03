@@ -40,12 +40,14 @@
 | 5g | 씨앗포 (턴제 포격 — 서버 정수 물리·연출 대기 엔진 타이머·봇·기록 + 클라 Canvas 전장·대본 재생·터치 조작·튜토리얼 — D-223 공개, `MIRBOARD_ARTILLERY_STATUS` 로 되돌림) | ✅ | `domain.game.artillery`, `client/src/features/artillery`, `docs/rules-artillery.md` (D-220~D-227, §20 — S4 포대·아이템, S5 2:2 팀전·딜레이 차례, 그림 스킨 층 `docs/artillery-skins.md`) |
 | 5h | 담바둑 (독창 2~3인 돌 옮기기·담 세우기 — 순수 엔진·포트 어댑터·봇 3단계·기록 V21 + 클라 7×7 판 세 겹·클래식 테마·튜토리얼 — D-281 공개 준비, `MIRBOARD_DAMBADUK_STATUS` 로 되돌림) | ✅ | `domain.game.dambaduk`, `client/src/features/dambaduk`, `docs/rules-dambaduk.md` (D-274~D-281) |
 | 5i | 별자리 수판 (마방진 동시 풀기 1~4인 — 같은 퍼즐 레이스, 오프라인 퍼즐 은행·대칭 16가지, 판 전체 `SYNC`·정답 은닉, 준비·마감·결과 보기·봇 페이스 엔진 타이머, 기록 V22 + 클라 밤하늘 판·숫자판·키보드·결과 비교·튜토리얼, 대기실 "퍼즐 제한" 라벨 — D-287 공개, `MIRBOARD_STAR_SQUARE_STATUS` 로 되돌림) **D-294** — 첫 완성 뒤 마감 15초, 작은 줄 합 칩·모서리 대각선 합, 전체 리셋(두 번 누르기), 완성한 사람만 아직 푸는 남의 판 보기(비공개 `PEER_BOARD`·비공개 뷰 `peers` — 공개 경로 0), 판을 화면에 맞춰 크게(375px 5×5 칸 58px, PC 는 판 가운데·숫자판 옆). | ✅ | `domain.game.starsquare`, `client/src/features/starsquare`, `docs/rules-starsquare.md` (D-282~D-287) |
-| 5j | 낱말 온도 (3~6인 낱말 연상 추리 — 출제자가 힌트를 내면 서버가 정답과의 온도(0~100)를 매겨 모두에게 공개, 차수 기준 온도를 넘기면 추리, 최대 5차. 미리 만든 유사도 표(정답 은행·표 v2, 기동 때 싣기) + 표 밖 힌트만 Claude 실시간 채점(방 잠금 밖·Postgres 캐시·하루 상한·끄기 스위치 — 엔진 타이머 결과 폴링), 정답·후보·공개 전 답 은닉, 봇 3단계(표 힌트만), 기록 V25·온도 신고 V26(낱말만) + 클라 유리 온도계 판·입력 검사·연출·효과음·튜토리얼, 대기실 "힌트 제한" 라벨, 포트 변경 0 — D-330 공개, `MIRBOARD_WORD_TEMP_STATUS` 로 되돌림) | ✅ | `domain.game.wordtemp`, `client/src/features/wordtemp`, `docs/rules-wordtemp.md`, `docs/plans/wordtemp.md` (D-310~D-330) |
+| 5j | 낱말 온도 (3~6인 낱말 연상 추리 — 출제자가 힌트를 내면 서버가 정답과의 온도(0~100)를 매겨 모두에게 공개, 차수 기준 온도를 넘기면 추리, 최대 5차. 맞힌 사람은 차수별 정답 점수 4·4·3·3·2 × 라운드(D-367 — 예전 +1), 아무도 못 맞히면 출제자 차수 점수 1·1·2·2·3 × 라운드(D-334). 미리 만든 유사도 표(정답 은행·표 v2, 기동 때 싣기) + 표 밖 힌트만 Claude 실시간 채점(방 잠금 밖·Postgres 캐시·하루 상한·끄기 스위치 — 엔진 타이머 결과 폴링), 정답·후보·공개 전 답 은닉, 봇 3단계(표 힌트만), 기록 V25·온도 신고 V26(낱말만) + 클라 유리 온도계 판·입력 검사·연출·효과음·튜토리얼, 대기실 "힌트 제한" 라벨, 포트 변경 0 — D-330 공개, `MIRBOARD_WORD_TEMP_STATUS` 로 되돌림) | ✅ | `domain.game.wordtemp`, `client/src/features/wordtemp`, `docs/rules-wordtemp.md`, `docs/plans/wordtemp.md` (D-310~D-330, D-334·D-367) |
 | 15 | 테이블 좌석 배치 (원카드·스컬킹 시계 방향 테이블형 좌석 + "다음" 표시·방향 화살표, 티츄 +1 을 왼쪽에 — 클라만) | ✅ | `client/src/components/seatOrder.ts`(`tableLayout`), `features/tichu/seatView.ts`, `docs/plans/table-seating.md` (D-132) |
 | 16 | 방 초대 링크 (공유창·복사·수동, 방마다 다른 카톡 미리보기, 로그인·게스트·가입 뒤 그 방으로, 자리 없음 → 바로 관전 + 안내, 대기실 끊김 120초 유예·화면 재동기화) | ✅ | `features/lobby/InviteLinkButton.tsx`·`shareRoomLink.ts`·`SpectateNotice.tsx`, `features/auth/returnPath.ts`, `infra.web.RoomPagePreviewController`, `infra.ws.WaitingLeaveGraceScheduler`, `ws/useRoomMeta.ts`, `docs/plans/room-invite.md` (D-133·D-134) |
 | 17 | 대기실 방장 기능 (봇 한 명씩 넣고 빼기, 대기실 강퇴 + 60초 재입장 금지, 최대 인원 조절 — 대기실 복귀도 그 정원으로, 판 도중 온 관전자가 다음 판에 앉으면 봇은 모두 빠짐) | ✅ | `room_bot_add.lua`·`room_remove_member.lua`·`room_return_waiting.lua`, `RoomService.addBots`·`removeBot`·`kickFromLobby`·`updateSettings(capacity)`, `features/lobby/ParticipantCard.tsx`·`RoomSettingsPanel.tsx` (D-290) |
+| 19 | 앱 공통 연출 — 판 끝 레이팅 변화 카드(숫자가 올라가고 계급이 오르면 축하·팡파르), 대기실 입장 팝·"뽁", 방장 시작 3·2·1 카운트다운(방 안 모두) | ✅ | `features/stats/MatchRatingChange.tsx`, `features/lobby/StartCountdown.tsx`, `POST /api/rooms/{id}/start-countdown` → 메타 `ROOM_START_COUNTDOWN`, `30-app-fx.css`, `tableSfx` `lobby.join`·`lobby.go`·`tier.up` (D-331·D-333) |
 | 18 | 메인 "열린 방"에 게임 중인 방도 (대기 중 위·게임 중 아래, 게임 중 표시·인원(봇)·관전자 수, [관전] — 봇과 연습 방 제외) | ✅ | `rooms:playing`(`room_start_now.lua` 넣기 · `room_finish`·`room_return_waiting`·`room_delete`·`room_leave` 빼기), `RoomService.listPlayingRooms`, `GET /api/rooms?status=IN_GAME`, `pages/GameHubPage.tsx`, `RoomModesIntegrationTest`, `docs/design/hub-playing-rooms/` (D-298) |
 | 19 | 게임 손맛 공통 부품 (마지막 3초 `FinalCount`·시간 초과 안내 `TimeoutNotice`·판 끝 제목·승패음 `matchEndTitle`·`matchOutcomeCue`·판 끝 붙잡기 `useEndHold`·결과음 우선권, D-336 — 게임별 적용은 D-337~D-340) | ✅ 공통 부품 · 🚧 게임별 적용 | `client/src/components/game/`, 설계 `docs/plans/game-feel.md` |
+| 20 | 구조 보강 1차 (서버 경계·등록 검사 `ArchitectureBoundaryTest`·`GameConfigKeysTest`·`GameRegistry` 기동 검사, 게임판 오류 경계, 클라 등록 검사 디렉터리·서버 원문화, 공용 차례 시계 훅, CI 단위·통합 두 잡·Flyway 번호 검사·decisions.md 병합 검사, 새 게임 체크리스트 — D-360) | ✅ (차례 시계 훅은 1단계) | §11·§13, `docs/new-game-checklist.md` |
 
 설계 단계(Phase 1)부터 클라이언트 통합·UI 리디자인(Phase 20)까지 로드맵 항목이 완료
 표시되어 있다(`docs/plans/mvp-roadmap.md`).
@@ -141,7 +143,8 @@
   소원 해제는 공개 `WISH_CLEARED` 로 알리며, 클라 리듀서가 라운드 종료 뷰·종료 표시·에러 문구를 직접
   맞춘다 — 플레이당 0.036회, 남은 것은 라운드 경계(`ROUND_STARTED`)뿐(`TichuEventStreamIT` 가 단언).
   원카드 손패 이벤트(`HAND_DEALT`·`HAND_UPDATED`)도 같은 확장을 쓴다(D-129 — 손패 순서는 `handVersion` 이 지킨다).
-  스컬킹 `HAND_DEALT` 는 아직 순번을 쓴다(라운드당 1회 구멍, D-103 수용).
+  스컬킹 `HAND_DEALT` 는 아직 순번을 쓴다(라운드당 1회 구멍, D-103 수용). D-365 — "비공개 = 순번 없음"이 포트 기본값이 됐고(스컬킹만 true 고정,
+  브로드캐스터가 타입마다 한 번 WARN), `"private"` 키는 포트의 `@JsonIgnore` 로 어느 게임 payload 에도 없다.
 
 처리 흐름과 이벤트 카탈로그는 `docs/architecture.md` §4.2 / `docs/stomp-protocol.md`.
 관련 테스트: `GameStompControllerIntegrationTest`, `StompLobbyIntegrationTest`.
@@ -290,7 +293,7 @@
   `recent` 최근 5결과)에 `UserGameStatsService.record`·`recordDraw` 가 누적 전적과 같은 트랜잭션에서 쌓는다. 달 경계는
   Asia/Seoul 1일 0시(`StatsMonth`, 주입 `Clock`). 랭킹 순서는 이번 달 승수 → 승률 → 판수, 계급은 누적 레이팅 그대로.
   메인 랭킹 카드는 전체·게임 선택 상자 + 등수·유저(계급 아이콘)·전적·승률·최근 5경기, 메인 목록 카드(랭킹·대기 중인 방)는
-  높이 고정 + 안쪽 스크롤(`features/lobby/hubScroll`). 지난 기록 채우기는 `ops/db/backfill-monthly-stats.sql`(수동).
+  높이 고정 + 안쪽 스크롤(`features/lobby/hubScroll`).
 - **계급표**(D-266): 메인 랭킹 카드 머리 줄·프로필 계급 옆 [계급표] → 16단계 표(아이콘·이름·필요 점수·왕관 순위, 내 계급 강조). 숫자는 `features/stats/tierTable.ts`(테스트가 서버 `Tier.java` 원문과 대조).
 
 관련 테스트: `EloCalculatorTest`, `StatsMonthTest`(달 경계·같이 쌓기), `UserGameStatsServiceIT`(이번 달 누적·정렬·최근 5·봇/게스트 제외), `V11UserGameStatsMigrationIT`,
@@ -314,6 +317,11 @@
 - **메인 게임 카드 [참여하기](D-189)**: 인원은 카드 오른쪽 위 작은 알약(카드 높이 150 → 126px), [참여하기]는 그 게임의 빈 대기실에
   `join-or-reconnect` 로 들어가고(내가 앉은 방 → 사람 많은 방 → 먼저 만든 방) 없거나 자리를 뺏기면 모달 없이 방을 만든다
   (`features/lobby/quickJoin` — 이름 "{별명}님의 {게임} 방"). 준비 중 게임엔 버튼 없음. 서버 변경 0.
+- **앱 화면 B2 "캐주얼 팝"(D-361·D-362)**: 메인(D-361)·대기실(D-362 — 참가자 스티커·빈자리 칸 안 [＋ 봇 추가]·점선 설정 줄·이어 붙인 고르기 칸·
+  휴대폰 sticky 시작 칸)·토스트·떠 있는 안내. 꼴은 `styles/app-pop.css` 한 곳(게임판이 없을 때만 — 게임판·`:root` shadcn 변수 불변), 서버 변경 0.
+  D-366 — 휴대폰 메인은 "열린 방"·게임 묶음 제목을 눌러 접고(기억), 열린 방 목록은 두 줄 높이, 스컬킹·구름항로·씨앗포는 맨 끝 "미출시" 묶음(플레이는 그대로).
+- **서버비 후원(D-368)**: 메인 맨 아래 한 줄 + 판을 끝까지 마치고 [대기실로] 돌아온 대기실 아래쪽 한 줄 카드(이 브라우저 3판째부터, [다음에]·창 열기 뒤
+  14일 숨김) → 후원 창(PC 는 화면에서 그린 QR, 휴대폰은 [카카오페이로 보내기]), `features/support/`. 링크는 `supportLink.KAKAOPAY_SUPPORT_URL` 한 곳, 서버 변경 0.
 - **쉬던 서버 알림(D-197)**: 메인이 다시 보일 때·`online` 에 방 목록을 바로 받아 서버를 미리 깨우고, 방 만들기 모달·[참여하기]가 2초를
   넘기면 버튼이 "서버 깨우는 중… (최대 30초)"(`features/lobby/useSlowNotice`).
 - 게임판: `GameTable`, `SortableHand`(@dnd-kit 손패 정렬), `CardChip`, `SeatAvatar`,
@@ -327,8 +335,8 @@
   맨 위에 "…관전으로 들어왔어요" 안내(`SpectateNotice` — 세 렌더 분기 모두, 탭에서 한 번: 새로고침·허브 "구경하기"·패널 관전에는 안 뜸), 첫 입장이
   `ROOM_FULL`·`GAME_ALREADY_STARTED`(확인과 입장 사이 경합)면 "자리가 없어요 — 관전할까요?", `ROOM_NOT_FOUND` 면 "방이 없어졌어요" 패널. 방 화면을
   떠나면 탭 제목을 "Mirboard" 로 되돌린다.
-- **튜토리얼(D-121)**: 게임별 레지스트리(`features/tutorial/gameTutorials.ts`) + 게임 중립
-  `TutorialDialog`/`useTutorialGate`. 진입점은 허브 게임 카드 '게임 방법', 대기실 헤더 버튼 + 그 게임
+- **튜토리얼(D-121)**: 게임별 레지스트리(`features/tutorial/gameTutorials.ts` — D-363 부터 동적 import 로더, 허브·대기실은 `hasTutorial`·
+  `LazyTutorialDialog` 로 열 때 받는다. 첫 화면 JS 411→298KB) + 게임 중립 `TutorialDialog`/`useTutorialGate`. 진입점은 허브 게임 카드 '게임 방법', 대기실 헤더 버튼 + 그 게임
   대기실 첫 입장 1회 자동 노출(D-154 에서 폐지 — 버튼으로만), 스컬킹 게임판 '규칙'(수동). 스컬킹은 13단계(단계마다
   `rules-skullking.md` § 인용) + '누가 이길까?' 4문제. A2 의 허브 첫 방문 자동 노출은 여기로 옮겼다.
 - **Phase 20(D-76/77)**: Tailwind v3(`preflight:false`) + shadcn/ui(slate, CSS vars),
@@ -347,6 +355,12 @@
   | 원카드 `.oc-felt`(4인) | 124 · 412 | 44 · **492** | 124 · 412 | 44 · **524** |
   | 요트 `.yt-felt` | 116 · 207 | 44 · **279** | 116 · 209 | 44 · **311** |
   | 구름항로 `.cr-board`(정사각) | 81 · 331 | 44 · **355** | 81 · 346 | 44 · **370** |
+
+- **게임판 오류 경계(D-360)** ✅: 게임판 export 는 `pages/gameTables.boardLazy`(지연 로딩 + `components/game/BoardErrorBoundary`)로만 — 렌더 오류·조각
+  2차 로드 실패는 "게임판을 그리지 못했어요" 대체 화면([다시 불러오기] = 다시 붙여 resync, [나가기] = 게임 중이면 탈주 확인), 앱 루트는 `AppErrorBoundary`.
+  전역 `button` hover 명시도 (0,0,1)(`button:where(:hover:not(:disabled))`) ✅ — 브라우저 hover 스크린샷은 미확인.
+- **공용 차례 시계 훅(D-360 A8 1단계)** ✅: `components/game/turnClock`(`deadlineOf`·`useSecondsLeft`·`useStaleTurnRecovery`) — 원카드·구름항로·씨앗포가 쓴다.
+  씨앗포 멈춘 차례 복구(D-140 방식, 조준 단계)는 이때 새로 붙었다. 오목·얏추·담바둑은 2단계.
 
 관련 테스트(Vitest): `tichuStore.*`, `authStore`, `roomChatStore`, `effectStore`, `handType` 등.
 
@@ -391,18 +405,25 @@
 
 ## 13. 테스트 현황
 
-- **서버**: **2302건** (D-281 시점 — 담바둑 공개 준비, `--rerun` 실측 실패 0·건너뜀 7, 그중 Docker 불필요 1990건(86%) — 담바둑 도메인 111건(Docker 불필요 106)·서버 경로 IT 5·기록 실패 격리 1. D-223 시점 1971건 — 씨앗포 공개 뒤, `--rerun` 실측 실패 0·건너뜀 5, 그중 Docker 불필요 1690건(86%) — 씨앗포 도메인 51건(Docker 불필요 49)·서버 경로 IT 3·기록 실패 격리 1. D-196 시점 1955건 — 여섯 게임 공개 뒤 + 카탈로그 `playerCounts` 단위 4건, `--rerun` 실측 실패 0·건너뜀 5, 그중 Docker 불필요 1679건(86%) — 오목 도메인 144건(Docker 불필요 138)·오목 서버 경로 IT 4·기록 실패 격리 1. D-200 시점 1825건 — 요트 도메인 106·Docker IT 5건과 오목·구름항로 도메인 포함, `--rerun` 실측 실패 0, 그중 Docker 불필요 1567건(86%). D-165 시점 1495건 — 계급 5·왕관 IT 1·찾기 난이도 1건, 그중 Docker 불필요 1253건. D-162 시점 1489건 — 내보내기 단위 6·IT 1건, 그중 Docker 불필요 1248건. D-161 시점 1482건 — 대기실 설정 단위 9·IT 2건, 그중 Docker 불필요 1242건. D-160 시점 1471건 — 게임별 판수 IT +1, 그중 Docker 불필요 1233건. D-158 시점 1470건 — 하트비트 IT +1, 그중 Docker 불필요 1233건. D-156 시점 1469건 — 비밀번호 길이 규칙 +9, 그중 Docker 불필요 1233건. D-155 시점 1460건 — 음성 신호 중계 +6, 그중 Docker 불필요 1224건. D-154 시점 1454건 — 상대 전적 IT +1, 그중 Docker 불필요 1218건. D-153 시점 1453건 — 대기실 복귀 IT +4·매치 진행 규칙 재작성, 리매치 테스트 삭제, 그중 Docker 불필요 1218건. D-149 시점 1452건 — 별명 규칙 +17건, 그중 Docker 불필요 1221건. D-143 시점 1435건 — 방장 시작에서 준비·정원 조건 테스트 3건 제거, 그중 Docker 불필요 1204건. D-140 시점 1438건 — 대기실 준비 경합 BY-3 IT 2건·진행 킥 턴 데드라인 3건·락 소유 확인 IT 4건, 그중 Docker 불필요 1206건. D-138 미리보기 이미지 시점 1429건 — 렌더러 이미지 2건. D-137 시점 1427건 — 관전자 착석 IT 1건. D-136 시점 1426건 — `RoomServiceStartNowTest` 6건 + `RoomModesIntegrationTest` 12건. D-135 시점 1408건 — `RoomServiceHostAbortTest` 6건 + 봇 판 강제 종료 IT 1건. D-134 시점 1401건. 전체 `--rerun` 실측 실패 0, 그중 Docker 불필요 1203건(84%) · Docker IT 226건. 대형 봇 평가 5건은 `MIRBOARD_BOT_EVAL=1` 전용이라 skip. D-131 공개 전환 시점 1327건 + 방 미리보기 `infra.web.*` 51건(그중 Docker 불필요 45건 — 그래핌 자르기·표식 경고 12건 포함) + 입장 갈래 `RoomServiceJoinOrReconnectTest` 5건 + 대기실 끊김 유예 18건(`WaitingLeaveGraceSchedulerTest` 14·`RoomDisconnectHandlerTest` +4, D-134 — 둘 다 Docker 불필요)). 게임별 내역(같은 실측 — D-133 은 게임 도메인 무변경): 티츄 도메인 312건(그중 Docker 불필요 304건), 스컬킹 도메인 375건(371건), 원카드 도메인 191건(187건) + 원카드 서버 경로 IT 10건(`OneCardRaceIT`·`OneCardBotMatchSimulationIT`)·엔진 타이머 단위 17건. 매치 기록 실패 격리는 세 게임 모두 `infra.ws.*RecorderFailureTest`(8건, D-130·D-131). 테스트 JVM 힙 1g · 컨텍스트 캐시 상한 4(IT 가 늘어 기본 512m 에서 OOM — D-122 검증 중 발견).
+- **서버**: **2770건** (D-360 시점 2026-12-03 — `./scripts/metrics.sh`, 실패 0·건너뜀 10, Docker 불필요 2391건(86%), 345클래스 = unitTest 270 + integrationTest 75. D-281 시점 2302건 — 담바둑 공개 준비, `--rerun` 실측 실패 0·건너뜀 7, 그중 Docker 불필요 1990건(86%) — 담바둑 도메인 111건(Docker 불필요 106)·서버 경로 IT 5·기록 실패 격리 1. D-223 시점 1971건 — 씨앗포 공개 뒤, `--rerun` 실측 실패 0·건너뜀 5, 그중 Docker 불필요 1690건(86%) — 씨앗포 도메인 51건(Docker 불필요 49)·서버 경로 IT 3·기록 실패 격리 1. D-196 시점 1955건 — 여섯 게임 공개 뒤 + 카탈로그 `playerCounts` 단위 4건, `--rerun` 실측 실패 0·건너뜀 5, 그중 Docker 불필요 1679건(86%) — 오목 도메인 144건(Docker 불필요 138)·오목 서버 경로 IT 4·기록 실패 격리 1. D-200 시점 1825건 — 요트 도메인 106·Docker IT 5건과 오목·구름항로 도메인 포함, `--rerun` 실측 실패 0, 그중 Docker 불필요 1567건(86%). D-165 시점 1495건 — 계급 5·왕관 IT 1·찾기 난이도 1건, 그중 Docker 불필요 1253건. D-162 시점 1489건 — 내보내기 단위 6·IT 1건, 그중 Docker 불필요 1248건. D-161 시점 1482건 — 대기실 설정 단위 9·IT 2건, 그중 Docker 불필요 1242건. D-160 시점 1471건 — 게임별 판수 IT +1, 그중 Docker 불필요 1233건. D-158 시점 1470건 — 하트비트 IT +1, 그중 Docker 불필요 1233건. D-156 시점 1469건 — 비밀번호 길이 규칙 +9, 그중 Docker 불필요 1233건. D-155 시점 1460건 — 음성 신호 중계 +6, 그중 Docker 불필요 1224건. D-154 시점 1454건 — 상대 전적 IT +1, 그중 Docker 불필요 1218건. D-153 시점 1453건 — 대기실 복귀 IT +4·매치 진행 규칙 재작성, 리매치 테스트 삭제, 그중 Docker 불필요 1218건. D-149 시점 1452건 — 별명 규칙 +17건, 그중 Docker 불필요 1221건. D-143 시점 1435건 — 방장 시작에서 준비·정원 조건 테스트 3건 제거, 그중 Docker 불필요 1204건. D-140 시점 1438건 — 대기실 준비 경합 BY-3 IT 2건·진행 킥 턴 데드라인 3건·락 소유 확인 IT 4건, 그중 Docker 불필요 1206건. D-138 미리보기 이미지 시점 1429건 — 렌더러 이미지 2건. D-137 시점 1427건 — 관전자 착석 IT 1건. D-136 시점 1426건 — `RoomServiceStartNowTest` 6건 + `RoomModesIntegrationTest` 12건. D-135 시점 1408건 — `RoomServiceHostAbortTest` 6건 + 봇 판 강제 종료 IT 1건. D-134 시점 1401건. 전체 `--rerun` 실측 실패 0, 그중 Docker 불필요 1203건(84%) · Docker IT 226건. 대형 봇 평가 5건은 `MIRBOARD_BOT_EVAL=1` 전용이라 skip. D-131 공개 전환 시점 1327건 + 방 미리보기 `infra.web.*` 51건(그중 Docker 불필요 45건 — 그래핌 자르기·표식 경고 12건 포함) + 입장 갈래 `RoomServiceJoinOrReconnectTest` 5건 + 대기실 끊김 유예 18건(`WaitingLeaveGraceSchedulerTest` 14·`RoomDisconnectHandlerTest` +4, D-134 — 둘 다 Docker 불필요)). 게임별 내역(같은 실측 — D-133 은 게임 도메인 무변경): 티츄 도메인 312건(그중 Docker 불필요 304건), 스컬킹 도메인 375건(371건), 원카드 도메인 191건(187건) + 원카드 서버 경로 IT 10건(`OneCardRaceIT`·`OneCardBotMatchSimulationIT`)·엔진 타이머 단위 17건. 매치 기록 실패 격리는 세 게임 모두 `infra.ws.*RecorderFailureTest`(8건, D-130·D-131). 테스트 JVM 힙 1g · 컨텍스트 캐시 상한 4(IT 가 늘어 기본 512m 에서 OOM — D-122 검증 중 발견).
   단위(룰 엔진·족보·ELO·JWT·카탈로그·포트 어댑터) + 통합(Testcontainers PostgreSQL 16/
   Redis — auth/rooms/STOMP/봇/동시성/매치 영속/2-인스턴스 인계).
-  집계 방식: `./gradlew :server:test --rerun` 뒤 `server/build/test-results/test/TEST-*.xml` 을 합한다. 클래스는 **파일 이름의 바깥 클래스**로
+  집계 방식: `./scripts/metrics.sh`(서버 `unitTest`·`integrationTest` 를 `--rerun` 한 뒤 두 결과 폴더의 `TEST-*.xml` 을 합한다 + 클라 vitest JSON). 클래스는 **파일 이름의 바깥 클래스**로
   묶는다 — `@Nested` 는 `$` 앞, `@DisplayName` 을 단 `@Nested` 는 스위트 이름이 표시 이름이라 이름 속성으로는 패키지에 안 묶인다(스컬킹이
   그렇다). 게임 도메인 = `com.mirboard.domain.game.{게임}.` 아래, Docker 불필요 = 바깥 클래스 이름이 `IT`·`IntegrationTest` 로 끝나지 않는 것.
   재현 스크립트는 `docs/case-study-multi-game.md` 부록 (6).
-- 룰·봇 단위는 **Docker 불필요** — `./scripts/check.sh rules` 에 묶여 있다(티츄·스컬킹·원카드 룰 + 세 봇
-  평가, ~20s). 스컬킹·원카드 매치 기록 IT(D-115·D-128)는 Docker 가 필요해 `rules` 에서 뺐다.
-- **클라이언트**: **1897건 / 145파일** (D-281 시점 실측, 실패 0 — 담바둑 38건(게임판·스토어·효과음·튜토리얼 32 + CSS 6) 포함. D-226 시점 1273건 / 108파일, 실패 0 — 씨앗포 42건·2:2 시작 인원 안내 1건 포함(그사이 main 에 들어온 다른 게임 테스트 포함). D-224 시점 1249건 / 107파일 — 씨앗포 36건 포함. D-223 시점 1235건 / 107파일 — 씨앗포 26건 포함. D-196 시점 1209건 / 103파일 — 오목 33건(게임판·스토어·판 입력·튜토리얼 28 + CSS 5)·인원 표기 +5건/+1파일 포함. D-200 시점 1114건 / 92파일 — 요트 게임판·스토어·튜토리얼·CSS 35건 포함. D-166 시점 1074건 / 87파일 — 색 계급 아이콘·좌석 계급. D-165 시점 1072건 / 86파일 — 좌석 채팅 한 줄·계급 아이콘·찾기 난이도. D-162 시점 1063건 / 85파일 — 내보내기 좌석 버튼·확인 창 +7건. D-161 시점 1056건 / 85파일 — 대기실 설정 패널·준비·버튼 크기, 방 만들기 옵션 테스트 정리. D-160 시점 1053건 / 84파일 — 차례 강조 +3·손패 2줄 +3·랭킹 순서 +2건. D-159 시점 1045건 / 84파일 — 음성 꺼짐 +1건/+1파일. D-158 시점 1044건 / 83파일 — 하트비트 설정 +1·음성 4명 +3건. D-157 시점 1040건 — 토스트 +5건/+1파일·마이크 오류 토스트 +1건. D-156 시점 1034건 / 82파일 — 티츄·스컬킹 음성 대화·비밀번호 4자 +3건. D-155 시점 1031건 — 음성 대화 훅·게임판 +11건/+1파일. D-154 시점 1020건 — 턴 선택지·가운데 칸·메인 배치·프로필·상대 전적·더블클릭·효과음/이모지·경쟁 버튼 +23건/+1파일. D-153 시점 997건 — 대기실 복귀 뒤 결과 화면 유지·[대기실로]·다음 판 관전 안내 +7건. D-152 시점 990건 — 더미 눌러 먹기·먹기 비행 +8건. D-150 시점 982건 — 별명 가입 칸 +1건. D-147 시점 981건 — 계급 배지 테마 색·대비 +4건/+1파일. D-146 시점 977건 / 79파일 — 색약 모드·로비 채팅 테스트 −6건/−1파일, 기본 라이트·로비 정리·참가자 카드 +5건/+1파일. D-145 시점 978건 — 사이트 이름 없는 메인 +1건. D-144 시점 977건 — 원카드 손패 뒷면·이전 카드·잡기 문구 +7건. D-143 시점 970건 — 대기실 방장 시작·방 만들기 인원 안내로 준비 관련 테스트 정리 −5건. D-141 시점 975건 — 게임판 지연 로딩 가드·조각 새로고침 +10건/+2파일. D-140 시점 965건 — 원카드 멈춘 차례 복구 +7건. D-139 시점 958건 — 원카드 상태 줄·카드 비행 +10건. D-138 시점 948건 / 77파일 — 미리보기 이미지 3건·오류 문구 한국어화 7건, +2파일. D-137 시점 938건 / 75파일 — 관전자 자리에 앉기 +5건. D-136 시점 933건 / 75파일 — 방 만들기 두 갈래·지금 시작 버튼·안내·연습 표시·허브 +23건. D-135 시점 910건 / 75파일 — 게임판 "게임 종료" 버튼 3게임·RoomPage 조건·재접속 배너 +18건/+1파일. D-132 후속 시점 892건 / 74파일 — 끝난 판 차례 숨김·스컬킹 리드 대기·라이트 대비·좁은 좌석 이름·481~560px·채팅 폴더 경계 +7건/+1파일. D-134 시점 885건 / 73파일. D-133 방 초대 링크 시점 865건 / 72파일(돌아갈 주소·공유 함수·로그인/가입·라우팅·방 화면·초대 버튼·관전 안내·허브 관전 기록·`index.html` 117건 포함) + 최종 리뷰 반영 20건(대기실 화면 재동기화 `useRoomMeta`·방 화면 14건, 관전 안내 상태 영역 5건, 수동 복사 선택 1건). D-132 시점 748건 / 65파일). Vitest + RTL — 스토어
-- **화면 자동 점검(E2E, D-142)**: Playwright 8건(데스크톱·휴대폰 × 게스트 입장 + 세 게임 봇과 연습) — `npm --prefix client run e2e`, CI `bundle-jar` 잡이 묶은 jar 로 실행.
+- 룰·봇 단위는 **Docker 불필요** — `./scripts/check.sh rules` = `:server:unitTest`(모든 게임 — 이름이 IT·IntegrationTest 로 끝나지 않는
+  클래스 전부, ~3m30s, D-360). 매치 기록 IT 는 이름이 IT 라 저절로 빠진다.
+- **구조 검사(D-360)** ✅: 서버 `ArchitectureBoundaryTest`(모듈 경계 규칙 ①~③ + ④ 게임 이름 — 게임 패키지 밖 코드의 문자열·식별자, 허용 5파일)·
+  `GameConfigKeysTest`(yml 게임 블록 키가 읽힘 — 원카드 경쟁 설정이 `omok:` 아래 있던 것을 고침)·`GameRegistry` 기동 검사(정의 정합성·상대 전적/최고 점수
+  소스 `gameType`)·`RoomChipServiceBettingGuardTest`(판돈은 티츄만 — 검사를 core 에서 칩 정산으로 옮김), 카탈로그 IT 위치(`games[N]`) 단정 제거,
+  배율 없는 `record`·`recordDraw` 오버로드 제거. 클라 `gameTables.test`·`features/sharedBoundary.test`·`games/registryCompleteness.test`·
+  `pages/boardContract.test`(손 목록 대신 게임 폴더·서버 `*GameDefinition.java` 원문), practice e2e 의 카탈로그 ↔ GAMES 표 대조, `voiceClips.test` 의
+  서버 `SoundClipKey` 대조.
+- **클라이언트**: **2358건 / 177파일** (D-360 시점 2026-12-03 실측, 실패 0. D-281 시점 1897건 / 145파일, 실패 0 — 담바둑 38건(게임판·스토어·효과음·튜토리얼 32 + CSS 6) 포함. D-226 시점 1273건 / 108파일, 실패 0 — 씨앗포 42건·2:2 시작 인원 안내 1건 포함(그사이 main 에 들어온 다른 게임 테스트 포함). D-224 시점 1249건 / 107파일 — 씨앗포 36건 포함. D-223 시점 1235건 / 107파일 — 씨앗포 26건 포함. D-196 시점 1209건 / 103파일 — 오목 33건(게임판·스토어·판 입력·튜토리얼 28 + CSS 5)·인원 표기 +5건/+1파일 포함. D-200 시점 1114건 / 92파일 — 요트 게임판·스토어·튜토리얼·CSS 35건 포함. D-166 시점 1074건 / 87파일 — 색 계급 아이콘·좌석 계급. D-165 시점 1072건 / 86파일 — 좌석 채팅 한 줄·계급 아이콘·찾기 난이도. D-162 시점 1063건 / 85파일 — 내보내기 좌석 버튼·확인 창 +7건. D-161 시점 1056건 / 85파일 — 대기실 설정 패널·준비·버튼 크기, 방 만들기 옵션 테스트 정리. D-160 시점 1053건 / 84파일 — 차례 강조 +3·손패 2줄 +3·랭킹 순서 +2건. D-159 시점 1045건 / 84파일 — 음성 꺼짐 +1건/+1파일. D-158 시점 1044건 / 83파일 — 하트비트 설정 +1·음성 4명 +3건. D-157 시점 1040건 — 토스트 +5건/+1파일·마이크 오류 토스트 +1건. D-156 시점 1034건 / 82파일 — 티츄·스컬킹 음성 대화·비밀번호 4자 +3건. D-155 시점 1031건 — 음성 대화 훅·게임판 +11건/+1파일. D-154 시점 1020건 — 턴 선택지·가운데 칸·메인 배치·프로필·상대 전적·더블클릭·효과음/이모지·경쟁 버튼 +23건/+1파일. D-153 시점 997건 — 대기실 복귀 뒤 결과 화면 유지·[대기실로]·다음 판 관전 안내 +7건. D-152 시점 990건 — 더미 눌러 먹기·먹기 비행 +8건. D-150 시점 982건 — 별명 가입 칸 +1건. D-147 시점 981건 — 계급 배지 테마 색·대비 +4건/+1파일. D-146 시점 977건 / 79파일 — 색약 모드·로비 채팅 테스트 −6건/−1파일, 기본 라이트·로비 정리·참가자 카드 +5건/+1파일. D-145 시점 978건 — 사이트 이름 없는 메인 +1건. D-144 시점 977건 — 원카드 손패 뒷면·이전 카드·잡기 문구 +7건. D-143 시점 970건 — 대기실 방장 시작·방 만들기 인원 안내로 준비 관련 테스트 정리 −5건. D-141 시점 975건 — 게임판 지연 로딩 가드·조각 새로고침 +10건/+2파일. D-140 시점 965건 — 원카드 멈춘 차례 복구 +7건. D-139 시점 958건 — 원카드 상태 줄·카드 비행 +10건. D-138 시점 948건 / 77파일 — 미리보기 이미지 3건·오류 문구 한국어화 7건, +2파일. D-137 시점 938건 / 75파일 — 관전자 자리에 앉기 +5건. D-136 시점 933건 / 75파일 — 방 만들기 두 갈래·지금 시작 버튼·안내·연습 표시·허브 +23건. D-135 시점 910건 / 75파일 — 게임판 "게임 종료" 버튼 3게임·RoomPage 조건·재접속 배너 +18건/+1파일. D-132 후속 시점 892건 / 74파일 — 끝난 판 차례 숨김·스컬킹 리드 대기·라이트 대비·좁은 좌석 이름·481~560px·채팅 폴더 경계 +7건/+1파일. D-134 시점 885건 / 73파일. D-133 방 초대 링크 시점 865건 / 72파일(돌아갈 주소·공유 함수·로그인/가입·라우팅·방 화면·초대 버튼·관전 안내·허브 관전 기록·`index.html` 117건 포함) + 최종 리뷰 반영 20건(대기실 화면 재동기화 `useRoomMeta`·방 화면 14건, 관전 안내 상태 영역 5건, 수동 복사 선택 1건). D-132 시점 748건 / 65파일). Vitest + RTL — 스토어
   리듀서, 족보 타입, 카드 에셋 매핑 등.
+- **화면 자동 점검(E2E, D-142)**: Playwright 34건(4파일 × 데스크톱·휴대폰 — 게스트 입장 + 공개 게임 봇과 연습 10 + 카탈로그 ↔ GAMES 표 대조(D-360) +
+  담바둑·별자리 수판 3·낱말 온도 판, 별자리 수판·낱말 온도는 `E2E_STAR_SQUARE=1`·`E2E_WORD_TEMP=1` 일 때만) — `npm --prefix client run e2e`, CI `bundle-jar` 잡이 묶은 jar 로 실행.
 - 통합 테스트는 Docker 필요. 실행 명령은 `CLAUDE.md` "자주 쓰는 명령" 참조.
 - **밀폐성(D-113)**: IT 는 Testcontainers 로 자기 Postgres/Redis 를 띄우고 compose 에 기대지
   않는다. 테스트 기본 주소를 `*.invalid` 로 막아, 컨테이너를 빠뜨린 IT 는 로컬에서도 CI 와
@@ -418,7 +439,7 @@
   공개/비공개 뷰, 합법 액션·봇·타임아웃 액션, 라운드/매치 진행(`advance`)·탈주(`desert`).
   `GameState`/`GameAction` 은 마커, `GameEvent` 는 `envelopeType()`+`privateSeat()` 만 노출.
 - **디스패치**: `infra.ws.GameEngineProvider.forRoom(room)` →
-  `GameRegistry.require(gameType).newEngine(ctx)`. 인프라 코드에 게임 이름이 없다.
+  `GameRegistry.find(gameType).newEngine(ctx)`(D-364 — 공개 상태와 상관없이, 공개 상태는 새 방·시작만 막는다). 인프라 코드에 게임 이름이 없다.
 - **티츄 구현은 2계층**: 순수 룰 엔진 `TichuEngine`(저장소 없음) + 포트 어댑터
   `TichuGameEngine`. 룰 단위 테스트가 Redis 를 끌고 오지 않게 하는 분리.
 - **액션 역직렬화**: 목적지(`/app/room/{id}/action`)는 하나이고 방의 `gameType` 으로

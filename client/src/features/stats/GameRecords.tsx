@@ -13,7 +13,7 @@ interface Props {
  */
 export function GameRecords({ records, names }: Props) {
   if (records.length === 0) {
-    return <p className="m-0 text-sm italic text-muted-foreground">아직 플레이한 게임이 없습니다.</p>;
+    return <p className="m-0 text-sm text-muted-foreground">아직 플레이한 게임이 없습니다.</p>;
   }
   return (
     <ul className="m-0 grid list-none grid-cols-1 gap-1.5 p-0 sm:grid-cols-2">
@@ -23,7 +23,8 @@ export function GameRecords({ records, names }: Props) {
           <li
             key={r.gameType}
             title={`이 게임에서 쌓인 레이팅 ${r.rating}`}
-            className="flex min-w-0 items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm"
+            // D-361 — 프로필의 상대 전적 줄·메인 열린 방 줄과 같은 꼴(굵은 외곽선·줄 바탕).
+            className="flex min-w-0 items-center gap-2 rounded-xl border-2 border-line bg-row px-2.5 py-1.5 text-sm"
           >
             <GameIcon gameId={r.gameType} size={20} />
             <span className="min-w-0 truncate font-medium">{names[r.gameType] ?? r.gameType}</span>

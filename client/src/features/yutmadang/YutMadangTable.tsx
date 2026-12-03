@@ -16,6 +16,7 @@ import { useSfx } from '@/features/sound/useSfx';
 import { playTableSfx } from '@/features/sound/tableSfx';
 import { useCardAnimStore } from '@/features/theme/cardAnimStore';
 import { useEndHold } from '@/components/game/useEndHold';
+import { useStaleTurnRecovery } from '@/components/game/turnClock';
 import type { YutCard, YutMoveOption, YutUseCard } from '@/types/yutmadang';
 import { yutMadangRoomSink } from './yutMadangRoomSink';
 import { PENDING_GUARD_MS, SHAKE_STALE_MS, useYutMadangStore } from './yutMadangStore';
@@ -159,6 +160,19 @@ export function YutMadangTable({
     );
     return () => window.clearTimeout(t);
   }, [pendingAt, requestResync]);
+
+  // D-140·D-360 — 멈춘 차례 복구: 차례 시계가 0 + 유예 뒤에도 같은 차례면 그 차례에 한 번 권위 스냅샷.
+  useStaleTurnRecovery({
+    active: !roomFinished && s.result === null && s.phase === 'PLAYING' && turnSeconds > 0,
+    clock: s.turnClock,
+    turnSeconds,
+    turnKey: s.turnEpoch,
+    isStillSame: (key) => {
+      const st = useYutMadangStore.getState();
+      return st.turnEpoch === key && st.result === null;
+    },
+    onStale: () => requestResync(),
+  });
 
   const showEnd = useEndHold(s.result !== null, END_HOLD_MS, s.resultFromEvent);
 

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { MATCH_END_BACK, MATCH_END_EXIT, matchEndTitle } from '@/components/game/matchEnd';
 import type { YutMatchResult, YutMode } from '@/types/yutmadang';
 import { SIDE_KEY, SIDE_NAME } from './yutMadangData';
@@ -25,6 +26,11 @@ export function YutMadangMatchEnd({
   onBackToRoom?: () => void;
 }) {
   const me = result.standings.find((s) => s.seat === mySeat);
+  // 결과 카드는 손 카드 아래 흐름에 있다 — 휴대폰에서 스크롤하지 않아도 보이게 한 번 데려온다.
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    ref.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+  }, []);
   const title = matchEndTitle({
     spectator: !me,
     draw: false,
@@ -33,7 +39,7 @@ export function YutMadangMatchEnd({
     rank: me && !me.out ? me.rank : null,
   });
   return (
-    <section className="ym-end" aria-label="판 결과">
+    <section ref={ref} className="ym-end" aria-label="판 결과">
       <h2 className="ym-end-title">{title}</h2>
       <p className="ym-end-reason">{END_REASON_TEXT[result.reason]}</p>
       <ol className="ym-end-list">

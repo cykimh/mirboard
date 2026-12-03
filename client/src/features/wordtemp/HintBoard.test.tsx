@@ -30,6 +30,7 @@ describe('HintBoard (D-327)', () => {
       {
         attempt: 1,
         setterGain: 0,
+        guessGain: 0,
         guesses: [
           { seat: 0, text: '당근', pass: false, correct: false, masked: false },
           { seat: 2, text: '배추', pass: false, correct: false, masked: false },
@@ -47,8 +48,10 @@ describe('HintBoard (D-327)', () => {
 
   it('오답 요약 — 오답·패스가 없으면 줄이 없다', () => {
     expect(wrongSummary(undefined)).toBeNull();
-    expect(wrongSummary({ attempt: 1, setterGain: 1, guesses: [] })).toBeNull();
-    expect(wrongSummary({ attempt: 1, setterGain: 0, guesses: [{ seat: 0, text: null, pass: true, correct: false, masked: false }] })).toBe('패스 1');
+    expect(wrongSummary({ attempt: 1, setterGain: 1, guessGain: 0, guesses: [] })).toBeNull();
+    expect(
+      wrongSummary({ attempt: 1, setterGain: 0, guessGain: 0, guesses: [{ seat: 0, text: null, pass: true, correct: false, masked: false }] }),
+    ).toBe('패스 1');
   });
 
   it('방금 채점된 줄은 freshSeq 가 바뀔 때만 다시 붙는다 — 다른 판 변화(공개·결과)에는 같은 줄이 남아 연출이 다시 돌지 않는다', () => {

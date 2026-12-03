@@ -54,6 +54,7 @@ class RoomServiceStartNowTest {
         when(def.minPlayers()).thenReturn(2);
         when(def.playersToStart(org.mockito.ArgumentMatchers.any())).thenCallRealMethod(); // D-176 기본 = minPlayers
         when(games.require("ONE_CARD")).thenReturn(def);
+        when(games.find("ONE_CARD")).thenReturn(Optional.of(def)); // D-364 — 시작 뒤 옵션 계산은 find(공개 상태는 Lua 전에 봤다)
     }
 
     @Test
@@ -130,17 +131,78 @@ class RoomServiceStartNowTest {
     }
 
     @Test
-    @DisplayName("D-329 — 라운드 시작기가 던져도 IN_GAME 알림은 낸다(예외는 그대로 올라간다)")
-    void listener_failure_still_announces() {
+    @DisplayName("D-364 — 라운드 시작기가 던지면 방을 FINISHED 로 돌리고(room_finish) 그 상태로 한 번 알린 뒤 예외를 다시 던진다")
+    void listener_failure_finishes_the_room() {
+        when(repository.findById(ROOM_ID)).thenReturn(
+                Optional.of(room(RoomStatus.WAITING, 4, HOST, 10L)),
+                Optional.of(room(RoomStatus.IN_GAME, 2, HOST, 10L)),
+                Optional.of(room(RoomStatus.FINISHED, 2, HOST, 10L)));
+        when(repository.startNow(ROOM_ID, HOST, 2)).thenReturn(1);
+        org.mockito.Mockito.doThrow(new IllegalStateException("starter failed"))
+                .when(events).publishEvent(any(GameStartingEvent.class));
+
+        assertThatThrownBy(() -> service.startNow(ROOM_ID, HOST)).hasMessage("starter failed");
+
+        verify(repository).markFinished(org.mockito.ArgumentMatchers.eq(ROOM_ID), anyLong());
+        assertThat(publishedInOrder()).filteredOn(RoomChangedEvent.class::isInstance).singleElement()
+                .satisfies(e -> assertThat(((RoomChangedEvent) e).currentState().status()).isEqualTo(RoomStatus.FINISHED));
+    }
+
+    @Test
+    @DisplayName("D-364 — 전원 준비로 시작하는 길(room_ready.lua)도 시작기가 던지면 FINISHED 로 정리한다")
+    void ready_start_listener_failure_finishes_the_room() {
+        when(repository.findById(ROOM_ID)).thenReturn(
+                Optional.of(room(RoomStatus.WAITING, 3, HOST, 10L, 11L)),
+                Optional.of(room(RoomStatus.IN_GAME, 3, HOST, 10L, 11L)),
+                Optional.of(room(RoomStatus.FINISHED, 3, HOST, 10L, 11L)));
+        when(repository.setReady(ROOM_ID, HOST, true)).thenReturn(1);
+        org.mockito.Mockito.doThrow(new IllegalStateException("starter failed"))
+                .when(events).publishEvent(any(GameStartingEvent.class));
+
+        assertThatThrownBy(() -> service.setReady(ROOM_ID, HOST, true)).hasMessage("starter failed");
+
+        verify(repository).markFinished(org.mockito.ArgumentMatchers.eq(ROOM_ID), anyLong());
+        assertThat(publishedInOrder()).filteredOn(RoomChangedEvent.class::isInstance).singleElement()
+                .satisfies(e -> assertThat(((RoomChangedEvent) e).currentState().status()).isEqualTo(RoomStatus.FINISHED));
+    }
+
+    @Test
+    @DisplayName("D-364 — 정리(room_finish)마저 실패해도 시작기의 예외가 올라가고 알림은 한 번 낸다")
+    void finish_failure_keeps_the_original_exception() {
         when(repository.findById(ROOM_ID)).thenReturn(
                 Optional.of(room(RoomStatus.WAITING, 4, HOST, 10L)),
                 Optional.of(room(RoomStatus.IN_GAME, 2, HOST, 10L)));
         when(repository.startNow(ROOM_ID, HOST, 2)).thenReturn(1);
         org.mockito.Mockito.doThrow(new IllegalStateException("starter failed"))
                 .when(events).publishEvent(any(GameStartingEvent.class));
+        org.mockito.Mockito.doThrow(new IllegalStateException("redis down"))
+                .when(repository).markFinished(anyString(), anyLong());
 
-        assertThatThrownBy(() -> service.startNow(ROOM_ID, HOST)).hasMessage("starter failed");
-        verify(events).publishEvent(any(RoomChangedEvent.class));
+        assertThatThrownBy(() -> service.startNow(ROOM_ID, HOST))
+                .hasMessage("starter failed")
+                .satisfies(e -> assertThat(e.getSuppressed()).extracting(Throwable::getMessage).containsExactly("redis down"));
+        assertThat(publishedInOrder()).filteredOn(RoomChangedEvent.class::isInstance).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("D-364 — 판 상태를 저장한 뒤 뒷단(봇 예약·턴 재무장·칩 방송)이 던지면 판을 살린다 — FINISHED 로 돌리지 않고 IN_GAME 으로 알린다")
+    void failure_after_state_saved_keeps_the_match() {
+        when(repository.findById(ROOM_ID)).thenReturn(
+                Optional.of(room(RoomStatus.WAITING, 4, HOST, 10L)),
+                Optional.of(room(RoomStatus.IN_GAME, 2, HOST, 10L)));
+        when(repository.startNow(ROOM_ID, HOST, 2)).thenReturn(1);
+        com.mirboard.domain.game.core.GameEngine engine = mock(com.mirboard.domain.game.core.GameEngine.class);
+        when(engine.loadState()).thenReturn(Optional.of(mock(com.mirboard.domain.game.core.GameState.class)));
+        when(games.find("ONE_CARD").orElseThrow().newEngine(any())).thenReturn(engine);
+        org.mockito.Mockito.doThrow(new IllegalStateException("rearm failed"))
+                .when(events).publishEvent(any(GameStartingEvent.class));
+
+        Room started = service.startNow(ROOM_ID, HOST);
+
+        assertThat(started.status()).isEqualTo(RoomStatus.IN_GAME);
+        verify(repository, never()).markFinished(anyString(), anyLong());
+        assertThat(publishedInOrder()).filteredOn(RoomChangedEvent.class::isInstance).singleElement()
+                .satisfies(e -> assertThat(((RoomChangedEvent) e).currentState().status()).isEqualTo(RoomStatus.IN_GAME));
     }
 
     private static int indexOf(List<Object> published, Class<?> type) {

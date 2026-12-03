@@ -57,9 +57,9 @@ public class CloudRouteRoundStarter {
         }
         int seatCount = event.playerIds().size();
         if (seatCount < MIN_SEATS || seatCount > MAX_SEATS) {
-            log.warn("CloudRoute needs {}~{} players, got {} — skipping room={}",
-                    MIN_SEATS, MAX_SEATS, seatCount, event.roomId());
-            return;
+            // D-364 — 조용히 건너뛰면 방이 판 상태 없는 IN_GAME 으로 남는다. 던지면 RoomService 가 방을 FINISHED 로 정리한다.
+            throw new IllegalStateException("CloudRoute needs " + MIN_SEATS + "~" + MAX_SEATS + " players, got "
+                    + seatCount + " — room=" + event.roomId());
         }
         // 봇 좌석은 시작 상태에 영향이 없다(종료 판정 NO_HUMANS 는 진행 중 어댑터의 GameContext 가 맡는다). 방 옵션(판 길이, D-215)은
         // 라운드 상한을 정하므로 넘긴다.

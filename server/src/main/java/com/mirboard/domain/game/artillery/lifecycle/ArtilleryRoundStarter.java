@@ -66,9 +66,9 @@ public class ArtilleryRoundStarter {
         }
         int seatCount = event.playerIds().size();
         if (seatCount < ArtilleryEngine.MIN_PLAYERS || seatCount > ArtilleryEngine.MAX_PLAYERS) {
-            log.warn("Artillery needs {}~{} players, got {} — skipping room={}",
-                    ArtilleryEngine.MIN_PLAYERS, ArtilleryEngine.MAX_PLAYERS, seatCount, event.roomId());
-            return;
+            // D-364 — 조용히 건너뛰면 방이 판 상태 없는 IN_GAME 으로 남는다. 던지면 RoomService 가 방을 FINISHED 로 정리한다.
+            throw new IllegalStateException("Artillery needs " + ArtilleryEngine.MIN_PLAYERS + "~"
+                    + ArtilleryEngine.MAX_PLAYERS + " players, got " + seatCount + " — room=" + event.roomId());
         }
         List<Integer> botSeats = new ArrayList<>();
         for (int seat = 0; seat < seatCount; seat++) {

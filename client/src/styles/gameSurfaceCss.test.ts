@@ -80,3 +80,25 @@ describe('28-game-surface.css — 게임판 공통 조작(D-292)', () => {
     expect(chat).toContain('className="room-chat-list game-selectable"');
   });
 });
+
+/**
+ * D-360 — `01-base.css` 의 전역 회색 hover 는 명시도가 (0,2,1)이라, 클래스로 바탕을 정한 버튼(게임판 `.wt-primary`·`.ar-fire`, 허브 shadcn
+ * `hover:bg-primary/90` (0,2,0))의 바탕까지 덮어 hover 때 흰 글자가 회색 위에 놓였다. hover 조건을 `:where()` 안에 넣어 명시도를
+ * `button` 요소 하나(0,0,1)로 낮춘다 — 같은 파일의 `button { background }`(0,0,1)보다 뒤라서 맨 버튼에는 그대로 뜨고, 클래스 규칙(0,1,0)에는 진다.
+ * (`:where(button:hover…)` 로 통째 감싸면 (0,0,0)이 되어 맨 버튼의 `button { background }` 에도 져 hover 가 아예 사라진다.)
+ */
+describe('01-base.css — 전역 button hover 는 클래스 바탕을 덮지 않는다(D-360)', () => {
+  const base = source('./parts/01-base.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const selectors = [...base.matchAll(/(^|})\s*([^{}@]+?)\s*\{/g)].flatMap((m) => m[2].split(',').map((s) => s.trim()));
+
+  it('hover 규칙은 button:where(:hover:not(:disabled)) — :where 밖에 :hover 가 없다', () => {
+    expect(base).toMatch(/(^|})\s*button:where\(:hover:not\(:disabled\)\)\s*\{\s*background: var\(--color-border-subtle\);\s*\}/);
+    const hovers = selectors.filter((s) => s.includes(':hover'));
+    expect(hovers.length).toBeGreaterThan(0);
+    for (const s of hovers) expect(s, s).toMatch(/^button:where\([^{]*:hover[^{]*\)$/);
+  });
+
+  it('button:disabled(0,1,1)는 그대로 — 게임들이 꺼진 버튼 0.5 투명에 기댄다', () => {
+    expect(base).toMatch(/(^|})\s*button:disabled\s*\{[^}]*opacity: 0\.5;/);
+  });
+});

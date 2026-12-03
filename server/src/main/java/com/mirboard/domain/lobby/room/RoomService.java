@@ -286,7 +286,7 @@ public class RoomService {
         if (room.status() != RoomStatus.WAITING) {
             throw new GameAlreadyStartedException(roomId);
         }
-        GameDefinition def = games.require(room.gameType());
+        GameDefinition def = definitionOf(room); // D-364 — 설정은 시작이 아니다(DISABLED 대기실도 바꿀 수 있다)
         var supported = def.supportedRoomOptions();
         java.util.Map<String, String> fields = new java.util.LinkedHashMap<>();
         if (update.turnSeconds() != null) {
@@ -441,6 +441,15 @@ public class RoomService {
         return repository.findById(roomId).orElseThrow(() -> new RoomNotFoundException(roomId));
     }
 
+    /**
+     * D-364 — 이미 있는 방의 게임 정의(공개 상태와 상관없이 — DISABLED 포함). 공개 상태는 새 방 만들기({@link #createRoom})와
+     * 시작({@link #setReady}·{@link #startNow}·{@link #announceStartCountdown} 의 {@code games.require})만 막는다.
+     */
+    private GameDefinition definitionOf(Room room) {
+        return games.find(room.gameType())
+                .orElseThrow(() -> new com.mirboard.domain.game.core.GameNotFoundException(room.gameType()));
+    }
+
     public Room joinRoom(String roomId, long userId) {
         long now = Instant.now(clock).toEpochMilli();
         repository.join(roomId, userId, now);
@@ -459,7 +468,12 @@ public class RoomService {
      * NotInRoomException, 이미 시작/종료된 방이면 GameAlreadyStartedException.
      */
     public Room setReady(String roomId, long userId, boolean ready) {
-        getRoom(roomId); // 존재 확인 (없으면 RoomNotFound).
+        Room before = getRoom(roomId); // 존재 확인 (없으면 RoomNotFound).
+        if (ready) {
+            // D-364 — 방장 시작처럼 Lua 전에 공개 상태를 본다(DISABLED 면 GAME_NOT_AVAILABLE). 준비로 판이 시작되는 것은 봇과 연습 방뿐이지만
+            // (room_ready.lua), 시작할 수 없는 방의 준비 표시도 받지 않는다. 준비 풀기는 막지 않는다(대기실 끊김 D-134 도 이 길).
+            games.require(before.gameType());
+        }
         // D-82 — 방 단위 테이블 칩: ready 전 계정 잔액 검증 없음(게임 시작 시 전원 동일 칩).
         int code = repository.setReady(roomId, userId, ready);
         Room room = getRoom(roomId);
@@ -470,6 +484,29 @@ public class RoomService {
         }
         events.publishEvent(RoomChangedEvent.updated(room));
         return room;
+    }
+
+    /** D-333 — 대기실 시작 카운트다운 길이(초). 방장 화면이 이만큼 기다린 뒤 {@link #startNow} 를 부른다. */
+    public static final int START_COUNTDOWN_SECONDS = 3;
+
+    /**
+     * D-333 — 방장이 [N명으로 시작]을 눌렀다: 지금 시작할 수 있는지만 확인하고(방장·대기실·최소 인원 — {@link #startNow} 와 같은 거절)
+     * 방 메타 토픽으로 카운트다운을 알린다. 상태를 바꾸지 않는다 — 실제 시작은 카운트다운 뒤 방장 화면의 {@link #startNow}.
+     */
+    public void announceStartCountdown(String roomId, long hostUserId) {
+        Room room = getRoom(roomId);
+        if (room.hostId() != hostUserId) {
+            throw new NotHostException(roomId);
+        }
+        if (room.status() != RoomStatus.WAITING) {
+            throw new GameAlreadyStartedException(roomId);
+        }
+        GameDefinition def = games.require(room.gameType());
+        int minPlayers = def.playersToStart(effectiveOptions(def, room));
+        if (room.playerIds().size() < minPlayers) {
+            throw new NotEnoughPlayersException(roomId, minPlayers);
+        }
+        events.publishEvent(new RoomStartCountdownEvent(roomId, START_COUNTDOWN_SECONDS));
     }
 
     /**
@@ -506,8 +543,11 @@ public class RoomService {
      * <p>D-329 — 방이 IN_GAME 이 됐다는 알림({@link RoomChangedEvent} → 방 메타 토픽·로비)은 {@code GameStartingEvent} 를
      * 처리한 **뒤에** 낸다. 그 리스너(게임별 라운드 시작기)가 판 상태를 저장하는데, 알림이 먼저 나가면 그 알림을 받고 게임판을 붙인
      * 클라의 첫 resync 가 상태 저장 전에 닿아 404(RESYNC_NOT_AVAILABLE)가 됐다 — 차가운 JVM 에서 자주 그랬다(CI 담바둑 E2E 막힘).
-     * 리스너가 던져도 알림은 낸다(예전처럼 IN_GAME 이 화면에 보인다). 이 전에 방 상태를 IN_GAME 으로 보는 길은 REST 조회뿐이고 그
-     * 틈은 클라 resync 가 다시 시도해 메운다.
+     * 이 전에 방 상태를 IN_GAME 으로 보는 길은 REST 조회뿐이고 그 틈은 클라 resync 가 다시 시도해 메운다.
+     *
+     * <p>D-364 — 리스너(라운드 시작기·칩 정산)는 동기 {@code @EventListener} 라 예외가 여기로 올라온다. 그러면 방은 판 상태 없이
+     * IN_GAME 으로 남아 탈주·나가기·resync 가 모두 헛돈다(방장 강제 종료로만 풀렸다). 그래서 던지면 ERROR 를 남기고 방을 FINISHED 로
+     * 돌린 뒤(room_finish — {@code rooms:playing} 정리 D-298 도 같은 원자 구간) 그 상태로 한 번 알리고 예외를 다시 던진다.
      */
     private Room onGameStart(Room room) {
         String roomId = room.roomId();
@@ -521,14 +561,61 @@ public class RoomService {
         try {
             events.publishEvent(new com.mirboard.domain.game.core.GameStartingEvent(
                     room.roomId(), room.gameType(), room.playerIds(), room.targetScore(),
-                    effectiveOptions(games.require(room.gameType()), room)));
-        } finally {
-            events.publishEvent(RoomChangedEvent.updated(room));
+                    effectiveOptions(definitionOf(room), room))); // D-364 — 공개 상태는 시작 전(Lua 앞)에 이미 봤다
+        } catch (RuntimeException e) {
+            if (matchStateExists(room)) {
+                // 판 상태는 저장됐고 뒷단(봇 예약·턴 재무장·칩 방송)이 던졌다 — 판은 살린다(resync·다음 킥이 다시 돌린다, D-131 꼴).
+                log.error("Game start listener failed after the match state was saved — keeping the match: roomId={} gameType={}",
+                        roomId, room.gameType(), e);
+            } else {
+                log.error("Game start failed — finishing the room: roomId={} gameType={} players={}",
+                        roomId, room.gameType(), room.playerIds(), e);
+                finishFailedStart(room, e);
+                throw e;
+            }
         }
+        events.publishEvent(RoomChangedEvent.updated(room));
         metrics.gameStarted(room.gameType());
         log.info("Game starting: roomId={} gameType={} players={}",
                 roomId, room.gameType(), room.playerIds());
         return room;
+    }
+
+    /**
+     * D-364 — 시작에 실패한 방을 FINISHED 로 돌리고 알린다. 정리·알림이 또 실패해도 시작 실패의 예외를 가리지 않게 {@code cause} 에
+     * 덧붙이기만 한다(정리가 실패하면 알림은 IN_GAME 그대로 — 예전 동작).
+     */
+    /**
+     * D-364 — 시작 리스너가 던졌을 때 판 상태가 이미 저장됐는지 포트({@code loadState})로 본다. 저장됐으면 실패는 뒷단이라 판을 살린다.
+     * 확인마저 실패하면 상태 없음으로 본다(정리 쪽 — 상태 없는 IN_GAME 방을 남기지 않는 것이 먼저).
+     */
+    private boolean matchStateExists(Room room) {
+        try {
+            GameDefinition def = definitionOf(room);
+            com.mirboard.domain.game.core.GameEngine engine = def.newEngine(new com.mirboard.domain.game.core.GameContext(
+                    room.roomId(), room.playerIds(), room.targetScore(), room.stake(), room.botSeats(),
+                    effectiveOptions(def, room), room.turnSeconds()));
+            return engine != null && engine.loadState().isPresent();
+        } catch (RuntimeException e) {
+            log.warn("Could not check the match state after a failed start: roomId={}", room.roomId(), e);
+            return false;
+        }
+    }
+
+    private void finishFailedStart(Room room, RuntimeException cause) {
+        Room after = room;
+        try {
+            repository.markFinished(room.roomId(), Instant.now(clock).toEpochMilli());
+            after = repository.findById(room.roomId()).orElse(room);
+        } catch (RuntimeException e) {
+            cause.addSuppressed(e);
+            log.error("Failed to finish the room after a failed start: roomId={}", room.roomId(), e);
+        }
+        try {
+            events.publishEvent(RoomChangedEvent.updated(after));
+        } catch (RuntimeException e) {
+            cause.addSuppressed(e);
+        }
     }
 
     public void leaveRoom(String roomId, long userId) {
@@ -551,8 +638,8 @@ public class RoomService {
      */
     public Room returnToWaiting(String roomId) {
         Room room = getRoom(roomId);
-        // D-176 — 돌아갈 정원도 방 옵션에 따라 게임이 정한다(기본 maxPlayers).
-        GameDefinition def = games.require(room.gameType());
+        // D-176 — 돌아갈 정원도 방 옵션에 따라 게임이 정한다(기본 maxPlayers). D-364 — DISABLED 게임의 진행 중이던 판도 끝나면 돌아간다.
+        GameDefinition def = definitionOf(room);
         int max = capacityOf(def, effectiveOptions(def, room));
         int seated = repository.returnToWaiting(roomId, max, Instant.now(clock).toEpochMilli());
         if (seated == -1) {

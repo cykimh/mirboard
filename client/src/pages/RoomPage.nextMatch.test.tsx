@@ -3,8 +3,6 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RoomPage } from './RoomPage';
 import { useAuthStore } from '@/features/auth/authStore';
-import { GAME_TUTORIALS } from '@/features/tutorial/gameTutorials';
-import { markTutorialSeen } from '@/features/tutorial/useTutorialGate';
 import { onecardRoomSink } from '@/features/onecard/onecardRoomSink';
 import { wordTempRoomSink } from '@/features/wordtemp/wordTempRoomSink';
 import { useWordTempStore } from '@/features/wordtemp/wordTempStore';
@@ -94,7 +92,6 @@ describe('RoomPage — 결과를 유지한 채 다음 판이 시작되면 게임
   beforeEach(() => {
     vi.clearAllMocks();
     vi.restoreAllMocks();
-    Object.values(GAME_TUTORIALS).forEach((t) => markTutorialSeen(t.seenKey));
     useAuthStore.setState({ token: 'tok', user: { userId: 1, username: 'host' } as never });
     loadGame.mockImplementation((_t: string, id: string) =>
       Promise.resolve({ id, displayName: id, shortDescription: '', minPlayers: 2, maxPlayers: 6, status: 'AVAILABLE', supportedRoomOptions: [] }),

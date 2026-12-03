@@ -54,9 +54,8 @@ public class DambadukRoundStarter {
         }
         int seatCount = event.playerIds().size();
         if (seatCount < 2 || seatCount > 3) {
-            // 정원·시작 인원이 2~3 이라 오면 안 된다 — 판을 만들지 않고 드러낸다.
-            log.error("Dambaduk needs 2~3 players, got {} — skipping room={}", seatCount, event.roomId());
-            return;
+            // 정원·시작 인원이 2~3 이라 오면 안 된다 — 판을 만들지 않고 드러낸다(D-364 — 던지면 RoomService 가 방을 FINISHED 로 정리한다).
+            throw new IllegalStateException("Dambaduk needs 2~3 players, got " + seatCount + " — room=" + event.roomId());
         }
         int firstSeat = random.nextInt(seatCount);
         DambadukState state = engine.startMatch(seatCount, firstSeat);

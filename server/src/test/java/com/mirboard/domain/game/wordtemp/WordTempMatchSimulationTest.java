@@ -13,6 +13,7 @@ import com.mirboard.domain.game.wordtemp.event.WordTempEvent;
 import com.mirboard.domain.game.wordtemp.invariant.WordTempInvariantChecker;
 import com.mirboard.domain.game.wordtemp.rules.CandidateDealer;
 import com.mirboard.domain.game.wordtemp.rules.HintRules;
+import com.mirboard.domain.game.wordtemp.rules.GuessPoints;
 import com.mirboard.domain.game.wordtemp.rules.SetterPoints;
 import com.mirboard.domain.game.wordtemp.rules.WordNormalizer;
 import com.mirboard.domain.game.wordtemp.state.Phase;
@@ -158,7 +159,8 @@ class WordTempMatchSimulationTest {
                  long[] cleanDurations, long[] humanOnlyDurations, long[] phaseMs,
                  int livePending, int liveScored, int liveVoid, int liveTimeout, int livePassed, int lateLiveClose,
                  int[] botGuessesBy, int[] botHitsBy, int[] botAttemptGuesses, int[] botAttemptHits, int[] botTurnsBy,
-                 int[] botTurnHitsBy, int scoredTurns, double setterGainPerRound, long solverCount, int maxScore,
+                 int[] botTurnHitsBy, int scoredTurns, double setterGainPerRound, double guessGainPerRound, long solverCount,
+                 int maxScore,
                  int tiedFirst) {
 
         @Override
@@ -180,7 +182,7 @@ class WordTempMatchSimulationTest {
                     + guessPoints + " " + draws + " " + Arrays.toString(cleanDurations).hashCode() + " "
                     + Arrays.toString(phaseMs) + " " + livePending + " " + liveScored + " " + liveVoid + " "
                     + Arrays.toString(botGuessesBy) + " " + Arrays.toString(botHitsBy) + " " + setterGainPerRound + " "
-                    + tiedFirst;
+                    + guessGainPerRound + " " + tiedFirst;
         }
     }
 
@@ -269,10 +271,10 @@ class WordTempMatchSimulationTest {
         assertThat(s.rejections()).isPositive();
         assertThat(s.setterPoints()).isPositive();
         assertThat(s.guessPoints()).isPositive();
-        // 한 판 최고점(§4): 출제 9r 씩(1+1+2+2+3, D-334) + 추리 r × (좌석 − 1)
+        // 한 판 최고점(§4): 출제 9r 씩(1+1+2+2+3, D-334) + 추리 4r × (좌석 − 1)(1차 정답, D-367)
         int cap = 0;
         for (int r = 1; r <= rounds; r++) {
-            cap += SetterPoints.maxPerTurn(5) * r + r * (seats - 1);
+            cap += SetterPoints.maxPerTurn(5) * r + GuessPoints.maxPerTurn(5) * r * (seats - 1);
         }
         assertThat(s.maxScore()).isLessThanOrEqualTo(cap);
         REPORT.put("1-" + seats + "-" + rounds, gridLine(seats, rounds, s));
@@ -311,11 +313,13 @@ class WordTempMatchSimulationTest {
             }
             out.append(String.format(Locale.ROOT,
                     "  기준 %-20s | 판 길이 %s | 출제 몫 %4.1f%% | 기준 도달(차수별) %s%% | 차수당 힌트 %s"
-                            + " | 차례당 차수 %.2f · 마지막(%d차)까지 %4.1f%% | 출제자 차례당 %.2f점 · 추리자 합 %.2f점 (÷ 라운드 배수)%n",
+                            + " | 차례당 차수 %.2f · 마지막(%d차)까지 %4.1f%% | 출제자 차례당 %.2f점 · 추리자 합 %.2f점"
+                            + " · 맞힌 사람 %.2f명 (÷ 라운드 배수)%n",
                     Arrays.toString(FLOOR_SETS[i]), minutes(s.cleanDurations()),
                     100.0 * s.setterPoints() / (s.setterPoints() + s.guessPoints()), reach, hints,
                     (double) s.attempts() / s.turns(), last, 100.0 * s.reachedLast() / s.turns(),
-                    s.setterGainPerRound() / s.scoredTurns(), (double) s.solverCount() / s.scoredTurns()));
+                    s.setterGainPerRound() / s.scoredTurns(), s.guessGainPerRound() / s.scoredTurns(),
+                    (double) s.solverCount() / s.scoredTurns()));
             assertThat(s.reasons()).containsOnlyKeys(EndReason.FINISHED);
             assertThat(s.solvedAtAttempt()[last]).isPositive();
             for (int a = last + 1; a <= MAX_ATTEMPTS; a++) {
@@ -353,10 +357,11 @@ class WordTempMatchSimulationTest {
             Stats s = by.get(st);
             assertThat(s.reasons()).containsOnlyKeys(EndReason.FINISHED);
             out.append(String.format(Locale.ROOT,
-                    "  %-8s | 출제자 차례당 %.2f점 · 추리자 합 %.2f점 (÷ 라운드 배수) | 출제 몫 %4.1f%% | 기준 도달(차수별) %s%%"
+                    "  %-8s | 출제자 차례당 %.2f점 · 추리자 합 %.2f점 · 맞힌 사람 %.2f명 (÷ 라운드 배수) | 출제 몫 %4.1f%%"
+                            + " | 기준 도달(차수별) %s%%"
                             + " | 맞힘 1~5차 %s%% | 차례당 차수 %.2f | 판 길이 %s | 1위 공동 %.1f%% · 무승부 %.1f%%%n",
                     names[st.ordinal()], s.setterGainPerRound() / s.scoredTurns(),
-                    (double) s.solverCount() / s.scoredTurns(),
+                    s.guessGainPerRound() / s.scoredTurns(), (double) s.solverCount() / s.scoredTurns(),
                     100.0 * s.setterPoints() / (s.setterPoints() + s.guessPoints()),
                     perAttempt(s.floorMet(), s.hintPhases()), perAttempt(s.solvedAtAttempt(), filled(s.turns())),
                     (double) s.attempts() / s.turns(), minutes(s.cleanDurations()),
@@ -569,6 +574,7 @@ class WordTempMatchSimulationTest {
         int[] botTurnHitsBy = new int[levels];
         int scoredTurns = 0;
         double setterGainPerRound = 0;
+        double guessGainPerRound = 0;
         long solverCount = 0;
         int maxScore = 0;
         int tiedFirst = 0;
@@ -603,6 +609,7 @@ class WordTempMatchSimulationTest {
             ScoreJob job = null;
             boolean deserted = false;
             Set<Integer> botGuessersThisTurn = new HashSet<>();
+            double turnGuessGain = 0; // 이 출제 차례에 추리자들이 받은 점수 합(D-367 — 차수마다 다르다)
             int guard = 0;
 
             while (!state.ended()) {
@@ -756,6 +763,8 @@ class WordTempMatchSimulationTest {
                         case WordTempEvent.GuessesRevealed g -> {
                             attempts++;
                             boolean solved = g.guesses().stream().anyMatch(WordTempEvent.RevealedGuess::correct);
+                            turnGuessGain += (double) g.guessGain()
+                                    * g.guesses().stream().filter(WordTempEvent.RevealedGuess::correct).count();
                             if (solved) {
                                 solvedAt[g.attempt()]++;
                             } else {
@@ -786,6 +795,7 @@ class WordTempMatchSimulationTest {
                             if (t.reason() != TurnEndReason.SETTER_OUT) {
                                 scoredTurns++;
                                 setterGainPerRound += (double) summary.setterGain() / summary.round();
+                                guessGainPerRound += turnGuessGain / summary.round();
                                 solverCount += summary.solvers().size();
                                 for (int seat : botGuessersThisTurn) {
                                     botTurnsBy[level.ordinal()]++;
@@ -793,6 +803,7 @@ class WordTempMatchSimulationTest {
                                 }
                             }
                             botGuessersThisTurn.clear();
+                            turnGuessGain = 0;
                         }
                         default -> {
                         }
@@ -831,7 +842,8 @@ class WordTempMatchSimulationTest {
                 clean.stream().mapToLong(Long::longValue).toArray(),
                 humanOnly.stream().mapToLong(Long::longValue).toArray(), phaseMs, livePending, liveScored, liveVoid,
                 liveTimeout, livePassed, lateLiveClose, botGuessesBy, botHitsBy, botAttemptGuesses, botAttemptHits,
-                botTurnsBy, botTurnHitsBy, scoredTurns, setterGainPerRound, solverCount, maxScore, tiedFirst);
+                botTurnsBy, botTurnHitsBy, scoredTurns, setterGainPerRound, guessGainPerRound, solverCount, maxScore,
+                tiedFirst);
     }
 
     /** 단계가 바뀌었으면 이 사람의 다음 행동 시각을 새로 잡는다(입력에 걸리는 시간 — 가정). */
@@ -996,6 +1008,8 @@ class WordTempMatchSimulationTest {
         int hintCount;
         int revealed;
         boolean lastFloorMet;
+        /** 마지막 {@code GUESSES_REVEALED} 의 정답 점수(D-367) — 결과 보기 동안 공개 뷰의 마지막 차수 결과와 같아야 한다. */
+        int lastGuessGain;
         /** 공개 이벤트로 그린 이 출제 차례의 힌트 목록(D-320) — 공개 뷰의 {@code hints} 와 같아야 한다. */
         final List<HintView> hints = new ArrayList<>();
         final int[] totals;
@@ -1122,7 +1136,14 @@ class WordTempMatchSimulationTest {
                             assertThat(totals[c.seat()]).as("점수 합 = 증감 합").isEqualTo(c.total());
                         }
                         long correct = g.guesses().stream().filter(WordTempEvent.RevealedGuess::correct).count();
-                        assertThat(sum).isEqualTo(correct > 0 ? (int) correct * round : g.setterGain());
+                        // D-367 — 맞힌 사람마다 그 차수의 정답 점수(4·4·3·3·2) × 라운드, 이벤트의 guessGain 이 그 값
+                        int guessGain = correct > 0 ? GuessPoints.of(g.attempt()) * round : 0;
+                        assertThat(g.guessGain()).isEqualTo(guessGain);
+                        lastGuessGain = g.guessGain();
+                        for (WordTempEvent.RevealedGuess guess : g.guesses()) {
+                            assertThat(g.scores().get(guess.seat()).delta()).isEqualTo(guess.correct() ? guessGain : 0);
+                        }
+                        assertThat(sum).isEqualTo(correct > 0 ? (int) correct * guessGain : g.setterGain());
                         // D-320 — 출제자 점수는 전원 오답이고 그 차수가 기준을 넘겼을 때만 차수 × 라운드
                         assertThat(g.setterGain()).isEqualTo(correct == 0 && lastFloorMet ? SetterPoints.of(g.attempt()) * round : 0);
                     }
@@ -1166,6 +1187,9 @@ class WordTempMatchSimulationTest {
             if (phase == Phase.HINT || phase == Phase.GUESS || phase == Phase.ATTEMPT_RESULT) {
                 assertThat(view.hintCount()).isEqualTo(hintCount);
                 assertThat(view.revealed()).hasSize(revealed);
+            }
+            if (phase == Phase.ATTEMPT_RESULT) {
+                assertThat(view.attempts().getLast().guessGain()).as("스냅샷의 정답 점수 = 이벤트").isEqualTo(lastGuessGain);
             }
             if (phase == Phase.GUESS) {
                 assertThat(Set.copyOf(view.guessedSeats())).isEqualTo(guessed);

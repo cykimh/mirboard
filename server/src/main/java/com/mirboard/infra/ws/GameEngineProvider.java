@@ -3,6 +3,7 @@ package com.mirboard.infra.ws;
 import com.mirboard.domain.game.core.GameContext;
 import com.mirboard.domain.game.core.GameDefinition;
 import com.mirboard.domain.game.core.GameEngine;
+import com.mirboard.domain.game.core.GameNotFoundException;
 import com.mirboard.domain.game.core.GameRegistry;
 import com.mirboard.domain.lobby.room.Room;
 import com.mirboard.domain.lobby.room.RoomService;
@@ -32,10 +33,14 @@ public class GameEngineProvider {
      * <p>D-176 — 방 옵션 값은 <b>게임이 선언한 것만</b> 싣는다({@link RoomService#effectiveOptions} — 선언한 옵션은 늘 값이 있고
      * 저장돼 있어도 선언하지 않은 옵션은 빠진다). 옵션을 안 쓰는 게임은 빈 맵이다.
      *
-     * @throws com.mirboard.domain.game.core.GameNotFoundException 알 수 없는/비활성 게임
+     * <p>D-364 — 공개 상태와 상관없이(DISABLED 포함) 등록된 게임이면 엔진을 준다. 공개 상태는 새 방 만들기·시작만 막는다 — 예전엔
+     * {@code require} 가 DISABLED 에서 던져 진행 중인 방의 액션·resync·봇·타이머·'나가기'가 모두 방 해시 TTL(6시간)까지 멈췄다.
+     *
+     * @throws GameNotFoundException 등록되지 않은 게임
      */
     public GameEngine forRoom(Room room) {
-        GameDefinition def = games.require(room.gameType());
+        GameDefinition def = games.find(room.gameType())
+                .orElseThrow(() -> new GameNotFoundException(room.gameType()));
         return def.newEngine(new GameContext(
                 room.roomId(),
                 room.playerIds(),

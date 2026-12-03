@@ -21,6 +21,7 @@ import {
   type TurnChangedPayload,
 } from '@/types/onecard';
 import { errorNoticePatch } from '@/components/notice/errorNotice';
+import type { TurnClock } from '@/components/game/turnClock';
 
 /** 경쟁 창 — 서버 값에 이 클라 시계 기준 마감 시각을 더한다(진행 막대·BUSY 재시도 판단). */
 export interface OneCardClientRace {
@@ -42,17 +43,6 @@ export interface LastRace {
 }
 
 export type PressAction = 'CALL_ONE_CARD' | 'CATCH';
-
-/**
- * D-131 — 턴 카운트다운의 기준. 서버가 턴 데드라인을 다시 거는 순간의 공개 이벤트(`TURN_CHANGED`·`PLAYER_ELIMINATED`)에서
- * "지금부터 한 턴 전체"로, resync 에서는 서버가 알려 준 남은 시간으로 잡는다. 표시 쪽이 방의 턴 제한으로 마감 시각을 계산한다.
- */
-export interface TurnClock {
-  /** 이 클라 시계로 기준을 잡은 시각(ms). */
-  since: number;
-  /** 그때 남은 시간(ms). null 이면 한 턴 전체(방의 턴 제한) — 서버가 바로 그 순간 데드라인을 처음부터 다시 걸었다. */
-  remainingMs: number | null;
-}
 
 /** 내가 보낸 누름 — 응답(창 해소·거절)을 기다리는 동안만 있다. */
 export interface PendingPress {

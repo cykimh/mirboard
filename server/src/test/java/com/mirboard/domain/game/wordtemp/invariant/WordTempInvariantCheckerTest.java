@@ -52,6 +52,22 @@ class WordTempInvariantCheckerTest {
     }
 
     @Test
+    void guess_points_follow_the_attempt_the_turn_was_solved_in_even_after_the_turn_is_summarized() {
+        // D-367 — 3차 정답은 3점. 차례가 요약(history)으로 넘어간 뒤에도 맞힌 차수의 점수로 맞춰 본다.
+        Game g = game().selectAll(0).hint("배").passAll().timer().hint("모래").passAll().timer()
+                .hint("항구").guess(1, "바다").passAll();
+        assertThat(g.state.seat(1).guessPoints()).isEqualTo(3);
+        assertThat(WordTempInvariantChecker.violations(g.state, g.engine.config())).isEmpty();
+        assertThat(broken(g, d -> d.seats.set(1, d.seats.get(1).plus(0, 1))))
+                .anyMatch(v -> v.contains("seat 1 points"));
+        g.until(Phase.HINT); // 다음 출제 차례 — 앞 차례는 요약에만 남는다
+        assertThat(g.state.turnNo()).isEqualTo(2);
+        assertThat(WordTempInvariantChecker.violations(g.state, g.engine.config())).isEmpty();
+        assertThat(broken(g, d -> d.seats.set(1, d.seats.get(1).plus(0, 1))))
+                .anyMatch(v -> v.contains("seat 1 points 0/4 != history 0/3"));
+    }
+
+    @Test
     void catches_too_many_hints_or_attempts_and_a_second_pending_hint() {
         Game g = game().selectAll(0).hint("여름");
         assertThat(broken(g, d -> {

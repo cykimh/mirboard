@@ -165,17 +165,10 @@ npm --prefix client run dev
 ### 테스트
 
 ```bash
-# 단위 테스트 (Docker 불필요, 빠름)
-./gradlew :server:test \
-  --tests "com.mirboard.domain.game.tichu.card.*" \
-  --tests "com.mirboard.domain.game.tichu.hand.*" \
-  --tests "com.mirboard.domain.game.tichu.scoring.*" \
-  --tests "com.mirboard.domain.game.tichu.action.*" \
-  --tests "com.mirboard.domain.game.tichu.TichuEngineRoundSimulationTest" \
-  --tests "com.mirboard.domain.game.tichu.DealingLifecycleTest" \
-  --tests "com.mirboard.domain.game.tichu.persistence.TichuMatchStateTest" \
-  --tests "com.mirboard.domain.game.skullking.*" \
-  --tests "com.mirboard.domain.lobby.auth.*"
+# 단위 테스트 (Docker 불필요) — 이름이 IT·IntegrationTest 로 끝나지 않는 클래스 전부(D-360, 새 게임도 저절로 들어간다)
+./gradlew :server:unitTest
+# 한 게임·한 클래스만
+./gradlew :server:test --tests "com.mirboard.domain.game.omok.*"
 
 # 통합 테스트 (Testcontainers). IT 는 각자 Postgres/Redis 컨테이너를 띄우므로 compose 는
 # 필요 없다 — 테스트 기본 주소가 *.invalid 로 막혀 있어 컨테이너를 빠뜨린 IT 는 즉시
@@ -183,7 +176,8 @@ npm --prefix client run dev
 # 자동 감지하므로 wrapper 사용 시 아래 export 불필요. raw gradlew 직접 호출 시만:
 export DOCKER_HOST="unix://$HOME/.orbstack/run/docker.sock"   # Colima: ~/.colima/default/docker.sock
 export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE="/var/run/docker.sock"
-./gradlew :server:test
+./gradlew :server:integrationTest   # 이름이 IT·IntegrationTest 로 끝나는 클래스만
+./gradlew :server:test              # 단위 + 통합 전부(위 두 태스크를 합친 것과 같다)
 
 # 클라이언트
 npm --prefix client run test
@@ -191,7 +185,7 @@ npm --prefix client run test
 
 #### 화면 자동 점검 (E2E, D-142)
 
-`client/e2e/*.e2e.ts`(Playwright) — 게스트로 들어가 허브를 보고, 세 게임을 "봇과 연습"으로 열어 게임판이 뜨는지·게임 종료 뒤 허브로
+`client/e2e/*.e2e.ts`(Playwright) — 게스트로 들어가 허브를 보고, 공개 게임을 모두 "봇과 연습"으로 열어 게임판이 뜨는지·게임 종료 뒤 허브로
 나오는지 데스크톱·휴대폰(Pixel 7) 두 화면으로 돈다. 서버·클라를 띄워 둔 채 돌린다(기본 `http://localhost:5173` — `scripts/dev.sh up`).
 로컬은 깔린 Chrome 을 쓰므로 브라우저를 따로 받지 않는다. CI 는 `bundle-jar` 잡이 묶은 jar 를 띄워 같은 테스트를 돈다(배포와는 별개 —
 실패해도 배포를 막지 않는다).
@@ -207,12 +201,15 @@ E2E_BASE_URL=https://<호스트> npm --prefix client run e2e
 **`scripts/check.sh` wrapper** (Phase 11 — D-60) — 자주 쓰는 검증 명령 단축 +
 Colima/OrbStack Docker socket 자동 감지 (`DOCKER_HOST=...` prefix 불필요).
 
+시간은 로컬 실측(2026-12-03, Apple M4 Pro 12코어 — 다른 세션이 같이 돌던 중. 서버 2742건 / 클라 2294건 시점).
+
 ```bash
-./scripts/check.sh fast              # 빠른 회귀 (~30s, pre-commit 과 동일)
-./scripts/check.sh rules             # 룰 도메인 단위 (~20s, Docker 불필요)
-./scripts/check.sh server            # 서버 풀 (단위 + IT, ~1m20s)
-./scripts/check.sh client            # 클라 풀 (build:check + test + build, ~10s)
-./scripts/check.sh all               # server + client (~1m30s)
+./scripts/check.sh fast              # 빠른 회귀 (decisions + 클라 tsc·vitest + 서버 compile, ~15s, pre-commit 과 동일)
+./scripts/check.sh rules             # 서버 단위 전부 = :server:unitTest (~3m30s, Docker 불필요 — 시뮬레이션·봇 강도 포함)
+./scripts/check.sh server            # 서버 풀 = unitTest + integrationTest (~13m, Docker 필요 — 통합만 ~10m)
+./scripts/check.sh client            # 클라 풀 (build:check + test + build, ~25s)
+./scripts/check.sh all               # server + client (~14m)
+./scripts/check.sh decisions         # decisions.md D 번호 중복·충돌 표식 (D-360, 즉시)
 ./scripts/check.sh bot-stress 50     # 봇 시뮬레이션 50 매치
 ./scripts/check.sh infra             # docker compose + Postgres/Redis 헬스
 ./scripts/check.sh --help
@@ -222,9 +219,11 @@ Colima/OrbStack Docker socket 자동 감지 (`DOCKER_HOST=...` prefix 불필요)
 
 | 단계 | 트리거 | 범위 | 시간 |
 | --- | --- | --- | --- |
-| pre-commit | `git commit` | `check fast` 위임 | ~30s |
-| 로컬 풀 검증 | 수동 | `check server` / `check all` / `check bot-stress N` | ~1~5m |
-| GitHub Actions CI | push / PR | server 풀 + client 풀 + bundle-jar smoke 3 job 병렬 | ~5~10m |
+| pre-commit | `git commit` | `check fast` 위임 | ~15s |
+| 로컬 풀 검증 | 수동 | `check server` / `check all` / `check bot-stress N` | ~13~15m |
+| GitHub Actions CI(`ci.yml`) | main push / PR — **문서만 바뀐 것(`docs/**`·루트 `*.md`)은 건너뜀** | `Server (unit)` · `Server (IT)` · `Client` · `Bundled jar + E2E`(클라만 기다림) 병렬 + PR 은 `Flyway 번호 순서` | 나누기 전 서버 한 잡 21~29분(2026-11-30~12-02 main 성공 run, 한도 30분) — 나눈 뒤는 첫 main run 에서 잰다 |
+| GitHub Actions Docs(`docs.yml`) | main push / PR 모두(경로 필터 없음) | decisions.md D 번호 중복·충돌 표식 + 지킴이 스크립트 자체 검사 | 수 초 |
+| 배포(`deploy.yml`) | main push(CI 를 기다리지 않음) | 클라 tsc·단위 + 서버 compile + **Flyway 번호 순서(마지막 성공 배포 대비)** → Fly 배포 | — |
 
 **pre-commit 활성화** (repo clone 후 한 번만):
 ```bash

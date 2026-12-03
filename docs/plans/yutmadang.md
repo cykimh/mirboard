@@ -79,7 +79,7 @@ domain.game.yutmadang
 └─ persistence/ StateStore·MatchRecorder(V27)·HeadToHead
 ```
 
-- 인프라에 게임 이름 0: `grep -rniE 'yutmadang|yut_madang|윷' server/src/main/java/com/mirboard/infra` 0건이 S2 완료 조건.
+- 인프라·공용 코드에 게임 이름 0: `ArchitectureBoundaryTest`(D-360) 통과가 S2 완료 조건(`grep -rn '윷' server/src/main/java/com/mirboard/infra` 0건도).
 
 ## 3. 상태 스케치
 
