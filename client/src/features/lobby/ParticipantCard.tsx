@@ -124,7 +124,11 @@ export function ParticipantCard({
         {/* D-174 — 계급 아이콘은 이름 왼쪽(게임판 좌석과 같은 자리). */}
         <span className="flex min-w-0 max-w-full items-center gap-1.5 lg:justify-center" data-testid="participant-name">
           {!bot && record && <TierBadge tier={record.tier} size={20} />}
-          <span className="truncate font-display text-[17px] leading-[1.3] lg:text-[22px] lg:leading-[1.25]" title={username}>
+          {/* D-362 — 좁은 휴대폰(375 이하)에서 한 줄 말줄임이면 다섯 글자 별명도 두 글자만 남아 두 줄까지 감는다. */}
+          <span
+            className="line-clamp-2 min-w-0 font-display text-[17px] leading-[1.3] [overflow-wrap:anywhere] lg:text-[22px] lg:leading-[1.25]"
+            title={username}
+          >
             {username}
           </span>
         </span>
