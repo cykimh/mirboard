@@ -71,8 +71,10 @@
 .ym-card-back { width: 10px; height: 14px; border-radius: 2px; background: var(--ym-line); }
 
 .ym-stage { display: flex; flex-direction: column; gap: 8px; }
-.ym-board-wrap { position: relative; width: 100%; max-width: 440px; margin: 0 auto; aspect-ratio: 1; }
+.ym-board-wrap { position: relative; width: 100%; max-width: 440px; margin: 0 auto; aspect-ratio: 100 / 107; }
 .ym-board { width: 100%; height: 100%; display: block; touch-action: manipulation; }
+.ym-board :focus { outline: none; }
+.ym-board :focus-visible .ym-piece, .ym-board :focus-visible circle { stroke: var(--ym-blue); stroke-width: 1.2; }
 .ym-board-bg { fill: var(--ym-paper); stroke: var(--ym-line); stroke-width: 0.6; }
 .ym-board-line { stroke: var(--ym-line); stroke-width: 0.5; }
 .ym-node { fill: var(--ym-surface); stroke: var(--ym-line); stroke-width: 0.5; }

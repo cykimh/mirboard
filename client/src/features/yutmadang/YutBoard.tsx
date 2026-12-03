@@ -76,7 +76,7 @@ export function YutBoard({ board, mySide, pickable, selected, marks, trail, fxSe
   const trailSet = new Set(trail);
 
   return (
-    <svg className="ym-board" viewBox="0 0 100 100" role="group" aria-label="윷판">
+    <svg className="ym-board" viewBox="0 0 100 107" role="group" aria-label="윷판">
       <rect className="ym-board-bg" x="1" y="1" width="98" height="98" rx="4" />
       {BOARD_LINES.map(([a, b]) => (
         <line
@@ -108,8 +108,8 @@ export function YutBoard({ board, mySide, pickable, selected, marks, trail, fxSe
           )}
         </g>
       ))}
-      <text className="ym-node-label" x={NODE_XY[0][0]} y={NODE_XY[0][1] + 6.5} textAnchor="middle">
-        출발·참먹이
+      <text className="ym-node-label" x={NODE_XY[0][0]} y={NODE_XY[0][1] + 6.5} textAnchor="end">
+        참먹이(출발)
       </text>
 
       {[...byNode.entries()].map(([node, list]) =>
@@ -155,8 +155,9 @@ export function YutBoard({ board, mySide, pickable, selected, marks, trail, fxSe
       )}
 
       {marks.map((m, i) => {
-        const [x, y] = m.node >= 0 ? NODE_XY[m.node] : NODE_XY[0];
-        const dy = m.node < 0 ? 9 : 0;
+        // 나기는 판 밖 — 참먹이 바로 아래 띠(viewBox 를 7 늘린 자리)에 둔다.
+        const [x, y] = m.node >= 0 ? NODE_XY[m.node] : [NODE_XY[0][0] - 8, 102];
+        const dy = 0;
         return (
           <g
             key={`${m.node}-${m.label}-${i}`}
