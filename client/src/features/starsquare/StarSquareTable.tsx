@@ -100,6 +100,7 @@ export function StarSquareTable({
 }: Props) {
   const token = useAuthStore((st) => st.token);
   const mySeat = spectator ? -1 : playerIds.indexOf(myUserId);
+  // D-332 의 숨긴 탭 제목 깜빡임(useTurnTitleAlert)은 넣지 않는다 — 차례 없이 모두가 같은 퍼즐을 동시에 푸는 레이스라 "내 차례"가 없다.
   // 스토어가 내 좌석을 알아야 SOLVED·비공개 뷰를 내 것으로 읽는다 — 첫 스냅샷 전에(레이아웃 단계에서) 알린다
   useLayoutEffect(() => {
     useStarSquareStore.getState().setMySeat(mySeat);

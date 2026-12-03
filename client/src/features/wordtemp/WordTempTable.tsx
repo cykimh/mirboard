@@ -10,6 +10,7 @@ import { useRoomChatStore } from '@/features/chat/roomChatStore';
 import { useSeatChatLines } from '@/features/chat/useSeatChatLines';
 import { playTableSfx } from '@/features/sound/tableSfx';
 import { useSfx } from '@/features/sound/useSfx';
+import { useTurnTitleAlert } from '@/features/notify/useTurnTitleAlert';
 import { useCardAnimStore } from '@/features/theme/cardAnimStore';
 import { TutorialDialog } from '@/features/tutorial/TutorialDialog';
 import { useTutorialGate } from '@/features/tutorial/useTutorialGate';
@@ -290,6 +291,10 @@ export function WordTempTable({
   // 사람의 화면은 아래로 내려가 있다. `block: 'nearest'` 라 이미 보이면 움직이지 않고, 머리 줄(붙박이)에 가리지 않게 칸에 scroll-margin 이
   // 있다(29). 포커스는 주지 않는다(자판이 갑자기 올라오지 않게).
   const canGuess = playing && !setter && s.phase === 'GUESS' && s.guessSeats.includes(mySeat) && s.myGuess === null;
+  // D-332 — 다른 탭에 가 있는 동안 내가 할 일이 오면 탭 제목이 깜빡인다: 낱말 고르기에서 아직 안 고름, 힌트 단계의 출제자, 추리 단계에서
+  // 아직 안 낸 추리자. `playing` 이 관전자·빠진 좌석·끝난 판을 거른다.
+  const mustPick = playing && s.phase === 'WORD_SELECT' && s.chosen < 0 && s.seats[mySeat]?.chosen !== true;
+  useTurnTitleAlert(mustPick || (playing && s.phase === 'HINT' && setter) || canGuess);
   const live = !s.result && !roomFinished;
   const focusKey = canGuess
     ? `guess:${s.turnNo}:${s.attempt}`
