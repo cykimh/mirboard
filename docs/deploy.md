@@ -273,7 +273,7 @@ UPDATE users SET password_hash = '__retired_no_login__' WHERE username = 'demo';
 | 담바둑 | `MIRBOARD_DAMBADUK_STATUS` | `AVAILABLE` | D-281 공개(그전까지 `DISABLED`). 매치 표 `V21__dambaduk_match.sql` |
 | 별자리 수판 | `MIRBOARD_STAR_SQUARE_STATUS` | `AVAILABLE` | D-287 공개. 매치 표 `V22__star_square_match.sql`, 퍼즐은 jar 안 자원 4개(약 140KB — 기동 때 읽고 하나라도 없으면 기동 실패), 시간 배율 `mirboard.starsquare.time-scale` 은 운영 1.0(통합 테스트 전용) |
 | 낱말 온도 | `MIRBOARD_WORD_TEMP_STATUS` | `AVAILABLE` | D-330 공개(그전까지 `DISABLED`). 공개 전에 넣어 둔 시크릿 `=AVAILABLE` 은 값이 같아 지워도 된다. 자원·실시간 채점은 아래 "낱말 온도" |
-| 윷마당 | `MIRBOARD_YUTMADANG_STATUS` | `DISABLED` | 공개 전(D-344·D-348 — S4 에서 `AVAILABLE`). 매치 표 `V27__yut_madang.sql`(배포 때 Flyway — `DISABLED` 여도 생긴다). 공개 전 운영 시험판은 시크릿 `=AVAILABLE` 을 넣었다가 지운다 |
+| 윷마당 | `MIRBOARD_YUTMADANG_STATUS` | `AVAILABLE` | D-351 공개(그전까지 `DISABLED`). 매치 표 `V27__yut_madang.sql` |
 
 | 값 | 허브 카탈로그 | 새 방 만들기 | 이미 있는 대기 중인 방 | 진행 중인 판 |
 | --- | --- | --- | --- | --- |
