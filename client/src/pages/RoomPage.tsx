@@ -40,6 +40,9 @@ import { TutorialDialog } from '@/features/tutorial/TutorialDialog';
 import { tutorialFor } from '@/features/tutorial/gameTutorials';
 import { useTutorialGate } from '@/features/tutorial/useTutorialGate';
 import { useRoomMeta } from '@/ws/useRoomMeta';
+import { StartCountdown } from '@/features/lobby/StartCountdown';
+import { MatchRatingCard, useMatchRatingChange } from '@/features/stats/MatchRatingChange';
+import { playTableSfx } from '@/features/sound/tableSfx';
 import type { GameSummary, Room, RoomOption, RoomSettingsUpdate, TeamPolicy } from '@/types/api';
 import {
   Card,
@@ -107,6 +110,11 @@ function TableLoading() {
   );
 }
 
+/** D-333 — 시작 카운트다운 길이(초, 서버 `RoomService.START_COUNTDOWN_SECONDS` 와 같은 값)·"시작!"을 남겨 두는 시간·입장 팝 시간. */
+export const START_COUNTDOWN_SECONDS = 3;
+const COUNTDOWN_LINGER_MS = 1200;
+const JOIN_POP_MS = 900;
+
 export function RoomPage() {
   const { roomId = '' } = useParams<{ roomId: string }>();
   const token = useAuthStore((s) => s.token);
@@ -137,6 +145,18 @@ export function RoomPage() {
   const [settingsPending, setSettingsPending] = useState(false);
   const [readyPending, setReadyPending] = useState(false);
   const [startPending, setStartPending] = useState(false);
+  // D-333 — 시작 카운트다운이 끝나는 시각(없으면 null). 방장이 누르거나 메타 `ROOM_START_COUNTDOWN` 을 받으면 선다.
+  const [countdownEndsAt, setCountdownEndsAt] = useState<number | null>(null);
+  const startTimerRef = useRef<number | null>(null);
+  const beginCountdown = useCallback((seconds: number) => {
+    setCountdownEndsAt((prev) => (prev !== null && prev > Date.now() ? prev : Date.now() + seconds * 1000));
+  }, []);
+  useEffect(
+    () => () => {
+      if (startTimerRef.current !== null) window.clearTimeout(startTimerRef.current);
+    },
+    [],
+  );
   // D-290 — [봇 추가]·봇 카드 [✕]·사람 카드 [✕](내보내기) 요청 중.
   const [botsPending, setBotsPending] = useState(false);
   // D-137 — 관전자 [자리에 앉기].
@@ -364,6 +384,7 @@ export function RoomPage() {
       showToast('방장이 내보냈어요', 'error');
       navigate('/games');
     },
+    beginCountdown,
   );
 
   // D-146 — 대기실 참가자 카드의 계급·전적(이 방 게임 기준). 사람만 묻고, 참가자 집합·게임이 바뀔 때만 다시 묻는다.
@@ -433,6 +454,51 @@ export function RoomPage() {
   }, [token, playersKey]);
 
   const iAmPlayer = !!(room && user && room.playerIds.includes(user.userId));
+
+  // D-333 — 카운트다운은 "시작!"을 잠깐 보인 뒤 스스로 꺼진다(판이 시작되면 게임판 위에서). 방이 끝나면 바로.
+  useEffect(() => {
+    if (countdownEndsAt === null) return;
+    if (room?.status === 'FINISHED') {
+      setCountdownEndsAt(null);
+      return;
+    }
+    const t = window.setTimeout(() => setCountdownEndsAt(null), Math.max(0, countdownEndsAt + COUNTDOWN_LINGER_MS - Date.now()));
+    return () => window.clearTimeout(t);
+  }, [countdownEndsAt, room?.status]);
+
+  // D-333 — 대기실에 누가 들어오면 그 카드가 튀어나오고 "뽁". 처음 본 목록·판에서 돌아온 직후는 연출 없음, 나는 빼고 봇은 넣는다.
+  const [freshIds, setFreshIds] = useState<number[]>([]);
+  const seenPlayersRef = useRef<number[] | null>(null);
+  const freshTimersRef = useRef<number[]>([]);
+  const waitingPlayersKey = room?.status === 'WAITING' ? room.playerIds.join(',') : null;
+  useEffect(() => {
+    if (waitingPlayersKey === null) {
+      seenPlayersRef.current = null;
+      return;
+    }
+    const now = waitingPlayersKey === '' ? [] : waitingPlayersKey.split(',').map(Number);
+    const prev = seenPlayersRef.current;
+    seenPlayersRef.current = now;
+    if (prev === null) return;
+    const added = now.filter((id) => !prev.includes(id) && id !== user?.userId);
+    if (added.length === 0) return;
+    setFreshIds((f) => [...f, ...added]);
+    playTableSfx('lobby.join');
+    freshTimersRef.current.push(
+      window.setTimeout(() => setFreshIds((f) => f.filter((id) => !added.includes(id))), JOIN_POP_MS),
+    );
+  }, [waitingPlayersKey, user?.userId]);
+  useEffect(() => () => freshTimersRef.current.forEach((t) => window.clearTimeout(t)), []);
+
+  // D-331 — 판 끝 레이팅 변화(내가 앉은 판, 게스트 아님).
+  const rating = useMatchRatingChange({
+    token,
+    userId: user?.userId,
+    username: user?.username,
+    status: room?.status ?? null,
+    gameType: room?.gameType ?? null,
+    seated: iAmPlayer,
+  });
   // D-273 — 진행 중인 판에 앉아 있으면 숨긴 탭의 연결을 더 오래(60분) 유지한다 — 다른 탭을 잠깐 보다 탈주로 지지 않게.
   const inGameSeat = iAmPlayer && room?.status === 'IN_GAME';
   useEffect(() => {
@@ -485,25 +551,47 @@ export function RoomPage() {
   }
 
   // D-136·D-143 — 서버 거절은 원문 대신 할 일을 알린다(확인과 누름 사이의 경합 — 누가 나갔다). D-269 — 안내는 토스트로.
-  async function handleStartNow() {
-    if (!token || startPending) return;
-    setStartPending(true);
+  function showStartError(err: unknown) {
+    if (!(err instanceof ApiError)) {
+      showToast('시작하지 못했어요 — 다시 눌러 주세요', 'error'); // 네트워크 등
+      return;
+    }
+    if (err.code === 'GAME_ALREADY_STARTED') return; // 이미 시작 — 메타가 게임판으로 옮긴다.
+    showToast(
+      err.code === 'NOT_ENOUGH_PLAYERS' ? `${minPlayers ?? 2}명 이상 모여야 해요` : '시작하지 못했어요 — 다시 눌러 주세요',
+      'error',
+    );
+  }
+
+  async function runStartNow() {
+    if (!token) return;
     try {
       const started = await roomsApi.startNow(token, roomId);
       setRoom(started);
     } catch (err) {
-      if (!(err instanceof ApiError)) {
-        showToast('시작하지 못했어요 — 다시 눌러 주세요', 'error'); // 네트워크 등
-        return;
-      }
-      if (err.code === 'GAME_ALREADY_STARTED') return; // 이미 시작 — 메타가 게임판으로 옮긴다.
-      showToast(
-        err.code === 'NOT_ENOUGH_PLAYERS' ? `${minPlayers ?? 2}명 이상 모여야 해요` : '시작하지 못했어요 — 다시 눌러 주세요',
-        'error',
-      );
+      showStartError(err);
     } finally {
       setStartPending(false);
     }
+  }
+
+  // D-333 — [N명으로 시작]은 먼저 방 안 모두에게 3·2·1 을 알리고(start-countdown — 확인만, 상태 무변경), 카운트다운이 끝나면 이 화면이
+  // 실제 시작(startNow)을 부른다. 그 사이 누가 나가면 그때의 인원·규칙으로 시작하거나 거절된다(토스트). 이 화면을 떠나면 시작하지 않는다.
+  async function handleStartNow() {
+    if (!token || startPending) return;
+    setStartPending(true);
+    try {
+      await roomsApi.startCountdown(token, roomId);
+    } catch (err) {
+      setStartPending(false);
+      showStartError(err);
+      return;
+    }
+    beginCountdown(START_COUNTDOWN_SECONDS);
+    startTimerRef.current = window.setTimeout(() => {
+      startTimerRef.current = null;
+      void runStartNow();
+    }, START_COUNTDOWN_SECONDS * 1000);
   }
 
   // D-290 — 대기실의 봇 한 명 앉히기·한 명 빼기(방장). 응답으로 바로 맞추고, 다른 사람은 방 메타 갱신으로 받는다. 실패는 토스트(D-157).
@@ -713,6 +801,8 @@ export function RoomPage() {
         {spectateNotice ? spectateNoticeMessage(spectateNotice) : ''}
       </p>
       {body}
+      {countdownEndsAt !== null && <StartCountdown endsAt={countdownEndsAt} />}
+      {rating.change && <MatchRatingCard change={rating.change} onClose={rating.dismiss} />}
     </>
   );
 
@@ -966,6 +1056,7 @@ export function RoomPage() {
                           : undefined
                       }
                       removePending={botsPending}
+                      fresh={freshIds.includes(id)}
                     />
                   );
                 })}
@@ -1036,7 +1127,7 @@ export function RoomPage() {
                           onClick={handleStartNow}
                           disabled={!canStart || startPending}
                         >
-                          {room.playerCount}명으로 시작
+                          {countdownEndsAt !== null && startPending ? '곧 시작…' : `${room.playerCount}명으로 시작`}
                         </Button>
                       ) : (
                         <Button

@@ -22,6 +22,8 @@ interface ParticipantCardProps {
   onRemove?: () => void;
   /** 요청 중이면 잠근다. */
   removePending?: boolean;
+  /** D-333 — 방금 들어왔다: 카드가 튀어나온다(`fx-pop-in`, 연출 설정을 따른다). */
+  fresh?: boolean;
 }
 
 /** 승·패(탈주가 있으면 덧붙인다) — 프로필·랭킹과 같은 셈. */
@@ -56,12 +58,13 @@ export function ParticipantCard({
   ready = false,
   onRemove,
   removePending = false,
+  fresh = false,
 }: ParticipantCardProps) {
   const played = !!record && record.winCount + record.loseCount > 0;
   return (
     <li
       aria-label={username}
-      className={`relative flex min-w-0 flex-col overflow-hidden rounded-lg border bg-card${host ? ' border-primary/60' : ''}`}
+      className={`relative flex min-w-0 flex-col overflow-hidden rounded-lg border bg-card${host ? ' border-primary/60' : ''}${fresh ? ' fx-pop-in' : ''}`}
     >
       {/* D-290 — 방장의 [✕]: 봇은 빼기, 사람은 내보내기. 카드 오른쪽 위 모서리의 작은 동그라미로 보이고(이름 자리를 덜 먹게) 누르는 곳은
           40×40(D-272)이다. */}

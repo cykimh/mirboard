@@ -140,6 +140,16 @@ public class RoomController {
         return rooms.setReady(roomId, me.userId(), req.ready());
     }
 
+    /**
+     * D-333 — 방장이 [N명으로 시작]을 눌렀다: 방 안 모두에게 3·2·1 카운트다운을 알린다(방 메타 토픽 {@code ROOM_START_COUNTDOWN}).
+     * 상태는 바꾸지 않는다 — 카운트다운이 끝나면 방장 화면이 {@code /start} 를 부른다. 거절은 {@code /start} 와 같다.
+     */
+    @PostMapping("/{roomId}/start-countdown")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void startCountdown(@PathVariable String roomId, @AuthenticationPrincipal AuthPrincipal me) {
+        rooms.announceStartCountdown(roomId, me.userId());
+    }
+
     /** D-136 — 친구와 하기 대기실에서 방장이 "지금 N명으로 시작"(정원을 현재 인원으로 줄이고 시작). 응답은 시작된 Room. */
     @PostMapping("/{roomId}/start")
     public Room startNow(@PathVariable String roomId, @AuthenticationPrincipal AuthPrincipal me) {

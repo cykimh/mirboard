@@ -1,0 +1,253 @@
+/* D-331·D-333 — 앱 공통 연출(대기실 입장 팝·시작 카운트다운·판 끝 레이팅 카드). `.fx-` 접두 전용, 미디어 0개(동작 줄이기는 17 의 `.fx-` 블록).
+   움직임은 transform·opacity 만 — 연출이 꺼져도 숫자·문구는 그대로 보인다. */
+
+/* 대기실 — 방금 들어온 참가자 카드 */
+.fx-pop-in {
+  animation: fx-pop-in 520ms cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+}
+
+@keyframes fx-pop-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* 시작 카운트다운 — 화면 가운데 큰 숫자(눌림 통과) */
+.fx-countdown {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  background: rgba(15, 23, 42, 0.28);
+}
+
+.fx-count-digit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 140px;
+  height: 140px;
+  padding: 0 24px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 84px;
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 12px 40px rgba(15, 23, 42, 0.35);
+  animation: fx-count-pop 900ms ease-out both;
+}
+
+.fx-count-go {
+  font-size: 48px;
+  background: #10b981;
+  color: #ffffff;
+}
+
+@keyframes fx-count-pop {
+  0% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+  25% {
+    opacity: 1;
+    transform: scale(0.95);
+  }
+  40% {
+    transform: scale(1);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* 판 끝 레이팅 카드 — 위쪽 가운데, 본문 눌림 통과([×]만 눌림) */
+.fx-rating-layer {
+  position: fixed;
+  top: 64px;
+  left: 0;
+  right: 0;
+  z-index: 55;
+  display: flex;
+  justify-content: center;
+  padding: 0 16px;
+  pointer-events: none;
+}
+
+.fx-rating {
+  position: relative;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 10px 40px 10px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(148, 163, 184, 0.5);
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.25);
+  font-family: inherit;
+  animation: fx-rating-in 360ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+.fx-rating-up {
+  border-color: #f59e0b;
+  box-shadow: 0 10px 34px rgba(245, 158, 11, 0.45);
+}
+
+@keyframes fx-rating-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.fx-rating-close {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  background: transparent;
+  color: #64748b;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.fx-rating-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.fx-rating-tier {
+  display: inline-flex;
+}
+
+.fx-tier-pop {
+  animation: fx-tier-pop 700ms cubic-bezier(0.2, 0.9, 0.3, 1.5) both;
+}
+
+@keyframes fx-tier-pop {
+  0% {
+    transform: scale(0.4) rotate(-20deg);
+  }
+  60% {
+    transform: scale(1.35) rotate(6deg);
+  }
+  100% {
+    transform: scale(1) rotate(0);
+  }
+}
+
+.fx-rating-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.fx-rating-num {
+  font-size: 20px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.fx-rating-from {
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+.fx-rating-delta {
+  padding: 1px 9px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.fx-delta-up {
+  background: #d1fae5;
+  color: #047857;
+}
+
+.fx-delta-down {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.fx-delta-same {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.fx-rating-tierup {
+  margin: 6px 0 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: #b45309;
+  text-align: center;
+}
+
+.fx-sparkle {
+  display: inline-block;
+  margin: 0 6px;
+  color: #f59e0b;
+  animation: fx-sparkle 900ms ease-in-out infinite alternate;
+}
+
+@keyframes fx-sparkle {
+  0% {
+    opacity: 0.35;
+    transform: scale(0.8) rotate(0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1.25) rotate(25deg);
+  }
+}
+
+:root.dark .fx-count-digit,
+:root.dark .fx-rating {
+  background: #1e293b;
+  color: #f1f5f9;
+}
+
+:root.dark .fx-count-go {
+  background: #059669;
+  color: #ffffff;
+}
+
+:root.dark .fx-delta-up {
+  background: rgba(16, 185, 129, 0.2);
+  color: #6ee7b7;
+}
+
+:root.dark .fx-delta-down,
+:root.dark .fx-delta-same {
+  background: rgba(148, 163, 184, 0.2);
+  color: #cbd5e1;
+}
+
+:root.dark .fx-rating-tierup {
+  color: #fbbf24;
+}
