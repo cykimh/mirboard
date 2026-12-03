@@ -41,7 +41,9 @@ class RoomServiceRoomOptionsTest {
             mock(ApplicationEventPublisher.class), mock(MirboardMetrics.class), mock(BotUserRegistry.class));
 
     RoomServiceRoomOptionsTest() {
-        when(games.require(TeamModeTestGame.ID)).thenReturn(new TeamModeTestGame());
+        TeamModeTestGame game = new TeamModeTestGame();
+        when(games.require(TeamModeTestGame.ID)).thenReturn(game);
+        when(games.find(TeamModeTestGame.ID)).thenReturn(Optional.of(game)); // D-364 — 설정·대기실 복귀는 find
     }
 
     private static Room room(RoomStatus status, int capacity, Map<RoomOption, String> options, Long... players) {

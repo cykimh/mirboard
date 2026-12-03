@@ -286,7 +286,7 @@ public class RoomService {
         if (room.status() != RoomStatus.WAITING) {
             throw new GameAlreadyStartedException(roomId);
         }
-        GameDefinition def = games.require(room.gameType());
+        GameDefinition def = definitionOf(room); // D-364 — 설정은 시작이 아니다(DISABLED 대기실도 바꿀 수 있다)
         var supported = def.supportedRoomOptions();
         java.util.Map<String, String> fields = new java.util.LinkedHashMap<>();
         if (update.turnSeconds() != null) {
@@ -441,6 +441,15 @@ public class RoomService {
         return repository.findById(roomId).orElseThrow(() -> new RoomNotFoundException(roomId));
     }
 
+    /**
+     * D-364 — 이미 있는 방의 게임 정의(공개 상태와 상관없이 — DISABLED 포함). 공개 상태는 새 방 만들기({@link #createRoom})와
+     * 시작({@link #setReady}·{@link #startNow}·{@link #announceStartCountdown} 의 {@code games.require})만 막는다.
+     */
+    private GameDefinition definitionOf(Room room) {
+        return games.find(room.gameType())
+                .orElseThrow(() -> new com.mirboard.domain.game.core.GameNotFoundException(room.gameType()));
+    }
+
     public Room joinRoom(String roomId, long userId) {
         long now = Instant.now(clock).toEpochMilli();
         repository.join(roomId, userId, now);
@@ -459,7 +468,12 @@ public class RoomService {
      * NotInRoomException, 이미 시작/종료된 방이면 GameAlreadyStartedException.
      */
     public Room setReady(String roomId, long userId, boolean ready) {
-        getRoom(roomId); // 존재 확인 (없으면 RoomNotFound).
+        Room before = getRoom(roomId); // 존재 확인 (없으면 RoomNotFound).
+        if (ready) {
+            // D-364 — 마지막 준비가 판을 시작할 수 있으니 방장 시작처럼 Lua 전에 공개 상태를 본다(DISABLED 면 GAME_NOT_AVAILABLE).
+            // 준비 풀기는 시작이 아니라 막지 않는다(대기실 끊김 D-134 도 이 길).
+            games.require(before.gameType());
+        }
         // D-82 — 방 단위 테이블 칩: ready 전 계정 잔액 검증 없음(게임 시작 시 전원 동일 칩).
         int code = repository.setReady(roomId, userId, ready);
         Room room = getRoom(roomId);
@@ -547,7 +561,7 @@ public class RoomService {
         try {
             events.publishEvent(new com.mirboard.domain.game.core.GameStartingEvent(
                     room.roomId(), room.gameType(), room.playerIds(), room.targetScore(),
-                    effectiveOptions(games.require(room.gameType()), room)));
+                    effectiveOptions(definitionOf(room), room))); // D-364 — 공개 상태는 시작 전(Lua 앞)에 이미 봤다
         } catch (RuntimeException e) {
             log.error("Game start failed — finishing the room: roomId={} gameType={} players={}",
                     roomId, room.gameType(), room.playerIds(), e);
@@ -601,8 +615,8 @@ public class RoomService {
      */
     public Room returnToWaiting(String roomId) {
         Room room = getRoom(roomId);
-        // D-176 — 돌아갈 정원도 방 옵션에 따라 게임이 정한다(기본 maxPlayers).
-        GameDefinition def = games.require(room.gameType());
+        // D-176 — 돌아갈 정원도 방 옵션에 따라 게임이 정한다(기본 maxPlayers). D-364 — DISABLED 게임의 진행 중이던 판도 끝나면 돌아간다.
+        GameDefinition def = definitionOf(room);
         int max = capacityOf(def, effectiveOptions(def, room));
         int seated = repository.returnToWaiting(roomId, max, Instant.now(clock).toEpochMilli());
         if (seated == -1) {

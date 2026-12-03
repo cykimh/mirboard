@@ -55,7 +55,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `domain.game.tichu` 는 `domain.game.core` 인터페이스만 의존.
 - `infra/ws/*`, `infra/rest/*` 컨트롤러는 도메인 서비스를 호출만 한다. **룰 로직 금지**.
 - **인게임은 `GameEngine` 포트만 본다 (D-98)**: 인프라는 `GameEngineProvider.forRoom(room)` →
-  `GameRegistry.require(gameType).newEngine(ctx)` 한 경로로 엔진을 얻고 게임 이름을 쓰지 않는다.
+  `GameRegistry.find(gameType).newEngine(ctx)` 한 경로로 엔진을 얻고 게임 이름을 쓰지 않는다(D-364 — 공개 상태는 새 방·시작만
+  막는다, `DISABLED` 게임도 진행 중인 판은 끝까지).
   포트 계약 정본은 `docs/game-port.md`. 게임별 구현은 **2계층** — 순수 룰 엔진(`TichuEngine`,
   저장소 없음)을 포트 어댑터(`TichuGameEngine`)가 감싼다. 룰 단위 테스트가 Redis 를 끌고
   오지 않게 하려는 분리이므로 새 게임도 이 형태를 따를 것.

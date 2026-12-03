@@ -54,6 +54,7 @@ class RoomServiceStartNowTest {
         when(def.minPlayers()).thenReturn(2);
         when(def.playersToStart(org.mockito.ArgumentMatchers.any())).thenCallRealMethod(); // D-176 기본 = minPlayers
         when(games.require("ONE_CARD")).thenReturn(def);
+        when(games.find("ONE_CARD")).thenReturn(Optional.of(def)); // D-364 — 시작 뒤 옵션 계산은 find(공개 상태는 Lua 전에 봤다)
     }
 
     @Test

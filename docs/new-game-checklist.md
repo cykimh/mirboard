@@ -45,7 +45,7 @@
 | 선택 빈 `BestScoreSource`·`GameFeedbackSource` | 개인 최고 점수·운영자 신고 조회(쓰는 게임만). `gameType()` 은 정의의 `ID` 상수 | 빠뜨리는 것은 **테스트 없음**(그 화면에 이 게임만 안 나온다). `BestScoreSource` 의 `gameType` 오타는 `BestScoreService` 기동 검사(D-360) |
 | `test/.../core/GameEnginePreviewDefaultTest.java` | 새 어댑터를 손 목록에 — 미리보기를 안 쓰면 첫 목록, 쓰면 둘째 목록 | **테스트 없음**(빠뜨리면 이 게임의 미리보기 옵트인 검사만 빠진다) |
 | `test/.../infra/bot/{Game}ServerFlowIT`(또는 `…BotMatchSimulationIT`) | 봇 판 완주·탈주·차례 마감·resync(새로 씀) | — |
-| 문서 | `docs/stomp-protocol.md`(이벤트·액션·비공개 큐), `docs/redis-keys.md`(`room:{id}:state` 모양·새 키 — 없으면 "새 키 없음"), `docs/deploy.md`(되돌리기 손잡이 `MIRBOARD_{GAME}_STATUS`), `CLAUDE.md`(테스트 명령 한 줄) | **테스트 없음** |
+| 문서 | `docs/stomp-protocol.md`(이벤트·액션·비공개 큐), `docs/redis-keys.md`(`room:{id}:state` 모양·새 키 — 없으면 "새 키 없음"), `docs/deploy.md`("게임 공개 상태" 표에 `MIRBOARD_{GAME}_STATUS` 한 줄 — 게임별 절을 새로 만들지 않는다, D-364), `CLAUDE.md`(테스트 명령 한 줄) | **테스트 없음** |
 
 ## S3 클라
 
@@ -74,7 +74,7 @@
 | `{Game}GameDefinition.java` + `application.yml` | 상태 기본값 `DISABLED` → `AVAILABLE`(두 곳 같이) | `{Game}GameDefinitionTest` |
 | 카탈로그 IT 셋 — `GameCatalogIntegrationTest`·`OneCardClosedIntegrationTest`·`OnlyOneCardOpenIntegrationTest` | 고칠 곳 없음 — `games[N]` 위치가 아니라 레지스트리 순서·id 로 본다(D-360). 게임별 값은 `{Game}GameDefinitionTest` 에 둔다 | — |
 | `client/e2e/practice.e2e.ts` 의 `GAMES` | `{ id, name, board }` 한 줄 | 같은 파일의 "서버 카탈로그의 공개 게임이 이 파일의 GAMES 표와 같다"(CI e2e — 카탈로그 AVAILABLE ↔ 표, D-360) |
-| `docs/deploy.md` | 되돌리기 손잡이(공개 기본 `AVAILABLE` → `COMING_SOON`) | **테스트 없음** |
+| `docs/deploy.md` | "게임 공개 상태" 표의 그 게임 줄 기본값(`DISABLED` → `AVAILABLE`, 되돌리기는 `COMING_SOON`) | **테스트 없음** |
 | `docs/implementation-status.md`·`README.md`·`docs/case-study-multi-game.md` | 게임 표 한 줄, 테스트 수·코드 규모 수치는 case-study 부록 (6)·(8) 명령으로 같은 날 한꺼번에(D-105) | **테스트 없음** |
 | `CLAUDE.md` | 프로젝트 현황 줄(게임 목록·되돌리기 손잡이) | **테스트 없음** |
 | `docs/api.md` | 카탈로그·REST 응답 필드가 바뀌었을 때만 | **테스트 없음** |

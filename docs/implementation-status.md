@@ -433,7 +433,7 @@
   공개/비공개 뷰, 합법 액션·봇·타임아웃 액션, 라운드/매치 진행(`advance`)·탈주(`desert`).
   `GameState`/`GameAction` 은 마커, `GameEvent` 는 `envelopeType()`+`privateSeat()` 만 노출.
 - **디스패치**: `infra.ws.GameEngineProvider.forRoom(room)` →
-  `GameRegistry.require(gameType).newEngine(ctx)`. 인프라 코드에 게임 이름이 없다.
+  `GameRegistry.find(gameType).newEngine(ctx)`(D-364 — 공개 상태와 상관없이, 공개 상태는 새 방·시작만 막는다). 인프라 코드에 게임 이름이 없다.
 - **티츄 구현은 2계층**: 순수 룰 엔진 `TichuEngine`(저장소 없음) + 포트 어댑터
   `TichuGameEngine`. 룰 단위 테스트가 Redis 를 끌고 오지 않게 하는 분리.
 - **액션 역직렬화**: 목적지(`/app/room/{id}/action`)는 하나이고 방의 `gameType` 으로
