@@ -7,7 +7,7 @@ import { useStompRoom } from '@/ws/useStompRoom';
 import { ReconnectBanner } from '@/components/ReconnectBanner';
 import { ErrorNotice } from '@/components/notice/FloatingNotice';
 import { TimeoutNotice } from '@/components/game/TimeoutNotice';
-import { MATCH_END_BACK, MATCH_END_EXIT } from '@/components/game/matchEnd';
+import { MatchEndCard } from '@/components/game/MatchEndCard';
 import { useCardAnimStore } from '@/features/theme/cardAnimStore';
 import { GameMenu } from '@/components/GameMenu';
 import { RoomChat } from '@/features/chat/RoomChat';
@@ -596,21 +596,15 @@ export function OmokTable({
       )}
 
       {roomFinished && !s.result && (
-        <section className="om-end" aria-label="게임 종료">
-          <p className="om-end-title">판이 끝났어요</p>
-          <div className="om-end-actions">
-            {onBackToRoom && (
-              <button type="button" className="om-primary" onClick={onBackToRoom}>
-                {MATCH_END_BACK}
-              </button>
-            )}
-            {onExit && (
-              <button type="button" className={onBackToRoom ? 'om-badge om-end-secondary' : 'om-primary'} onClick={exit}>
-                {MATCH_END_EXIT}
-              </button>
-            )}
-          </div>
-        </section>
+        // D-375 — 결과가 없는 강제 종료도 결과 카드와 같은 공용 틀·버튼.
+        <MatchEndCard
+          className="om-end"
+          titleClassName="om-end-title"
+          ariaLabel="게임 종료"
+          title="판이 끝났어요"
+          onBackToRoom={onBackToRoom}
+          onExit={onExit ? exit : undefined}
+        />
       )}
 
       {chatOpen && (

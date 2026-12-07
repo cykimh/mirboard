@@ -769,27 +769,7 @@ html.dark .ar-field-clay {
 }
 
 /* ── 결과 ─────────────────────────────────────────────────────────── */
-.ar-end {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  border-radius: 16px;
-  border: 1px solid var(--color-border);
-  background: var(--color-bg-surface);
-}
-
-.ar-end-title {
-  margin: 0;
-  font-size: 18px;
-}
-
-.ar-end-reason {
-  margin: 0;
-  font-size: 13px;
-  opacity: 0.85;
-}
-
+/* D-375 — 틀(2px 선·떨어지는 그림자·Jua 제목)·버튼은 공용 MatchEndCard(28 `.game-end`, 바탕은 B2 카드 색). 여기는 안쪽 줄만. */
 .ar-end-list {
   display: flex;
   flex-direction: column;
@@ -825,11 +805,6 @@ html.dark .ar-field-clay {
 
 .ar-end-hp {
   font-variant-numeric: tabular-nums;
-}
-
-.ar-end-actions {
-  display: flex;
-  gap: 8px;
 }
 
 .ar-sr-only {
@@ -1138,6 +1113,7 @@ html.dark .ar-layout-landscape .ar-field-clay {
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
 }
 
+/* 가로 판 위에 뜬 결과 카드는 공용 틀의 떨어지는 그림자를 쓴다(위 picker 의 흐린 그림자를 덮는다). */
 .ar-layout-landscape .ar-end {
-  background: var(--color-bg-surface);
+  box-shadow: 0 5px 0 hsl(var(--drop));
 }

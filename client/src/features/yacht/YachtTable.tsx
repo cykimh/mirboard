@@ -1,4 +1,5 @@
 import type { Tier } from '@/api/users';
+import { GameEndedNote } from '@/components/game/MatchEndCard';
 import { GameHeaderTitle, SpectatingBadge } from '@/components/game/GameHeaderBadges';
 import { TierBadge } from '@/components/TierBadge';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
@@ -20,7 +21,6 @@ import { playVoice, type VoiceKey } from '@/features/sound/voiceClips';
 import { playTableSfx } from '@/features/sound/tableSfx';
 import { useVoiceChat, voiceStatusOf } from '@/features/voice/useVoiceChat';
 import { TimeoutNotice } from '@/components/game/TimeoutNotice';
-import { MATCH_END_EXIT } from '@/components/game/matchEnd';
 import { END_HOLD_MAX_MS, useEndHold } from '@/components/game/useEndHold';
 import { CATEGORIES, MAX_ROLLS, NO_HOLD, type Category, type Held } from '@/types/yacht';
 import { yachtRoomSink } from './yachtRoomSink';
@@ -1165,14 +1165,7 @@ export function YachtTable({
       )}
 
       {roomFinished && !s.result && (
-        <section className="yt-end" aria-label="게임 종료">
-          <p>게임이 종료되었습니다.</p>
-          {onExit && (
-            <button type="button" className="yt-roll" onClick={exit}>
-              {MATCH_END_EXIT}
-            </button>
-          )}
-        </section>
+        <GameEndedNote className="yt-end" onExit={onExit ? exit : undefined} />
       )}
 
       {fx && fx.float && fxLayer}

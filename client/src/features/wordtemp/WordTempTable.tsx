@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { GameEndedNote } from '@/components/game/MatchEndCard';
 import { GameHeaderTitle, SpectatingBadge } from '@/components/game/GameHeaderBadges';
 import type { Tier } from '@/api/users';
 import { GameMenu } from '@/components/GameMenu';
@@ -633,14 +634,7 @@ export function WordTempTable({
       )}
 
       {roomFinished && !s.result && (
-        <section className="wt-end" aria-label="게임 종료">
-          <p>게임이 종료되었습니다.</p>
-          {onExit && (
-            <button type="button" className="wt-primary" onClick={onExit}>
-              메인으로
-            </button>
-          )}
-        </section>
+        <GameEndedNote className="wt-end" onExit={onExit} />
       )}
 
       {chatOpen && (

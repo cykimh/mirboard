@@ -12,21 +12,13 @@
   align-self: flex-start;
 }
 
+/* D-375 — 틀(2px 선·떨어지는 그림자·Jua 제목)·버튼은 공용 MatchEndCard(28 `.game-end`). 여기는 바탕·글자·강조색만.
+   D-240 — 바탕이 테마와 무관하게 어두우니 글자도 고정(라이트 테마에서 최종 점수·종료 안내가 바탕에 묻혔다). */
 .match-ended {
-  border: 1px solid #ff7043;
-  border-radius: 10px;
-  padding: 16px;
-  background: linear-gradient(135deg, #3a1f14, #2a1410);
-  /* D-240 — 바탕이 테마와 무관하게 어두우니 글자도 고정(라이트 테마에서 최종 점수·종료 안내가 바탕에 묻혔다). */
-  color: #fbe9e7;
-  display: flex;
-  flex-direction: column;
+  --game-end-bg: linear-gradient(135deg, #3a1f14, #2a1410);
+  --game-end-fg: #fbe9e7;
+  --game-end-accent: #ffd180;
   gap: 6px;
-}
-
-.match-ended h3 {
-  margin: 0;
-  color: #ffd180;
 }
 
 /* D-82 — 방 단위 테이블 칩. 좌석 스택 + 매치 종료 순위표. */
@@ -96,33 +88,6 @@
   margin-left: auto;
   font-size: 0.85rem;
   opacity: 0.85;
-}
-
-/* D-82 — 매치 종료 화면 액션 행(한 판 더 / 떠나기). */
-.match-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  margin-top: 8px;
-}
-
-/* D-240 — 버튼 바탕은 밝으니(base button) 패널 글자색을 물려받지 않게 어둡게 고정한다. */
-.match-ended .match-actions button {
-  color: #1a1a1f;
-}
-
-/* Phase 16(#3) — 매치 종료 후 메인 복귀. */
-.match-exit {
-  align-self: flex-start;
-  margin-top: 8px;
-  padding: 8px 18px;
-  border-radius: 8px;
-  border: 1px solid #ff7043;
-  background: #ff7043;
-  color: #1a1a1f;
-  font-weight: 800;
-  cursor: pointer;
 }
 
 .hint {

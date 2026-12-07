@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { GameEndedNote } from '@/components/game/MatchEndCard';
 import { GameHeaderTitle, SpectatingBadge } from '@/components/game/GameHeaderBadges';
 import type { Tier } from '@/api/users';
 import { GameMenu } from '@/components/GameMenu';
@@ -543,14 +544,7 @@ export function StarSquareTable({
       </p>
 
       {roomFinished && !s.result && (
-        <section className="sq-end" aria-label="게임 종료">
-          <p>게임이 종료되었습니다.</p>
-          {onExit && (
-            <button type="button" className="sq-primary" onClick={onExit}>
-              나가기
-            </button>
-          )}
-        </section>
+        <GameEndedNote className="sq-end" onExit={onExit} />
       )}
 
       {chatOpen && (

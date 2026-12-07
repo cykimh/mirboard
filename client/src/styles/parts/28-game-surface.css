@@ -77,3 +77,113 @@
     transform: translate(-50%, -50%) scale(0.9);
   }
 }
+
+/* ── D-375 — 판 끝 결과 카드 틀 `.game-end`(components/game/MatchEndCard) ───────────────────────────────────────────────────
+ * B2 틀 — 2px 선·떨어지는 그림자·둥근 모서리·Jua 제목. 바탕·글자·선·강조색은 게임 클래스가 변수로 정한다(기본은 B2 팔레트 — app-pop.css 의
+ * `:root`/`.dark`). 안쪽 순위·점수 줄은 게임 CSS 몫이고, 게임 CSS 는 이 틀의 테두리·모서리·그림자·제목 글꼴을 다시 정하지 않는다.
+ * 게임판은 `.app-shell` 밖이라 border-box 를 명시한다. */
+.game-end {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-sizing: border-box;
+  padding: var(--game-end-pad, 16px 16px 18px);
+  border: 2px solid var(--game-end-line, hsl(var(--line)));
+  border-radius: 22px;
+  background: var(--game-end-bg, hsl(var(--tile)));
+  color: var(--game-end-fg, hsl(var(--ink)));
+  box-shadow: 0 5px 0 var(--game-end-drop, hsl(var(--drop)));
+}
+
+.game-end-title {
+  margin: 0;
+  font-family: var(--game-end-title-font, var(--font-display));
+  font-size: var(--game-end-title-size, 28px);
+  font-weight: 400;
+  font-synthesis: none;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  text-align: center;
+  color: var(--game-end-accent, inherit);
+}
+
+.game-end-reason {
+  margin: 0;
+  font-size: 14px;
+  text-align: center;
+  color: var(--game-end-muted, inherit);
+}
+
+.game-end-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 6px;
+  /* 떨어지는 그림자(4px)가 카드 아래 여백에 붙어 보이지 않게. */
+  padding-bottom: 4px;
+}
+
+/* ── D-375 — 판 밖 공용 버튼 `.game-btn`(주 `.game-btn-primary`·보조) ─────────────────────────────────────────────────────────
+ * 결과·안내·패널 버튼의 한 꼴 — Jua·2px 선·떨어지는 그림자 4px, 누르면 그만큼 내려앉는다. 내려앉은 동안 버튼 위쪽이 비면 그 자리를 누르고 뗀
+ * 손이 버튼 밖에서 떨어져 click 이 사라지므로 `::before` 투명 층으로 메운다(app-pop.css `.ui-btn` 과 같은 꼴). 색은 `--game-btn-*` 변수로
+ * 게임이 덮고, 기본은 B2 팔레트(보조 = 카드 색·남색 글자, 주 = 보라·흰 글자, 다크 주 = 노랑·남색 글자 — 4.5:1 이상).
+ * 판 안 손맛 버튼(원카드!·발사·굴리기·던지기)은 이 꼴을 쓰지 않는다. 동작 줄이기·연출 끄기면 내려앉지 않는다(17 의 D-375 블록). */
+.game-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 18px;
+  border: 2px solid var(--game-btn-line, hsl(var(--line)));
+  border-radius: 14px;
+  background: var(--game-btn-bg, hsl(var(--tile)));
+  color: var(--game-btn-fg, hsl(var(--ink)));
+  box-shadow: 0 4px 0 var(--game-btn-drop, hsl(var(--drop)));
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 400;
+  font-synthesis: none;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  text-shadow: none;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.game-btn.game-btn-primary {
+  background: var(--game-btn-primary-bg, hsl(var(--solid)));
+  color: var(--game-btn-primary-fg, hsl(var(--solid-foreground)));
+}
+
+.game-btn.game-btn-sm {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+
+.game-btn:hover:not(:disabled):not(.game-btn-primary) {
+  background: var(--game-btn-hover, hsl(var(--hover)));
+  color: var(--game-btn-fg, hsl(var(--ink)));
+}
+
+.game-btn:active:not(:disabled) {
+  box-shadow: none;
+  transform: translateY(4px);
+}
+
+.game-btn:active:not(:disabled)::before {
+  content: '';
+  position: absolute;
+  inset: -6px -2px -2px;
+}
+
+.game-btn:focus-visible {
+  outline: 3px solid hsl(var(--focus));
+  outline-offset: 2px;
+}

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { GameEndedNote } from '@/components/game/MatchEndCard';
 import { GameHeaderTitle, SpectatingBadge } from '@/components/game/GameHeaderBadges';
 import type { Tier } from '@/api/users';
 import { TierBadge } from '@/components/TierBadge';
@@ -615,14 +616,7 @@ export function YutMadangTable({
       )}
 
       {roomFinished && !s.result && (
-        <section className="ym-end" aria-label="게임 종료">
-          <p>게임이 종료되었습니다.</p>
-          {onExit && (
-            <button type="button" className="ym-primary" onClick={onExit}>
-              메인으로
-            </button>
-          )}
-        </section>
+        <GameEndedNote className="ym-end" onExit={onExit} />
       )}
 
       {chatOpen && (

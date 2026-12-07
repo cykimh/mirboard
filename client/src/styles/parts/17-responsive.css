@@ -256,6 +256,21 @@
 }
 /* motion-off:end */
 
+/* D-375 — 판 밖 공용 버튼(28 `.game-btn`)·머리 줄 배지 단추(24 `.gm-badge`)의 눌림: 동작 줄이기면 내려앉지 않는다(그림자만 걷힌다). */
+@media (prefers-reduced-motion: reduce) {
+  :root:not(.motion-forced) .game-btn:active:not(:disabled),
+  :root:not(.motion-forced) button.gm-badge:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* motion-off:begin — 위 동작 줄이기 블록의 짝(D-291). 메뉴에서 연출을 끄면 OS 설정과 무관하게 같은 규칙이 적용된다. 손으로 고치지 말고 위 블록을 고친 뒤 똑같이 맞출 것(motionForced.test 가 대조). */
+:root.motion-off .game-btn:active:not(:disabled),
+:root.motion-off button.gm-badge:active:not(:disabled) {
+  transform: none;
+}
+/* motion-off:end */
+
 /* D-331·D-333 — 앱 공통 연출(30): 동작 줄이기면 튀어나오기·숫자 팝·반짝임을 멈춘다(숫자·문구·카드는 그대로 보인다). */
 @media (prefers-reduced-motion: reduce) {
   :root:not(.motion-forced) .fx-pop-in,

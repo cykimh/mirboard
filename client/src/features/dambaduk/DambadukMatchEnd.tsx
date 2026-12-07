@@ -1,4 +1,5 @@
-import { MATCH_END_BACK, MATCH_END_EXIT, matchEndTitle, matchOutcomeCue, type MatchEndView } from '@/components/game/matchEnd';
+import { MatchEndCard } from '@/components/game/MatchEndCard';
+import { matchEndTitle, matchOutcomeCue, type MatchEndView } from '@/components/game/matchEnd';
 import type { DambadukMatchResult } from '@/types/dambaduk';
 import { COLOR_KEY, COLOR_NAME } from './dambadukTheme';
 
@@ -56,13 +57,15 @@ export function DambadukMatchEnd({ result, seatColors, seatCount, mySeat, nameOf
   const rows = [...result.standings].sort((a, b) => a.rank - b.rank || a.seat - b.seat);
 
   return (
-    <section
+    <MatchEndCard
       className={`db-end${won ? ' db-end-won' : ''}${lost ? ' db-end-lost' : ''}${cue === 'match.draw' ? ' db-end-draw' : ''}`}
-      aria-label="판 결과"
+      titleClassName="db-end-title"
       role="status"
+      title={headline}
+      reason={END_REASON_TEXT[result.reason]}
+      onBackToRoom={onBackToRoom}
+      onExit={onExit}
     >
-      <p className="db-end-title">{headline}</p>
-      <p className="db-end-line db-end-muted">{END_REASON_TEXT[result.reason]}</p>
       <table className="db-end-table">
         <thead>
           <tr>
@@ -94,18 +97,6 @@ export function DambadukMatchEnd({ result, seatColors, seatCount, mySeat, nameOf
           ))}
         </tbody>
       </table>
-      <div className="db-end-actions">
-        {onBackToRoom && (
-          <button type="button" className="db-primary" onClick={onBackToRoom}>
-            {MATCH_END_BACK}
-          </button>
-        )}
-        {onExit && (
-          <button type="button" className={onBackToRoom ? 'db-secondary' : 'db-primary'} onClick={onExit}>
-            {MATCH_END_EXIT}
-          </button>
-        )}
-      </div>
-    </section>
+    </MatchEndCard>
   );
 }

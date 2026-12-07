@@ -441,7 +441,7 @@ describe('StarSquareTable (S3)', () => {
     act(() => vi.advanceTimersByTime(STAGE_HOLD_MS));
     expect(screen.getByRole('heading', { name: '1:23 만에 완성' })).toBeInTheDocument();
     expect(screen.getByText('이 기기 최고 기록!')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '나가기' })).toHaveClass('sq-primary');
+    expect(screen.getByRole('button', { name: '나가기' })).toHaveClass('game-btn-primary');
     expect(outcomeCues()).toEqual(['match.win']);
   });
 

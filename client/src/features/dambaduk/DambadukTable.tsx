@@ -1,4 +1,5 @@
 import type { Tier } from '@/api/users';
+import { GameEndedNote } from '@/components/game/MatchEndCard';
 import { GameHeaderTitle, SpectatingBadge } from '@/components/game/GameHeaderBadges';
 import { TierBadge } from '@/components/TierBadge';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -9,7 +10,6 @@ import { ErrorNotice, FloatingNotice } from '@/components/notice/FloatingNotice'
 import { TimeoutNotice } from '@/components/game/TimeoutNotice';
 import { useEndHold } from '@/components/game/useEndHold';
 import { useStaleTurnRecovery } from '@/components/game/turnClock';
-import { MATCH_END_EXIT } from '@/components/game/matchEnd';
 import { playTableSfx } from '@/features/sound/tableSfx';
 import { useCardAnimStore } from '@/features/theme/cardAnimStore';
 import { GameMenu } from '@/components/GameMenu';
@@ -653,14 +653,7 @@ export function DambadukTable({
       )}
 
       {roomFinished && !s.result && (
-        <section className="db-end" aria-label="게임 종료">
-          <p>게임이 종료되었습니다.</p>
-          {onExit && (
-            <button type="button" className="db-primary" onClick={onExit}>
-              {MATCH_END_EXIT}
-            </button>
-          )}
-        </section>
+        <GameEndedNote className="db-end" onExit={onExit} />
       )}
 
       {chatOpen && (

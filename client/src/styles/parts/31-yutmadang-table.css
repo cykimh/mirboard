@@ -464,18 +464,18 @@
 }
 
 /* ── 판 끝 결과 ── */
+/* D-375 — 틀(2px 선·떨어지는 그림자·Jua 제목)·버튼은 공용 MatchEndCard(28 `.game-end`) — 여기는 바탕·글자색·달 장식·등장만. */
 .ym-end {
-  position: relative; display: flex; flex-direction: column; gap: 10px; padding: 18px 14px 14px; border-radius: 16px; background: var(--ym-paper);
-  border: 2px solid var(--ym-line); overflow: hidden; animation: ym-sheet-in 0.3s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  --game-end-bg: var(--ym-paper); --game-end-fg: var(--ym-ink); --game-end-muted: var(--ym-muted);
+  position: relative; overflow: hidden; animation: ym-sheet-in 0.3s cubic-bezier(0.2, 0.8, 0.3, 1) both;
 }
 .ym-end::before {
   content: ''; position: absolute; top: -34px; right: -22px; width: 110px; height: 110px; border-radius: 50%; pointer-events: none;
   background: radial-gradient(circle, var(--ym-moon) 0 54%, color-mix(in srgb, var(--ym-moon) 40%, transparent) 55% 66%, transparent 70%); opacity: 0.85;
 }
+.ym-end > * { position: relative; }
 .ym-end > p { margin: 0; text-align: center; }
-.ym-end-title { position: relative; margin: 0; font-size: 1.6rem; font-weight: 900; text-align: center; }
-.ym-end-reason { position: relative; margin: 0; color: var(--ym-muted); text-align: center; }
-.ym-end-list { position: relative; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; }
+.ym-end-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; }
 .ym-end-row {
   display: flex; gap: 8px; align-items: center; padding: 7px 10px; border-radius: 8px; border-left: 6px solid var(--ym-side); background: var(--ym-surface);
 }
@@ -483,7 +483,6 @@
 .ym-end-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ym-end-me { font-weight: 800; box-shadow: inset 0 0 0 1.5px var(--ym-gold); }
 .ym-end-stat { margin-left: auto; font-size: 0.8rem; color: var(--ym-muted); white-space: nowrap; }
-.ym-end-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 
 /* 마지막 3초 큰 숫자(D-336 공용 부품의 색만) */
 .ym-final-count { --game-final-color: var(--ym-fire); --game-final-last-color: var(--ym-red); }

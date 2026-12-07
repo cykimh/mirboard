@@ -1116,37 +1116,20 @@
 }
 
 /* ── 판 끝 ── */
+/* D-375 — 틀(2px 선·떨어지는 그림자·Jua 제목)·버튼은 공용 MatchEndCard(28 `.game-end`). 여기는 바탕·글자·강조색만. */
 .wt-end {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
+  --game-end-bg: var(--wt-panel);
+  --game-end-fg: var(--wt-ink);
+  --game-end-muted: var(--wt-muted);
   gap: 10px;
-  padding: 16px 14px;
-  border-radius: 18px;
-  border: 1px solid var(--wt-line);
-  background: var(--wt-panel);
 }
 
 .wt-end-art {
   align-self: center;
 }
 
-.wt-end-title {
-  margin: 0;
-  text-align: center;
-  font-size: 24px;
-  font-weight: 800;
-}
-
-.wt-end-won .wt-end-title {
-  color: var(--wt-accent);
-}
-
-.wt-end-reason {
-  margin: 0;
-  text-align: center;
-  font-size: 13px;
-  color: var(--wt-muted);
+.wt-end-won {
+  --game-end-accent: var(--wt-accent);
 }
 
 .wt-end-rows,
@@ -1254,12 +1237,6 @@
 .wt-end-turn-solvers {
   font-size: 12px;
   color: var(--wt-muted);
-}
-
-.wt-end-actions {
-  display: flex;
-  justify-content: center;
-  gap: 8px;
 }
 
 /* ── 온도계 판(D-320) — 힌트는 낼 때마다 모두에게 보인다. 차수별로 묶고 최신이 위(D-330 — 지난 차수도 접지 않는다) ── */

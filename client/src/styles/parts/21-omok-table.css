@@ -535,22 +535,15 @@ button.om-badge {
 }
 
 /* ── 결과 ─────────────────────────────────────────────────────────── */
+/* D-375 — 틀(2px 선·떨어지는 그림자)·버튼은 공용 MatchEndCard(28 `.game-end`). 제목만 명조 글꼴(사용자 결정 — 머리 줄 배지·버튼은 Jua). */
 .om-end {
-  display: flex;
-  flex-direction: column;
+  --game-end-bg: var(--om-surface-2);
+  --game-end-fg: var(--color-text-primary);
+  --game-end-title-font: var(--om-font-display, var(--font-display));
+  --game-end-title-size: 24px;
   align-items: center;
   gap: 6px;
-  padding: 12px;
-  border-radius: 12px;
-  border: 1px solid var(--om-border);
-  background: var(--om-surface-2);
   text-align: center;
-}
-
-.om-end-title {
-  margin: 0;
-  font-size: 22px;
-  font-weight: 800;
 }
 
 .om-end-line {
@@ -560,21 +553,6 @@ button.om-badge {
 
 .om-end-muted {
   color: var(--om-muted);
-}
-
-.om-end-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 4px;
-}
-
-/* D-340 — 판 끝 보조 버튼([대기실로] 옆의 [나가기]) — 주 버튼과 같은 높이의 테 두른 버튼. */
-.om-end .om-end-secondary {
-  min-height: 40px;
-  padding: 0 16px;
-  font-size: 14px;
 }
 
 /* D-340 — 마지막 3초 큰 숫자(공용 `.game-final-count`, 28)는 판 가운데 겹침. 판이 밝은 나무라 기본 밝은 글자 대신 먹색, 1 은 붉은 먹.
@@ -1194,20 +1172,16 @@ button.om-badge {
 /* 결과 — 놋쇠 테 두른 나무 현판. 아래에서 올라와 자리 잡고 빛이 한 번 쓸고 간다. */
 .om-theme-grain .om-end {
   --om-end-delay: 0s;
+  --game-end-bg:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.07), transparent 40%, rgba(0, 0, 0, 0.14)),
+    linear-gradient(135deg, var(--om-frame1), var(--om-frame2));
+  --game-end-fg: #f8ead0;
+  --game-end-accent: var(--om-gold);
+  --game-btn-primary-bg: var(--om-gold);
+  --game-btn-primary-fg: #2c1b0c;
   position: relative;
   overflow: hidden;
   margin: 4px;
-  padding: 16px 14px;
-  border: 1px solid var(--om-brass);
-  border-radius: 10px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.07), transparent 40%, rgba(0, 0, 0, 0.14)),
-    linear-gradient(135deg, var(--om-frame1), var(--om-frame2));
-  color: #f8ead0;
-  box-shadow:
-    0 0 0 3px var(--om-frame2),
-    0 0 0 4px var(--om-brass),
-    0 14px 26px -10px rgba(30, 15, 0, 0.65);
   animation: om-plaque 0.55s var(--om-end-delay) cubic-bezier(0.2, 1.2, 0.4, 1) backwards;
 }
 
@@ -1244,9 +1218,6 @@ button.om-badge {
 }
 
 .om-theme-grain .om-end-title {
-  color: var(--om-gold);
-  font-family: var(--om-font-display);
-  font-size: 24px;
   letter-spacing: 0.06em;
   text-shadow: 0 1px 0 rgba(0, 0, 0, 0.5);
 }
@@ -1257,22 +1228,6 @@ button.om-badge {
 
 .om-theme-grain .om-end-muted {
   color: #e6d3ae;
-}
-
-.om-theme-grain .om-end .om-badge {
-  border-color: #b89a66;
-  background: transparent;
-  color: #f8ead0;
-}
-
-.om-theme-grain .om-end .om-primary {
-  min-height: 40px;
-  background: var(--om-gold);
-  color: #2c1b0c;
-  font-size: 14px;
-  box-shadow:
-    0 2px 0 #8a6a1c,
-    0 6px 12px -6px rgba(0, 0, 0, 0.6);
 }
 
 /* 튜토리얼 미니 판 — 같은 나무·같은 돌, 얇은 틀. 연출은 없다. */
@@ -2055,14 +2010,6 @@ button.om-badge {
 
 .om-theme-grain.om-fx-rich .om-end:is(.om-end-quiet, .om-end-draw)::after {
   content: none;
-}
-
-.om-theme-grain.om-fx-rich .om-end.om-end-draw {
-  border-color: #9c8a6c;
-  box-shadow:
-    0 0 0 3px var(--om-frame2),
-    0 0 0 4px #9c8a6c,
-    0 14px 26px -10px rgba(30, 15, 0, 0.65);
 }
 
 .om-theme-grain.om-fx-rich .om-end.om-end-draw .om-end-title {

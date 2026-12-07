@@ -873,40 +873,15 @@
 }
 
 /* ── 끝 ── */
+/* D-375 — 틀(2px 선·떨어지는 그림자·Jua 제목)·버튼은 공용 MatchEndCard(28 `.game-end`). 여기는 바탕·글자색·이긴 제목 색만. */
 .db-end {
-  display: flex;
-  flex-direction: column;
+  --game-end-bg: var(--db-surface);
+  --game-end-fg: var(--color-text-primary);
+  --game-end-muted: var(--db-muted);
   align-items: center;
-  gap: 8px;
-  padding: 14px 12px;
-  border: 1px solid var(--db-border);
-  border-top: 4px solid var(--db-border);
-  border-radius: 12px;
-  background: var(--db-surface);
 }
 .db-end-won {
-  border-top-color: var(--db-accent);
-}
-.db-end-lost {
-  border-top-color: var(--db-wall-dark);
-}
-.db-end-draw {
-  border-top-color: var(--db-wall-stone);
-}
-.db-end-title {
-  margin: 0;
-  font-size: 22px;
-  font-weight: 800;
-}
-.db-end-won .db-end-title {
-  color: var(--db-accent-ink);
-}
-.db-end-line {
-  margin: 0;
-}
-.db-end-muted {
-  color: var(--db-muted);
-  font-size: 14px;
+  --game-end-accent: var(--db-accent-ink);
 }
 .db-end-table {
   width: 100%;
@@ -937,10 +912,6 @@
 }
 .db-end-out td {
   opacity: 0.6;
-}
-.db-end-actions {
-  display: flex;
-  gap: 8px;
 }
 .db-end-banner {
   position: absolute;

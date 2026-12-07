@@ -324,7 +324,7 @@ describe('GameTable — 매치 종료', () => {
     const panel = container.querySelector('.match-ended');
     expect(panel).not.toBeNull();
     // mySeat=0 → 팀 A → 승리 문구.
-    expect(panel).toHaveTextContent('🏆 승리!');
+    expect(panel).toHaveTextContent('이겼어요!');
     expect(panel).toHaveTextContent('1010');
     expect(panel).toHaveTextContent('640');
     // 라운드 히스토리 표: 헤더 + 2라운드 + 합계.
@@ -362,7 +362,7 @@ describe('GameTable — 매치 종료', () => {
 
 /**
  * D-240 — 방이 끝났는데(봇 판 FINISHED·탈주·강제 종료) RoomPage 가 게임판을 유지하는 중. 결과 화면을 보이고, 손패·액션·모달·[내보내기]·
- * [게임 종료]는 감춘다. 나가기 문구는 다른 게임과 같다 — [대기실로] 옆이면 "나가기", 혼자면 "메인으로"(판돈 방도).
+ * [게임 종료]는 감춘다. 결과 카드의 나가기 문구는 다른 게임과 같다 — 늘 "나가기"(D-375 공용 MatchEndCard, 판돈 방도).
  */
 describe('GameTable — 끝난 방 (D-240)', () => {
   const ended = {
@@ -373,16 +373,16 @@ describe('GameTable — 끝난 방 (D-240)', () => {
     mvpStat: null,
   };
 
-  it('봇 판이 끝나면(FINISHED) 결과를 보이고 [메인으로]만 — 판돈 방도 같은 문구', () => {
+  it('봇 판이 끝나면(FINISHED) 결과를 보이고 [나가기]만 — 판돈 방도 같은 문구(D-375 공용 결과 카드)', () => {
     seed({ tableView: tableView({ phase: 'ROUND_END' }), privateHand: privateHand([]), matchEnded: ended });
     const onExit = vi.fn();
 
     const { container } = renderTable({ roomFinished: true, onExit, stake: 50 });
 
-    expect(container.querySelector('.match-ended')).toHaveTextContent('🏆 승리!');
+    expect(container.querySelector('.match-ended')).toHaveTextContent('이겼어요!');
     expect(screen.queryByRole('button', { name: '대기실로' })).toBeNull();
     expect(screen.queryByRole('button', { name: '테이블 떠나기' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '메인으로' }));
+    fireEvent.click(screen.getByRole('button', { name: '나가기' }));
     expect(onExit).toHaveBeenCalled();
   });
 
@@ -398,7 +398,7 @@ describe('GameTable — 끝난 방 (D-240)', () => {
     expect(screen.queryByRole('button', { name: '메인으로' })).toBeNull();
   });
 
-  it('결과가 없으면(강제 종료) "게임이 종료되었습니다." + [메인으로], 손패·내기 버튼·[게임 종료]·[내보내기]는 없다', () => {
+  it('결과가 없으면(강제 종료) "게임이 종료되었습니다." + [나가기], 손패·내기 버튼·[게임 종료]·[내보내기]는 없다', () => {
     seed({
       tableView: tableView(),
       privateHand: privateHand([card('JADE', 5), card('SWORD', 9)]),
@@ -411,7 +411,7 @@ describe('GameTable — 끝난 방 (D-240)', () => {
     const { container } = renderTable({ roomFinished: true, onExit, onAbort, onKick });
 
     expect(screen.getByText('게임이 종료되었습니다.')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '메인으로' }));
+    fireEvent.click(screen.getByRole('button', { name: '나가기' }));
     expect(onExit).toHaveBeenCalled();
     expect(container.querySelector('.my-hand')).toBeNull();
     expect(container.querySelector('.arena-seat-actions')).toBeNull();

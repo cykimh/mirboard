@@ -1,5 +1,6 @@
 import { t } from '@/i18n/messages';
-import { Button } from '@/components/ui/button';
+import { MatchEndCard } from '@/components/game/MatchEndCard';
+import { matchEndTitle } from '@/components/game/matchEnd';
 import { SeatAvatar } from './SeatAvatar';
 import { RoundHistoryTable } from './RoundHistoryTable';
 import type { TichuRoomState } from './tichuStore';
@@ -26,9 +27,9 @@ interface MatchEndedPanelProps {
 
 /**
  * 매치 종료 결과 패널 — 승패 헤드라인, 최종 점수, 칩 정산(내기 방), MVP,
- * 라운드별 점수표, 그리고 [대기실로](D-153 — '한 판 더' 대신)·'메인으로' 액션.
+ * 라운드별 점수표, 그리고 [대기실로](D-153 — '한 판 더' 대신)·[나가기] 액션.
  *
- * D-87 에서 GameTable 에서 분리. 마크업·클래스명·문구 모두 이동 전과 동일하다.
+ * D-87 에서 GameTable 에서 분리. D-375 — 틀·제목·버튼은 공용 MatchEndCard(다른 게임과 같은 말 — "메인으로" 대신 "나가기").
  */
 export function MatchEndedPanel({
   matchEnded,
@@ -45,16 +46,23 @@ export function MatchEndedPanel({
   onExit,
   onBackToRoom,
 }: MatchEndedPanelProps) {
+  // D-375 — 제목은 공용 표(D-336 — 2:2 팀전 "이겼어요!"/"졌어요", 관전 "판이 끝났어요"), 이긴 팀은 끝난 까닭 줄. 틀·버튼은 MatchEndCard.
+  const title = matchEndTitle({
+    spectator: mySeat < 0,
+    draw: false,
+    ranked: false,
+    won: matchEnded.winningTeam === myTeam,
+    rank: null,
+  });
   return (
-    <div className="match-ended">
-      <h3>
-        {mySeat >= 0
-          ? matchEnded.winningTeam === myTeam
-            ? '🏆 승리!'
-            : '패배'
-          : `Team ${matchEnded.winningTeam} 승`}
-        {' — '}Team {matchEnded.winningTeam} {t('match.ended.titleSuffix')}
-      </h3>
+    <MatchEndCard
+      className="match-ended"
+      ariaLabel="매치 종료"
+      title={title}
+      reason={`Team ${matchEnded.winningTeam} ${t('match.ended.titleSuffix')}`}
+      onBackToRoom={onBackToRoom}
+      onExit={onExit}
+    >
       <p>
         {t('match.ended.finalScore')} A {matchEnded.finalScores.A ?? 0} : {matchEnded.finalScores.B ?? 0} B
       </p>
@@ -132,22 +140,7 @@ export function MatchEndedPanel({
       <p>
         {t('match.ended.roundsPlayed')}: {matchEnded.roundsPlayed}
       </p>
-      <div className="match-actions">
-        {onBackToRoom && (
-          <>
-            <p className="hint">대기실에서 방장이 시작하면 다음 판이에요.</p>
-            <Button type="button" onClick={onBackToRoom}>
-              대기실로
-            </Button>
-          </>
-        )}
-        {onExit && (
-          <Button type="button" variant="outline" className="match-exit" onClick={onExit}>
-            {/* D-240 — 다른 게임과 같은 문구: [대기실로] 옆이면 나가기, 혼자면 메인으로(판돈 방도 같다). */}
-            {onBackToRoom ? '나가기' : '메인으로'}
-          </Button>
-        )}
-      </div>
-    </div>
+      {onBackToRoom && <p className="hint">대기실에서 방장이 시작하면 다음 판이에요.</p>}
+    </MatchEndCard>
   );
 }

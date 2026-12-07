@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { MATCH_END_BACK, MATCH_END_EXIT, matchEndTitle } from '@/components/game/matchEnd';
+import { MatchEndCard } from '@/components/game/MatchEndCard';
+import { matchEndTitle } from '@/components/game/matchEnd';
 import type { YutMatchResult, YutMode } from '@/types/yutmadang';
 import { SIDE_KEY, SIDE_NAME } from './yutMadangData';
 
@@ -39,9 +40,14 @@ export function YutMadangMatchEnd({
     rank: me && !me.out ? me.rank : null,
   });
   return (
-    <section ref={ref} className="ym-end" aria-label="판 결과">
-      <h2 className="ym-end-title">{title}</h2>
-      <p className="ym-end-reason">{END_REASON_TEXT[result.reason]}</p>
+    <MatchEndCard
+      cardRef={ref}
+      className="ym-end"
+      title={title}
+      reason={END_REASON_TEXT[result.reason]}
+      onBackToRoom={onBackToRoom}
+      onExit={onExit}
+    >
       <ol className="ym-end-list">
         {result.standings.map((s) => (
           <li key={s.seat} className={`ym-end-row ym-side-${SIDE_KEY[s.side]}${s.seat === mySeat ? ' ym-end-me' : ''}`}>
@@ -56,18 +62,6 @@ export function YutMadangMatchEnd({
           </li>
         ))}
       </ol>
-      <div className="ym-end-actions">
-        {onBackToRoom && (
-          <button type="button" className="ym-primary" onClick={onBackToRoom}>
-            {MATCH_END_BACK}
-          </button>
-        )}
-        {onExit && (
-          <button type="button" className="ym-secondary" onClick={onExit}>
-            {MATCH_END_EXIT}
-          </button>
-        )}
-      </div>
-    </section>
+    </MatchEndCard>
   );
 }

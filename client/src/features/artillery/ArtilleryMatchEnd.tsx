@@ -1,3 +1,5 @@
+import { MatchEndCard } from '@/components/game/MatchEndCard';
+import { matchEndTitle } from '@/components/game/matchEnd';
 import type { MatchResult } from '@/types/artillery';
 import { teamName } from './delay';
 
@@ -22,7 +24,11 @@ const TEAM_REASON_TEXT: Record<MatchResult['reason'], string> = {
   NO_HUMANS: '사람이 모두 떨어져 남은 화분 수·체력으로 가렸습니다.',
 };
 
-/** 순위 카드 — 게임판을 유지한 채 보여 준다(D-120·D-153). 팀전이면 이긴 팀·무승부(D-225). */
+/**
+ * 순위 카드 — 게임판을 유지한 채 보여 준다(D-120·D-153). 팀전이면 이긴 팀·무승부(D-225).
+ * D-375 — 제목은 공용 표(D-336 `matchEndTitle` — 1:1·팀전 "이겼어요!"/"졌어요", 3인 이상 개인전 "1위!"/"N위"), 틀·버튼은 `MatchEndCard`.
+ * 팀전의 이긴 팀 이름은 끝난 까닭 줄 앞에 둔다(관전자도 누가 이겼는지 보게).
+ */
 export function ArtilleryMatchEnd({ result, mySeat, nameOf, onExit, onBackToRoom }: Props) {
   const teams = result.teams === true;
   const winnerTeam = result.winnerTeam ?? null;
@@ -30,19 +36,24 @@ export function ArtilleryMatchEnd({ result, mySeat, nameOf, onExit, onBackToRoom
   const iWon = teams
     ? winnerTeam !== null && mySeat >= 0 && mySeat % 2 === winnerTeam && !me?.deserted
     : !!me && me.rank === 1 && !me.deserted;
-  const title = iWon
-    ? teams
-      ? '🌻 우리 팀이 이겼어요!'
-      : '🌻 이겼어요!'
-    : teams
-      ? winnerTeam === null
-        ? '무승부'
-        : `${teamName(winnerTeam)} 승리`
-      : '결과';
+  const title = matchEndTitle({
+    spectator: !me,
+    draw: teams && winnerTeam === null,
+    ranked: !teams && result.placements.length >= 3,
+    won: iWon,
+    rank: me && !me.deserted ? me.rank : null,
+  });
+  const why = (teams ? TEAM_REASON_TEXT : REASON_TEXT)[result.reason];
+  const reason = teams && winnerTeam !== null ? `${teamName(winnerTeam)} 승리 · ${why}` : why;
   return (
-    <section className="ar-end" aria-label="게임 결과">
-      <h2 className="ar-end-title">{title}</h2>
-      <p className="ar-end-reason">{(teams ? TEAM_REASON_TEXT : REASON_TEXT)[result.reason]}</p>
+    <MatchEndCard
+      className="ar-end"
+      ariaLabel="게임 결과"
+      title={title}
+      reason={reason}
+      onBackToRoom={onBackToRoom}
+      onExit={onExit}
+    >
       <ol className="ar-end-list">
         {result.placements.map((p) => (
           <li key={p.seat} className={`ar-end-row${p.seat === mySeat ? ' ar-end-me' : ''}`}>
@@ -66,18 +77,6 @@ export function ArtilleryMatchEnd({ result, mySeat, nameOf, onExit, onBackToRoom
           </li>
         ))}
       </ol>
-      <div className="ar-end-actions">
-        {onBackToRoom && (
-          <button type="button" className="ar-btn ar-btn-fire" onClick={onBackToRoom}>
-            대기실로
-          </button>
-        )}
-        {onExit && (
-          <button type="button" className="ar-btn" onClick={onExit}>
-            메인으로
-          </button>
-        )}
-      </div>
-    </section>
+    </MatchEndCard>
   );
 }

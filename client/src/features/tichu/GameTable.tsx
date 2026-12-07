@@ -1,4 +1,5 @@
 import type { Tier } from '@/api/users';
+import { GameEndedNote } from '@/components/game/MatchEndCard';
 import { useState } from 'react';
 import { useAuthStore } from '@/features/auth/authStore';
 import { useStompRoom } from '@/ws/useStompRoom';
@@ -63,7 +64,7 @@ interface GameTableProps {
   onBackToRoom?: () => void;
   /**
    * D-240 — 방이 끝났다(FINISHED 또는 대기실 복귀) — RoomPage 가 이 세션에서 본 전이 뒤 결과 화면을 유지하는 중. 손패·액션·모달·
-   * [내보내기]·[게임 종료]를 감추고, 결과(MATCH_ENDED)가 없으면(강제 종료) "게임이 종료되었습니다." + [메인으로]를 띄운다.
+   * [내보내기]·[게임 종료]를 감추고, 결과(MATCH_ENDED)가 없으면(강제 종료) "게임이 종료되었습니다." + [나가기]를 띄운다(D-375 공용 GameEndedNote).
    */
   roomFinished?: boolean;
 }
@@ -322,16 +323,7 @@ export function GameTable({
         />
       ) : roomFinished ? (
         // D-240 — 방은 끝났는데 매치 결과가 없다: 방장 강제 종료이거나 MATCH_ENDED 가 도착하기 직전의 찰나다(스컬킹·원카드와 같다).
-        <section className="match-ended tichu-finished-note" aria-label="게임 종료">
-          <p>게임이 종료되었습니다.</p>
-          {onExit && (
-            <div className="match-actions">
-              <Button type="button" variant="outline" className="match-exit" onClick={onExit}>
-                메인으로
-              </Button>
-            </div>
-          )}
-        </section>
+        <GameEndedNote className="match-ended tichu-finished-note" onExit={onExit} />
       ) : (
         m.roundEnded && (
           <div className="round-ended">

@@ -1,4 +1,5 @@
 import type { Tier } from '@/api/users';
+import { GameEndedNote } from '@/components/game/MatchEndCard';
 import { GameHeaderTitle, SpectatingBadge } from '@/components/game/GameHeaderBadges';
 import { TierBadge } from '@/components/TierBadge';
 import { useState } from 'react';
@@ -335,14 +336,7 @@ export function SkullKingTable({
       {/* D-120 — 방은 끝났는데 매치 결과가 없다: 호스트 강제 종료이거나, MATCH_ENDED 가
           도착하기 직전의 찰나다. */}
       {roomFinished && !s.matchEnded && (
-        <section className="sk-finished-note" aria-label="게임 종료">
-          <p>게임이 종료되었습니다.</p>
-          {onExit && (
-            <button type="button" className="sk-play" onClick={exit}>
-              메인으로
-            </button>
-          )}
-        </section>
+        <GameEndedNote className="sk-match-end sk-finished-note" onExit={onExit ? exit : undefined} />
       )}
 
       {!spectator && mySeat >= 0 && (

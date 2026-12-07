@@ -1,4 +1,4 @@
-import { MATCH_END_BACK, MATCH_END_EXIT } from '@/components/game/matchEnd';
+import { MatchEndCard } from '@/components/game/MatchEndCard';
 import type { MatchResult } from '@/types/starsquare';
 import { CrownConstellationArt } from './starSquareArt';
 import { starSquareEndTitle, starSquareEndView, type SoloBest } from './starSquareEnd';
@@ -30,15 +30,20 @@ export function StarSquareMatchEnd({ result, mySeat, nameOf, solo, soloBest, onE
   const won = !view.spectator && view.rank === 1 && !view.draw;
   const title = starSquareEndTitle(result, mySeat, solo, soloBest?.ms ?? null);
   return (
-    <section className={`sq-end${won ? ' sq-end-won' : ''}`} aria-label="판 결과">
-      {won && !solo && <CrownConstellationArt className="sq-end-crown" />}
-      <h2 className="sq-end-title">{title}</h2>
+    <MatchEndCard
+      className={`sq-end${won ? ' sq-end-won' : ''}`}
+      titleClassName="sq-end-title"
+      art={won && !solo && <CrownConstellationArt className="sq-end-crown" />}
+      title={title}
+      onBackToRoom={onBackToRoom}
+      onExit={onExit}
+    >
       {solo && soloBest && (
         <p className={`sq-end-best${soloBest.isNew ? ' sq-end-best-new' : ''}`}>
           {soloBest.isNew ? '이 기기 최고 기록!' : `이 기기 최고 기록 ${clockText(soloBest.best)}`}
         </p>
       )}
-      {REASON_TEXT[result.reason] && <p className="sq-end-reason">{REASON_TEXT[result.reason]}</p>}
+      {REASON_TEXT[result.reason] && <p className="game-end-reason">{REASON_TEXT[result.reason]}</p>}
       {!solo && (
         <ol className="sq-end-rows">
           {result.placements.map((p) => (
@@ -55,18 +60,6 @@ export function StarSquareMatchEnd({ result, mySeat, nameOf, solo, soloBest, onE
           ))}
         </ol>
       )}
-      <div className="sq-end-actions">
-        {onBackToRoom && (
-          <button type="button" className="sq-primary" onClick={onBackToRoom}>
-            {MATCH_END_BACK}
-          </button>
-        )}
-        {onExit && (
-          <button type="button" className={onBackToRoom ? 'sq-secondary' : 'sq-primary'} onClick={onExit}>
-            {MATCH_END_EXIT}
-          </button>
-        )}
-      </div>
-    </section>
+    </MatchEndCard>
   );
 }

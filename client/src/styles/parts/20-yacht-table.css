@@ -98,7 +98,7 @@ button.yt-badge {
   padding: 4px;
   border-radius: 10px;
   border: 1px solid var(--color-border);
-  background: var(--color-bg-elevated, var(--color-bg));
+  background: var(--color-bg-surface-elevated);
 }
 
 .yt-reaction-palette button {
@@ -129,7 +129,7 @@ button.yt-badge {
   border-radius: 10px;
   border: 2px solid transparent;
   border-left: 4px solid var(--yt-accent);
-  background: var(--color-bg-elevated, var(--color-bg));
+  background: var(--color-bg-surface-elevated);
   font-size: 13px;
 }
 
@@ -251,7 +251,7 @@ button.yt-badge {
   left: 50%;
   z-index: 2;
   transform: translateX(-50%);
-  background: var(--color-bg-elevated, var(--color-bg));
+  background: var(--color-bg-surface-elevated);
   line-height: 15px;
   pointer-events: none;
 }
@@ -280,7 +280,7 @@ button.yt-badge {
 }
 
 .yt-seat-flags .yt-seat-tag {
-  background: var(--color-bg-elevated, var(--color-bg));
+  background: var(--color-bg-surface-elevated);
   line-height: 15px;
 }
 
@@ -297,7 +297,7 @@ button.yt-badge {
   padding: 0 8px;
   border-radius: 999px;
   border: 1px solid var(--color-border);
-  background: var(--color-bg-elevated, var(--color-bg));
+  background: var(--color-bg-surface-elevated);
   color: inherit;
   font-size: 11px;
   font-weight: 700;
@@ -331,7 +331,7 @@ button.yt-badge {
   padding: 1px 8px;
   border: 1px solid var(--color-border);
   border-radius: 4px 10px 10px 10px;
-  background: var(--color-bg-elevated, var(--color-bg));
+  background: var(--color-bg-surface-elevated);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -715,7 +715,7 @@ button.yt-badge {
   padding: 0 14px;
   border-radius: 999px;
   border: 1px solid var(--yt-accent);
-  background: var(--color-bg-elevated, var(--color-bg));
+  background: var(--color-bg-surface-elevated);
   color: inherit;
   font-size: 14px;
   cursor: pointer;
@@ -855,22 +855,7 @@ button.yt-badge {
 }
 
 /* ── 결과 ─────────────────────────────────────────────────────────── */
-.yt-end {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  border-radius: 16px;
-  border: 1px solid var(--color-border);
-  background: var(--color-bg-elevated, var(--color-bg));
-}
-
-.yt-end-title {
-  margin: 0;
-  font-size: 18px;
-}
-
-.yt-end-reason,
+/* D-375 — 틀(2px 선·떨어지는 그림자·Jua 제목)·버튼은 공용 MatchEndCard(28 `.game-end`, 기본 바탕은 B2 카드 색). 여기는 안쪽 줄만. */
 .yt-end-note {
   margin: 0;
   font-size: 13px;
@@ -911,11 +896,6 @@ button.yt-badge {
 .yt-end-total {
   margin-left: auto;
   font-variant-numeric: tabular-nums;
-}
-
-.yt-end-actions {
-  display: flex;
-  gap: 8px;
 }
 
 /* ── 튜토리얼 퀴즈 ────────────────────────────────────────────────── */
@@ -3246,16 +3226,12 @@ html.dark .yt-theme-salon {
 
 /* 결과 — 장부 한 장 */
 .yt-theme-salon .yt-end {
+  --game-end-bg: var(--yt-s-ledger);
+  --game-end-fg: var(--yt-s-ink);
+  --game-end-muted: var(--yt-s-ink-soft);
+  --game-end-accent: var(--yt-s-brass-ink);
+  --game-end-pad: 18px;
   gap: 10px;
-  padding: 18px;
-  border-radius: 10px;
-  border: 1px solid var(--yt-s-brass);
-  background: var(--yt-s-ledger);
-  color: var(--yt-s-ink);
-  box-shadow:
-    inset 0 0 0 3px var(--yt-s-ledger),
-    inset 0 0 0 4px var(--yt-s-ledger-line),
-    0 6px 18px rgba(0, 0, 0, 0.18);
   scroll-margin: 12px;
   animation: yt-salon-end 0.6s ease backwards;
 }
@@ -3330,21 +3306,6 @@ html.dark .yt-theme-salon {
   }
 }
 
-.yt-theme-salon .yt-end-title {
-  margin-right: -0.4em;
-  color: var(--yt-s-brass-ink);
-  font-size: 20px;
-  font-weight: 600;
-  letter-spacing: 0.4em;
-  text-align: center;
-}
-
-.yt-theme-salon .yt-end-solo .yt-end-title {
-  margin-right: 0;
-  font-size: 26px;
-  letter-spacing: 0.08em;
-}
-
 .yt-theme-salon .yt-end-title::after {
   content: '';
   display: block;
@@ -3354,7 +3315,6 @@ html.dark .yt-theme-salon {
   background: linear-gradient(90deg, transparent, var(--yt-s-brass), transparent);
 }
 
-.yt-theme-salon .yt-end-reason,
 .yt-theme-salon .yt-end-note,
 .yt-theme-salon .yt-end-best {
   color: var(--yt-s-ink-soft);
@@ -3412,24 +3372,6 @@ html.dark .yt-theme-salon {
 .yt-theme-salon .yt-end-total {
   font-size: 15px;
   white-space: nowrap;
-}
-
-.yt-theme-salon .yt-end-actions {
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  margin-top: 4px;
-}
-
-.yt-theme-salon .yt-end .yt-roll {
-  align-self: center;
-}
-
-.yt-theme-salon .yt-end .yt-badge {
-  min-height: 46px;
-  padding: 0 18px;
-  color: var(--yt-s-ink);
-  font-size: 14px;
 }
 
 /* 튜토리얼 퀴즈 — 작은 펠트 받침 위의 같은 주사위. */

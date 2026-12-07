@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useCardAnimStore } from '@/features/theme/cardAnimStore';
+import { MatchEndCard } from '@/components/game/MatchEndCard';
 import {
-  MATCH_END_BACK,
-  MATCH_END_EXIT,
   matchEndTitle,
   matchOutcomeCue,
   type MatchEndView,
@@ -132,13 +131,16 @@ export function YachtMatchEnd({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
-    <section
+    <MatchEndCard
       className={`yt-end${solo ? ' yt-end-solo' : ''}${salonTheme && animate ? ' yt-end-reveal' : ''}`}
-      aria-label="게임 결과"
-      ref={ref}
+      titleClassName="yt-end-title"
+      ariaLabel="게임 결과"
+      cardRef={ref}
+      title={solo ? `총점 ${result.placements[0].total}점` : matchEndTitle(yachtEndView(result, mySeat))}
+      reason={REASON_TEXT[result.reason]}
+      onBackToRoom={onBackToRoom}
+      onExit={onExit}
     >
-      <h2 className="yt-end-title">{solo ? `총점 ${result.placements[0].total}점` : matchEndTitle(yachtEndView(result, mySeat))}</h2>
-      <p className="yt-end-reason">{REASON_TEXT[result.reason]}</p>
       {best && <p className={`yt-end-best${best.record ? ' yt-end-best-new' : ''}`}>{best.text}</p>}
       {!solo && (
         <ol className="yt-end-list">
@@ -167,18 +169,6 @@ export function YachtMatchEnd({
           <GoldBurst x={burst.x + burst.width * 0.32} y={burst.y} count={50} power={0.7} delayMs={520} />
         </>
       )}
-      <div className="yt-end-actions">
-        {onBackToRoom && (
-          <button type="button" className="yt-roll" onClick={onBackToRoom}>
-            {MATCH_END_BACK}
-          </button>
-        )}
-        {onExit && (
-          <button type="button" className="yt-badge" onClick={onExit}>
-            {MATCH_END_EXIT}
-          </button>
-        )}
-      </div>
-    </section>
+    </MatchEndCard>
   );
 }

@@ -1,4 +1,5 @@
 import type { Tier } from '@/api/users';
+import { GameEndedNote } from '@/components/game/MatchEndCard';
 import { GameHeaderTitle, SpectatingBadge } from '@/components/game/GameHeaderBadges';
 import { useEffect, useRef, useState } from 'react';
 import { useAuthStore } from '@/features/auth/authStore';
@@ -508,14 +509,7 @@ export function OneCardTable({
 
       {/* D-120 — 방은 끝났는데 결과가 없다: 강제 종료이거나 MATCH_ENDED 직전의 찰나다. */}
       {roomFinished && !s.result && (
-        <section className="oc-finished-note" aria-label="게임 종료">
-          <p>게임이 종료되었습니다.</p>
-          {onExit && (
-            <button type="button" className="oc-play" onClick={exit}>
-              나가기
-            </button>
-          )}
-        </section>
+        <GameEndedNote className="oc-match-end oc-finished-note" onExit={onExit ? exit : undefined} />
       )}
 
       {s.race && canPress && (
