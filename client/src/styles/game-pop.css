@@ -19,3 +19,103 @@ html:has(.game-surface) {
   background-image: none;
 }
 
+/* ── 2. 게임 중 shadcn 창 ─────────────────────────────────────────────── */
+html:has(.game-surface) :is(.app-shell.ui-dialog, .app-shell .ui-dialog) {
+  --background: var(--tile);
+  --foreground: var(--ink);
+  --card: var(--tile);
+  --card-foreground: var(--ink);
+  --popover: var(--tile);
+  --popover-foreground: var(--ink);
+  --primary: var(--solid);
+  --primary-foreground: var(--solid-foreground);
+  --secondary: var(--row);
+  --secondary-foreground: var(--ink);
+  --muted: var(--row);
+  --muted-foreground: var(--ink-soft);
+  --accent: var(--hover);
+  --accent-foreground: var(--ink);
+  --destructive: var(--danger);
+  --destructive-foreground: var(--danger-foreground);
+  --border: var(--rule);
+  --input: var(--ctl-line);
+  --ring: var(--focus);
+  --radius: 1rem;
+  border: 2px solid hsl(var(--line));
+  border-radius: 1.375rem;
+  background-color: hsl(var(--tile));
+  color: hsl(var(--ink));
+  box-shadow: 0 6px 0 hsl(var(--drop));
+}
+
+html:has(.game-surface) .ui-dialog-overlay {
+  background-color: hsl(var(--scrim));
+}
+
+html:has(.game-surface) :is(.app-shell.ui-dialog, .app-shell .ui-dialog) .ui-dialog-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-synthesis: none;
+  letter-spacing: -0.01em;
+}
+
+html:has(.game-surface) :is(.app-shell.ui-dialog, .app-shell .ui-dialog) .ui-btn {
+  --btn-drop: 4px;
+  --tw-shadow: 0 var(--btn-drop) 0 hsl(var(--drop));
+  border: 2px solid hsl(var(--line));
+  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-synthesis: none;
+  letter-spacing: -0.01em;
+}
+
+html:has(.game-surface) :is(.app-shell.ui-dialog, .app-shell .ui-dialog) .ui-btn[data-size='sm'] {
+  --btn-drop: 3px;
+}
+
+html:has(.game-surface) :is(.app-shell.ui-dialog, .app-shell .ui-dialog) .ui-btn:active:not(:disabled) {
+  --tw-shadow: 0 0 #0000;
+  transform: translateY(var(--btn-drop));
+}
+
+/* 누르는 동안 내려앉은 만큼 위쪽 빈자리를 투명 층으로 메운다 — 위 끝을 누른 click 이 사라지지 않게(app-pop.css 와 같은 꼴). */
+:where(html:has(.game-surface) :is(.app-shell.ui-dialog, .app-shell .ui-dialog) .ui-btn) {
+  position: relative;
+}
+
+html:has(.game-surface) :is(.app-shell.ui-dialog, .app-shell .ui-dialog) .ui-btn:active:not(:disabled, [data-variant='ghost'], [data-variant='link'])::before {
+  content: '';
+  position: absolute;
+  inset: calc(-2px - var(--btn-drop)) -2px -2px;
+}
+
+html:has(.game-surface) :is(.app-shell.ui-dialog, .app-shell .ui-dialog) .ui-btn:is([data-variant='ghost'], [data-variant='link']) {
+  --tw-shadow: 0 0 #0000;
+  border-color: transparent;
+}
+
+html:has(.game-surface) :is(.app-shell.ui-dialog, .app-shell .ui-dialog) .ui-btn:is([data-variant='ghost'], [data-variant='link']):active {
+  transform: none;
+}
+
+/* 창 닫기(×) — 외곽선 동그라미, 누르는 곳은 사방 6px 넓혀 44px(app-pop.css 와 같은 꼴). */
+html:has(.game-surface) :is(.app-shell.ui-dialog, .app-shell .ui-dialog) .ui-dialog-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 2px solid hsl(var(--line));
+  border-radius: 999px;
+  background-color: hsl(var(--tile));
+  color: hsl(var(--ink));
+  opacity: 1;
+}
+
+html:has(.game-surface) :is(.app-shell.ui-dialog, .app-shell .ui-dialog) .ui-dialog-close::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}

@@ -86,7 +86,7 @@ export function RoomChat({ myUserId, sendChat, panelOpenRef, onClose, roomId }: 
       </header>
       <div ref={listRef} className="room-chat-list game-selectable">
         {messages.length === 0 && (
-          <p style={{ opacity: 0.5, fontStyle: 'italic' }}>아직 메시지가 없습니다.</p>
+          <p className="room-chat-empty">아직 메시지가 없습니다.</p>
         )}
         {messages.map((m) => {
           const mine = m.userId === myUserId;
@@ -100,9 +100,7 @@ export function RoomChat({ myUserId, sendChat, panelOpenRef, onClose, roomId }: 
                 maxWidth: '90%',
               }}
             >
-              <span style={{ opacity: 0.6, marginRight: 4, fontSize: 11 }}>
-                {m.username}:
-              </span>
+              <span className="room-chat-name">{m.username}:</span>
               <span>{m.message}</span>
               {/* D-93 — 본인 메시지는 신고 불가(서버도 SELF_REPORT 로 거절). */}
               {!mine &&

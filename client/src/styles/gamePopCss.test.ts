@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { appPopCssSource, gamePopCssSource, indexCssSource } from './cssSources';
+import {
+  appFxCssSource,
+  appPopCssSource,
+  gameMenuCssSource,
+  gamePopCssSource,
+  indexCssSource,
+  roomChatCssSource,
+} from './cssSources';
 
 /**
  * D-375 — 게임판이 떠 있을 때의 B2 꼴(`styles/game-pop.css`). app-pop.css 와 반대 조건(`html:has(.game-surface)`)으로만 걸리고,
@@ -60,5 +67,54 @@ describe('game-pop.css — 화면 바탕(D-375)', () => {
     const body = bodyOf(HEAD);
     expect(body).toContain('background-color: hsl(var(--paper))');
     expect(body).toContain('background-image: none');
+  });
+});
+
+describe('game-pop.css — 게임 중 shadcn 창(D-375)', () => {
+  const DIALOG = `${HEAD} :is(.app-shell.ui-dialog, .app-shell .ui-dialog)`;
+
+  it('창은 B2 틀(2px 남색 선·떨어지는 그림자)이고 안쪽 shadcn 변수를 B2 값으로 갈아 끼운다', () => {
+    const body = bodyOf(DIALOG);
+    expect(body).toContain('border: 2px solid hsl(var(--line))');
+    expect(body).toContain('box-shadow: 0 6px 0 hsl(var(--drop))');
+    expect(body).toContain('--background: var(--tile)');
+    expect(body).toContain('--foreground: var(--ink)');
+    expect(body).toContain('--muted-foreground: var(--ink-soft)');
+  });
+
+  it('제목·버튼은 Jua, 버튼은 누르면 내려앉고 위 빈자리를 투명 층으로 메운다', () => {
+    expect(bodyOf(`${DIALOG} .ui-dialog-title`)).toContain('font-family: var(--font-display)');
+    expect(bodyOf(`${DIALOG} .ui-btn`)).toContain('font-family: var(--font-display)');
+    expect(bodyOf(`${DIALOG} .ui-btn:active:not(:disabled)`)).toContain('transform: translateY(var(--btn-drop))');
+    const hit = bodyOf(`${DIALOG} .ui-btn:active:not(:disabled, [data-variant='ghost'], [data-variant='link'])::before`);
+    expect(hit).toMatch(/inset: calc\(-2px - var\(--btn-drop\)\) -2px -2px;/);
+    expect(bodyOf(`:where(${DIALOG} .ui-btn)`)).toContain('position: relative');
+  });
+
+  it('창 뒤 가림막은 남색(--scrim)', () => {
+    expect(bodyOf(`${HEAD} .ui-dialog-overlay`)).toContain('background-color: hsl(var(--scrim))');
+  });
+});
+
+describe('떠 있는 층 — ⋮ 메뉴 판·방 채팅·레이팅 카드(D-375)', () => {
+  const strip = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '');
+  const ruleOf = (src: string, sel: string) =>
+    new RegExp(`(^|})\\s*${escape(sel)}\\s*\\{([^}]*)\\}`).exec(strip(src))?.[2] ?? '';
+
+  it.each([
+    ['⋮ 메뉴 판', gameMenuCssSource, '.gm-menu'],
+    ['방 채팅', roomChatCssSource, '.room-chat-panel'],
+    ['레이팅 카드', appFxCssSource, '.fx-rating'],
+  ])('%s — 카드 색·2px 남색 선·떨어지는 그림자', (_name, src, sel) => {
+    const body = ruleOf(src, sel);
+    expect(body).toContain('background: hsl(var(--tile))');
+    expect(body).toContain('color: hsl(var(--ink))');
+    expect(body).toContain('2px solid hsl(var(--line))');
+    expect(body).toMatch(/box-shadow: 0 5px 0 hsl\(var\(--drop\)\)/);
+  });
+
+  it('slate 다크 덮어쓰기가 남지 않는다(다크는 팔레트가 맡는다)', () => {
+    expect(strip(appFxCssSource)).not.toMatch(/\.dark \.fx-rating\s*\{/);
+    expect(strip(roomChatCssSource)).not.toMatch(/rgba\(18, 20, 26/);
   });
 });
