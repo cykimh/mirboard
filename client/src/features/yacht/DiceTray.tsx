@@ -3,6 +3,7 @@ import { MAX_ROLLS, type Dice, type Held } from '@/types/yacht';
 import { YachtDie, YachtDieCube } from './YachtDie';
 import type { MadeTier } from './yachtLabels';
 import { useDeviceShake } from './useDeviceShake';
+import { restVars, throwPlan, throwSeed, throwVars, type ThrowPlan } from './diceThrow';
 
 /** D-208 — 내 굴림이 족보로 멈췄다(게임판이 굴림 하나에 한 번만 넘긴다). */
 export interface TrayMade {
@@ -59,7 +60,8 @@ export const ROLL_STAGGER_MS = 45;
 export const ROLL_DIE_MS = 500;
 /**
  * D-204 — 착지 순서(자리 → 몇 번째로 떨어지나). 왼쪽부터 줄지어 떨어지면 기계 같아서 가운데부터 엇갈린다. 0~4 를 한 번씩 써야
- * 마지막 주사위가 `4 × ROLL_STAGGER_MS` 뒤에 출발한다.
+ * 마지막 주사위가 `4 × ROLL_STAGGER_MS` 뒤에 출발한다. D-380 — 굴림마다 장면(`diceThrow.throwPlan`)이 순서를 새로 정하고, 이 값은
+ * 장면이 없을 때(아직 굴린 적 없음)의 기본이다.
  */
 export const LAND_ORDER = [2, 0, 3, 1, 4] as const;
 /**
@@ -151,6 +153,13 @@ export function DiceTray({
   const arriving = animate && rollNonce > 0 && seenView.current === viewKey && rollNonce !== soundedNonce.current;
   const rollSound = useRef(onRollSound);
   rollSound.current = onRollSound;
+  // D-380 — 이 굴림의 장면. 굴림 신호가 바뀐 렌더의 서버 값(눈·고정·굴림 수)으로 한 번 정하고, 구르는 도중에 고정을 바꿔도 다시
+  // 뽑지 않는다(날아가던 주사위가 튀지 않게). 같은 값이면 같은 장면이라 다시 그려도·남이 봐도 같다.
+  const scene = useRef<{ nonce: number; plan: ThrowPlan | null }>({ nonce: Number.NaN, plan: null });
+  if (scene.current.nonce !== rollNonce) {
+    scene.current = { nonce: rollNonce, plan: dice ? throwPlan(throwSeed(dice, held, rolls)) : null };
+  }
+  const plan = scene.current.plan;
   useEffect(() => {
     const switched = seenView.current !== viewKey;
     seenView.current = viewKey;
@@ -336,6 +345,7 @@ export function DiceTray({
   return (
     <section className="yt-tray" aria-label="주사위">
       <div
+        data-yt-throw={rolling && plan ? `${plan.pattern}-${plan.side}` : undefined}
         className={`yt-dice${shaking ? ` yt-dice-shaking${animate ? ' yt-dice-shaking-live' : ''}` : ''}${waiting ? ` yt-dice-waiting${animate ? ' yt-dice-waiting-live' : ''}` : ''}${allSame ? ' yt-dice-same' : ''}${shown ? ` yt-dice-made yt-dice-made-${shown.tier}${animate ? ' yt-dice-made-live' : ''}` : ''}`}
         role="group"
         aria-label={dice ? `주사위 ${dice.join(', ')}` : '아직 굴리지 않음'}
@@ -355,7 +365,15 @@ export function DiceTray({
               type="button"
               key={i}
               className={`yt-die${lookHeld ? ' yt-die-held' : ''}${lookHeld && !isHeld ? ' yt-die-final' : ''}${shaking ? ' yt-die-rolling' : ''}${face === null ? ' yt-die-empty' : ''}${locked ? ' yt-die-lock' : ''}${inMade ? ' yt-die-made' : ''}`}
-              style={{ ['--yt-i' as string]: i, ['--yt-o' as string]: LAND_ORDER[i] } as CSSProperties}
+              // D-380 — 굴러오는 주사위는 이 굴림 장면의 궤적, 멈춘 주사위는 (자리, 눈)으로 정한 작은 기울기.
+              style={
+                {
+                  ['--yt-i' as string]: i,
+                  ['--yt-o' as string]: plan ? plan.dice[i].order : LAND_ORDER[i],
+                  ...(shaking && plan ? throwVars(plan.dice[i]) : null),
+                  ...(face !== null ? restVars(i, face) : null),
+                } as CSSProperties
+              }
               disabled={!canHold || face === null}
               aria-pressed={isHeld}
               data-yt-quiet=""
@@ -390,7 +408,7 @@ export function DiceTray({
           </span>
         )}
         {rolling && dice && (
-          <span className="yt-cup" aria-hidden="true" key={rollNonce}>
+          <span className={`yt-cup${plan?.side === 'left' ? ' yt-cup-left' : ''}`} aria-hidden="true" key={rollNonce}>
             <DiceCup />
           </span>
         )}

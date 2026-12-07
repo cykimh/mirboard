@@ -1565,6 +1565,10 @@ html.dark .yt-theme-salon {
   z-index: 1;
   border-radius: 21%;
   filter: drop-shadow(0 5px 3px rgba(0, 0, 0, 0.45));
+  /* D-380 — 멈춘 주사위의 작은 기울기·어긋남((자리, 눈)으로 정한 값, `diceThrow.restVars`). 낱 속성이라 눌림·고정·굴림의 transform 과
+     겹치지 않고, 그림만 움직여 누름 영역(버튼)은 그대로다. */
+  rotate: var(--yt-rest-r, 0deg);
+  translate: var(--yt-rest-x, 0px) var(--yt-rest-y, 0px);
   transition:
     transform 0.2s cubic-bezier(0.3, 1.5, 0.5, 1),
     box-shadow 0.2s,
@@ -1630,17 +1634,46 @@ html.dark .yt-theme-salon {
   }
 }
 
-/* 굴림(D-204) — 가죽 컵이 판 오른쪽 위에서 기울며 정육면체를 쏟는다. 주사위는 컵 주둥이에서 떨어져 바닥에 닿고(42%), 크게 한 번
+/* 굴림(D-204) — 가죽 컵이 판 위에서 기울며 정육면체를 쏟는다. 주사위는 컵 주둥이에서 떨어져 바닥에 닿고(42%), 한 번
  * 튀고(58%), 다시 닿아(72%) 작게 한 번 더 튄 뒤(84%) 멈춘다. 착지 순서(`--yt-o`)마다 45ms 엇갈려 4 × 45 + 500 = 680ms
  * (`ROLL_ANIMATION_MS`) 안에 모두 멈춘다. 움직임은 transform·opacity 뿐(GPU). 이동·튐·눌림은 그림 상자(.yt-die-face), 회전은
- * 정육면체(.yt-cube — 0 으로 돌아오면 앞면 = 서버 눈), 펠트에 닿는 그림자는 .yt-die-shadow, 착지 고리는 .yt-die-impact 가 맡는다. */
+ * 정육면체(.yt-cube — 0 으로 돌아오면 앞면 = 서버 눈), 펠트에 닿는 그림자는 .yt-die-shadow, 착지 고리는 .yt-die-impact 가 맡는다.
+ * D-380 — 장면은 굴림마다 다르다(`diceThrow.throwPlan` — 쏟기·던지기·벽 맞고 되돌아오기·미끄러지기·모였다 흩어지기·팽이, 컵 왼쪽/오른쪽).
+ * 키프레임은 하나씩이고 주사위 버튼에 얹은 변수(아래 기본값 = D-204 의 원래 장면)만 갈린다 — 닿는 시각(42·72·94%)·길이·엇갈림은
+ * 그대로라 굴림 소리(`ROLL_SFX_*`)와 박자가 같다. 위치 변수는 주사위 크기 배수(`--yt-fs` 만 칸 수), 각도는 deg. */
 .yt-theme-salon .yt-die-rolling {
   animation: none;
 }
 
 .yt-theme-salon .yt-die {
-  --yt-from-x: calc((4 - var(--yt-i, 0)) * var(--yt-step) + var(--yt-die-size) * 0.2);
-  --yt-from-y: calc(var(--yt-die-size) * -1);
+  --yt-fs: calc(4 - var(--yt-i, 0));
+  --yt-fx: 0.2;
+  --yt-fy: -1;
+  --yt-fk: 0.5;
+  --yt-h1x: 0.15;
+  --yt-p1x: 0.04;
+  --yt-p1y: -0.32;
+  --yt-h2x: -0.04;
+  --yt-p2x: -0.01;
+  --yt-p2y: -0.1;
+  --yt-sq: 0.11;
+  --yt-hk: 1;
+  --yt-sh1: 0.62;
+  --yt-sh2: 0.86;
+  --yt-rx: -610deg;
+  --yt-ry: 430deg;
+  --yt-rz: 50deg;
+  --yt-wx: 20deg;
+  --yt-wy: -18deg;
+  --yt-wz: -5deg;
+  --yt-from-x: calc(var(--yt-fs) * var(--yt-step) + var(--yt-die-size) * var(--yt-fx));
+  --yt-from-y: calc(var(--yt-die-size) * var(--yt-fy));
+  --yt-hit1-x: calc(var(--yt-die-size) * var(--yt-h1x));
+  --yt-hop1-x: calc(var(--yt-die-size) * var(--yt-p1x));
+  --yt-hop1-y: calc(var(--yt-die-size) * var(--yt-p1y));
+  --yt-hit2-x: calc(var(--yt-die-size) * var(--yt-h2x));
+  --yt-hop2-x: calc(var(--yt-die-size) * var(--yt-p2x));
+  --yt-hop2-y: calc(var(--yt-die-size) * var(--yt-p2y));
 }
 
 .yt-theme-salon .yt-die-shadow {
@@ -1683,7 +1716,7 @@ html.dark .yt-theme-salon {
 
 @keyframes yt-salon-throw {
   0% {
-    transform: translate(var(--yt-from-x, 170px), var(--yt-from-y, -60px)) scale(0.5);
+    transform: translate(var(--yt-from-x, 170px), var(--yt-from-y, -60px)) scale(var(--yt-fk, 0.5));
     opacity: 0;
     animation-timing-function: cubic-bezier(0.35, 0, 0.85, 0.7);
   }
@@ -1691,19 +1724,20 @@ html.dark .yt-theme-salon {
     opacity: 1;
   }
   42% {
-    transform: translate(15%, 3%) scale(1.08, 0.89);
+    transform: translate(var(--yt-hit1-x, 15%), 3%) scale(calc(1 + var(--yt-sq, 0.11) * 0.7), calc(1 - var(--yt-sq, 0.11)));
     animation-timing-function: cubic-bezier(0.15, 0.7, 0.4, 1);
   }
   58% {
-    transform: translate(4%, -32%) scale(0.98, 1.03);
+    transform: translate(var(--yt-hop1-x, 4%), var(--yt-hop1-y, -32%))
+      scale(calc(var(--yt-hk, 1) * 0.98), calc(var(--yt-hk, 1) * 1.03));
     animation-timing-function: cubic-bezier(0.6, 0, 0.85, 0.55);
   }
   72% {
-    transform: translate(-4%, 2%) scale(1.05, 0.94);
+    transform: translate(var(--yt-hit2-x, -4%), 2%) scale(calc(1 + var(--yt-sq, 0.11) * 0.45), calc(1 - var(--yt-sq, 0.11) * 0.55));
     animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
   }
   84% {
-    transform: translate(-1%, -10%) scale(1);
+    transform: translate(var(--yt-hop2-x, -1%), var(--yt-hop2-y, -10%)) scale(1);
     animation-timing-function: ease-in;
   }
   94% {
@@ -1722,20 +1756,20 @@ html.dark .yt-theme-salon {
     opacity: 0;
   }
   42% {
-    transform: translate(15%, 0) scale(1.14, 1.05);
+    transform: translate(var(--yt-hit1-x, 15%), 0) scale(1.14, 1.05);
     opacity: 1;
   }
   58% {
-    transform: translate(4%, 4px) scale(0.62);
-    opacity: 0.45;
+    transform: translate(var(--yt-hop1-x, 4%), 4px) scale(var(--yt-sh1, 0.62));
+    opacity: calc(var(--yt-sh1, 0.62) * 0.75);
   }
   72% {
-    transform: translate(-4%, 0) scale(1.1, 1.02);
+    transform: translate(var(--yt-hit2-x, -4%), 0) scale(1.1, 1.02);
     opacity: 1;
   }
   84% {
-    transform: translate(-1%, 2px) scale(0.86);
-    opacity: 0.8;
+    transform: translate(var(--yt-hop2-x, -1%), 2px) scale(var(--yt-sh2, 0.86));
+    opacity: calc(var(--yt-sh2, 0.86) * 0.93);
   }
   94% {
     transform: translate(0, 0) scale(1.05, 1);
@@ -1762,6 +1796,8 @@ html.dark .yt-theme-salon {
   pointer-events: none;
   animation: yt-salon-impact 500ms linear backwards;
   animation-delay: calc(var(--yt-o, var(--yt-i, 0)) * 45ms);
+  /* D-380 — 첫 착지 자리에서 퍼진다(장면마다 칸 옆으로 비껴 닿는다). */
+  translate: var(--yt-hit1-x, 0px) 0;
 }
 
 @keyframes yt-salon-impact {
@@ -1793,6 +1829,12 @@ html.dark .yt-theme-salon {
   filter: drop-shadow(0 6px 5px rgba(0, 0, 0, 0.45));
   pointer-events: none;
   animation: yt-salon-cup 620ms ease-out forwards;
+}
+
+.yt-theme-salon .yt-cup.yt-cup-left {
+  /* D-380 — 왼쪽에서 쏟는 장면: 첫 번째 주사위 위에서 좌우를 뒤집어 같은 몸짓으로 쏟는다(굴릴 때의 컵만 — 흔들기·기다림 컵은 그대로). */
+  left: calc(50% - var(--yt-step) * 2 - var(--yt-die-size) * 0.75);
+  scale: -1 1;
 }
 
 .yt-theme-salon .yt-cup svg {
@@ -1892,14 +1934,6 @@ html.dark .yt-theme-salon {
   will-change: transform;
 }
 
-.yt-theme-salon .yt-die:nth-child(even).yt-die-rolling .yt-cube {
-  animation-name: yt-salon-tumble-b;
-}
-
-.yt-theme-salon .yt-die:nth-child(3).yt-die-rolling .yt-cube {
-  animation-name: yt-salon-tumble-c;
-}
-
 .yt-theme-salon .yt-die-rolling .yt-cube-side {
   display: block;
   position: absolute;
@@ -1933,78 +1967,30 @@ html.dark .yt-theme-salon {
   transform: rotateX(-90deg) translateZ(calc(var(--yt-die-size) / 2));
 }
 
-/* 회전 세 벌 — 떨어지는 동안 빠르게 돌고, 닿을 때마다 반대로 꺾이며 잦아든다(축과 방향이 주사위마다 다르다). */
+/* 회전 — 떨어지는 동안 빠르게 돌고(출발 각 `--yt-rx/ry/rz`), 닿을 때마다 반대로 꺾이며 잦아든다(도착 직전 흔들림 `--yt-wx/wy/wz`).
+ * 축·양·방향은 주사위마다 다르다(D-380 — 예전의 고정 세 벌 대신 변수). 100% 는 늘 0 — 앞면 = 서버 눈. */
 @keyframes yt-salon-tumble {
   0% {
-    transform: translateZ(calc(var(--yt-die-size) / -2)) rotateX(-610deg) rotateY(430deg) rotateZ(50deg);
+    transform: translateZ(calc(var(--yt-die-size) / -2)) rotateX(var(--yt-rx, -610deg)) rotateY(var(--yt-ry, 430deg)) rotateZ(var(--yt-rz, 50deg));
     animation-timing-function: cubic-bezier(0.2, 0.3, 0.6, 0.9);
   }
   42% {
-    transform: translateZ(calc(var(--yt-die-size) / -2)) rotateX(-58deg) rotateY(44deg) rotateZ(10deg);
+    transform: translateZ(calc(var(--yt-die-size) / -2)) rotateX(calc(var(--yt-rx, -610deg) * 0.095)) rotateY(calc(var(--yt-ry, 430deg) * 0.1))
+      rotateZ(calc(var(--yt-rz, 50deg) * 0.2));
     animation-timing-function: ease-out;
   }
   58% {
-    transform: translateZ(calc(var(--yt-die-size) / -2)) rotateX(20deg) rotateY(-18deg) rotateZ(-5deg);
+    transform: translateZ(calc(var(--yt-die-size) / -2)) rotateX(var(--yt-wx, 20deg)) rotateY(var(--yt-wy, -18deg)) rotateZ(var(--yt-wz, -5deg));
     animation-timing-function: ease-in-out;
   }
   72% {
-    transform: translateZ(calc(var(--yt-die-size) / -2)) rotateX(-9deg) rotateY(7deg) rotateZ(2deg);
+    transform: translateZ(calc(var(--yt-die-size) / -2)) rotateX(calc(var(--yt-wx, 20deg) * -0.45)) rotateY(calc(var(--yt-wy, -18deg) * -0.45))
+      rotateZ(calc(var(--yt-wz, -5deg) * -0.45));
     animation-timing-function: ease-out;
   }
   84% {
-    transform: translateZ(calc(var(--yt-die-size) / -2)) rotateX(4deg) rotateY(-3deg) rotateZ(0deg);
-    animation-timing-function: ease-in-out;
-  }
-  100% {
-    transform: translateZ(calc(var(--yt-die-size) / -2)) rotateX(0deg) rotateY(0deg) rotateZ(0deg);
-  }
-}
-
-@keyframes yt-salon-tumble-b {
-  0% {
-    transform: translateZ(calc(var(--yt-die-size) / -2)) rotateX(470deg) rotateY(-640deg) rotateZ(-60deg);
-    animation-timing-function: cubic-bezier(0.2, 0.3, 0.6, 0.9);
-  }
-  42% {
-    transform: translateZ(calc(var(--yt-die-size) / -2)) rotateX(48deg) rotateY(-56deg) rotateZ(-12deg);
-    animation-timing-function: ease-out;
-  }
-  58% {
-    transform: translateZ(calc(var(--yt-die-size) / -2)) rotateX(-17deg) rotateY(22deg) rotateZ(6deg);
-    animation-timing-function: ease-in-out;
-  }
-  72% {
-    transform: translateZ(calc(var(--yt-die-size) / -2)) rotateX(8deg) rotateY(-9deg) rotateZ(-2deg);
-    animation-timing-function: ease-out;
-  }
-  84% {
-    transform: translateZ(calc(var(--yt-die-size) / -2)) rotateX(-3deg) rotateY(4deg) rotateZ(0deg);
-    animation-timing-function: ease-in-out;
-  }
-  100% {
-    transform: translateZ(calc(var(--yt-die-size) / -2)) rotateX(0deg) rotateY(0deg) rotateZ(0deg);
-  }
-}
-
-@keyframes yt-salon-tumble-c {
-  0% {
-    transform: translateZ(calc(var(--yt-die-size) / -2)) rotateX(-380deg) rotateY(-520deg) rotateZ(90deg);
-    animation-timing-function: cubic-bezier(0.2, 0.3, 0.6, 0.9);
-  }
-  42% {
-    transform: translateZ(calc(var(--yt-die-size) / -2)) rotateX(-40deg) rotateY(-50deg) rotateZ(16deg);
-    animation-timing-function: ease-out;
-  }
-  58% {
-    transform: translateZ(calc(var(--yt-die-size) / -2)) rotateX(14deg) rotateY(20deg) rotateZ(-7deg);
-    animation-timing-function: ease-in-out;
-  }
-  72% {
-    transform: translateZ(calc(var(--yt-die-size) / -2)) rotateX(-7deg) rotateY(-8deg) rotateZ(3deg);
-    animation-timing-function: ease-out;
-  }
-  84% {
-    transform: translateZ(calc(var(--yt-die-size) / -2)) rotateX(3deg) rotateY(3deg) rotateZ(0deg);
+    transform: translateZ(calc(var(--yt-die-size) / -2)) rotateX(calc(var(--yt-wx, 20deg) * 0.2)) rotateY(calc(var(--yt-wy, -18deg) * 0.2))
+      rotateZ(calc(var(--yt-wz, -5deg) * 0.2));
     animation-timing-function: ease-in-out;
   }
   100% {
@@ -2201,7 +2187,7 @@ html.dark .yt-theme-salon {
 
 @keyframes yt-salon-glint {
   50% {
-    translate: 0 -6px;
+    translate: var(--yt-rest-x, 0px) calc(var(--yt-rest-y, 0px) - 6px);
     filter: drop-shadow(0 9px 5px rgba(0, 0, 0, 0.4)) drop-shadow(0 0 12px #ffe08a) brightness(1.15);
   }
 }

@@ -5,6 +5,7 @@ import { SEAT_ROLL_MS, SeatDice } from './SeatDice';
 import { CHIP_FLIGHT_MS, MID_PARTY_MS, YACHT_PARTY_MS, YachtTable } from './YachtTable';
 import { END_FLIP_GAP_MS, END_FLIP_MS, END_FLIP_START_MS, YachtMatchEnd, firstRevealMs } from './YachtMatchEnd';
 import { celebrationDice } from './yachtLabels';
+import { throwPlan, throwSeed } from './diceThrow';
 import { useYachtStore } from './yachtStore';
 import { useAuthStore } from '@/features/auth/authStore';
 import { useCardAnimStore } from '@/features/theme/cardAnimStore';
@@ -133,7 +134,10 @@ describe('요트 연출 고도화 (D-204)', () => {
       expect(container.querySelectorAll('.yt-die-lock')).toHaveLength(3);
       expect(container.querySelectorAll('.yt-die-rolling.yt-die-lock')).toHaveLength(0);
       const dice = [...container.querySelectorAll<HTMLElement>('.yt-die')];
-      expect(dice.map((d) => d.style.getPropertyValue('--yt-o'))).toEqual(LAND_ORDER.map(String));
+      // D-380 — 착지 순서는 이 굴림의 장면이 정한다(0~4 한 번씩).
+      const plan = throwPlan(throwSeed(props.dice, props.held, props.rolls));
+      expect(dice.map((d) => d.style.getPropertyValue('--yt-o'))).toEqual(plan.dice.map((t) => String(t.order)));
+      expect(dice.map((d) => Number(d.style.getPropertyValue('--yt-o'))).sort()).toEqual([0, 1, 2, 3, 4]);
       act(() => {
         vi.advanceTimersByTime(ROLL_ANIMATION_MS);
       });
@@ -485,7 +489,7 @@ describe('요트 연출 고도화 (D-204)', () => {
         '.yt-theme-salon .yt-die-sheen',
         '.yt-theme-salon .yt-die-lockring',
         '.yt-theme-salon .yt-felt-cheer',
-        '.yt-theme-salon .yt-die:nth-child(3).yt-die-rolling .yt-cube',
+        '.yt-theme-salon .yt-die-rolling .yt-cube',
         '.yt-theme-salon .yt-mini-die-rolling',
         '.yt-theme-salon .yt-cell-bonus-new .yt-num',
         '.yt-theme-salon .yt-end-reveal .yt-end-row',
