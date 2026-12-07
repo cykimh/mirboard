@@ -3,6 +3,7 @@ import type { VoiceKey } from '@/features/sound/voiceClips';
 import { matchOutcomeCue } from '@/components/game/matchEnd';
 import type { CardUsedPayload, PieceMovedPayload, ThrowsOfferedPayload, YutMatchResult, YutThrownPayload } from '@/types/yutmadang';
 import type { YutMadangRoomState } from './yutMadangStore';
+import { moveFromOf, movePlan } from './yutMadangMotion';
 
 /** 남의 동작은 조금 작게. */
 export const OTHERS_GAIN = 0.6;
@@ -51,6 +52,8 @@ export const AFTER_STEP_SEC = 0.16;
  *                 + 잡았으면 piece.capture(시원한 "딱" + 작은 장구 — 내 편이 잡았으면 주인공 소리)
  *                   — 내 편 말이 잡혔으면 대신 piece.home(내려앉는 소리 + 힘 빠진 "쿵", 주인공 소리)
  *                 + 복 칸이면 bok.open
+ *                 — 연출이 켜져 있으면(`motion`) 모두 말이 뛰어 도착하는 시각(`movePlan().totalMs`, D-378)으로 미룬다. 칸마다의 걸음 소리는
+ *                   내지 않는다(같은 소리 최소 간격 TABLE_SFX_MIN_GAP_MS 이 한 이벤트의 여러 걸음을 삼킨다 — 도착 한 번만 또렷이)
  * CARD_USED       card.use + 그 카드로 내 편 말이 대기로 갔으면 piece.home(주인공 소리), 다시 던졌으면(더위팔기) yut.land(+ 외침)
  * CARD_GAINED     받았으면 card.draw(안 받기는 조용)
  * CARD_DISCARDED  card.skip
@@ -64,6 +67,8 @@ export function yutMadangCues(
   before: YutMadangRoomState,
   after: YutMadangRoomState,
   mySeat: number,
+  /** 판의 말 이동 연출이 켜져 있나(D-378) — 켜져 있으면 이동 소리를 도착 시각으로 미룬다. */
+  motion = false,
 ): TableCueCall[] {
   const gainFor = (seat: number) => (seat === mySeat ? 1 : OTHERS_GAIN);
   const mySide = mySeat >= 0 ? sideOfSeat(after, mySeat) : -1;
@@ -83,6 +88,8 @@ export function yutMadangCues(
       const joined =
         p.to >= 0 &&
         (before.board.sides[p.side] ?? []).some((x) => x.where === 'BOARD' && x.node === p.to && !p.pieces.includes(x.piece));
+      const plan = motion ? movePlan(p, moveFromOf(before.board, p.side, p.pieces)) : null;
+      const arrive = plan ? plan.totalMs / 1000 : 0;
       const cues: TableCueCall[] = [{ cue: p.to < 0 ? 'piece.finish' : joined ? 'piece.stack' : 'piece.step', gain: g }];
       if (p.captured.length > 0) {
         const lostMine = mySide >= 0 && p.captured.some(([side]) => side === mySide);
@@ -93,7 +100,7 @@ export function yutMadangCues(
         );
       }
       if (p.bok) cues.push({ cue: 'bok.open', gain: g, delaySec: p.captured.length > 0 ? 0.5 : AFTER_STEP_SEC });
-      return cues;
+      return arrive > 0 ? cues.map((c) => ({ ...c, delaySec: (c.delaySec ?? 0) + arrive })) : cues;
     }
     case 'CARD_USED': {
       const p = envelope.payload as CardUsedPayload;

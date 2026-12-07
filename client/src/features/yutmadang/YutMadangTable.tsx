@@ -24,6 +24,8 @@ import { yutMadangRoomSink } from './yutMadangRoomSink';
 import { PENDING_GUARD_MS, SHAKE_STALE_MS, useYutMadangStore } from './yutMadangStore';
 import { setYutMadangSfxSeat } from './yutMadangSfx';
 import { YutBoard, type NodeMark, type StackRef } from './YutBoard';
+import { YutPieceTray } from './YutPieceTray';
+import { HOP_TOTAL_MAX_MS } from './yutMadangMotion';
 import { YutSticks } from './YutSticks';
 import { useIdentitySeq } from './yutMadangArt';
 import { HAND_SLOTS, YutCardBacks, YutCardFace, YutCardSlot } from './YutCard';
@@ -33,8 +35,8 @@ import { CARD_INFO, RESULT_NAME, SIDE_KEY, SIDE_NAME } from './yutMadangData';
 import { YUT_MADANG_TOKENS_CLASS } from './yutMadangTheme';
 import { YUT_MADANG_TUTORIAL } from './tutorial/yutMadangTutorial';
 
-/** 판 끝 붙잡기(D-336) — 마지막 이동 연출이 끝날 때까지. */
-export const END_HOLD_MS = 900;
+/** 판 끝 붙잡기(D-336) — 마지막 이동 연출(말이 뛰어 도착하는 데 최대 {@link HOP_TOTAL_MAX_MS}, D-378)과 도착 연출이 끝날 때까지. */
+export const END_HOLD_MS = HOP_TOTAL_MAX_MS + 300;
 /** 흔들기 유지 프레임 간격(얏추 D-268 과 같은 생각 — 받는 쪽은 {@link SHAKE_STALE_MS} 뒤 저절로 멈춘다). */
 export const SHAKE_KEEPALIVE_MS = 1200;
 /** 이만큼 넘게 누르면 흔들기로 본다(짧은 톡은 바로 던지기). */
@@ -80,7 +82,7 @@ function groupMarks(options: YutMoveOption[], send: (o: YutMoveOption) => void):
 /**
  * 윷마당 게임판 조립 루트 (D-350). 자기 소켓을 소유하고 자기 sink 를 주입한다(D-103).
  *
- * <p>조작: [던지기](꾹 누르면 흔들기 — 남에게도 보인다) → 결과가 다 나오면 내 말(또는 [새 말])을 누르고 판에 뜬 도착 표시를 누른다.
+ * <p>조작: [던지기](꾹 누르면 흔들기 — 남에게도 보인다) → 결과가 다 나오면 내 말(판 위, 또는 멍석 구석의 대기 말 — D-378)을 누르고 판에 뜬 도착 표시를 누른다.
  * 카드는 손에서 눌러 쓴다 — 대상이 필요하면 판·좌석에 뜬 대상을 누른다. 갈 곳·쓸 수 있는 카드는 서버가 보낸 값만 쓴다.
  */
 export function YutMadangTable({
@@ -253,7 +255,6 @@ export function YutMadangTable({
   const moveOptions = moving ? s.moves : [];
   const cardMoveOptions = moving && !turn!.cardUsed ? s.cardMoves : [];
   const allMovers = new Set([...moveOptions, ...cardMoveOptions].map((o) => o.piece));
-  const canNewPiece = homePiece >= 0 && allMovers.has(homePiece);
 
   // ── 카드 대상 ──
   const targeting = s.targeting;
@@ -296,7 +297,8 @@ export function YutMadangTable({
       pickable = t.uses.filter((u) => u.piece !== null).map((u) => ({ side: mySide, piece: u.piece! }));
     }
   } else if (moving) {
-    pickable = [...allMovers].filter((p) => p !== homePiece).map((piece) => ({ side: mySide, piece }));
+    // 대기 말은 판에 없다 — 같은 목록을 멍석의 대기 말 트레이가 본다(D-378).
+    pickable = [...allMovers].map((piece) => ({ side: mySide, piece }));
     if (s.selected !== null) {
       const sendMove = (o: YutMoveOption) => send({ '@action': 'MOVE', piece: o.piece, result: o.result, card: o.card });
       marks = groupMarks(
@@ -329,6 +331,12 @@ export function YutMadangTable({
     }
     s.select(s.selected === ref.piece ? null : ref.piece);
   };
+
+  // 멍석 구석의 대기 말(D-378) — 내 편(관전자는 차례인 편). 판 위 말과 같은 길(onStack)로 고른다: 옮기기면 선택, 카드 대상이면 그 카드.
+  const turnSide = turn ? (s.seats.find((x) => x.seat === turn.seat)?.side ?? turn.seat) : -1;
+  const traySide = mySide >= 0 ? mySide : turnSide;
+  const trayCount = (s.board.sides[traySide] ?? []).filter((p) => p.where === 'HOME').length;
+  const trayPickable = mySide >= 0 && homePiece >= 0 && pickable.some((r) => r.side === mySide && r.piece === homePiece);
 
   const exit = () => {
     if (!onExit) return;
@@ -488,6 +496,7 @@ export function YutMadangTable({
             trail={trail}
             fxSeq={s.fxSeq}
             lastMove={animate ? s.lastMove : null}
+            lastCard={animate ? s.lastCard : null}
             onStack={onStack}
           />
           <YutFinalCount
@@ -535,22 +544,21 @@ export function YutMadangTable({
                 </span>
               </button>
             )}
-            {moving && canNewPiece && (
-              <button
-                type="button"
-                className={`ym-new-piece${s.selected === homePiece ? ' ym-new-piece-on' : ''}`}
-                aria-pressed={s.selected === homePiece}
-                onClick={() => s.select(s.selected === homePiece ? null : homePiece)}
-              >
-                새 말 내기
-              </button>
-            )}
             {(targeting || s.selected !== null) && (
               <button type="button" className="ym-secondary" onClick={() => s.select(null)}>
                 다시 고르기
               </button>
             )}
           </div>
+          <YutPieceTray
+            side={traySide}
+            count={trayCount}
+            mine={traySide === mySide}
+            pickable={trayPickable}
+            selected={trayPickable && !targeting && s.selected === homePiece}
+            onPick={() => onStack({ side: mySide, piece: homePiece })}
+            action={targeting ? `${CARD_INFO[targeting.card].name} 대상` : undefined}
+          />
         </div>
       </div>
 

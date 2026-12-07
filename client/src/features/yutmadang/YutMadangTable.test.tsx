@@ -133,6 +133,74 @@ describe('YutMadangTable (S3)', () => {
     expect(within(card).getByText(CARD_TIER.BUJEOK)).toHaveClass('ym-card-tier');
   });
 
+  it('D-378 — 대기 말은 멍석 트레이에 있고 [새 말 내기] 버튼은 없다. 누르면 갈 곳이 뜨고, 그 표시를 누르면 MOVE', () => {
+    seed({
+      turn: turn({ throwsLeft: 0, results: ['GAE'], thrown: 1 }),
+      moves: [{ piece: 0, result: 0, value: 'GAE', to: 5, card: null }, { piece: 1, result: 0, value: 'GAE', to: 2, card: null }],
+    });
+    const { container } = renderTable();
+    expect(screen.queryByRole('button', { name: '새 말 내기' })).toBeNull();
+    const tray = screen.getByRole('button', { name: '대기 말 3개 — 새 말 내기' });
+    expect(tray.closest('.ym-mat > .ym-tray')).not.toBeNull();
+    // 판의 말 그림(편 무늬)을 개수만큼
+    expect(tray.querySelectorAll('.ym-piece')).toHaveLength(3);
+    expect(tray.querySelectorAll('.ym-pick-ring')).toHaveLength(3);
+    expect(tray).toHaveAttribute('aria-pressed', 'false');
+    // 대기 말은 판의 누를 수 있는 말뭉치가 아니다
+    expect(container.querySelectorAll('.ym-board .ym-stack-pickable')).toHaveLength(1);
+
+    fireEvent.click(tray);
+    expect(tray).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('갈 곳을 누르세요')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '개 — 개' }));
+    expect(sendAction).toHaveBeenCalledWith({ '@action': 'MOVE', piece: 1, result: 0, card: null });
+  });
+
+  it('D-378 — 대기 말을 다시 누르면 고르기가 풀린다(키보드로도 누를 수 있는 버튼)', () => {
+    seed({
+      turn: turn({ throwsLeft: 0, results: ['DO'], thrown: 1 }),
+      moves: [{ piece: 1, result: 0, value: 'DO', to: 1, card: null }],
+    });
+    renderTable();
+    const tray = screen.getByRole('button', { name: /새 말 내기/ });
+    expect(tray.tagName).toBe('BUTTON');
+    fireEvent.click(tray);
+    expect(screen.getByRole('button', { name: '도 — 도' })).toBeInTheDocument();
+    fireEvent.click(tray);
+    expect(tray).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByRole('button', { name: '도 — 도' })).toBeNull();
+  });
+
+  it('D-378 — 대기 말이 갈 수 없거나 남의 차례·관전이면 트레이는 그림만(누름 없음)', () => {
+    seed({ turn: turn({ throwsLeft: 0, results: ['GAE'], thrown: 1 }), moves: [{ piece: 0, result: 0, value: 'GAE', to: 5, card: null }] });
+    let r = renderTable();
+    expect(screen.queryByRole('button', { name: /새 말 내기/ })).toBeNull();
+    expect(screen.getByRole('img', { name: '대기 말 3개' })).toBeInTheDocument();
+    r.unmount();
+
+    seed({ turn: turn({ seat: 1 }) });
+    r = renderTable();
+    expect(screen.queryByRole('button', { name: /새 말 내기/ })).toBeNull();
+    expect(screen.getByRole('img', { name: '대기 말 3개' })).toBeInTheDocument();
+    r.unmount();
+
+    // 관전자 — 차례인 편(좌석 0 = 붉은 편)의 대기 말을 보여 준다
+    seed({});
+    render(<YutMadangTable roomId="r1" playerIds={PLAYERS} myUserId={99} spectator usernames={{ 10: '가람', 20: '나래' }} turnSeconds={45} />);
+    expect(screen.getByRole('img', { name: '대기 말 3개' }).querySelector('.ym-side-red')).not.toBeNull();
+  });
+
+  it('D-378 — 대기 말이 카드 대상이면 트레이에서 고른다', () => {
+    seed({}, { hand: ['BUJEOK'], cardUses: [
+      { card: 'BUJEOK', piece: 0, piece2: null, targetSide: null, targetPiece: null, node: null, targetSeat: null },
+      { card: 'BUJEOK', piece: 1, piece2: null, targetSide: null, targetPiece: null, node: null, targetSeat: null },
+    ] });
+    renderTable();
+    fireEvent.click(screen.getByRole('button', { name: /부적/ }));
+    fireEvent.click(screen.getByRole('button', { name: '대기 말 3개 — 부적 대상' }));
+    expect(sendAction).toHaveBeenCalledWith(expect.objectContaining({ '@action': 'USE_CARD', card: 'BUJEOK', piece: 1 }));
+  });
+
   it('남의 차례에는 던지기·도착 표시가 없다', () => {
     seed({ turn: turn({ seat: 1 }) });
     renderTable();
@@ -198,7 +266,8 @@ describe('YutMadangTable — 자리 고정 (D-370)', () => {
       expect(seat.slots).toBe(1);
       expect(seat.extra).toBe(0);
     }
-    expect(shots[0].mat).toEqual(['ym-sticks', 'ym-results', 'ym-actions']);
+    // 대기 말 트레이(D-378)는 늘 같은 자리의 겹침 층(절대 위치 — yutmadangLayout.test)
+    expect(shots[0].mat).toEqual(['ym-sticks', 'ym-results', 'ym-actions', 'ym-tray']);
     expect(shots[0].hand).toBe(2);
     for (const s of shots.slice(1)) expect(s).toEqual(shots[0]);
   });

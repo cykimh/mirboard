@@ -96,7 +96,7 @@ while (Date.now() < deadline) {
   if (status.startsWith('옮길 말')) {
     const stack = page.locator('.ym-stack-pickable').first();
     if (await stack.isVisible()) await stack.click({ timeout: 3000 }).catch(() => {});
-    else await page.getByRole('button', { name: '새 말 내기' }).click({ timeout: 3000 }).catch(() => {});
+    else await page.getByRole('button', { name: /새 말 내기/ }).click({ timeout: 3000 }).catch(() => {});
     await page.waitForTimeout(200);
     await shot('03-marks');
     continue;
