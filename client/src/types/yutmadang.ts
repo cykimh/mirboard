@@ -158,11 +158,26 @@ export interface YutThrownPayload {
   forced: boolean;
   throwsLeft: number;
   results: YutResult[];
+  /** 던진 힘 0~1(D-382 — 연출용, 구 서버는 없음 → 0). */
+  power?: number;
 }
 
 export interface ThrowsOfferedPayload {
   seat: number;
   sticks: number[];
+  results: YutResult[];
+  /** 던진 힘 0~1(D-382 — 연출용). */
+  power?: number;
+}
+
+/**
+ * 낙(D-382) — 그 던지기는 결과 없이 사라진다(던지기 하나를 잃음). 순번 있는 공개 이벤트. 남은 던지기·결과는 결과값이다.
+ * 낙이 날지는 서버만 정한다(세게 던질수록 위험 — 화면은 판정하지 않는다).
+ */
+export interface YutNakPayload {
+  seat: number;
+  power: number;
+  throwsLeft: number;
   results: YutResult[];
 }
 

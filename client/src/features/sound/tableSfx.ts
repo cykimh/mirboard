@@ -80,6 +80,8 @@ export type TableCue =
   // 윷마당(D-350) — 나무 가락이 통통 부딪는 소리: 손안에서 흔들기, 멍석에 떨어짐(결과마다 다른 가락), 말 놓기·업기·잡기·잡힘·남, 카드 쓰기, 복 칸.
   | 'yut.shake'
   | 'yut.land'
+  // 낙(D-382) — 가락 하나가 멍석 밖으로 튕겨 나가 던지기가 사라짐.
+  | 'yut.nak'
   | 'piece.step'
   | 'piece.stack'
   | 'piece.capture'
@@ -564,6 +566,20 @@ const RECIPES: Record<TableCue, Recipe> = {
     gongKkwaeng(ctx, at + 0.26, 0.06 * g, 0.28);
     [783.99, 1046.5, 1318.51].forEach((f, i) => pluck(ctx, at + [0, 0.09, 0.17][i], f, 0.1 * g, 0.09));
     return YUT_LAND_FINISH_SEC + 0.54;
+  },
+  // 낙(D-382) — 가락 셋은 `yut.land` 와 같은 박자로 멍석에 "탁·탁·탁" 닿고, 하나는 멍석 끝에 걸려 "딱·딱·딱" 점점 작고 낮게 튀며
+  // 멀어진 뒤 아래로 미끄러지는 휘파람 "삐융" + 힘 빠진 "뽁"(장구 마무리·외침 없음 — 결과가 없는 던지기).
+  'yut.nak': (ctx, t, g) => {
+    [0, 1, 2].forEach((i) => {
+      const at = t + YUT_LAND_HIT_SEC + i * YUT_LAND_STEP_SEC + YUT_STICK_LAG_SEC[i];
+      woodClack(ctx, at, YUT_STICK_HZ[i] * grain(), 0.14 * g, 0.05);
+      matThud(ctx, at, 0.06 * g);
+    });
+    const out = t + YUT_LAND_HIT_SEC + 0.02;
+    [0, 0.07, 0.12, 0.16].forEach((d, i) => woodClack(ctx, out + d, YUT_STICK_HZ[3] * (1 - i * 0.08), (0.13 - i * 0.028) * g, 0.035));
+    tone(ctx, { f: 880, to: 196, at: out + 0.18, dur: 0.26, peak: 0.12 * g });
+    pop(ctx, out + 0.4, 165, 0.12 * g, 0.1);
+    return YUT_LAND_HIT_SEC + 0.02 + 0.5;
   },
   // 말 놓기 — 나무 말을 판에 "톡"(나무 딱 + 판이 받는 낮은 툭).
   'piece.step': (ctx, t, g) => {

@@ -1,7 +1,7 @@
 import { YUT_LAND_FINISH_SEC, YUT_LAND_LEVEL, type TableCueCall } from '@/features/sound/tableSfx';
 import type { VoiceKey } from '@/features/sound/voiceClips';
 import { matchOutcomeCue } from '@/components/game/matchEnd';
-import type { CardUsedPayload, PieceMovedPayload, ThrowsOfferedPayload, YutMatchResult, YutThrownPayload } from '@/types/yutmadang';
+import type { CardUsedPayload, PieceMovedPayload, ThrowsOfferedPayload, YutMatchResult, YutNakPayload, YutThrownPayload } from '@/types/yutmadang';
 import type { YutMadangRoomState } from './yutMadangStore';
 import { moveFromOf, movePlan } from './yutMadangMotion';
 
@@ -47,6 +47,7 @@ export const AFTER_STEP_SEC = 0.16;
  *                 빽도는 삐끗 구르다 미끄러지는 소리, 도·개·걸은 담백한 나무 음 한·두·세 개, 윷은 장구 "덩 덕 쿵", 모는 "덩 덕 덕 덩" + 꽹과리
  *                 + 윷·모·빽도면 외침(음성 — {@link yutMadangVoice}, 도·개·걸은 외치지 않는다)
  * THROWS_OFFERED  yut.land(오곡밥의 두 번 던지기 — 둘 중 높은 결과의 마무리) + 그 결과가 윷·모면 외침
+ * YUT_NAK         yut.nak(D-382 — 가락 셋 "탁·탁·탁" + 하나가 튕겨 나가는 "딱·딱·딱" + 내려가는 "삐융", 내 낙이면 주인공 소리). 외침 없음
  * PIECE_MOVED     났으면 piece.finish(장구 "덩" + 올라가는 가락 + 꽹과리), 내 편 말 위에 섰으면 piece.stack(나무 "톡톡"),
  *                 아니면 piece.step(나무 말을 판에 "톡")
  *                 + 잡았으면 piece.capture(시원한 "딱" + 작은 장구 — 내 편이 잡았으면 주인공 소리)
@@ -81,6 +82,10 @@ export function yutMadangCues(
       const p = envelope.payload as ThrowsOfferedPayload;
       const level = Math.max(0, ...p.results.map((r) => YUT_LAND_LEVEL[r]));
       return [{ cue: 'yut.land', level, gain: gainFor(p.seat) }];
+    }
+    case 'YUT_NAK': {
+      const p = envelope.payload as YutNakPayload;
+      return [{ cue: 'yut.nak', gain: gainFor(p.seat), priority: p.seat === mySeat }];
     }
     case 'PIECE_MOVED': {
       const p = envelope.payload as PieceMovedPayload;

@@ -138,3 +138,59 @@ describe('윷마당 스토어', () => {
     expect(useYutMadangStore.getState().shaking[1].shaking).toBe(true);
   });
 });
+
+describe('윷마당 스토어 — 힘·낙 (D-382)', () => {
+  beforeEach(() => useYutMadangStore.getState().reset('r'));
+
+  const start = () => {
+    const st = useYutMadangStore.getState();
+    st.applySnapshot(snap());
+    st.applyEvent({ type: 'TURN_STARTED', seq: 2, payload: { seat: 0, turnNo: 4, turnSeconds: 45, board: BOARD, handover: null } });
+    return st;
+  };
+
+  it('던진 힘은 이벤트 값 그대로(0~1 로 자름), 구 서버처럼 없으면 0', () => {
+    const st = start();
+    st.applyEvent({ type: 'YUT_THROWN', seq: 3, payload: { seat: 0, sticks: 15, result: 'YUT', forced: false, throwsLeft: 1, results: ['YUT'], power: 0.72 } });
+    expect(useYutMadangStore.getState().lastThrow).toMatchObject({ power: 0.72, nak: false, result: 'YUT' });
+    st.applyEvent({ type: 'YUT_THROWN', seq: 4, payload: { seat: 0, sticks: 3, result: 'GAE', forced: false, throwsLeft: 0, results: ['YUT', 'GAE'] } });
+    expect(useYutMadangStore.getState().lastThrow?.power).toBe(0);
+    st.applyEvent({ type: 'THROWS_OFFERED', seq: 5, payload: { seat: 0, sticks: [1, 3], results: ['DO', 'GAE'], power: 7 } });
+    expect(useYutMadangStore.getState().lastThrow?.power).toBe(1);
+  });
+
+  it('낙은 남은 던지기·결과를 이벤트 값으로 바꾸고, 결과 없는 던지기로 남긴다(같은 순번이면 같은 가락 모양)', () => {
+    const st = start();
+    st.markPending();
+    st.applyEvent({ type: 'YUT_SHAKING', payload: { seat: 0, shaking: true, n: 3 } });
+    const before = useYutMadangStore.getState().fxSeq;
+    expect(st.applyEvent({ type: 'YUT_NAK', seq: 9, payload: { seat: 0, power: 0.95, throwsLeft: 1, results: ['MO'] } })).toBe('applied');
+    const s = useYutMadangStore.getState();
+    expect(s.turn).toMatchObject({ throwsLeft: 1, results: ['MO'], thrown: 1, afterThrowWindow: false });
+    expect(s.lastThrow).toMatchObject({ seat: 0, result: null, nak: true, power: 0.95, seq: 9 });
+    expect(s.lastNak).toEqual({ seat: 0, turnNo: 4, fxSeq: before + 1 });
+    expect(s.fxSeq).toBe(before + 1);
+    expect(s.pendingAt).toBeNull();
+    expect(s.shaking[0].shaking).toBe(false);
+    const sticks = s.lastThrow!.sticks;
+    expect(sticks).toBeGreaterThanOrEqual(0);
+    expect(sticks).toBeLessThanOrEqual(15);
+    // 던지기가 다 떨어졌는데 결과가 남아 있으면 옮기기 창
+    st.applyEvent({ type: 'YUT_NAK', seq: 10, payload: { seat: 0, power: 1, throwsLeft: 0, results: ['MO'] } });
+    expect(useYutMadangStore.getState().turn).toMatchObject({ throwsLeft: 0, afterThrowWindow: true, thrown: 2 });
+  });
+
+  it('남의 차례의 낙이 엇갈려 오면 다시 맞춘다(unhandled)', () => {
+    const st = start();
+    expect(st.applyEvent({ type: 'YUT_NAK', seq: 3, payload: { seat: 1, power: 0.9, throwsLeft: 0, results: [] } })).toBe('unhandled');
+    expect(useYutMadangStore.getState().lastNak).toBeNull();
+  });
+
+  it('스냅샷은 낙 연출을 비운다', () => {
+    const st = start();
+    st.applyEvent({ type: 'YUT_NAK', seq: 3, payload: { seat: 0, power: 0.9, throwsLeft: 1, results: [] } });
+    st.applySnapshot(snap());
+    expect(useYutMadangStore.getState().lastNak).toBeNull();
+    expect(useYutMadangStore.getState().lastThrow).toBeNull();
+  });
+});
