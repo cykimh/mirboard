@@ -2,7 +2,13 @@ import { act, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UserStats } from '@/api/users';
 import { useCardAnimStore } from '@/features/theme/cardAnimStore';
-import { MatchRatingCard, RATING_CARD_MS, tierRose, useMatchRatingChange } from './MatchRatingChange';
+import {
+  MatchRatingCard,
+  RATING_CARD_MS,
+  RATING_MIN_DELAY_MS,
+  tierRose,
+  useMatchRatingChange,
+} from './MatchRatingChange';
 
 const { stats } = vi.hoisted(() => ({ stats: vi.fn() }));
 vi.mock('@/api/users', () => ({ usersApi: { stats } }));
@@ -46,8 +52,28 @@ describe('useMatchRatingChange (D-331)', () => {
       vi.advanceTimersByTime(800);
     });
     await flush();
+    // 첫 물음에 바뀐 값이 와도 결과 카드가 먼저 — 판이 끝난 때부터 RATING_MIN_DELAY_MS 전에는 띄우지 않는다.
+    expect(result.current.change).toBeNull();
+    await act(async () => {
+      vi.advanceTimersByTime(RATING_MIN_DELAY_MS - 800);
+    });
     expect(result.current.change).toEqual({ from: 1012, to: 1044, fromTier: 'MISSILE', toTier: 'BRONZE_STAR' });
     expect(tierRose(result.current.change!)).toBe(true);
+  });
+
+  it('늦게 알게 되면 기다리지 않고 바로 낸다', async () => {
+    stats.mockResolvedValueOnce(ST(1012, 'MISSILE', 3));
+    const { result, rerender } = renderHook((p: Props) => useMatchRatingChange(p), { initialProps: base });
+    await flush();
+    stats.mockResolvedValueOnce(ST(1012, 'MISSILE', 3)); // 800ms — 아직 기록 전
+    stats.mockResolvedValueOnce(ST(1012, 'MISSILE', 3)); // 2000ms — 아직
+    stats.mockResolvedValue(ST(1018, 'MISSILE', 4)); // 4000ms
+    rerender({ ...base, status: 'WAITING' });
+    await act(async () => {
+      vi.advanceTimersByTime(4000);
+    });
+    await flush();
+    expect(result.current.change).toEqual({ from: 1012, to: 1018, fromTier: 'MISSILE', toTier: 'MISSILE' });
   });
 
   it('기록이 없으면(강제 종료) 아무것도 없다', async () => {
