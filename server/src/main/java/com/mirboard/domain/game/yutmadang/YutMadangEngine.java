@@ -258,10 +258,15 @@ public final class YutMadangEngine {
         int side = state.sideOf(seat);
         switch (card) {
             case OGOKBAP, JWIBULNORI, GANGGANGSULLAE, BOKJUMEONI -> c.add(YutMadangAction.UseCard.plain(card));
-            case NEOLTTWIGI -> {
-                for (int a = 0; a < mine.size(); a++) {
-                    for (int b = a + 1; b < mine.size(); b++) {
-                        c.add(new YutMadangAction.UseCard(card, mine.get(a), mine.get(b), null, null, null, null));
+            case NEOLTTWIGI -> { // 내 말뭉치 × 상대 말뭉치(D-373)
+                for (int p : mine) {
+                    for (int ts = 0; ts < state.sides().size(); ts++) {
+                        if (ts == side) {
+                            continue;
+                        }
+                        for (int tp : stackReps(state, ts)) {
+                            c.add(new YutMadangAction.UseCard(card, p, null, ts, tp, null, null));
+                        }
                     }
                 }
             }

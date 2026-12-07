@@ -51,8 +51,9 @@ public sealed interface YutMadangAction extends GameAction
 
     /**
      * 카드 쓰기(이동에 붙이지 않는 카드). 대상은 카드마다(§9):
-     * 널뛰기 {@code piece}+{@code piece2} · 부적·숨바꼭질·고싸움 {@code piece} · 줄다리기 {@code targetSide}+{@code targetPiece} ·
-     * 장승 {@code node} · 까치 소식 {@code targetSeat}. 나머지는 대상 없음.
+     * 널뛰기 {@code piece}(내 말뭉치)+{@code targetSide}+{@code targetPiece}(상대 말뭉치, D-373) · 부적·숨바꼭질·고싸움 {@code piece} ·
+     * 줄다리기 {@code targetSide}+{@code targetPiece} · 장승 {@code node} · 까치 소식 {@code targetSeat}. 나머지는 대상 없음.
+     * {@code piece2} 는 지금 쓰는 카드가 없다(예전 널뛰기 — 프로토콜 호환으로 남겨 둔 칸, 보내도 무시).
      */
     record UseCard(Card card, Integer piece, Integer piece2, Integer targetSide, Integer targetPiece, Integer node,
                    Integer targetSeat) implements YutMadangAction {

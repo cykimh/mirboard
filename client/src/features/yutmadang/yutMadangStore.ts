@@ -56,7 +56,7 @@ type YutPhaseResult = YutTurnView['results'][number];
 export interface Targeting {
   card: YutCard;
   uses: YutUseCard[];
-  /** 널뛰기의 첫 번째 고른 말. */
+  /** 널뛰기에서 먼저 고른 내 말(다음은 자리를 바꿀 상대 말뭉치, D-373). */
   first: number | null;
 }
 

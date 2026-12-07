@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { YutMadangTable } from './YutMadangTable';
 import { useYutMadangStore } from './yutMadangStore';
+import { CARD_TIER } from './yutMadangData';
 import { useAuthStore } from '@/features/auth/authStore';
 import type { ResyncEnvelope } from '@/types/stomp';
 import type { YutBoardView, YutMadangPrivateView, YutMadangTableView, YutTurnView } from '@/types/yutmadang';
@@ -103,6 +104,33 @@ describe('YutMadangTable (S3)', () => {
     expect(screen.getByText('부적 — 대상을 고르세요')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /걸의 말 1개/ }));
     expect(sendAction).toHaveBeenCalledWith(expect.objectContaining({ '@action': 'USE_CARD', card: 'BUJEOK', piece: 0 }));
+  });
+
+  it('널뛰기 — 내 말뭉치를 고른 뒤 상대 말뭉치를 누르면 그 둘로 USE_CARD (D-373)', () => {
+    const board: YutBoardView = { sides: [[onBoard(0, 3), ...home(4).slice(1)], [onBoard(0, 12), ...home(4).slice(1)]], totems: [] };
+    seed(
+      { board },
+      {
+        hand: ['NEOLTTWIGI'],
+        cardUses: [{ card: 'NEOLTTWIGI', piece: 0, piece2: null, targetSide: 1, targetPiece: 0, node: null, targetSeat: null }],
+      },
+    );
+    renderTable();
+    fireEvent.click(screen.getByRole('button', { name: /널뛰기/ }));
+    expect(screen.getByText('널뛰기 — 내 말뭉치를 고르세요')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /걸의 말 1개/ }));
+    expect(screen.getByText('널뛰기 — 자리를 바꿀 상대 말뭉치를 고르세요')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /찌개의 말 1개/ }));
+    expect(sendAction).toHaveBeenCalledWith(
+      expect.objectContaining({ '@action': 'USE_CARD', card: 'NEOLTTWIGI', piece: 0, targetSide: 1, targetPiece: 0 }),
+    );
+  });
+
+  it('카드에 계급 딱지가 붙는다 (D-373)', () => {
+    seed({});
+    renderTable();
+    const card = screen.getByRole('button', { name: /부적/ });
+    expect(within(card).getByText(CARD_TIER.BUJEOK)).toHaveClass('ym-card-tier');
   });
 
   it('남의 차례에는 던지기·도착 표시가 없다', () => {

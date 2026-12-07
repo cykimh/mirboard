@@ -719,8 +719,8 @@ order, history, turnReveal, result }` — `turnReveal`(정답·힌트 전체)은
 | `PICK_CARD` | `card`, `discard?` | 시작 고르기(3장 중 하나, null 불가 — 모두 동시에) · 복 칸(2장 중 하나, `card: null` = 안 받기, 손이 찼으면 `discard`) |
 | `THROW` | — | 내 차례, `throwsLeft > 0` |
 | `PICK_THROW` | `index` (0·1) | 오곡밥 두 결과 중 하나 |
-| `MOVE` | `piece`, `result` (남은 결과 자리), `card?` | 대기 말이면 그 말 하나, 판 위 말이면 그 칸의 말뭉치 전체. `card` 는 연날리기·지름길 열쇠·참먹이(던진 뒤 첫 이동) |
-| `USE_CARD` | `card`, `piece?`, `piece2?`, `targetSide?`, `targetPiece?`, `node?`, `targetSeat?` | 이동에 붙이지 않는 카드 — 대상은 룰 §9 |
+| `MOVE` | `piece`, `result` (남은 결과 자리), `card?` | 대기 말이면 그 말 하나, 판 위 말이면 그 칸의 말뭉치 전체. `card` 는 연날리기·지름길 열쇠·참먹이(던진 뒤 첫 이동). 상대 장승에 첫 걸음부터 막히면 `BAD_PIECE`(D-373 — 갈 곳은 `TURN_OPTIONS` 가 이미 거른다) |
+| `USE_CARD` | `card`, `piece?`, `piece2?`, `targetSide?`, `targetPiece?`, `node?`, `targetSeat?` | 이동에 붙이지 않는 카드 — 대상은 룰 §9. 널뛰기는 `piece`(내 말뭉치) + `targetSide`·`targetPiece`(상대 말뭉치, D-373), `piece2` 는 지금 쓰는 카드 없음(보내도 무시) |
 
 미리보기 `/app/room/{roomId}/preview` 로 `SHAKE` `{shaking, n}`(액션 아님 — `/action` 으로 오면 `INVALID_ACTION`).
 
