@@ -61,6 +61,8 @@ const GAMES = [
   // D-330 — 낱말 온도 공개. 3~6인이라 봇 다섯으로 6명 판(첫 단계는 출제자의 낱말 고르기 — 게임판 틀은 바로 뜬다). 실시간 채점이 꺼진
   // 곳(CI·로컬 기본)에서도 봇은 유사도 표의 힌트만 써서 판이 돈다.
   { id: 'WORD_TEMP', name: '낱말 온도', board: '.wt-table' },
+  // D-351 — 윷마당 공개. 2~4인이라 봇 셋으로 4명 판(첫 단계는 시작 카드 고르기 — 게임판 틀은 바로 뜬다).
+  { id: 'YUT_MADANG', name: '윷마당', board: '.ym-table' },
 ] as const;
 
 for (const game of GAMES) {

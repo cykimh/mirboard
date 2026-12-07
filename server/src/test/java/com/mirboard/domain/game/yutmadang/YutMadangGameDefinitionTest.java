@@ -20,7 +20,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.config.YamlPropertiesFactoryBean;
 import org.springframework.core.io.ClassPathResource;
 
-/** D-344·D-348 — 카탈로그 메타데이터, 공개 상태 기본값(공개 전 DISABLED), 정원·시작 인원, 엔진 팩토리. */
+/** D-344·D-348·D-351 — 카탈로그 메타데이터, 공개 상태 기본값(D-351 공개 — AVAILABLE), 정원·시작 인원, 엔진 팩토리. */
 class YutMadangGameDefinitionTest {
 
     private static YutMadangGameDefinition definition(GameStatus status) {
@@ -46,14 +46,14 @@ class YutMadangGameDefinitionTest {
     }
 
     @Test
-    void the_status_defaults_to_disabled_in_both_places_until_launch() {
+    void the_status_defaults_to_available_in_both_places_after_launch() {
         Parameter status = Arrays.stream(YutMadangGameDefinition.class.getConstructors()[0].getParameters())
                 .filter(p -> p.getType() == GameStatus.class).findFirst().orElseThrow();
-        assertThat(status.getAnnotation(Value.class).value()).isEqualTo("${mirboard.yutmadang.status:DISABLED}");
+        assertThat(status.getAnnotation(Value.class).value()).isEqualTo("${mirboard.yutmadang.status:AVAILABLE}");
         YamlPropertiesFactoryBean yaml = new YamlPropertiesFactoryBean();
         yaml.setResources(new ClassPathResource("application.yml"));
         assertThat(yaml.getObject().getProperty("mirboard.yutmadang.status"))
-                .isEqualTo("${MIRBOARD_YUTMADANG_STATUS:DISABLED}");
+                .isEqualTo("${MIRBOARD_YUTMADANG_STATUS:AVAILABLE}");
     }
 
     @Test
