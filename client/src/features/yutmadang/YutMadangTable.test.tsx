@@ -1,8 +1,9 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { SHAKE_HOLD_MS, YutMadangTable } from './YutMadangTable';
+import { GAUGE_PERIOD_MS, NAK_RISK_POWER, SHAKE_HOLD_MS, YutMadangTable, gaugeAt } from './YutMadangTable';
 import { useYutMadangStore } from './yutMadangStore';
 import { useAuthStore } from '@/features/auth/authStore';
+import { useCardAnimStore } from '@/features/theme/cardAnimStore';
 import type { ResyncEnvelope } from '@/types/stomp';
 import type { YutBoardView, YutMadangPrivateView, YutMadangTableView, YutTurnView } from '@/types/yutmadang';
 
@@ -488,7 +489,8 @@ describe('YutMadangTable — 던지기 버튼 (D-377)', () => {
       fireEvent.pointerUp(btn);
       fireEvent.click(btn);
       expect(sendAction).toHaveBeenCalledTimes(1);
-      expect(sendAction).toHaveBeenCalledWith({ '@action': 'THROW' });
+      // D-382 — 꾹 누른 던지기는 떼는 순간의 게이지 값을 싣는다(흔들기 시작 50ms 뒤)
+      expect(sendAction).toHaveBeenCalledWith({ '@action': 'THROW', power: gaugeAt(50) });
     } finally {
       vi.useRealTimers();
     }
@@ -501,5 +503,208 @@ describe('YutMadangTable — 던지기 버튼 (D-377)', () => {
     );
     expect(screen.queryByRole('button', { name: /^던지기/ })).toBeNull();
     expect(container.querySelector('.ym-mat')).not.toHaveClass('ym-mat-throw');
+  });
+});
+
+describe('gaugeAt — 힘 게이지 (D-382)', () => {
+  it('0 에서 출발해 반 왕복에 1, 한 왕복에 다시 0 — 오가는 길은 대칭', () => {
+    expect(gaugeAt(0)).toBe(0);
+    expect(gaugeAt(GAUGE_PERIOD_MS / 2)).toBe(1);
+    expect(gaugeAt(GAUGE_PERIOD_MS)).toBe(0);
+    for (const ms of [70, 200, 350, 500, 640]) expect(gaugeAt(ms)).toBeCloseTo(gaugeAt(GAUGE_PERIOD_MS - ms), 3);
+    // 두 번째 왕복도 같다
+    expect(gaugeAt(GAUGE_PERIOD_MS + 300)).toBe(gaugeAt(300));
+  });
+
+  it('올라가는 반쪽은 계속 커지고, 늘 0~1', () => {
+    let prev = -1;
+    for (let ms = 0; ms <= GAUGE_PERIOD_MS / 2; ms += 10) {
+      const v = gaugeAt(ms);
+      expect(v).toBeGreaterThanOrEqual(prev);
+      expect(v).toBeGreaterThanOrEqual(0);
+      expect(v).toBeLessThanOrEqual(1);
+      prev = v;
+    }
+  });
+
+  it('양 끝은 빨리 지난다 — 낙 위험 구간(0.8 이상)에 머무는 시간이 순수 삼각파(20%)보다 짧다', () => {
+    let risky = 0;
+    const N = 1400;
+    for (let i = 0; i < N; i++) if (gaugeAt((i / N) * GAUGE_PERIOD_MS) >= NAK_RISK_POWER) risky++;
+    expect(risky / N).toBeLessThan(0.19);
+    expect(risky / N).toBeGreaterThan(0.1);
+  });
+});
+
+describe('YutMadangTable — 힘 게이지·낙 (D-382)', () => {
+  beforeEach(() => {
+    sendAction.mockClear();
+    sendPreview.mockClear();
+    useAuthStore.setState({ token: 't' } as never);
+  });
+
+  const hold = (btn: HTMLElement, ms: number) => {
+    fireEvent.pointerDown(btn);
+    act(() => {
+      vi.advanceTimersByTime(ms);
+    });
+  };
+
+  it('톡 누르기는 힘을 싣지 않는다(서버가 0 으로 본다)', () => {
+    seed({});
+    renderTable();
+    const btn = screen.getByRole('button', { name: '던지기, 1번 남음' });
+    fireEvent.pointerDown(btn);
+    fireEvent.pointerUp(btn);
+    fireEvent.click(btn);
+    expect(sendAction).toHaveBeenCalledTimes(1);
+    expect(sendAction).toHaveBeenCalledWith({ '@action': 'THROW' });
+  });
+
+  it('꾹 누르면 버튼 위에 게이지(낙 위험 띠 포함)가 뜨고, 세게 모아 떼면 그 힘으로 던진다', () => {
+    vi.useFakeTimers();
+    try {
+      seed({});
+      const { container } = renderTable();
+      const btn = screen.getByRole('button', { name: '던지기, 1번 남음' });
+      expect(container.querySelector('.ym-gauge')).toBeNull();
+      hold(btn, SHAKE_HOLD_MS + 100);
+      const gauge = container.querySelector('.ym-gauge') as HTMLElement;
+      expect(gauge).not.toBeNull();
+      expect(btn.contains(gauge)).toBe(true); // 버튼 안의 겹침 층 — 멍석 흐름은 그대로
+      expect(gauge.querySelector('.ym-gauge-risk')).not.toBeNull();
+      expect(gauge).toHaveTextContent('낙 위험');
+      expect(gauge.style.getPropertyValue('--ym-nak-from')).toBe(String(NAK_RISK_POWER));
+      // 반 왕복 근처(꼭대기)까지 모으면 낙 위험 띠 안
+      act(() => {
+        vi.advanceTimersByTime(GAUGE_PERIOD_MS / 2 - 100);
+      });
+      expect(gauge.dataset.risk).toBe('true');
+      fireEvent.pointerUp(btn);
+      fireEvent.click(btn);
+      expect(sendAction).toHaveBeenCalledTimes(1);
+      const sent = sendAction.mock.calls[0][0] as { '@action': string; power: number };
+      expect(sent['@action']).toBe('THROW');
+      expect(sent.power).toBe(gaugeAt(GAUGE_PERIOD_MS / 2));
+      expect(sent.power).toBeGreaterThanOrEqual(NAK_RISK_POWER);
+      expect(container.querySelector('.ym-gauge')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('누른 채 버튼 밖으로 나가면 던지지 않고 흔들기를 거둔다(남의 화면에도 멈춤)', () => {
+    vi.useFakeTimers();
+    try {
+      seed({});
+      const { container } = renderTable();
+      const btn = screen.getByRole('button', { name: '던지기, 1번 남음' });
+      hold(btn, SHAKE_HOLD_MS + 300);
+      fireEvent.pointerLeave(btn);
+      expect(container.querySelector('.ym-gauge')).toBeNull();
+      expect(sendPreview).toHaveBeenLastCalledWith(expect.objectContaining({ '@action': 'SHAKE', shaking: false }));
+      expect(sendAction).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('게이지는 연출 끄기·동작 줄이기와 무관하게 값이 움직인다(인라인 값)', () => {
+    vi.useFakeTimers();
+    try {
+      useCardAnimStore.setState({ enabled: false });
+      seed({});
+      const { container } = renderTable();
+      const btn = screen.getByRole('button', { name: '던지기, 1번 남음' });
+      hold(btn, SHAKE_HOLD_MS + 20);
+      const fill = container.querySelector('.ym-gauge-fill') as HTMLElement;
+      act(() => {
+        vi.advanceTimersByTime(440);
+      });
+      const v1 = fill.style.transform;
+      act(() => {
+        vi.advanceTimersByTime(220);
+      });
+      expect(fill.style.transform).toMatch(/^scaleX\(/);
+      expect(fill.style.transform).not.toBe(v1);
+      fireEvent.pointerCancel(btn);
+    } finally {
+      useCardAnimStore.setState({ enabled: true });
+      vi.useRealTimers();
+    }
+  });
+
+  it('내 낙 — 가락 하나가 튕겨 나가고 "낙!" 도장, 상태 줄이 알린다. 던질 게 남았으면 다시 던지라고', () => {
+    seed({});
+    const { container } = renderTable();
+    act(() => {
+      useYutMadangStore.getState().applyEvent({ type: 'YUT_NAK', seq: 12, payload: { seat: 0, power: 0.93, throwsLeft: 1, results: [] } });
+    });
+    expect(screen.getByText('낙! 던지기 하나를 잃었어요 — 다시 던지세요')).toBeInTheDocument();
+    expect(container.querySelector('.ym-sticks-result-nak')).toHaveTextContent('낙!');
+    expect(container.querySelectorAll('.ym-stick-nak')).toHaveLength(1);
+    expect(container.querySelector('.ym-mat > .ym-sticks')).toHaveAttribute('aria-label', '윷 결과 낙');
+    // 다음 연출 이벤트가 오면 낙 문구는 물러난다
+    act(() => {
+      useYutMadangStore.getState().applyEvent({
+        type: 'YUT_THROWN',
+        seq: 13,
+        payload: { seat: 0, sticks: 3, result: 'GAE', forced: false, throwsLeft: 0, results: ['GAE'], power: 0.2 },
+      });
+    });
+    expect(screen.queryByText(/낙!/)).toBeNull();
+  });
+
+  it('남의 낙은 이름과 함께 알린다', () => {
+    seed({ turn: turn({ seat: 1 }) });
+    renderTable();
+    act(() => {
+      useYutMadangStore.getState().applyEvent({ type: 'YUT_NAK', seq: 7, payload: { seat: 1, power: 1, throwsLeft: 0, results: ['DO'] } });
+    });
+    expect(screen.getByText('나래 — 낙! 던지기 하나를 잃었어요')).toBeInTheDocument();
+  });
+});
+
+describe('YutMadangTable — 카드 지금 쓸 수 있음 알림 (D-383)', () => {
+  beforeEach(() => {
+    sendAction.mockClear();
+    useAuthStore.setState({ token: 't' } as never);
+  });
+  const handCard = (container: HTMLElement, name: RegExp) =>
+    within(container.querySelector('.ym-hand') as HTMLElement).getByRole('button', { name });
+  const BUJEOK_USE = { card: 'BUJEOK' as const, piece: 0, piece2: null, targetSide: null, targetPiece: null, node: null, targetSeat: null };
+
+  it('쓸 수 있게 되는 순간 흔들림 클래스 + "지금!" 표, 목록에서 빠지면 사라진다', () => {
+    seed({}, { hand: ['BUJEOK', 'KKACHI'] });
+    const { container } = renderTable();
+    expect(handCard(container, /부적/)).not.toHaveClass('ym-card-wiggle');
+    expect(within(container.querySelector('.ym-hand') as HTMLElement).queryByText('지금!')).toBeNull();
+    act(() => useYutMadangStore.getState().applyPrivate('CARD_OPTIONS', { seat: 0, cardMoves: [], cardUses: [BUJEOK_USE] }));
+    const card = handCard(container, /부적/);
+    expect(card).toHaveClass('ym-card-ready', 'ym-card-wiggle');
+    expect(within(card).getByText('지금!')).toBeInTheDocument();
+    expect(handCard(container, /까치/)).not.toHaveClass('ym-card-ready');
+    // 보내고 기다리는 동안에는 표를 유지한다(액션마다 다시 흔들리지 않게)
+    act(() => useYutMadangStore.getState().markPending());
+    expect(handCard(container, /부적/)).toHaveClass('ym-card-wiggle');
+    act(() => useYutMadangStore.getState().applyPrivate('CARD_OPTIONS', { seat: 0, cardMoves: [], cardUses: [] }));
+    expect(handCard(container, /부적/)).not.toHaveClass('ym-card-ready');
+    expect(within(container.querySelector('.ym-hand') as HTMLElement).queryByText('지금!')).toBeNull();
+  });
+
+  it('옮길 때 붙이는 카드도 같이 알린다', () => {
+    seed(
+      { turn: turn({ throwsLeft: 0, results: ['GAE'], thrown: 1, afterThrowWindow: true }), moves: [{ piece: 0, result: 0, value: 'GAE', to: 5, card: null }] },
+      { hand: ['JIREUMGIL'], cardMoves: [{ piece: 0, result: 0, value: 'GAE', to: 22, card: 'JIREUMGIL' }] },
+    );
+    const { container } = renderTable();
+    expect(handCard(container, /지름길 열쇠/)).toHaveClass('ym-card-ready', 'ym-card-wiggle');
+  });
+
+  it('남의 차례에는 없다', () => {
+    seed({ turn: turn({ seat: 1 }) }, { hand: ['BUJEOK'], cardUses: [BUJEOK_USE] });
+    const { container } = renderTable();
+    expect(handCard(container, /부적/)).not.toHaveClass('ym-card-ready');
+    expect(container.querySelector('.ym-card-now')).toBeNull();
   });
 });

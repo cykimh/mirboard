@@ -27,6 +27,11 @@ describe('윷마당 튜토리얼', () => {
     }
   });
 
+  it('D-382 — 힘 게이지와 낙을 한 줄씩 설명한다', () => {
+    const t = all();
+    for (const phrase of ['힘을 모아요', '떼는 순간의 힘', '낙 위험', '그 던지기를 잃어요']) expect(t).toContain(phrase);
+  });
+
   it('카드 그림은 누를 수 없는 작은 그림이다', () => {
     const { container } = render(<>{YUT_MADANG_TUTORIAL_STEPS[4].body}</>);
     expect(container.querySelectorAll('button')).toHaveLength(0);

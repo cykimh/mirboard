@@ -42,6 +42,14 @@ describe('윷마당 효과음 표', () => {
     expect(thrown(1, 'GEOL')).toEqual([{ cue: 'yut.land', level: 3, gain: OTHERS_GAIN }]);
   });
 
+  it('D-382 — 낙은 yut.nak 하나(외침 없음), 내 낙이면 주인공 소리·남의 낙은 작게', () => {
+    const s = state(EMPTY);
+    const nak = (seat: number) => ({ type: 'YUT_NAK', payload: { seat, power: 0.95, throwsLeft: 1, results: [] } });
+    expect(yutMadangCues(nak(0), s, s, 0)).toEqual([{ cue: 'yut.nak', gain: 1, priority: true }]);
+    expect(yutMadangCues(nak(1), s, s, 0)).toEqual([{ cue: 'yut.nak', gain: OTHERS_GAIN, priority: false }]);
+    expect(yutMadangVoice(nak(0))).toBeNull();
+  });
+
   it('말 놓기 — 그냥 놓기·업기·나기를 가른다', () => {
     const s = state(EMPTY);
     expect(names(yutMadangCues(moved({}), s, s, 0))).toEqual(['piece.step']);
