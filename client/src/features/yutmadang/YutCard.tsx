@@ -43,12 +43,28 @@ export function YutCardFace({
   );
   if (onPick) {
     return (
-      <button type="button" className={cls} onClick={onPick} aria-pressed={active} aria-disabled={!usable}>
+      <button type="button" className={cls} onClick={onPick} aria-pressed={active} aria-disabled={!usable} title={info.text}>
         {body}
       </button>
     );
   }
-  return <div className={cls}>{body}</div>;
+  return (
+    <div className={cls} title={info.text}>
+      {body}
+    </div>
+  );
+}
+
+/** 손 칸 수 — 손은 2장까지(룰 §6). 내 손은 늘 이만큼 칸을 그린다(D-370 — 빈 칸은 자리표시). */
+export const HAND_SLOTS = 2;
+
+/** 내 손의 빈 칸 — 카드 칸과 같은 크기. 손이 비었으면 첫 칸에 받는 곳을 알려 준다. */
+export function YutCardSlot({ hint }: { hint?: string }) {
+  return (
+    <div className="ym-card-slot" aria-hidden={hint ? undefined : true}>
+      {hint ?? '빈 자리'}
+    </div>
+  );
 }
 
 /** 남의 손 — 뒷면 장수만. */

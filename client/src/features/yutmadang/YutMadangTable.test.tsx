@@ -140,3 +140,128 @@ describe('YutMadangTable (S3)', () => {
     expect(screen.getByText('나래 차례')).toBeInTheDocument();
   });
 });
+
+/**
+ * D-370 — 판 위치 고정. jsdom 은 크기를 재지 못하므로 "흐름에 놓이는 구조"가 상태와 무관하게 같은지를 본다:
+ * 좌석 카드는 흐름 안 두 줄(이름 줄·말 줄)과 오른쪽 고정 자리 하나, 멍석은 가락 칸·결과 줄·버튼 자리, 손은 늘 두 칸.
+ * 높이 자체는 31 의 고정 높이 규칙(`yutmadangLayout.test`)이 지킨다.
+ */
+function layoutSignature(container: HTMLElement) {
+  const seats = [...container.querySelectorAll('.ym-seat')].map((li) => {
+    const inFlow = [...li.children].filter((c) => c.matches('.ym-seat-top, .ym-seat-info'));
+    return {
+      rows: inFlow.map((c) => c.className),
+      slots: li.querySelectorAll(':scope > .ym-seat-top > .ym-seat-slot').length,
+      // 흐름 안 두 줄 말고는 전부 겹침 층(내보내기·카드 대상·채팅)만 와야 한다
+      extra: [...li.children].filter((c) => !c.matches('.ym-seat-top, .ym-seat-info, .ym-seat-kick, .ym-target-seat, .ym-seat-chat')).length,
+    };
+  });
+  const mat = container.querySelector('.ym-mat')!;
+  return {
+    seats,
+    mat: [...mat.children].map((c) => c.className.split(' ')[0]),
+    hand: [...container.querySelectorAll('.ym-hand > *')].length,
+    status: container.querySelectorAll('.ym-status').length,
+  };
+}
+
+describe('YutMadangTable — 자리 고정 (D-370)', () => {
+  beforeEach(() => {
+    sendAction.mockClear();
+    useAuthStore.setState({ token: 't' } as never);
+  });
+
+  it('내 차례·남의 차례·옮기기·카드 대상에서 좌석·멍석·손의 흐름 구조가 같다', () => {
+    const shots: ReturnType<typeof layoutSignature>[] = [];
+    const take = () => {
+      const { container, unmount } = renderTable();
+      shots.push(layoutSignature(container));
+      unmount();
+    };
+    seed({}); // 내 차례(던지기 전)
+    take();
+    seed({ turn: turn({ seat: 1 }) }); // 남의 차례
+    take();
+    seed({ turn: turn({ throwsLeft: 0, results: ['GAE', 'YUT', 'MO'], thrown: 3 }), moves: [{ piece: 0, result: 0, value: 'GAE', to: 5, card: null }] });
+    take(); // 옮기기
+    seed({}, { cardUses: [{ card: 'BUJEOK', piece: 0, piece2: null, targetSide: null, targetPiece: null, node: null, targetSeat: null }] });
+    {
+      const { container, unmount } = renderTable();
+      fireEvent.click(screen.getByRole('button', { name: /부적/ }));
+      expect(screen.getByText('부적 — 대상을 고르세요')).toBeInTheDocument();
+      shots.push(layoutSignature(container)); // 카드 대상 고르기
+      unmount();
+    }
+    expect(shots[0].seats).toHaveLength(2);
+    for (const seat of shots[0].seats) {
+      expect(seat.rows).toEqual(['ym-seat-top', 'ym-seat-info']);
+      expect(seat.slots).toBe(1);
+      expect(seat.extra).toBe(0);
+    }
+    expect(shots[0].mat).toEqual(['ym-sticks', 'ym-results', 'ym-actions']);
+    expect(shots[0].hand).toBe(2);
+    for (const s of shots.slice(1)) expect(s).toEqual(shots[0]);
+  });
+
+  it('차례 시계는 차례인 좌석의 이름 줄 고정 자리에만 있다', () => {
+    seed({ turn: turn({ seat: 1 }) });
+    const { container } = renderTable();
+    const timers = screen.getAllByRole('timer');
+    expect(timers).toHaveLength(1);
+    expect(timers[0].closest('.ym-seat-slot')).not.toBeNull();
+    expect(timers[0].closest('.ym-seat')).toBe(container.querySelectorAll('.ym-seat')[1]);
+  });
+
+  it('끊긴 좌석의 내보내기·카드 대상 버튼은 겹침 층이다', () => {
+    seed({});
+    act(() => useYutMadangStore.setState({ disconnectedSeats: new Set([1]) }));
+    const onKick = vi.fn();
+    const { container } = render(
+      <YutMadangTable roomId="r1" playerIds={PLAYERS} myUserId={10} usernames={{ 10: '가람', 20: '나래' }} turnSeconds={45} onKick={onKick} />,
+    );
+    const kick = screen.getByRole('button', { name: '내보내기' });
+    expect(kick).toHaveClass('ym-seat-kick');
+    expect(within(container.querySelectorAll('.ym-seat')[1] as HTMLElement).getByText('끊김').closest('.ym-seat-slot')).not.toBeNull();
+    expect(layoutSignature(container).seats[1].extra).toBe(0);
+  });
+
+  it('손은 늘 두 칸 — 0장이면 빈 칸 둘(첫 칸에 안내), 1장이면 카드 + 빈 칸, 2장이면 카드 둘', () => {
+    seed({}, { hand: [] });
+    let r = renderTable();
+    expect(r.container.querySelectorAll('.ym-hand > .ym-card-slot')).toHaveLength(2);
+    expect(screen.getByText(/카드가 없어요/)).toBeInTheDocument();
+    r.unmount();
+
+    seed({}, { hand: ['BUJEOK'] });
+    r = renderTable();
+    expect(r.container.querySelectorAll('.ym-hand > .ym-card')).toHaveLength(1);
+    expect(r.container.querySelectorAll('.ym-hand > .ym-card-slot')).toHaveLength(1);
+    r.unmount();
+
+    seed({}, { hand: ['BUJEOK', 'KKACHI'] });
+    r = renderTable();
+    expect(r.container.querySelectorAll('.ym-hand > .ym-card')).toHaveLength(2);
+    expect(r.container.querySelectorAll('.ym-hand > .ym-card-slot')).toHaveLength(0);
+    // 설명은 말줄임될 수 있으니 전체를 title 로
+    expect(screen.getByRole('button', { name: /부적/ })).toHaveAttribute('title', expect.stringContaining('말뭉치'));
+    r.unmount();
+  });
+
+  it('던지고 답을 기다리는 동안 가락이 들린 채 기다리고(도장 없음), 답이 오면 풀린다', () => {
+    seed({});
+    const { container } = renderTable();
+    expect(container.querySelector('.ym-sticks-waiting')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '던지기' }));
+    expect(container.querySelector('.ym-mat > .ym-sticks')).toHaveClass('ym-sticks-waiting');
+    expect(container.querySelector('.ym-sticks-result')).toBeNull();
+    act(() => useYutMadangStore.getState().clearPending());
+    expect(container.querySelector('.ym-sticks-waiting')).toBeNull();
+  });
+
+  it('[던지기] 버튼의 이름은 "던지기" 그대로(안내 글은 보조기기에서 감춤), 안내 줄은 한 줄 글', () => {
+    seed({});
+    renderTable();
+    expect(screen.getByRole('button', { name: '던지기' })).toBeInTheDocument();
+    expect(screen.getByText('내 차례 — 윷을 던지세요')).toHaveAttribute('title', '내 차례 — 윷을 던지세요');
+  });
+});

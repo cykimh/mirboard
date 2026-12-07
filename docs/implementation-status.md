@@ -286,7 +286,7 @@
   게임별 전적·헤더 대표 티어(가장 많이 한 게임).
 - ✅ **게임 음성 클립**(D-265): 얏추 내 굴림이 족보로 멈춘 순간(`yacht.made.*` 5종, 알림음 0.3초 뒤)·원카드 경쟁이 누름으로 닫힌
   순간(`onecard.call`·`onecard.catch`, 모두가 듣는다)에 음성. 운영자가 `/admin/sounds`(메인 위쪽 설정 버튼 — 관리자만)에서 올린
-  파일(`sound_clips` V20, 허용 키 7개·500KB·앞머리 바이트로 형식 판정)을 쓰고, 없으면 `speechSynthesis`(ko-KR)로 문구를 읽는다.
+  파일(`sound_clips` V20, 허용 키 10개 — D-371 윷마당 외침 3·500KB·앞머리 바이트로 형식 판정)을 쓰고, 없으면 `speechSynthesis`(ko-KR)로 문구를 읽는다.
   서버 `SoundClipController`(어드민 `/api/admin/sounds`, 공개 `/sounds`·`/sounds/{key}` ETag)·`SoundClipService`, 클라
   `features/sound/voiceClips.playVoice`·`pages/AdminSoundsPage`·`features/auth/useIsAdmin`(`GET /api/me` 의 `admin`).
   테스트: `SoundClipControllerIT`(5 — 권한·키·크기·형식·왕복·ETag, V20 기동 검증)·`SoundClipSniffTest`(2), 클라 `voiceClips.test`(9)·

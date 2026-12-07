@@ -25,7 +25,7 @@ import { setYutMadangSfxSeat } from './yutMadangSfx';
 import { YutBoard, type NodeMark, type StackRef } from './YutBoard';
 import { YutSticks } from './YutSticks';
 import { useIdentitySeq } from './yutMadangArt';
-import { YutCardBacks, YutCardFace } from './YutCard';
+import { HAND_SLOTS, YutCardBacks, YutCardFace, YutCardSlot } from './YutCard';
 import { YutMadangMatchEnd } from './YutMadangMatchEnd';
 import { YutFinalCount, YutTurnCountdown, useDraftSecondsLeft } from './YutTurnClock';
 import { CARD_INFO, RESULT_NAME, SIDE_KEY, SIDE_NAME } from './yutMadangData';
@@ -187,12 +187,15 @@ export function YutMadangTable({
   };
   const sideName = (side: number) => (s.mode === 'TEAMS_2V2' ? SIDE_NAME[side] : '');
 
+  // 던지기를 보내고 답을 기다리는 동안(가락이 들린 채 흔들린다 — D-370). 보낸 때의 pendingAt 으로 가린다(다른 액션의 기다림과 섞지 않게).
+  const throwPendingAt = useRef<number | null>(null);
   const send = (action: Record<string, unknown>) => {
     if (sendAction(action) === false) {
       s.setError('연결이 끊겨 보내지 못했어요. 다시 연결되면 한 번 더 눌러 주세요.');
       return;
     }
     s.markPending();
+    throwPendingAt.current = action['@action'] === 'THROW' ? useYutMadangStore.getState().pendingAt : null;
   };
 
   // ── 던지기·흔들기 ──
@@ -351,7 +354,7 @@ export function YutMadangTable({
   else if (targeting) status = `${CARD_INFO[targeting.card].name} — 대상을 고르세요`;
   else if (choosingThrow) status = '오곡밥 — 두 결과 중 하나를 고르세요';
   else if (choosingBok) status = '복 칸! 카드 한 장을 고르세요';
-  else if (canThrow) status = turn.thrown === 0 ? '내 차례 — 윷을 던지세요(꾹 누르면 흔들어요)' : '한 번 더! 다시 던지세요';
+  else if (canThrow) status = turn.thrown === 0 ? '내 차례 — 윷을 던지세요' : '한 번 더! 다시 던지세요';
   else if (moving && s.selected !== null) status = '갈 곳을 누르세요';
   else if (moving) status = '옮길 말을 누르세요';
   else if (turn.bokPending) status = `${nameOf(turn.seat)} — 복 칸 카드를 고르는 중`;
@@ -362,7 +365,8 @@ export function YutMadangTable({
   const shakingNow =
     (press.current?.shaking ?? false) ||
     (remoteShake !== undefined && remoteShake.shaking && Date.now() - remoteShake.at < SHAKE_STALE_MS);
-  const lastThrow = s.lastThrow && turn && s.lastThrow.seat === turn.seat ? s.lastThrow : null;
+  const throwWaiting = myTurn && s.pendingAt !== null && s.pendingAt === throwPendingAt.current;
+  const lastThrow = !throwWaiting && s.lastThrow && turn && s.lastThrow.seat === turn.seat ? s.lastThrow : null;
   // 떨어지는 연출은 새 던지기에만 다시 돈다(`fxSeq` 는 이동·카드에도 오른다).
   const throwId = useIdentitySeq(s.lastThrow);
   const seats = Array.from({ length: seatCount }, (_, i) => i);
@@ -406,6 +410,17 @@ export function YutMadangTable({
           const isTurn = turn?.seat === seat;
           const uid = playerIds[seat];
           const targetable = seatTargets.includes(seat);
+          const dc = s.disconnectedSeats.has(seat) && !view?.out;
+          // 이름 줄 오른쪽 고정 자리(D-370) — 차례 시계가 먼저, 그다음 나감·끊김·고르는 중. 차례인 끊긴 좌석의 끊김은 말 줄에.
+          const slot = isTurn ? (
+            <YutTurnCountdown turnSeconds={turnSeconds} />
+          ) : view?.out ? (
+            <span className="ym-badge ym-badge-warn">나감</span>
+          ) : dc ? (
+            <span className="ym-badge ym-badge-warn">끊김</span>
+          ) : view?.choosing ? (
+            <span className="ym-badge ym-badge-soft">고르는 중</span>
+          ) : null;
           return (
             <li
               key={seat}
@@ -417,13 +432,14 @@ export function YutMadangTable({
               <span className="ym-seat-top">
                 <span className={`ym-dot ym-side-${SIDE_KEY[side]}`} aria-hidden="true" />
                 {tiers[uid] && <TierBadge tier={tiers[uid]} size={16} />}
-                <span className="ym-seat-name">
+                <span className="ym-seat-name" title={nameOf(seat)}>
                   {nameOf(seat)}
-                  {seat === mySeat ? ' (나)' : ''}
                 </span>
-                {isTurn && <YutTurnCountdown turnSeconds={turnSeconds} />}
+                {seat === mySeat && <span className="ym-seat-me-tag">(나)</span>}
+                <span className="ym-seat-slot">{slot}</span>
               </span>
               <span className="ym-seat-info">
+                {isTurn && dc && <span className="ym-badge ym-badge-warn">끊김</span>}
                 {s.mode === 'TEAMS_2V2' && <span className="ym-seat-team">{sideName(side)} · </span>}
                 <span>
                   난 말 <b>{done}</b>/{pieces.length}
@@ -431,12 +447,9 @@ export function YutMadangTable({
                 <span className="ym-seat-sep"> · </span>
                 <span>대기 {home}</span>
                 <YutCardBacks count={view?.handCount ?? 0} />
-                {view?.choosing && <span className="ym-badge ym-badge-soft">고르는 중</span>}
               </span>
-              {view?.out && <span className="ym-badge ym-badge-warn">나감</span>}
-              {s.disconnectedSeats.has(seat) && !view?.out && <span className="ym-badge ym-badge-warn">끊김</span>}
-              {onKick && !roomFinished && seat !== mySeat && s.disconnectedSeats.has(seat) && !view?.out && (
-                <button type="button" className="ym-badge" onClick={() => onKick(uid)}>
+              {onKick && !roomFinished && seat !== mySeat && dc && (
+                <button type="button" className="ym-badge ym-seat-kick" onClick={() => onKick(uid)}>
                   내보내기
                 </button>
               )}
@@ -491,6 +504,7 @@ export function YutMadangTable({
             sticks={lastThrow?.sticks ?? null}
             result={lastThrow?.result ?? null}
             shaking={shakingNow}
+            waiting={throwWaiting}
             fxKey={throwId}
           />
           <div className="ym-results" aria-label="남은 결과">
@@ -502,45 +516,51 @@ export function YutMadangTable({
             {turn && turn.throwsLeft > 0 && <span className="ym-result ym-result-more">던지기 {turn.throwsLeft}</span>}
             {s.handover && <span className="ym-result ym-result-handover">떠넘김 {RESULT_NAME[s.handover.result]} → {nameOf(s.handover.toSeat)}</span>}
           </div>
-          {canThrow && (
-            <button
-              type="button"
-              className={`ym-throw${press.current?.shaking ? ' ym-throw-shaking' : ''}`}
-              onPointerDown={onThrowDown}
-              onPointerUp={onThrowUp}
-              onPointerCancel={() => stopShake(false)}
-              onPointerLeave={() => press.current && stopShake(false)}
-              onClick={onThrowClick}
-            >
-              던지기
-            </button>
-          )}
-          {moving && canNewPiece && (
-            <button
-              type="button"
-              className={`ym-new-piece${s.selected === homePiece ? ' ym-new-piece-on' : ''}`}
-              aria-pressed={s.selected === homePiece}
-              onClick={() => s.select(s.selected === homePiece ? null : homePiece)}
-            >
-              새 말 내기
-            </button>
-          )}
-          {(targeting || s.selected !== null) && (
-            <button type="button" className="ym-secondary" onClick={() => s.select(null)}>
-              다시 고르기
-            </button>
-          )}
+          {/* 버튼 자리 — 높이 고정(D-370). 버튼이 없어도 자리는 남는다. */}
+          <div className="ym-actions">
+            {canThrow && (
+              <button
+                type="button"
+                className={`ym-throw${press.current?.shaking ? ' ym-throw-shaking' : ''}`}
+                onPointerDown={onThrowDown}
+                onPointerUp={onThrowUp}
+                onPointerCancel={() => stopShake(false)}
+                onPointerLeave={() => press.current && stopShake(false)}
+                onClick={onThrowClick}
+                title="꾹 누르면 흔들다가 떼는 순간 던져요"
+              >
+                던지기
+                <span className="ym-throw-hint" aria-hidden="true">
+                  꾹 누르면 흔들기
+                </span>
+              </button>
+            )}
+            {moving && canNewPiece && (
+              <button
+                type="button"
+                className={`ym-new-piece${s.selected === homePiece ? ' ym-new-piece-on' : ''}`}
+                aria-pressed={s.selected === homePiece}
+                onClick={() => s.select(s.selected === homePiece ? null : homePiece)}
+              >
+                새 말 내기
+              </button>
+            )}
+            {(targeting || s.selected !== null) && (
+              <button type="button" className="ym-secondary" onClick={() => s.select(null)}>
+                다시 고르기
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
-      <p className={`ym-status${myTurn ? ' ym-status-mine' : ''}`} aria-live="polite">
+      <p className={`ym-status${myTurn ? ' ym-status-mine' : ''}`} aria-live="polite" title={status}>
         {status}
       </p>
 
       {!spectator && mySeat >= 0 && s.phase !== 'DRAFT' && (
         <section className="ym-hand" aria-label="내 카드">
-          {s.hand.length === 0 && <p className="ym-hand-empty">카드가 없어요 — 복 칸(모·뒷모·찌모·방)에 멈추면 받아요</p>}
-          {s.hand.map((card, i) => (
+          {s.hand.slice(0, HAND_SLOTS).map((card, i) => (
             <YutCardFace
               key={`${card}-${i}`}
               card={card}
@@ -548,6 +568,9 @@ export function YutMadangTable({
               active={targeting?.card === card}
               onPick={() => pickCard(card)}
             />
+          ))}
+          {Array.from({ length: Math.max(0, HAND_SLOTS - s.hand.length) }, (_, i) => (
+            <YutCardSlot key={`slot-${i}`} hint={s.hand.length === 0 && i === 0 ? '카드가 없어요 — 복 칸(모·뒷모·찌모·방)에 멈추면 받아요' : undefined} />
           ))}
         </section>
       )}
@@ -570,7 +593,7 @@ export function YutMadangTable({
           <div className="ym-offer">
             {turn!.throwChoice.map((r, i) => (
               <button key={i} type="button" className="ym-choice" onClick={() => send({ '@action': 'PICK_THROW', index: i })}>
-                <YutSticks sticks={turn!.choiceSticks[i] ?? null} result={r} shaking={false} fxKey={i} />
+                <YutSticks sticks={turn!.choiceSticks[i] ?? null} result={r} shaking={false} fxKey={i} compact />
               </button>
             ))}
           </div>

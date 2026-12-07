@@ -102,8 +102,11 @@
 }
 
 /* ── 머리 줄·배지 ── */
-.ym-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.ym-header-badges, .ym-header-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ym-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; }
+/* 머리 줄은 한 줄 고정(D-370) — 배지 글이 바뀌어도(N번째 차례·채팅 (N)) 줄이 늘어 판을 밀지 않는다 */
+.ym-header-badges, .ym-header-actions { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+.ym-header-badges { min-width: 0; overflow: hidden; }
+.ym-header-badges > *, .ym-header-actions > * { flex: none; white-space: nowrap; }
 .ym-badge {
   display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 2px 10px; border-radius: 999px;
   border: 1px solid var(--ym-line-soft); background: var(--ym-surface); color: var(--ym-ink); font-size: 0.85rem;
@@ -122,8 +125,11 @@
 .ym-side-green { --ym-side: var(--ym-green); --ym-side-mark: #fff8ea; }
 
 .ym-strip { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+/* 좌석 카드는 높이 고정(D-370) — 두 줄(이름 줄 + 말 줄)만 흐름에 두고, 차례 시계·나감·끊김·고르는 중은 이름 줄 오른쪽 고정 자리(`.ym-seat-slot`),
+   내보내기·카드 대상·채팅 한 줄은 카드 위 겹침 층이다. 차례가 바뀌어도 좌석 판 높이가 그대로라 윷판이 오르내리지 않는다. */
 .ym-seat {
-  position: relative; display: flex; flex-direction: column; gap: 3px; padding: 6px 8px 6px 12px; border-radius: 10px;
+  position: relative; display: grid; grid-template-rows: 28px 20px; row-gap: 3px; align-content: center;
+  height: 66px; padding: 6px 8px 6px 12px; border-radius: 10px;
   border: 1.5px solid var(--ym-line-soft); background: var(--ym-surface); font-size: 0.85rem; min-width: 0; overflow: hidden;
 }
 .ym-seat::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 5px; background: var(--ym-side); }
@@ -136,21 +142,31 @@
 }
 .ym-seat-me { background: color-mix(in srgb, var(--ym-moon) 26%, var(--ym-surface)); }
 .ym-seat-out { opacity: 0.5; }
-.ym-seat-top, .ym-seat-info { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; min-width: 0; }
+.ym-seat-top, .ym-seat-info { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; min-width: 0; overflow: hidden; white-space: nowrap; }
 .ym-seat-info { color: var(--ym-ink-soft); font-size: 0.8rem; }
 .ym-seat-info b { color: var(--ym-ink); }
-.ym-seat-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 9em; min-width: 0; }
+.ym-seat-info .ym-badge { flex: none; min-height: 18px; padding: 0 6px; font-size: 0.72rem; }
+.ym-seat-name { flex: 0 1 auto; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.ym-seat-me-tag { flex: none; font-weight: 700; color: var(--ym-ink-soft); }
+/* 이름 줄 오른쪽 고정 자리 — 비어 있어도 폭을 잡아 둔다(이름 말줄임 폭이 차례마다 바뀌지 않게) */
+.ym-seat-slot { flex: none; margin-left: auto; min-width: 4.6em; height: 26px; display: inline-flex; align-items: center; justify-content: flex-end; }
+.ym-seat-slot .ym-badge { min-height: 24px; padding: 0 8px; }
+.ym-seat-slot .ym-countdown { margin-left: 0; }
+.ym-seat-kick { position: absolute; right: 5px; bottom: 4px; z-index: 1; min-height: 28px; }
 .ym-seat-team { font-weight: 700; color: var(--ym-side); }
 .ym-seat-chat {
+  position: absolute; left: 12px; right: 6px; bottom: 4px; z-index: 2; pointer-events: none;
   font-size: 0.75rem; color: var(--ym-ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  padding: 1px 8px; border-radius: 8px 8px 8px 2px; background: color-mix(in srgb, var(--ym-moon) 40%, var(--ym-surface)); align-self: flex-start; max-width: 100%;
+  padding: 1px 8px; border-radius: 8px 8px 8px 2px; background: color-mix(in srgb, var(--ym-moon) 40%, var(--ym-surface));
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.16);
 }
 .ym-dot { flex: none; width: 13px; height: 13px; border-radius: 50%; background: var(--ym-side); }
 .ym-dot.ym-side-blue { border-radius: 0; clip-path: polygon(50% 4%, 100% 96%, 0 96%); }
 .ym-dot.ym-side-yellow { border-radius: 2.5px; }
 .ym-dot.ym-side-green { border-radius: 0; clip-path: polygon(50% 0, 62% 35%, 100% 38%, 70% 60%, 80% 100%, 50% 77%, 20% 100%, 30% 60%, 0 38%, 38% 35%); }
 .ym-target-seat {
-  min-height: 40px; border-radius: 8px; border: 2px solid var(--ym-red); background: var(--ym-surface); color: var(--ym-red); font-weight: 800;
+  position: absolute; inset: 3px; z-index: 3; min-height: 0; border-radius: 8px; border: 2px solid var(--ym-red);
+  --ym-bg: color-mix(in srgb, var(--ym-surface) 90%, transparent); background: var(--ym-bg); color: var(--ym-red); font-weight: 800;
 }
 
 .ym-card-backs { display: inline-flex; gap: 2px; margin-left: 4px; }
@@ -241,9 +257,13 @@
 .ym-mark-target { --ym-mark: var(--ym-red); }
 .ym-mark-target text { font-size: 2.6px; }
 
-/* ── 멍석(윷 던지는 자리) ── */
+/* ── 멍석(윷 던지는 자리) ──
+   자리 고정(D-370): 위 칸 = 윷가락(높이 고정), 아래 줄 = 남은 결과(왼쪽, 한 줄 — 넘치면 옆으로 밀어 본다) + 버튼 자리(오른쪽, 높이 고정).
+   버튼이 있다/없다·결과가 몇 개든 멍석 높이가 그대로라 아래 안내 줄·내 카드가 오르내리지 않는다. 가락이 솟고 튀는 연출은 겹쳐 그린다(밀지 않는다). */
 .ym-mat {
-  position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 10px; padding: 10px 10px 12px; border-radius: 14px;
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto 52px; grid-template-areas: 'sticks sticks' 'results actions';
+  align-items: center; gap: 8px 10px; padding: 10px 10px 12px; border-radius: 14px;
   border: 2px solid var(--ym-mat-deep);
   background:
     repeating-linear-gradient(90deg, rgb(0 0 0 / 0.07) 0 2px, transparent 2px 10px),
@@ -251,9 +271,22 @@
     var(--ym-mat);
   box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--ym-mat) 60%, #fff 12%), inset 0 0 18px rgb(0 0 0 / 0.14);
 }
-.ym-sticks { display: inline-flex; align-items: center; min-height: 80px; padding: 8px 6px 14px; }
-.ym-sticks-row { display: inline-flex; align-items: center; gap: 6px; }
-.ym-stick { position: relative; display: inline-block; width: 16px; height: 60px; filter: drop-shadow(1px 2px 1px rgb(0 0 0 / 0.28)); }
+.ym-mat > .ym-sticks { grid-area: sticks; justify-self: center; }
+.ym-actions { grid-area: actions; display: flex; align-items: center; justify-content: flex-end; gap: 6px; height: 52px; min-width: 0; }
+
+/* 윷가락 — 크기는 변수 하나(휴대폰 폭에서도 예전의 1.5배). 박자 변수(--ym-toss-ms·--ym-step-ms·--ym-land-ms·--ym-result-ms)는 YutSticks 가 넣는다. */
+.ym-sticks {
+  --ym-stick-w: 24px; --ym-stick-h: 90px; --ym-stick-gap: 10px; --ym-stamp: 66px;
+  position: relative; display: inline-flex; align-items: center; justify-content: center; height: calc(var(--ym-stick-h) + 20px); padding: 0 4px;
+}
+.ym-sticks-compact { --ym-stick-w: 16px; --ym-stick-h: 60px; --ym-stick-gap: 6px; --ym-stamp: 46px; }
+.ym-sticks-row { display: inline-flex; align-items: center; gap: 14px; }
+.ym-sticks-compact .ym-sticks-row { gap: 8px; }
+.ym-sticks-sticks { position: relative; display: inline-flex; align-items: center; gap: var(--ym-stick-gap); transition: transform 0.18s ease-out; }
+.ym-stick {
+  position: relative; display: inline-block; width: var(--ym-stick-w); height: var(--ym-stick-h);
+  filter: drop-shadow(1.5px 3px 1.5px rgb(0 0 0 / 0.3));
+}
 .ym-stick-svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .ym-stick-body { fill: var(--ym-stick-back); stroke: var(--ym-stick-edge); stroke-width: 1.2; }
 .ym-stick-flat .ym-stick-body { fill: var(--ym-stick-belly); }
@@ -262,36 +295,82 @@
 .ym-stick-shine { fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; opacity: 0.3; }
 .ym-stick-grain { fill: none; stroke: var(--ym-stick-edge); stroke-width: 1; stroke-linecap: round; opacity: 0.35; }
 .ym-stick-back {
-  position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 1px; font-size: 9px; line-height: 1; font-weight: 800;
-  color: #fff; background: #c43d2b; border-radius: 4px; padding: 1px 3px;
+  position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 2px; font-size: 11px; line-height: 1; font-weight: 800;
+  color: #fff; background: #c43d2b; border-radius: 4px; padding: 1px 4px;
 }
-/* 떨어진 가락 — 저마다 조금씩 비뚤게 눕는다. 박자는 tableSfx 의 YUT_LAND_STEP_SEC(50ms)·YUT_LAND_RESULT_SEC(0.3s)와 같은 값. */
-.ym-stick:nth-child(1) { --ym-tilt: -9deg; --ym-rise: 2px; }
-.ym-stick:nth-child(2) { --ym-tilt: 5deg; --ym-rise: -3px; }
-.ym-stick:nth-child(3) { --ym-tilt: -4deg; --ym-rise: 3px; }
-.ym-stick:nth-child(4) { --ym-tilt: 10deg; --ym-rise: -1px; }
+/* 떨어진 가락 — 저마다 조금씩 비뚤게·흩어져 눕는다(기울기·흩어짐·솟는 높이·도는 양은 YutSticks 가 가락마다 넣는다).
+   던지기: 손 높이에서 출발 → 높이 솟으며 돌고 뒤집힘 → 떨어져 닿음(60% = YUT_LAND_FRACTION) → 한 번 튀고 → 멈춤. */
 .ym-sticks-landed .ym-stick {
+  transform: translate(var(--ym-dx), var(--ym-rise)) rotate(var(--ym-tilt));
+  animation: ym-stick-toss var(--ym-toss-ms) linear both; animation-delay: calc(var(--ym-i) * var(--ym-step-ms));
+}
+.ym-sticks-compact.ym-sticks-landed .ym-stick {
   transform: translateY(var(--ym-rise)) rotate(var(--ym-tilt));
   animation: ym-stick-drop 0.36s cubic-bezier(0.3, 0.7, 0.4, 1) both; animation-delay: calc(var(--ym-i) * 50ms);
 }
+/* 닿는 순간 멍석의 먼지 자국(사라지는 연출 — 바탕은 보이지 않는다) */
+.ym-sticks-impact {
+  position: absolute; left: -14%; right: -14%; bottom: -10px; height: 18px; border-radius: 50%; pointer-events: none; opacity: 0;
+  background: radial-gradient(ellipse at center, rgb(70 40 14 / 0.42), rgb(70 40 14 / 0.12) 55%, transparent 72%);
+  animation: ym-impact 0.55s ease-out var(--ym-land-ms) forwards;
+}
+/* 흔들기 — 손에 쥔 듯 들려 크게 달그락 */
+.ym-sticks-shaking .ym-sticks-sticks { transform: translateY(-16px) scale(1.06); }
 .ym-sticks-shaking .ym-stick {
-  animation: ym-stick-shake 0.2s ease-in-out infinite alternate; animation-delay: calc(var(--ym-i) * -70ms);
+  animation: ym-stick-shake 0.16s ease-in-out infinite alternate; animation-delay: calc(var(--ym-i) * -55ms);
 }
-/* 결과 도장 */
-.ym-sticks-result {
-  margin-left: 6px; min-width: 48px; height: 48px; padding: 0 8px; display: inline-grid; place-items: center; border-radius: 999px;
-  background: var(--ym-surface); border: 2.5px solid var(--ym-ink); color: var(--ym-ink); font-weight: 900; font-size: 1.3rem; line-height: 1;
-  transform: rotate(-6deg); box-shadow: 0 2px 0 rgb(0 0 0 / 0.18);
-  animation: ym-stamp 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2) 0.3s both;
+/* 던지고 서버 답을 기다리는 동안 — 들린 채 천천히 흔들린다(답이 오면 이 높이에서 솟아오른다) */
+.ym-sticks-waiting .ym-sticks-sticks { transform: translateY(-22px); }
+.ym-sticks-waiting .ym-stick {
+  animation: ym-stick-wait 0.42s ease-in-out infinite alternate; animation-delay: calc(var(--ym-i) * -110ms);
 }
-.ym-sticks-result-back_do { color: var(--ym-red); border-color: var(--ym-red); }
-.ym-sticks-result-yut, .ym-sticks-result-mo { background: var(--ym-moon); border-color: var(--ym-gold); color: #3a2606; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ym-gold) 45%, transparent), 0 2px 0 rgb(0 0 0 / 0.18); }
-.ym-sticks-shaking .ym-sticks-result { opacity: 0; animation: none; }
 
-.ym-results { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+/* 결과 도장 — 자리(.ym-sticks-stamp-slot)는 늘 비워 둔다. 마지막 가락이 닿은 뒤(--ym-result-ms) 쾅 찍힌다. */
+.ym-sticks-stamp-slot { position: relative; flex: none; width: var(--ym-stamp); height: var(--ym-stamp); }
+.ym-sticks-result {
+  position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; border-radius: 50%;
+  background: var(--ym-surface); border: 3px solid var(--ym-ink); color: var(--ym-ink); font-weight: 900; font-size: 1.75rem; line-height: 1; white-space: nowrap;
+  transform: rotate(-6deg);
+  box-shadow: 0 3px 0 rgb(0 0 0 / 0.2), inset 0 0 0 3px color-mix(in srgb, var(--ym-ink) 12%, transparent);
+  animation: ym-stamp 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.2) var(--ym-result-ms) both;
+}
+.ym-sticks-compact .ym-sticks-result { font-size: 1.2rem; border-width: 2.5px; animation-delay: 0.3s; }
+.ym-sticks-result-back_do { color: var(--ym-red); border-color: var(--ym-red); font-size: 1.3rem; }
+.ym-sticks-compact .ym-sticks-result-back_do { font-size: 0.95rem; }
+.ym-sticks-result-yut, .ym-sticks-result-mo {
+  background: var(--ym-moon); border-color: var(--ym-gold); color: #3a2606; font-size: 2rem;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--ym-gold) 45%, transparent), 0 0 22px 4px color-mix(in srgb, var(--ym-gold) 50%, transparent), 0 3px 0 rgb(0 0 0 / 0.18);
+}
+.ym-sticks-big:not(.ym-sticks-compact) .ym-sticks-result { animation: ym-stamp-big 0.56s cubic-bezier(0.2, 0.9, 0.3, 1.2) var(--ym-result-ms) both; }
+.ym-sticks-compact .ym-sticks-result-yut, .ym-sticks-compact .ym-sticks-result-mo { font-size: 1.3rem; }
+/* 윷·모 — 달빛 번짐 + 불티(사라지는 연출, 바탕은 보이지 않는다) */
+.ym-sticks-burst { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.ym-sticks-flare {
+  position: absolute; inset: -70%; border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle, color-mix(in srgb, var(--ym-moon) 92%, transparent) 0 20%, color-mix(in srgb, var(--ym-gold) 55%, transparent) 38%, transparent 68%);
+  animation: ym-flare 1.1s ease-out var(--ym-result-ms) forwards;
+}
+.ym-spark {
+  position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; opacity: 0;
+  background: var(--ym-gold); box-shadow: 0 0 6px var(--ym-fire);
+  transform: rotate(var(--ym-a)) translateY(-10px);
+  animation: ym-spark 0.82s cubic-bezier(0.15, 0.7, 0.3, 1) calc(var(--ym-result-ms) + 60ms) forwards;
+}
+.ym-spark:nth-child(odd) { background: var(--ym-fire); width: 6px; height: 6px; margin: -3px 0 0 -3px; }
+/* 흔드는 동안 지난 도장은 감춘다 — 윷·모 도장의 애니메이션 규칙보다 늦고 강하게(같은 명시도면 뒤가 이긴다) */
+.ym-sticks-shaking .ym-sticks-stamp-slot .ym-sticks-result, .ym-sticks-waiting .ym-sticks-stamp-slot .ym-sticks-result { opacity: 0; animation: none; }
+.ym-sticks-shaking .ym-sticks-burst, .ym-sticks-waiting .ym-sticks-burst { display: none; }
+
+/* 남은 결과 — 한 줄 고정(넘치면 옆으로). 가운데 맞춤은 바깥 여백으로(넘칠 때 앞이 잘리지 않게) */
+.ym-results {
+  grid-area: results; display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; min-width: 0; height: 100%;
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+}
+.ym-results > :first-child { margin-left: auto; }
+.ym-results > :last-child { margin-right: auto; }
 .ym-result {
-  display: inline-grid; place-items: center; min-width: 32px; min-height: 32px; padding: 2px 9px; border-radius: 999px; background: var(--ym-surface);
-  border: 1.5px solid var(--ym-line); color: var(--ym-ink); font-weight: 800;
+  flex: none; display: inline-grid; place-items: center; min-width: 32px; min-height: 32px; padding: 2px 9px; border-radius: 999px; background: var(--ym-surface);
+  border: 1.5px solid var(--ym-line); color: var(--ym-ink); font-weight: 800; white-space: nowrap;
 }
 .ym-result-yut, .ym-result-mo { background: var(--ym-moon); border-color: var(--ym-gold); color: #3a2606; }
 .ym-result-back_do { border-color: var(--ym-red); color: var(--ym-red); }
@@ -301,7 +380,7 @@
 .ym-throw, .ym-new-piece, .ym-primary, .ym-secondary {
   min-height: 46px; padding: 0 18px; border-radius: 12px; border: 2px solid var(--ym-line); background: var(--ym-surface);
   color: var(--ym-ink); font-weight: 800; font-size: 1rem; box-shadow: 0 3px 0 color-mix(in srgb, var(--ym-line) 55%, transparent);
-  transition: transform 0.08s ease-out;
+  transition: transform 0.08s ease-out; white-space: nowrap;
 }
 .ym-throw:active, .ym-new-piece:active, .ym-primary:active, .ym-secondary:active { transform: translateY(2px); }
 .ym-throw, .ym-primary {
@@ -309,23 +388,37 @@
   background: var(--ym-bg); border-color: var(--ym-btn-deep); color: #fff8ea;
   min-width: 128px; box-shadow: 0 3px 0 var(--ym-btn-deep), inset 0 1px 0 rgb(255 255 255 / 0.3);
 }
-.ym-throw { min-height: 52px; font-size: 1.1rem; letter-spacing: 0.04em; }
+.ym-throw {
+  height: 49px; min-height: 0; font-size: 1.1rem; letter-spacing: 0.04em;
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; line-height: 1.1;
+}
+.ym-throw-hint { font-size: 0.66rem; font-weight: 700; letter-spacing: 0; opacity: 0.86; }
 .ym-throw-shaking { transform: translateY(2px) scale(0.98); }
 .ym-new-piece { --ym-bg: var(--ym-moon-tint); border-color: var(--ym-gold); background: var(--ym-bg); }
 .ym-new-piece-on { border-color: var(--ym-fire); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ym-fire) 40%, transparent), 0 3px 0 color-mix(in srgb, var(--ym-line) 55%, transparent); }
+.ym-actions .ym-new-piece, .ym-actions .ym-secondary { padding: 0 12px; }
 .ym-secondary { font-weight: 700; min-height: 44px; }
 
-/* ── 안내 줄 ── */
+/* ── 안내 줄 — 한 줄 고정(D-370, 긴 글은 말줄임 + title) ── */
 .ym-status {
   margin: 0 auto; text-align: center; font-weight: 700; padding: 5px 14px; border-radius: 999px; max-width: 100%;
+  height: 34px; line-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   background: color-mix(in srgb, var(--ym-surface) 78%, transparent); border: 1px solid var(--ym-line-soft);
 }
 .ym-status-mine { color: var(--ym-red); border-color: var(--ym-fire); background: var(--ym-surface); }
 .ym-target-hint { margin: 0; text-align: center; font-size: 0.85rem; color: var(--ym-muted); }
 
 /* ── 카드 — 한지 쪽지: 갈래 색 띠 + 문양(던지기·움직임·방해·지키기·역전) ── */
+/* 내 손 — 늘 두 칸, 칸 높이 고정(D-370). 빈 칸은 자리표시, 설명은 세 줄까지(넘치면 말줄임 — 전체는 title).
+   카드 수·쓸 수 있음·고름 상태가 바뀌어도 칸 크기가 그대로다(고른 카드의 떠오름은 transform). */
 .ym-hand { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.ym-hand-empty { grid-column: 1 / -1; margin: 0; text-align: center; font-size: 0.85rem; color: var(--ym-muted); }
+.ym-hand .ym-card, .ym-card-slot { height: 118px; min-height: 0; }
+.ym-hand .ym-card-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+.ym-card-slot {
+  display: grid; place-items: center; padding: 8px 10px; border-radius: 10px; min-width: 0; overflow: hidden;
+  border: 1.5px dashed var(--ym-line-soft); background: color-mix(in srgb, var(--ym-surface) 45%, transparent);
+  color: var(--ym-muted); font-size: 0.78rem; line-height: 1.4; text-align: center;
+}
 .ym-card-g-throw { --ym-accent: var(--ym-g-throw); }
 .ym-card-g-move { --ym-accent: var(--ym-g-move); }
 .ym-card-g-block { --ym-accent: var(--ym-g-block); }
@@ -427,14 +520,69 @@
   74% { transform: translateY(calc(var(--ym-rise) - 9px)) rotate(calc(var(--ym-tilt) + 7deg)); }
   100% { transform: translateY(var(--ym-rise)) rotate(var(--ym-tilt)); }
 }
+/* 던지기(D-370) — 각 단계 사이의 빠르기는 단계마다 정한다: 솟을 때 느려지고, 떨어질 때 빨라지고, 닿으면 찌그러졌다 튄다.
+   도는 양은 --ym-spin 에서 0 쪽으로만 줄어든다(되감기지 않게). 60% = 처음 닿는 때(YutSticks 의 YUT_LAND_FRACTION). */
+@keyframes ym-stick-toss {
+  0% {
+    opacity: 1; transform: translate(0, -22px) rotate(var(--ym-spin)) scale(1.04);
+    animation-timing-function: cubic-bezier(0.2, 0.6, 0.35, 1);
+  }
+  30% {
+    transform: translate(calc(var(--ym-dx) * 0.5), var(--ym-peak)) rotate(calc(var(--ym-spin) * 0.45)) scale(0.5, 1.12);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.4);
+  }
+  45% {
+    transform: translate(calc(var(--ym-dx) * 0.8), calc(var(--ym-peak) * 0.45)) rotate(calc(var(--ym-spin) * 0.15)) scale(1, 1.06);
+    animation-timing-function: cubic-bezier(0.55, 0, 1, 0.5);
+  }
+  60% {
+    transform: translate(var(--ym-dx), var(--ym-rise)) rotate(calc(var(--ym-tilt) * 2.2)) scale(1.1, 0.9);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  72% {
+    transform: translate(calc(var(--ym-dx) * 1.3), calc(var(--ym-rise) - 24px)) rotate(calc(var(--ym-tilt) * 0.4)) scale(1);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5);
+  }
+  84% {
+    transform: translate(calc(var(--ym-dx) * 1.1), var(--ym-rise)) rotate(calc(var(--ym-tilt) * 1.3)) scale(1.05, 0.95);
+    animation-timing-function: ease-out;
+  }
+  92% { transform: translate(var(--ym-dx), calc(var(--ym-rise) - 5px)) rotate(var(--ym-tilt)) scale(1); }
+  100% { opacity: 1; transform: translate(var(--ym-dx), var(--ym-rise)) rotate(var(--ym-tilt)) scale(1); }
+}
 @keyframes ym-stick-shake {
-  from { transform: translate(-2px, 2px) rotate(-9deg); }
-  to { transform: translate(2px, -3px) rotate(9deg); }
+  from { transform: translate(-5px, 6px) rotate(-16deg); }
+  to { transform: translate(5px, -8px) rotate(16deg); }
+}
+@keyframes ym-stick-wait {
+  from { transform: translateY(2px) rotate(-5deg); }
+  to { transform: translateY(-6px) rotate(5deg); }
+}
+@keyframes ym-impact {
+  0% { opacity: 0.95; transform: scaleX(0.45); }
+  100% { opacity: 0; transform: scaleX(1.35); }
 }
 @keyframes ym-stamp {
-  0% { opacity: 0; transform: rotate(-18deg) scale(1.9); }
-  70% { opacity: 1; transform: rotate(-4deg) scale(0.94); }
+  0% { opacity: 0; transform: rotate(-24deg) scale(2.6); }
+  55% { opacity: 1; transform: rotate(-3deg) scale(0.86); }
+  78% { transform: rotate(-7deg) scale(1.07); }
   100% { opacity: 1; transform: rotate(-6deg) scale(1); }
+}
+@keyframes ym-stamp-big {
+  0% { opacity: 0; transform: rotate(-30deg) scale(3.2); }
+  45% { opacity: 1; transform: rotate(-2deg) scale(0.8); }
+  62% { transform: rotate(-9deg) scale(1.18); }
+  80% { transform: rotate(-5deg) scale(0.96); }
+  100% { opacity: 1; transform: rotate(-6deg) scale(1); }
+}
+@keyframes ym-flare {
+  0% { opacity: 0; transform: scale(0.3); }
+  22% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.7); }
+}
+@keyframes ym-spark {
+  0% { opacity: 1; transform: rotate(var(--ym-a)) translateY(-14px) scale(1.25); }
+  100% { opacity: 0; transform: rotate(var(--ym-a)) translateY(calc(-62px - var(--ym-k) * 14px)) scale(0.3); }
 }
 @keyframes ym-sheet-in {
   from { opacity: 0; transform: translateY(18px); }
