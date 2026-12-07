@@ -13,7 +13,6 @@ import { useEffectStore } from './effectStore';
 import { useSfx } from '@/features/sound/useSfx';
 import { useTurnTitleAlert } from '@/features/notify/useTurnTitleAlert';
 import { useCardAnimStore } from '@/features/theme/cardAnimStore';
-import { Button } from '@/components/ui/button';
 import { ReconnectBanner } from '@/components/ReconnectBanner';
 import { ErrorNotice } from '@/components/notice/FloatingNotice';
 import { RoomChat } from '@/features/chat/RoomChat';
@@ -334,9 +333,9 @@ export function GameTable({
             <p>
               {t('round.ended.firstFinisher')} {m.roundEnded.firstFinisherSeat}
             </p>
-            <Button type="button" onClick={() => m.setRoundEnded(null)}>
+            <button type="button" className="game-btn game-btn-primary game-btn-sm" onClick={() => m.setRoundEnded(null)}>
               {t('round.ended.continue')}
-            </Button>
+            </button>
           </div>
         )
       )}

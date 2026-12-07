@@ -1,5 +1,4 @@
 import { FormEvent, MutableRefObject, useEffect, useRef, useState } from 'react';
-import { Button } from '@/components/ui/button';
 import { ApiError } from '@/api/client';
 import { chatApi } from '@/api/chat';
 import { useAuthStore } from '@/features/auth/authStore';
@@ -129,7 +128,9 @@ export function RoomChat({ myUserId, sendChat, panelOpenRef, onClose, roomId }: 
           maxLength={500}
           placeholder="메시지 입력..."
         />
-        <Button type="submit" size="sm">전송</Button>
+        <button type="submit" className="game-btn game-btn-primary game-btn-sm">
+          전송
+        </button>
       </form>
     </aside>
   );

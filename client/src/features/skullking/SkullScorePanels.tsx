@@ -91,15 +91,11 @@ export function SkullRoundResultPanel({
       </div>
       <p className="sk-round-note">예측을 맞히지 못하면 보너스는 전부 소멸합니다.</p>
       <div className="sk-round-result-actions">
-        <button
-          type="button"
-          className="sk-round-result-btn"
-          aria-haspopup="dialog"
-          onClick={onOpenHistory}
-        >
+        {/* D-375 — 판 밖 공용 버튼(.game-btn) */}
+        <button type="button" className="game-btn" aria-haspopup="dialog" onClick={onOpenHistory}>
           점수표 전체
         </button>
-        <button type="button" className="sk-round-result-btn" onClick={onDismiss}>
+        <button type="button" className="game-btn game-btn-primary" onClick={onDismiss}>
           닫기
         </button>
       </div>

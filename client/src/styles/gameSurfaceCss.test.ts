@@ -148,3 +148,19 @@ describe('28-game-surface.css — 결과 카드·공용 버튼(D-375)', () => {
     );
   });
 });
+
+/** D-375 — 판 밖 패널 버튼(방 채팅 전송·스컬킹 라운드 결과·티츄 라운드 끝)은 공용 `.game-btn` — shadcn·게임별 버튼 꼴을 쓰지 않는다. */
+describe('판 밖 패널 버튼은 공용 .game-btn(D-375)', () => {
+  it.each([
+    ['../features/chat/RoomChat.tsx', /<button type="submit" className="game-btn game-btn-primary game-btn-sm">\s*전송/],
+    ['../features/skullking/SkullScorePanels.tsx', /className="game-btn"[^>]*>\s*점수표 전체/],
+    ['../features/skullking/SkullScorePanels.tsx', /className="game-btn game-btn-primary" onClick=\{onDismiss\}>\s*닫기/],
+    ['../features/tichu/GameTable.tsx', /className="game-btn game-btn-primary game-btn-sm" onClick=\{\(\) => m\.setRoundEnded\(null\)\}/],
+  ])('%s', (path, pattern) => {
+    expect(source(path)).toMatch(pattern);
+  });
+
+  it('게임별 라운드 결과 버튼 꼴(.sk-round-result-btn)은 남아 있지 않다', () => {
+    expect(source('./parts/18-skullking-table.css')).not.toContain('sk-round-result-btn');
+  });
+});
