@@ -4,7 +4,8 @@ import java.util.Set;
 
 /**
  * D-265 — 올릴 수 있는 음성 클립 키의 허용 목록. 여기 없는 키는 올리지도 내려받지도 못한다(임의 파일 저장소가 되지 않게).
- * 얏추 키의 끝은 족보 칸 이름(요트 {@code Category}), 원카드 키는 경쟁 결과({@code CALLED}·{@code CAUGHT})다.
+ * 얏추 키의 끝은 족보 칸 이름(요트 {@code Category}), 원카드 키는 경쟁 결과({@code CALLED}·{@code CAUGHT}),
+ * 윷마당 키의 끝은 던진 결과(윷·모·빽도만 외친다 — D-371)다.
  * D-372 — 효과음 칸 {@code <소속>.sfx.<소리 id>} 도 여기 있다(소속 = 게임 id 소문자·밑줄 뺌, 공용은 {@code common}). 관리 화면은 키 접두어로
  * 게임별 영역을 나눈다. 클라의 {@code features/sound/voiceClips.ts}({@code VOICE_CLIPS}) + {@code soundSlots.ts}({@code SFX_SLOTS}) 목록과 같아야 한다.
  */
@@ -18,6 +19,9 @@ public final class SoundClipKey {
             "yacht.made.YACHT",
             "onecard.call",
             "onecard.catch",
+            "yutmadang.throw.YUT",
+            "yutmadang.throw.MO",
+            "yutmadang.throw.BACK_DO",
             // D-372 — 효과음 칸(`<게임>.sfx.<소리 id>`, 공용은 `common.sfx.`). 비어 있으면 클라 합성음 그대로.
             "common.sfx.turn",
             "common.sfx.clock.tick",

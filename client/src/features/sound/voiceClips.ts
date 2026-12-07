@@ -5,7 +5,7 @@ import { loadClipVersions, peekClipVersions, resetClipVersionsForTest } from './
  * D-265 — 게임 음성("풀하우스!"·"원카드!"). 운영자가 올린 파일이 있으면 그것을, 없으면 브라우저 읽어 주기(`speechSynthesis`, ko-KR)로
  * 문구를 읽고, 그것도 없으면 조용히 건너뛴다. 음성 파일은 저장소에 싣지 않는다 — 운영자가 `/admin/sounds` 에서 올린다.
  *
- * 키 목록은 서버 허용 목록(`SoundClipKey`)과 같아야 한다. 얏추 키의 끝은 족보 칸 이름(`Category`)이다.
+ * 키 목록은 서버 허용 목록(`SoundClipKey`)과 같아야 한다. 얏추 키의 끝은 족보 칸 이름(`Category`), 윷마당 키의 끝은 던진 결과(윷·모·빽도만 — D-371)다.
  */
 export const VOICE_CLIPS = [
   { key: 'yacht.made.SMALL_STRAIGHT', label: '얏추 · 스몰 스트레이트', phrase: '스몰 스트레이트!' },
@@ -15,6 +15,9 @@ export const VOICE_CLIPS = [
   { key: 'yacht.made.YACHT', label: '얏추 · 요트', phrase: '요트!' },
   { key: 'onecard.call', label: '원카드 · 원카드!', phrase: '원카드!' },
   { key: 'onecard.catch', label: '원카드 · 잡기!', phrase: '잡기!' },
+  { key: 'yutmadang.throw.YUT', label: '윷마당 · 윷', phrase: '윷이야!' },
+  { key: 'yutmadang.throw.MO', label: '윷마당 · 모', phrase: '모야!' },
+  { key: 'yutmadang.throw.BACK_DO', label: '윷마당 · 빽도', phrase: '빽도!' },
 ] as const;
 
 export type VoiceKey = (typeof VOICE_CLIPS)[number]['key'];

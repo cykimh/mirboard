@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { YutBoardView, YutPieceView } from '@/types/yutmadang';
-import { OTHERS_GAIN, yutMadangCues } from './yutMadangSfx';
+import { YUT_LAND_FINISH_SEC } from '@/features/sound/tableSfx';
+import { OTHERS_GAIN, RETHROW_DELAY_SEC, yutMadangCues, yutMadangVoice } from './yutMadangSfx';
 import { useYutMadangStore, type YutMadangRoomState } from './yutMadangStore';
 
 const piece = (n: number, node = -1): YutPieceView => ({
@@ -67,5 +68,39 @@ describe('윷마당 효과음 표', () => {
     expect(names(yutMadangCues({ type: 'CARD_USED', payload: { ...used, card: 'GOSSAUM', sentHome: [[0, 1]] } }, s, s, 0))).toEqual(['card.use', 'piece.home']);
     expect(yutMadangCues({ type: 'CARD_GAINED', payload: { seat: 0, handCount: 0, took: false } }, s, s, 0)).toEqual([]);
     expect(names(yutMadangCues({ type: 'CARD_GAINED', payload: { seat: 0, handCount: 1, took: true } }, s, s, 0))).toEqual(['card.draw']);
+  });
+
+  it('D-371 — 외침은 윷·모·빽도에만(도·개·걸은 조용), 가락이 다 떨어진 뒤에. 누가 던졌든 같다', () => {
+    const thrown = (seat: number, result: string) =>
+      yutMadangVoice({ type: 'YUT_THROWN', payload: { seat, sticks: 0, result, forced: false, throwsLeft: 0, results: [] } });
+    const finish = Math.round(YUT_LAND_FINISH_SEC * 1000);
+    expect(thrown(0, 'YUT')).toEqual({ key: 'yutmadang.throw.YUT', delayMs: finish });
+    expect(thrown(1, 'MO')).toEqual({ key: 'yutmadang.throw.MO', delayMs: finish });
+    expect(thrown(1, 'BACK_DO')).toEqual({ key: 'yutmadang.throw.BACK_DO', delayMs: finish });
+    expect(['DO', 'GAE', 'GEOL'].map((r) => thrown(0, r))).toEqual([null, null, null]);
+    expect(yutMadangVoice(moved({}))).toBeNull();
+  });
+
+  it('D-371 — 두 번 던지기는 높은 쪽이 윷·모일 때만, 다시 던지기(더위팔기)는 카드 소리 뒤로 밀려 외친다', () => {
+    const offered = (results: string[]) => yutMadangVoice({ type: 'THROWS_OFFERED', payload: { seat: 0, results } });
+    expect(offered(['YUT', 'MO'])?.key).toBe('yutmadang.throw.MO');
+    expect(offered(['DO', 'YUT'])?.key).toBe('yutmadang.throw.YUT');
+    expect(offered(['BACK_DO', 'GAE'])).toBeNull();
+    const used = (rethrow: string | null) => yutMadangVoice({ type: 'CARD_USED', payload: { seat: 1, card: 'DEOWI', rethrow, sentHome: [] } });
+    expect(used('MO')).toEqual({ key: 'yutmadang.throw.MO', delayMs: Math.round((YUT_LAND_FINISH_SEC + RETHROW_DELAY_SEC) * 1000) });
+    expect(used('GEOL')).toBeNull();
+    expect(used(null)).toBeNull();
+  });
+});
+
+describe('던지기 소리 박자 = 던지기 연출 박자 (D-370·D-371)', () => {
+  it('tableSfx 의 yut.land 박자가 YutSticks 의 연출 상수와 같다', async () => {
+    const sfx = await import('@/features/sound/tableSfx');
+    const fx = await import('./YutSticks');
+    expect(sfx.YUT_LAND_STEP_SEC * 1000).toBeCloseTo(fx.YUT_STICK_STEP_MS, 3);
+    expect(sfx.YUT_LAND_HIT_SEC * 1000).toBeCloseTo(fx.YUT_LAND_MS, 3);
+    expect(sfx.YUT_LAND_BOUNCE_SEC * 1000).toBeCloseTo(fx.YUT_TOSS_MS * 0.84, 0);
+    expect(sfx.YUT_LAND_RESULT_SEC * 1000).toBeCloseTo(fx.YUT_RESULT_MS, 3);
+    expect(sfx.YUT_LAND_FINISH_SEC).toBeCloseTo(sfx.YUT_LAND_RESULT_SEC + 0.2, 3);
   });
 });

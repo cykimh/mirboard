@@ -841,7 +841,7 @@ multipart `file` — 서버가 128px PNG 로 정규화해 BYTEA 저장(upsert). 
 
 얏추 족보·원카드 외침의 음성 파일과, D-372 의 **효과음 칸**. 키는 서버 허용 목록(`SoundClipKey`)뿐이다 —
 음성 `yacht.made.SMALL_STRAIGHT`·`yacht.made.FULL_HOUSE`·`yacht.made.LARGE_STRAIGHT`·`yacht.made.FOUR_OF_A_KIND`·`yacht.made.YACHT`·
-`onecard.call`·`onecard.catch`. 올린 파일이 없는 음성 키는 클라가 브라우저 읽어 주기(`speechSynthesis`)로 대신한다.
+`onecard.call`·`onecard.catch`·`yutmadang.throw.YUT`·`yutmadang.throw.MO`·`yutmadang.throw.BACK_DO`(D-371). 올린 파일이 없는 음성 키는 클라가 브라우저 읽어 주기(`speechSynthesis`)로 대신한다.
 
 효과음 칸(D-372)은 `<소속>.sfx.<소리 id>` 꼴이다 — 소속은 게임 id 를 소문자로·밑줄을 뺀 것(`YUT_MADANG` → `yutmadang`)이거나 게임 무관
 `common`, 소리 id 는 클라 효과음 큐 이름(`yut.land`·`card.play` 등)이나 합성 함수 몫(`turn`·`roll`·`stone.slam`·`five`·`bomb`·`straight-flush`).

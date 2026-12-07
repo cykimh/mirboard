@@ -1,0 +1,117 @@
+import { describe, expect, it } from 'vitest';
+import { responsiveCssSource, yutmadangCssSource } from './cssSources';
+import { YUT_LAND_FRACTION } from '@/features/yutmadang/YutSticks';
+
+/**
+ * D-370 — 윷마당 판 위치·카드 칸 고정과 던지기 연출을 원문으로 지킨다(jsdom 은 크기를 재지 못한다).
+ * 구조가 상태와 무관하게 같다는 것은 `YutMadangTable.test` 의 "자리 고정"이 본다.
+ */
+const css = yutmadangCssSource.replace(/\/\*[\s\S]*?\*\//g, '');
+
+/** 선택자 그룹 그대로의 첫 규칙 본문. */
+function ruleBody(selector: string): string {
+  const esc = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const m = new RegExp(`(^|})\\s*${esc}\\s*\\{([^}]*)\\}`).exec(css);
+  expect(m, `규칙 없음: ${selector}`).not.toBeNull();
+  return m![2];
+}
+
+function keyframes(name: string): string {
+  const m = new RegExp(`@keyframes ${name}\\s*\\{((?:[^{}]*\\{[^{}]*\\})*[^{}]*)\\}`).exec(css);
+  expect(m, `키프레임 없음: ${name}`).not.toBeNull();
+  return m![1];
+}
+
+describe('31-yutmadang-table.css — 자리 고정(D-370)', () => {
+  it('좌석 카드는 고정 높이 + 두 줄 격자, 이름 줄·말 줄은 접히지 않는다', () => {
+    const seat = ruleBody('.ym-seat');
+    expect(seat).toMatch(/(^|[;\s])height:\s*\d+px/);
+    expect(seat).toMatch(/grid-template-rows:\s*\d+px \d+px/);
+    expect(seat).toMatch(/overflow:\s*hidden/);
+    expect(ruleBody('.ym-seat-top, .ym-seat-info')).toMatch(/flex-wrap:\s*nowrap/);
+    expect(ruleBody('.ym-seat-slot')).toMatch(/min-width:/);
+  });
+
+  it('좌석 위 겹침(내보내기·카드 대상·채팅)은 흐름 밖이다', () => {
+    for (const sel of ['.ym-seat-kick', '.ym-target-seat', '.ym-seat-chat']) {
+      expect(ruleBody(sel), sel).toMatch(/position:\s*absolute/);
+    }
+  });
+
+  it('머리 줄은 접히지 않는다', () => {
+    expect(ruleBody('.ym-header-badges, .ym-header-actions')).toMatch(/flex-wrap:\s*nowrap/);
+  });
+
+  it('멍석은 가락 칸 / 결과·버튼 줄 격자, 버튼 자리·결과 줄은 높이 고정·한 줄', () => {
+    const mat = ruleBody('.ym-mat');
+    expect(mat).toMatch(/display:\s*grid/);
+    expect(mat).toMatch(/grid-template-rows:\s*auto \d+px/);
+    expect(ruleBody('.ym-actions')).toMatch(/height:\s*\d+px/);
+    const results = ruleBody('.ym-results');
+    expect(results).toMatch(/flex-wrap:\s*nowrap/);
+    expect(results).toMatch(/overflow-x:\s*auto/);
+    // 가락 칸 높이는 가락 높이에서 나온다(도장·연출이 늘리지 않는다)
+    expect(ruleBody('.ym-sticks')).toMatch(/height:\s*calc\(var\(--ym-stick-h\)/);
+    expect(ruleBody('.ym-sticks-stamp-slot')).toMatch(/width:\s*var\(--ym-stamp\);\s*height:\s*var\(--ym-stamp\)/);
+  });
+
+  it('안내 줄은 한 줄 고정 높이', () => {
+    const status = ruleBody('.ym-status');
+    expect(status).toMatch(/(^|[;\s])height:\s*\d+px/);
+    expect(status).toMatch(/white-space:\s*nowrap/);
+  });
+
+  it('손의 카드 칸·빈 칸은 같은 고정 높이, 설명은 줄 수 제한', () => {
+    expect(ruleBody('.ym-hand .ym-card, .ym-card-slot')).toMatch(/(^|[;\s])height:\s*\d+px/);
+    expect(ruleBody('.ym-hand .ym-card-text')).toMatch(/-webkit-line-clamp:\s*\d/);
+  });
+
+  it('윷가락은 예전(16×60)보다 1.4배 넘게 크다', () => {
+    const sticks = ruleBody('.ym-sticks');
+    const w = Number(/--ym-stick-w:\s*(\d+)px/.exec(sticks)![1]);
+    const h = Number(/--ym-stick-h:\s*(\d+)px/.exec(sticks)![1]);
+    expect(w / 16).toBeGreaterThanOrEqual(1.4);
+    expect(h / 60).toBeGreaterThanOrEqual(1.4);
+  });
+});
+
+describe('31-yutmadang-table.css — 던지기 연출(D-370)', () => {
+  it('연출 키프레임은 transform·opacity 만 움직인다(레이아웃을 밀지 않는다)', () => {
+    for (const name of ['ym-stick-toss', 'ym-stick-shake', 'ym-stick-wait', 'ym-impact', 'ym-stamp', 'ym-stamp-big', 'ym-flare', 'ym-spark']) {
+      const props = [...keyframes(name).matchAll(/([a-z-]+)\s*:/g)].map((m) => m[1]);
+      expect(props.length, name).toBeGreaterThan(0);
+      for (const p of props) expect(['transform', 'opacity', 'animation-timing-function'], `${name}: ${p}`).toContain(p);
+    }
+  });
+
+  it('가락이 처음 닿는 단계가 YUT_LAND_FRACTION 과 같다(소리 박자의 기준)', () => {
+    expect(keyframes('ym-stick-toss')).toMatch(new RegExp(`(^|\\s|})${Math.round(YUT_LAND_FRACTION * 100)}%\\s*\\{`));
+  });
+
+  it('박자는 YutSticks 가 넣는 변수로만 쓴다(숫자를 따로 쓰지 않는다)', () => {
+    expect(ruleBody('.ym-sticks-landed .ym-stick')).toMatch(/var\(--ym-toss-ms\)/);
+    expect(ruleBody('.ym-sticks-landed .ym-stick')).toMatch(/var\(--ym-step-ms\)/);
+    expect(ruleBody('.ym-sticks-result')).toMatch(/var\(--ym-result-ms\)/);
+  });
+
+  it('흔드는 동안 지난 도장(윷·모 포함)은 감춘다 — 윷·모 도장 규칙보다 뒤에서 같은 명시도로', () => {
+    const hide = css.indexOf('.ym-sticks-shaking .ym-sticks-stamp-slot .ym-sticks-result');
+    const big = css.indexOf('.ym-sticks-big:not(.ym-sticks-compact) .ym-sticks-result');
+    expect(hide).toBeGreaterThan(-1);
+    expect(hide).toBeGreaterThan(big);
+  });
+
+  it('사라지는 연출(먼지 자국·빛 번짐·불티)은 바탕이 보이지 않는다 — 움직임이 꺼지면 남지 않는다', () => {
+    for (const sel of ['.ym-sticks-impact', '.ym-sticks-flare', '.ym-spark']) {
+      expect(ruleBody(sel), sel).toMatch(/opacity:\s*0;/);
+    }
+  });
+
+  it('17 의 동작 줄이기 블록과 motion-off 짝이 윷가락 연출을 끈다', () => {
+    for (const head of [':root:not(.motion-forced) ', ':root.motion-off ']) {
+      for (const sel of ['.ym-sticks-impact', '.ym-sticks-burst', '.ym-sticks-shaking .ym-sticks-sticks', '.ym-sticks-waiting .ym-sticks-sticks']) {
+        expect(responsiveCssSource, head + sel).toContain(head + sel);
+      }
+    }
+  });
+});

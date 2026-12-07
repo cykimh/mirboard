@@ -3,7 +3,8 @@ import { errorText } from '@/ws/errorLabels';
 import type { StompEnvelope } from '@/types/stomp';
 import type { YutMadangPrivateView, YutMadangTableView } from '@/types/yutmadang';
 import { playCues } from '@/features/sound/tableSfx';
-import { yutMadangCues, yutMadangErrorCues, yutMadangSfxSeat } from './yutMadangSfx';
+import { playVoice } from '@/features/sound/voiceClips';
+import { yutMadangCues, yutMadangErrorCues, yutMadangSfxSeat, yutMadangVoice } from './yutMadangSfx';
 import { useYutMadangStore } from './yutMadangStore';
 
 /** 서버 거절 사유(윷마당 `RejectionReason`, 룰 §5.6) → 사용자 문구. 게임 중립 코드는 공용 표가 맡는다. */
@@ -41,7 +42,12 @@ export const yutMadangRoomSink: RoomEventSink<YutMadangTableView, YutMadangPriva
   applyEvent(envelope) {
     const before = useYutMadangStore.getState();
     const result = before.applyEvent(envelope);
-    if (result === 'applied') playCues(yutMadangCues(envelope, before, useYutMadangStore.getState(), yutMadangSfxSeat()));
+    if (result === 'applied') {
+      playCues(yutMadangCues(envelope, before, useYutMadangStore.getState(), yutMadangSfxSeat()));
+      // D-371 — 윷·모·빽도 외침(모두가 듣는다). 실제 이벤트에만 — 스냅샷은 이 길을 지나지 않는다.
+      const shout = yutMadangVoice(envelope);
+      if (shout) playVoice(shout.key, { delayMs: shout.delayMs });
+    }
     return result;
   },
 

@@ -172,7 +172,7 @@ describe('playVoice (D-265)', () => {
     expect((synth.speak.mock.calls[0][0] as FakeUtterance).text).toBe('요트!');
   });
 
-  it('키 목록은 서버 허용 목록과 같은 7개다', () => {
+  it('키 목록은 서버 허용 목록과 같은 10개다(D-371 — 윷마당 외침 3)', () => {
     expect(VOICE_CLIPS.map((c) => c.key).sort()).toEqual([
       'onecard.call',
       'onecard.catch',
@@ -181,6 +181,9 @@ describe('playVoice (D-265)', () => {
       'yacht.made.LARGE_STRAIGHT',
       'yacht.made.SMALL_STRAIGHT',
       'yacht.made.YACHT',
+      'yutmadang.throw.BACK_DO',
+      'yutmadang.throw.MO',
+      'yutmadang.throw.YUT',
     ]);
   });
 });
