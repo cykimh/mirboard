@@ -1,4 +1,5 @@
-import { soundSrc, soundsApi } from '@/api/sounds';
+import { soundSrc } from '@/api/sounds';
+import { loadClipVersions, peekClipVersions, resetClipVersionsForTest } from './clipVersions';
 
 /**
  * D-265 — 게임 음성("풀하우스!"·"원카드!"). 운영자가 올린 파일이 있으면 그것을, 없으면 브라우저 읽어 주기(`speechSynthesis`, ko-KR)로
@@ -20,13 +21,8 @@ export type VoiceKey = (typeof VOICE_CLIPS)[number]['key'];
 
 /** 효과음 끄기(`useSfx` 와 같은 키) — 음성도 따른다. */
 const MUTE_KEY = 'mirboard.sfxMuted';
-/** 오래 열어 둔 화면도 바뀐 파일을 따라가게, 이 시간이 지나면 다음 재생 때 목록을 다시 받는다. */
-const REFRESH_MS = 5 * 60 * 1000;
 const VOLUME = 0.85;
 
-let versions: Record<string, number> | null = null;
-let loadedAt = 0;
-let loading: Promise<Record<string, number>> | null = null;
 const audios = new Map<string, HTMLAudioElement>();
 
 function isMuted(): boolean {
@@ -39,24 +35,10 @@ function isMuted(): boolean {
 
 /**
  * 올라와 있는 클립 목록(키 → 버전)을 받는다. 한 번 받으면 기억하고, `force` 면 다시 받는다(관리 화면에서 올리거나 지운 뒤).
- * 실패하면 빈 목록 — 기본 음성으로 넘어가고 다음에 다시 시도한다.
+ * 실패하면 빈 목록 — 기본 음성으로 넘어가고 다음에 다시 시도한다. 캐시는 효과음 칸과 같이 쓴다(`clipVersions`, D-372).
  */
 export function loadVoiceClips(force = false): Promise<Record<string, number>> {
-  if (!force && versions) return Promise.resolve(versions);
-  if (!force && loading) return loading;
-  const request: Promise<Record<string, number>> = soundsApi
-    .versions()
-    .then((v) => {
-      versions = v;
-      loadedAt = Date.now();
-      return v;
-    })
-    .catch(() => versions ?? {})
-    .finally(() => {
-      if (loading === request) loading = null;
-    });
-  loading = request;
-  return request;
+  return loadClipVersions(force);
 }
 
 function audioFor(key: string, version: number): HTMLAudioElement | null {
@@ -99,10 +81,8 @@ async function playNow(key: VoiceKey, force: boolean): Promise<void> {
   if (!force && isMuted()) return;
   const clip = VOICE_CLIPS.find((c) => c.key === key);
   if (!clip) return;
-  const stale = versions !== null && Date.now() - loadedAt > REFRESH_MS;
   // 목록이 있으면 기다리지 않는다(오래됐으면 뒤에서 다시 받아 다음 재생부터 쓴다).
-  const known = versions ?? (await loadVoiceClips());
-  if (stale) void loadVoiceClips(true);
+  const known = peekClipVersions() ?? (await loadVoiceClips());
   const version = known[key];
   if (version === undefined) {
     speak(clip.phrase);
@@ -113,10 +93,10 @@ async function playNow(key: VoiceKey, force: boolean): Promise<void> {
     speak(clip.phrase);
     return;
   }
-  // 같은 게임의 다른 클립을 미리 받아 둔다(첫 재생이 늦지 않게).
+  // 같은 게임의 다른 음성 클립을 미리 받아 둔다(첫 재생이 늦지 않게). 효과음 칸(D-372)은 `sfxFiles` 가 따로 받는다.
   const prefix = key.slice(0, key.indexOf('.') + 1);
   for (const [k, v] of Object.entries(known)) {
-    if (k !== key && k.startsWith(prefix)) audioFor(k, v);
+    if (k !== key && k.startsWith(prefix) && !k.includes('.sfx.')) audioFor(k, v);
   }
   try {
     audio.currentTime = 0;
@@ -146,8 +126,6 @@ export function playVoice(key: VoiceKey, options: { delayMs?: number; force?: bo
 
 /** 테스트 전용 — 기억한 목록·오디오를 지운다. */
 export function resetVoiceClipsForTest(): void {
-  versions = null;
-  loadedAt = 0;
-  loading = null;
+  resetClipVersionsForTest();
   audios.clear();
 }

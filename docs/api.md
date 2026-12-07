@@ -837,11 +837,16 @@ multipart `file` — 서버가 128px PNG 로 정규화해 BYTEA 저장(upsert). 
 
 ---
 
-## 게임 음성 클립 *(D-265 — 운영자가 올리는 음성, 별도 테이블 `sound_clips`)*
+## 게임 음성 클립 *(D-265 — 운영자가 올리는 음성·효과음, 별도 테이블 `sound_clips`)*
 
-얏추 족보·원카드 외침의 음성 파일. 키는 서버 허용 목록(`SoundClipKey`)뿐이다 —
-`yacht.made.SMALL_STRAIGHT`·`yacht.made.FULL_HOUSE`·`yacht.made.LARGE_STRAIGHT`·`yacht.made.FOUR_OF_A_KIND`·`yacht.made.YACHT`·
-`onecard.call`·`onecard.catch`. 올린 파일이 없는 키는 클라가 브라우저 읽어 주기(`speechSynthesis`)로 대신한다.
+얏추 족보·원카드 외침의 음성 파일과, D-372 의 **효과음 칸**. 키는 서버 허용 목록(`SoundClipKey`)뿐이다 —
+음성 `yacht.made.SMALL_STRAIGHT`·`yacht.made.FULL_HOUSE`·`yacht.made.LARGE_STRAIGHT`·`yacht.made.FOUR_OF_A_KIND`·`yacht.made.YACHT`·
+`onecard.call`·`onecard.catch`. 올린 파일이 없는 음성 키는 클라가 브라우저 읽어 주기(`speechSynthesis`)로 대신한다.
+
+효과음 칸(D-372)은 `<소속>.sfx.<소리 id>` 꼴이다 — 소속은 게임 id 를 소문자로·밑줄을 뺀 것(`YUT_MADANG` → `yutmadang`)이거나 게임 무관
+`common`, 소리 id 는 클라 효과음 큐 이름(`yut.land`·`card.play` 등)이나 합성 함수 몫(`turn`·`roll`·`stone.slam`·`five`·`bomb`·`straight-flush`).
+예: `common.sfx.turn`·`yutmadang.sfx.yut.land`·`tichu.sfx.straight-flush`. 전체 목록은 `SoundClipKey`·클라 `features/sound/soundSlots.ts`.
+올린 파일이 없는 칸은 클라가 지금 합성음을 낸다(재생할 때 지금 방 게임의 칸 → `common` 칸 순서로 찾는다). 관리 화면은 키 접두어로 게임별 영역을 나눈다.
 
 ### GET `/sounds` *(공개, 비-`/api`)*
 올라와 있는 키 → 버전(바뀐 시각 ms). `Cache-Control: no-cache`. 클라는 버전을 재생 주소에 붙인다(`/sounds/{key}?v=<버전>`).
@@ -856,7 +861,7 @@ multipart `file` — 서버가 128px PNG 로 정규화해 BYTEA 저장(upsert). 
 ### GET `/api/admin/sounds` *(어드민)*
 ```json
 {
-  "keys": ["onecard.call", "onecard.catch", "yacht.made.FOUR_OF_A_KIND", "..."],
+  "keys": ["common.sfx.turn", "onecard.call", "onecard.catch", "yacht.made.FOUR_OF_A_KIND", "yutmadang.sfx.yut.land", "..."],
   "clips": [ { "key": "onecard.call", "contentType": "audio/mpeg", "byteSize": 20480, "updatedAt": 1731456000000 } ],
   "maxBytes": 512000
 }
@@ -871,7 +876,7 @@ wav(`audio/wav`)·m4a(`audio/mp4`)·aac(`audio/aac`)·webm(`audio/webm`). 레이
 `UNSUPPORTED_SOUND_TYPE`(오디오가 아니거나 모르는 형식). 비어드민 `NOT_ADMIN` (403).
 
 ### DELETE `/api/admin/sounds/{key}` *(어드민)*
-응답 `204`(없어도 204) — 기본 음성(읽어 주기)으로 돌아간다. 에러: `UNKNOWN_SOUND_KEY` (400), `NOT_ADMIN` (403).
+응답 `204`(없어도 204) — 기본 음성(읽어 주기)·기본 합성음으로 돌아간다. 에러: `UNKNOWN_SOUND_KEY` (400), `NOT_ADMIN` (403).
 
 ---
 

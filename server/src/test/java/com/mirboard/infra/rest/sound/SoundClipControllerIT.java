@@ -14,6 +14,7 @@ import com.mirboard.domain.admin.AdminRoleRepository;
 import com.mirboard.domain.lobby.auth.JwtService;
 import com.mirboard.domain.lobby.auth.User;
 import com.mirboard.domain.lobby.auth.UserRepository;
+import com.mirboard.domain.sound.SoundClipKey;
 import com.mirboard.domain.sound.SoundClipRepository;
 import com.mirboard.domain.sound.SoundClipService;
 import java.nio.charset.StandardCharsets;
@@ -184,10 +185,10 @@ class SoundClipControllerIT {
                 .andExpect(jsonPath("$.contentType").value("audio/mpeg"))
                 .andExpect(jsonPath("$.byteSize").value(2048));
 
-        // 관리 목록 — 허용 키 7개와 올라온 클립 하나.
+        // 관리 목록 — 허용 키 전부(음성 + D-372 효과음 칸)와 올라온 클립 하나.
         mockMvc.perform(get("/api/admin/sounds").header("Authorization", bearer(admin)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.keys.length()").value(7))
+                .andExpect(jsonPath("$.keys.length()").value(SoundClipKey.ALLOWED.size()))
                 .andExpect(jsonPath("$.clips.length()").value(1))
                 .andExpect(jsonPath("$.clips[0].key").value(KEY))
                 .andExpect(jsonPath("$.maxBytes").value(SoundClipService.MAX_BYTES));
@@ -231,6 +232,25 @@ class SoundClipControllerIT {
                 .andExpect(status().isNoContent());
         mockMvc.perform(get("/sounds/" + KEY)).andExpect(status().isNotFound());
         mockMvc.perform(get("/sounds")).andExpect(jsonPath("$.clips").isEmpty());
+    }
+
+    /** D-372 — 효과음 칸 키(점 여럿·하이픈)도 같은 경로로 올리고·받고·지운다. */
+    @Test
+    void sfx_slot_keys_round_trip() throws Exception {
+        User admin = newUser(true);
+        for (String key : java.util.List.of("yutmadang.sfx.yut.land", "tichu.sfx.straight-flush", "common.sfx.turn")) {
+            mockMvc.perform(upload(key, mp3(256), "audio/mpeg", admin))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.key").value(key));
+            mockMvc.perform(get("/sounds/" + key))
+                    .andExpect(status().isOk())
+                    .andExpect(content().bytes(mp3(256)));
+        }
+        mockMvc.perform(get("/sounds"))
+                .andExpect(jsonPath("$.clips['tichu.sfx.straight-flush']").isNumber());
+        mockMvc.perform(delete("/api/admin/sounds/yutmadang.sfx.yut.land").header("Authorization", bearer(admin)))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/sounds/yutmadang.sfx.yut.land")).andExpect(status().isNotFound());
     }
 
     @Test

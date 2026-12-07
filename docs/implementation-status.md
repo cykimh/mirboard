@@ -291,6 +291,12 @@
   `features/sound/voiceClips.playVoice`·`pages/AdminSoundsPage`·`features/auth/useIsAdmin`(`GET /api/me` 의 `admin`).
   테스트: `SoundClipControllerIT`(5 — 권한·키·크기·형식·왕복·ETag, V20 기동 검증)·`SoundClipSniffTest`(2), 클라 `voiceClips.test`(9)·
   `AdminSoundsPage.test`(6)·`useIsAdmin.test`(3) + 얏추·원카드 게임판 테스트에 호출 검증.
+- ✅ **게임별 영역·효과음 칸**(D-372): `/admin/sounds` 가 공용 → 게임별(메인 화면 순서) 영역으로 나뉘고 영역마다 음성·효과음 칸.
+  효과음 칸 45개(`<소속>.sfx.<소리 id>` — 공용 5·윷마당 7·원카드 6·얏추 5·오목 4·티츄 2·담바둑 4·별자리 수판 6·낱말 온도 6, 스컬킹·
+  구름항로·씨앗포는 칸 없음)를 서버 `SoundClipKey`·클라 `soundSlots.SFX_SLOTS` 에 같이 두고, 올린 파일은 `sfxFiles.playSfxFile` 한 곳이
+  합성음 대신 울린다(`tableSfx.playTableSfx`·`useSfx` 합성 함수가 먼저 부름, 지금 방 게임 칸 → 공용 칸, 음량·지연·음소거 그대로, 방에 들어올 때
+  Web Audio 버퍼로 미리 받음). 목록 캐시는 음성과 같은 `clipVersions`. 스키마 무변경. 테스트: `sfxFiles.test`(8)·`AdminSoundsPage.test`(8)·
+  `SoundClipControllerIT` 효과음 키 왕복 1.
 - **이번 달 전적·랭킹**(D-199·D-209): `user_monthly_stats`(V19, `user_id+game_type+stat_month`, 전체 행 `game_type='*'`,
   `recent` 최근 5결과)에 `UserGameStatsService.record`·`recordDraw` 가 누적 전적과 같은 트랜잭션에서 쌓는다. 달 경계는
   Asia/Seoul 1일 0시(`StatsMonth`, 주입 `Clock`). 랭킹 순서는 이번 달 승수 → 승률 → 판수, 계급은 누적 레이팅 그대로.
