@@ -144,19 +144,22 @@ class YutMadangSimulationTest {
         YutMadangEngine engine = new YutMadangEngine(45);
         YutMadangBotPolicy bot = new YutMadangBotPolicy(engine, BotLevel.NORMAL);
         REPORT.append("\n시작 카드 실험(2인, 보통 봇, 판마다 ").append(games).append("번) — 좌석 0 이 그 카드로 시작했을 때 승률\n");
-        double base = forcedWinRate(engine, bot, null, games);
+        double base = forcedWinRate(engine, bot, null, games)[0];
         REPORT.append(String.format("  (보통대로 고름)  %5.1f%%%n", base));
+        String only = System.getenv().getOrDefault("YUTMADANG_FORCED_CARDS", ""); // 조율용 — 쉼표로 카드 id
         for (Card card : Card.values()) {
-            if (card == Card.BOKJUMEONI) {
+            if (card == Card.BOKJUMEONI || !only.isEmpty() && !List.of(only.split(",")).contains(card.name())) {
                 continue;
             }
-            double rate = forcedWinRate(engine, bot, card, games);
-            REPORT.append(String.format("  %-6s %5.1f%%  (%+5.1f)%n", card.label(), rate, rate - base));
+            double[] r = forcedWinRate(engine, bot, card, games);
+            REPORT.append(String.format("  %-6s %5.1f%%  (%+5.1f)  그 카드를 쓴 판 %5.1f%%%n", card.label(), r[0], r[0] - base, r[1]));
         }
     }
 
-    private double forcedWinRate(YutMadangEngine engine, YutMadangBotPolicy bot, Card card, int games) {
+    /** {승률, 좌석 0 이 시작 카드를 쓴 판 비율}(액막이는 저절로 쓰인 판). */
+    private double[] forcedWinRate(YutMadangEngine engine, YutMadangBotPolicy bot, Card card, int games) {
         int wins = 0;
+        int usedGames = 0;
         for (int g = 0; g < games; g++) {
             Random rnd = new Random(777_000L + g);
             YutRandom yr = YutRandom.from(rnd);
@@ -167,19 +170,30 @@ class YutMadangSimulationTest {
                 s = new YutMadangState(s.mode(), seats, s.sides(), s.totems(), s.phase(), s.phaseStartedAt(), s.firstSeat(),
                         s.turn(), s.handover(), s.turnCount(), s.actionCount(), s.result());
             }
+            boolean used = false;
             while (!s.ended()) {
                 if (s.phase() == Phase.DRAFT) {
                     s = engine.expire(s, yr, s.phaseStartedAt() + Table.BOT_DRAFT_MILLIS).newState();
                     continue;
                 }
                 int seat = s.turn().seat();
-                s = engine.apply(s, seat, bot.decide(s, seat), yr, 0).newState();
+                var res = engine.apply(s, seat, bot.decide(s, seat), yr, 0);
+                if (card != null && !used) {
+                    used = res.events().stream().anyMatch(e -> e instanceof YutMadangEvent.CardUsed u && u.seat() == 0 && u.card() == card
+                            || e instanceof YutMadangEvent.PieceMoved m && m.seat() == 0 && m.card() == card
+                            || e instanceof YutMadangEvent.CardDiscarded d && d.seat() == 0 && d.card() == card
+                            && d.reason() == YutMadangEvent.CardDiscarded.Reason.WARD);
+                }
+                s = res.newState();
             }
             if (s.result().winnerSide() == 0) {
                 wins++;
             }
+            if (used) {
+                usedGames++;
+            }
         }
-        return 100.0 * wins / games;
+        return new double[] {100.0 * wins / games, 100.0 * usedGames / games};
     }
 
     private void runConfig(Config c, int games, Map<Card, int[]> cardTotals) {

@@ -50,8 +50,18 @@ public final class YutMadangInvariantChecker {
         }
         Set<Integer> totemNodes = new HashSet<>();
         for (Totem t : s.totems()) {
-            require(t.node() >= 1 && t.node() <= 28 && totemNodes.add(t.node()), "totem node");
+            require(t.node() >= 2 && t.node() <= 28 && totemNodes.add(t.node()), "totem node");
             require(t.turnsLeft() >= 1 && t.turnsLeft() <= 2, "totem turns");
+            // 장승 칸에는 세운 편 말만 설 수 있다(§9 장승, D-373) — 숨은 말 포함.
+            int owner = s.mode().sideOf(t.seat());
+            for (int side = 0; side < s.sides().size(); side++) {
+                if (side == owner) {
+                    continue;
+                }
+                for (Piece p : s.side(side)) {
+                    require(!(p.onBoard() && p.node() == t.node()), "other side on a totem node " + t.node());
+                }
+            }
         }
         TurnState t = s.turn();
         switch (s.phase()) {

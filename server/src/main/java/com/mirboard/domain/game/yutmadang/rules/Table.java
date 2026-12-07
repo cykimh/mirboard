@@ -324,7 +324,11 @@ public final class Table {
         boolean finished;
         boolean capturing = true;
         if (card == Card.YEONNALLIGI) {
+            // 연은 날아가므로 장승을 넘는다 — 도착 칸만 막히지 않으면 된다(D-373).
             to = Board.nextTurnPoint(from).orElseThrow(() -> reject(RejectionReason.CARD_TARGET));
+            if (blocked(side, to.node())) {
+                throw reject(RejectionReason.CARD_TARGET);
+            }
             path = List.of(to.node());
             finished = false;
             capturing = false;
@@ -333,26 +337,34 @@ public final class Table {
                 throw reject(RejectionReason.CARD_TARGET);
             }
             to = Board.back(from);
+            if (blocked(side, to.node())) {
+                throw reject(RejectionReason.BAD_PIECE);
+            }
             path = List.of(to.node());
             finished = false;
+        } else if (card == Card.CHAMMEOGI) {
+            int need = Board.stepsToFinish(from);
+            if (from == null || Board.forward(from, r.steps(), false).finished() || need > r.steps() + 2) {
+                throw reject(RejectionReason.CARD_TARGET);
+            }
+            path = Board.forward(from, need - 1, false).path();
+            if (path.stream().anyMatch(n -> blocked(side, n))) {
+                throw reject(RejectionReason.CARD_TARGET);
+            }
+            finished = true;
+            to = null;
         } else {
-            Board.Walk walk = Board.forward(from, r.steps(), card == Card.JIREUMGIL);
+            // 장승 칸 바로 앞에서 멈춘다(D-373) — 한 걸음도 못 가면 이 말에는 쓸 수 없다.
+            Board.Walk walk = walk(mode, totems, side, from, r.steps(), card == Card.JIREUMGIL);
+            if (walk == null) {
+                throw reject(card != null ? RejectionReason.CARD_TARGET : RejectionReason.BAD_PIECE);
+            }
             if (card == Card.JIREUMGIL && walk.turned() == 0) {
                 throw reject(RejectionReason.CARD_TARGET);
             }
-            if (card == Card.CHAMMEOGI) {
-                int need = Board.stepsToFinish(from);
-                if (from == null || walk.finished() || need > r.steps() + 2) {
-                    throw reject(RejectionReason.CARD_TARGET);
-                }
-                finished = true;
-                to = null;
-                path = Board.forward(from, need - 1, false).path();
-            } else {
-                finished = walk.finished();
-                to = walk.end();
-                path = walk.path();
-            }
+            finished = walk.finished();
+            to = walk.end();
+            path = walk.path();
         }
 
         // 바꾸기
@@ -376,7 +388,7 @@ public final class Table {
             if (capturing && capture(side, toNode, captured, warded)) {
                 throwsLeft++;
             }
-            if (card != Card.YEONNALLIGI && Board.BOK_NODES.contains(toNode) && !bokTaken) {
+            if (Board.BOK_NODES.contains(toNode) && !bokTaken) { // 연날리기 도착도 받는다(D-373)
                 bok = offerBok(seat, side);
             }
         }
@@ -444,15 +456,27 @@ public final class Table {
                 addResult(rethrow);
             }
             case NEOLTTWIGI -> {
+                // 내 말뭉치 하나 ↔ 상대 말뭉치 하나(D-373). 잡기 없음 — 옮겨 간 칸에서 같은 편은 업히고 다른 편은 같이 선다.
                 List<Integer> a = myVisibleStack(side, u.piece());
-                List<Integer> b = myVisibleStack(side, u.piece2());
+                int ts = u.targetSide() == null ? -1 : u.targetSide();
+                if (ts < 0 || ts >= sides.size() || ts == side || !sideActive(ts) || u.targetPiece() == null) {
+                    throw reject(RejectionReason.CARD_TARGET);
+                }
+                Piece tp = piece(ts, u.targetPiece());
+                if (tp == null || !tp.visible()) {
+                    throw reject(RejectionReason.CARD_TARGET);
+                }
+                List<Integer> b = stackOf(ts, u.targetPiece());
                 Position pa = sides.get(side).get(a.get(0)).position();
-                Position pb = sides.get(side).get(b.get(0)).position();
-                if (pa.node() == pb.node()) {
+                Position pb = tp.position();
+                if (pa.node() == pb.node() || totemAt(pa.node()) || totemAt(pb.node())
+                        || b.stream().anyMatch(id -> sides.get(ts).get(id).charmed())) {
                     throw reject(RejectionReason.CARD_TARGET);
                 }
                 placeStack(side, a, pb);
-                placeStack(side, b, pa);
+                placeStack(ts, b, pa);
+                mergeAt(side, pb.node(), pb);
+                mergeAt(ts, pa.node(), pa);
             }
             case GANGGANGSULLAE -> extraThrow = ganggang(side, sentHome, warded);
             case JULDARIGI -> {
@@ -464,13 +488,13 @@ public final class Table {
                 if (tp == null || !tp.visible()) {
                     throw reject(RejectionReason.CARD_TARGET);
                 }
-                Position to = Board.pullBack(tp.position()).orElseThrow(() -> reject(RejectionReason.CARD_TARGET));
+                Position to = pullTo(ts, tp.position());
                 placeStack(ts, stackOf(ts, u.targetPiece()), to);
                 mergeAt(ts, to.node(), to);
             }
             case JANGSEUNG -> {
                 int n = u.node() == null ? -1 : u.node();
-                if (n < 1 || n > 28 || occupied(n) || totems.stream().anyMatch(t -> t.node() == n)) {
+                if (n < 2 || n > 28 || occupied(n) || totemAt(n)) { // 도 칸(1)은 출발을 막으므로 안 된다(D-373)
                     throw reject(RejectionReason.CARD_TARGET);
                 }
                 totems.add(new Totem(n, seat, 2));
@@ -501,11 +525,11 @@ public final class Table {
             }
             case BOKJUMEONI -> {
                 int home = firstHome(side);
-                if (home < 0) {
+                if (home < 0 || blocked(side, Board.MO_SPOT.node())) {
                     throw reject(RejectionReason.CARD_TARGET);
                 }
-                placeStack(side, List.of(home), Board.GEOL);
-                mergeAt(side, Board.GEOL.node(), Board.GEOL);
+                placeStack(side, List.of(home), Board.MO_SPOT); // 모 칸(D-373) — 카드로 놓인 것이라 복 칸 카드 없음
+                mergeAt(side, Board.MO_SPOT.node(), Board.MO_SPOT);
                 extraThrow = true;
             }
             case GOSSAUM -> gossaum(side, myVisibleStack(side, u.piece()), sentHome, warded);
@@ -532,8 +556,13 @@ public final class Table {
         }
         Map<List<Integer>, Position> targets = new LinkedHashMap<>();
         for (List<Integer> ids : stacks.values()) {
-            Board.Walk w = Board.forward(sides.get(side).get(ids.get(0)).position(), 1, false);
-            targets.put(ids, w.end());
+            Board.Walk w = walk(mode, totems, side, sides.get(side).get(ids.get(0)).position(), 1, false);
+            if (w != null) { // 앞 칸이 장승이면 그 말뭉치는 제자리(D-373)
+                targets.put(ids, w.end());
+            }
+        }
+        if (targets.isEmpty()) {
+            throw reject(RejectionReason.CARD_TARGET);
         }
         List<Integer> landed = new ArrayList<>();
         for (Map.Entry<List<Integer>, Position> e : targets.entrySet()) {
@@ -669,11 +698,26 @@ public final class Table {
     }
 
     private boolean usable(int side, YutResult r) {
-        boolean visible = sides.get(side).stream().anyMatch(Piece::visible);
-        if (r == YutResult.BACK_DO) {
-            return visible;
+        for (Piece p : sides.get(side)) {
+            if (canMove(side, p, r)) {
+                return true;
+            }
         }
-        return visible || sides.get(side).stream().anyMatch(Piece::home);
+        return false;
+    }
+
+    /** 카드 없이 이 결과로 이 말이 움직일 수 있는가 — 숨지 않은 판 위 말이나 대기 말, 장승에 막히지 않음(D-373). */
+    private boolean canMove(int side, Piece p, YutResult r) {
+        if (p.home()) {
+            return r.forward() && walk(mode, totems, side, null, r.steps(), false) != null;
+        }
+        if (!p.visible()) {
+            return false;
+        }
+        if (r == YutResult.BACK_DO) {
+            return !blocked(side, Board.back(p.position()).node());
+        }
+        return walk(mode, totems, side, p.position(), r.steps(), false) != null;
     }
 
     public int nextSeat(int from) {
@@ -806,7 +850,7 @@ public final class Table {
         List<Piece> ps = sides.get(side);
         int pick = -1;
         for (int i = 0; i < ps.size(); i++) {
-            if (!ps.get(i).visible()) {
+            if (!canMove(side, ps.get(i), r) || !ps.get(i).visible()) {
                 continue;
             }
             if (pick < 0) {
@@ -931,6 +975,59 @@ public final class Table {
         for (int id : visibleAt(side, node)) {
             sides.get(side).set(id, sides.get(side).get(id).moveTo(pos));
         }
+    }
+
+    /** 그 칸에 장승이 있다(누구 것이든). */
+    private boolean totemAt(int node) {
+        return totems.stream().anyMatch(t -> t.node() == node);
+    }
+
+    /** 이 편의 말은 그 칸을 지나거나 설 수 없다 — 다른 편이 세운 장승(§9 장승, D-373). */
+    private boolean blocked(int side, int node) {
+        return blockedBy(mode, totems, side, node);
+    }
+
+    public static boolean blockedBy(Mode mode, List<Totem> totems, int side, int node) {
+        for (Totem t : totems) {
+            if (t.node() == node && mode.sideOf(t.seat()) != side) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 장승을 지키는 앞 걸음(§9 장승, D-373) — 이 편을 막는 장승 칸에 닿으면 그 바로 앞 칸에서 멈춘다(남은 걸음은 버린다).
+     * 첫 걸음부터 막히면 null(이 말에는 이 결과를 쓸 수 없다). 봇 평가도 같은 함수를 쓴다.
+     */
+    public static Board.Walk walk(Mode mode, List<Totem> totems, int side, Position from, int n, boolean key) {
+        Board.Walk w = Board.forward(from, n, key);
+        if (totems.isEmpty()) {
+            return w;
+        }
+        List<Integer> path = w.path();
+        for (int k = 0; k < path.size(); k++) {
+            if (blockedBy(mode, totems, side, path.get(k))) {
+                return k == 0 ? null : Board.forward(from, k, key);
+            }
+        }
+        return w;
+    }
+
+    /** 줄다리기 — 두 걸음 뒤(도보다 뒤로는 안 감), 끌려가는 편을 막는 장승 칸은 넘지도 서지도 않는다. 한 걸음도 못 가면 거절. */
+    private Position pullTo(int side, Position from) {
+        Position to = null;
+        for (int k = 1; k <= 2 && from.index() - k >= 1; k++) {
+            Position cand = Board.settle(from.route(), from.index() - k);
+            if (blocked(side, cand.node())) {
+                break;
+            }
+            to = cand;
+        }
+        if (to == null) {
+            throw reject(RejectionReason.CARD_TARGET);
+        }
+        return to;
     }
 
     private boolean occupied(int node) {

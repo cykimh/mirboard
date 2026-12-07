@@ -145,13 +145,7 @@ class YutMadangEnginePlayTest {
         }
 
         @Test
-        void totem_node_and_charmed_stacks_are_not_captured_and_stand_together() {
-            YutMadangState s = results(totem(at(solo2(), 1, 0, 7), 7, 1), YutResult.DO);
-            s = at(s, 0, 0, 6);
-            s = apply(s, 0, new Move(0, 0, null)).newState();
-            assertThat(p(s, 1, 0).node()).isEqualTo(7);
-            assertThat(p(s, 0, 0).node()).isEqualTo(7);
-
+        void charmed_stacks_are_not_captured_and_stand_together() {
             YutMadangState c = results(piece(solo2(), 1, 0, Piece.at(new com.mirboard.domain.game.yutmadang.board.Position(Route.OUTER, 7)).withCharm(1)),
                     YutResult.DO);
             c = at(c, 0, 0, 6);
@@ -238,15 +232,28 @@ class YutMadangEnginePlayTest {
         }
 
         @Test
-        void yeonnalligi_flies_to_the_next_turn_point_without_capturing_or_bok() {
+        void yeonnalligi_flies_to_the_next_turn_point_without_capturing_but_takes_the_bok_card() {
             YutMadangState s = hand(results(at(solo2(), 1, 0, 5), YutResult.DO), 0, Card.YEONNALLIGI);
             var r = apply(s, 0, new Move(0, 0, Card.YEONNALLIGI));
             assertThat(p(r.newState(), 0, 0).node()).isEqualTo(5);
             assertThat(p(r.newState(), 0, 0).route()).isEqualTo(Route.MO);
             assertThat(p(r.newState(), 1, 0).node()).isEqualTo(5);
-            assertThat(r.events()).noneMatch(e -> e instanceof YutMadangEvent.CardOffer);
+            // D-373 — 도착 칸(복 칸)의 카드를 받는다.
+            assertThat(r.events()).anyMatch(e -> e instanceof YutMadangEvent.CardOffer);
+            assertThat(r.newState().turn().bokPending()).isTrue();
+            // 한 차례 1번 — 이미 받았으면 없다.
+            var again = apply(noBok(s), 0, new Move(0, 0, Card.YEONNALLIGI));
+            assertThat(again.events()).noneMatch(e -> e instanceof YutMadangEvent.CardOffer);
             YutMadangState far = hand(results(at(solo2(), 0, 0, 12), YutResult.DO), 0, Card.YEONNALLIGI);
             rejected(far, 0, new Move(0, 0, Card.YEONNALLIGI), RejectionReason.CARD_TARGET);
+        }
+
+        @Test
+        void yeonnalligi_flies_over_a_totem_but_cannot_land_on_one() {
+            YutMadangState over = hand(results(totem(at(solo2(), 0, 0, 3), 4, 1), YutResult.DO), 0, Card.YEONNALLIGI);
+            assertThat(p(apply(noBok(over), 0, new Move(0, 0, Card.YEONNALLIGI)).newState(), 0, 0).node()).isEqualTo(5);
+            YutMadangState onto = hand(results(totem(at(solo2(), 0, 0, 3), 5, 1), YutResult.DO), 0, Card.YEONNALLIGI);
+            rejected(onto, 0, new Move(0, 0, Card.YEONNALLIGI), RejectionReason.CARD_TARGET);
         }
 
         @Test
@@ -321,11 +328,18 @@ class YutMadangEnginePlayTest {
         }
 
         @Test
-        void bokjumeoni_places_on_geol_and_throws_again() {
-            YutMadangState s = hand(solo2(), 0, Card.BOKJUMEONI);
-            s = apply(s, 0, UseCard.plain(Card.BOKJUMEONI)).newState();
-            assertThat(p(s, 0, 0).node()).isEqualTo(3);
+        void bokjumeoni_places_on_mo_without_a_bok_card_and_throws_again() {
+            YutMadangState s = hand(at(solo2(), 1, 0, 5), 0, Card.BOKJUMEONI);
+            var r = apply(s, 0, UseCard.plain(Card.BOKJUMEONI));
+            s = r.newState();
+            assertThat(p(s, 0, 0).node()).isEqualTo(5);
+            assertThat(p(s, 0, 0).route()).isEqualTo(Route.MO);
+            assertThat(p(s, 1, 0).node()).isEqualTo(5); // 잡지 않고 같이 선다
             assertThat(s.turn().throwsLeft()).isEqualTo(2);
+            assertThat(s.turn().bokPending()).isFalse();
+            assertThat(r.events()).noneMatch(e -> e instanceof YutMadangEvent.CardOffer);
+            YutMadangState blocked = hand(totem(solo2(), 5, 1), 0, Card.BOKJUMEONI);
+            rejected(blocked, 0, UseCard.plain(Card.BOKJUMEONI), RejectionReason.CARD_TARGET);
         }
 
         @Test
@@ -337,11 +351,125 @@ class YutMadangEnginePlayTest {
         }
 
         @Test
-        void neolttwigi_swaps_two_stacks() {
-            YutMadangState s = hand(at(at(solo2(), 0, 0, 2), 0, 1, 14), 0, Card.NEOLTTWIGI);
-            s = apply(s, 0, new UseCard(Card.NEOLTTWIGI, 0, 1, null, null, null, null)).newState();
-            assertThat(p(s, 0, 0).node()).isEqualTo(14);
-            assertThat(p(s, 0, 1).node()).isEqualTo(2);
+        void neolttwigi_swaps_my_stack_with_an_opponent_stack_without_capturing() {
+            // 내 말 2 ↔ 상대 말뭉치(둘) 지름길 위 22 — 길·index 까지 바뀐다. 내 다른 말(3)은 그대로.
+            YutMadangState s = hand(at(at(at(at(solo2(), 0, 0, 2), 1, 0, Route.BANG, 8), 1, 1, Route.BANG, 8), 0, 1, 3), 0,
+                    Card.NEOLTTWIGI);
+            var r = apply(s, 0, new UseCard(Card.NEOLTTWIGI, 0, null, 1, 0, null, null));
+            s = r.newState();
+            assertThat(p(s, 0, 0).position()).isEqualTo(new com.mirboard.domain.game.yutmadang.board.Position(Route.BANG, 8));
+            assertThat(p(s, 1, 0).node()).isEqualTo(2);
+            assertThat(p(s, 1, 1).node()).isEqualTo(2);
+            assertThat(p(s, 0, 1).node()).isEqualTo(3);
+            assertThat(s.turn().throwsLeft()).isEqualTo(1); // 잡기·한 번 더 없음
+            assertThat(r.events()).noneMatch(e -> e instanceof YutMadangEvent.CardOffer);
+        }
+
+        @Test
+        void neolttwigi_refuses_hidden_charmed_totem_and_same_node_targets() {
+            YutMadangState base = hand(at(solo2(), 0, 0, 2), 0, Card.NEOLTTWIGI);
+            UseCard swap = new UseCard(Card.NEOLTTWIGI, 0, null, 1, 0, null, null);
+            rejected(at(base, 1, 0, 2), 0, swap, RejectionReason.CARD_TARGET); // 같은 칸
+            rejected(piece(base, 1, 0, Piece.at(new com.mirboard.domain.game.yutmadang.board.Position(Route.OUTER, 9)).withCharm(1)),
+                    0, swap, RejectionReason.CARD_TARGET); // 부적
+            rejected(piece(base, 1, 0, Piece.at(new com.mirboard.domain.game.yutmadang.board.Position(Route.OUTER, 9)).withHidden(1)),
+                    0, swap, RejectionReason.CARD_TARGET); // 숨음
+            rejected(totem(at(base, 1, 0, 9), 9, 1), 0, swap, RejectionReason.CARD_TARGET); // 상대가 제 장승 칸 위
+            rejected(base, 0, swap, RejectionReason.CARD_TARGET); // 상대 말뭉치 없음
+            rejected(at(base, 1, 0, 9), 0, new UseCard(Card.NEOLTTWIGI, 0, null, 0, 0, null, null), RejectionReason.CARD_TARGET);
+        }
+
+        @Test
+        void jangseung_stops_opponents_just_before_it_and_lets_the_owner_side_pass() {
+            // 좌석 1 의 장승이 8 — 좌석 0 의 걸(6 → 9)은 7 에서 멈춘다.
+            YutMadangState s = noBok(results(totem(at(solo2(), 0, 0, 6), 8, 1), YutResult.GEOL));
+            var r = apply(s, 0, new Move(0, 0, null));
+            assertThat(p(r.newState(), 0, 0).node()).isEqualTo(7);
+            assertThat(r.events()).anyMatch(e -> e instanceof YutMadangEvent.PieceMoved m && m.path().equals(List.of(7)));
+            // 세운 편은 지나가고 설 수 있다.
+            YutMadangState own = noBok(results(totem(at(playing(Mode.SOLO, 2, 1), 1, 0, 6), 8, 1), YutResult.GEOL));
+            assertThat(p(apply(own, 1, new Move(0, 0, null)).newState(), 1, 0).node()).isEqualTo(9);
+            YutMadangState stand = noBok(results(totem(at(playing(Mode.SOLO, 2, 1), 1, 0, 6), 8, 1), YutResult.GAE));
+            assertThat(p(apply(stand, 1, new Move(0, 0, null)).newState(), 1, 0).node()).isEqualTo(8);
+        }
+
+        @Test
+        void jangseung_blocks_a_stack_right_behind_it_and_a_back_do_onto_it() {
+            YutMadangState front = results(totem(at(solo2(), 0, 0, 7), 8, 1), YutResult.DO, YutResult.DO);
+            rejected(front, 0, new Move(0, 0, null), RejectionReason.BAD_PIECE);
+            YutMadangState back = results(totem(at(solo2(), 0, 0, 9), 8, 1), YutResult.BACK_DO, YutResult.DO);
+            rejected(back, 0, new Move(0, 0, null), RejectionReason.BAD_PIECE);
+            // 대기 말도 장승(2)을 넘지 못해 도(1)에 선다.
+            YutMadangState enter = results(totem(solo2(), 2, 1), YutResult.MO);
+            assertThat(p(apply(enter, 0, new Move(0, 0, null)).newState(), 0, 0).node()).isEqualTo(1);
+        }
+
+        @Test
+        void a_result_no_piece_can_use_because_of_a_totem_is_discarded() {
+            YutMadangState s = solo2();
+            for (int i = 1; i < 4; i++) {
+                s = piece(s, 0, i, Piece.DONE);
+            }
+            s = totem(at(s, 0, 0, 7), 8, 1);
+            var r = apply(s, 0, new YutMadangAction.Throw(), DO);
+            assertThat(r.events()).anyMatch(e -> e instanceof YutMadangEvent.ResultDiscarded);
+            assertThat(r.newState().turn().seat()).isEqualTo(1);
+            // 차례 마감 자동 진행도 막힌 말을 고르지 않는다.
+            YutMadangState two = totem(at(at(solo2(), 0, 0, 7), 0, 1, 3), 8, 1);
+            var expired = engine.expire(two, YutRandom.scripted(DO), 60_000);
+            assertThat(p(expired.newState(), 0, 0).node()).isEqualTo(7);
+            assertThat(p(expired.newState(), 0, 1).node()).isEqualTo(4);
+        }
+
+        @Test
+        void jangseung_needs_an_empty_node_other_than_do_and_chammeogi() {
+            YutMadangState s = hand(at(solo2(), 1, 0, 6), 0, Card.JANGSEUNG);
+            rejected(s, 0, new UseCard(Card.JANGSEUNG, null, null, null, null, 1, null), RejectionReason.CARD_TARGET);
+            rejected(s, 0, new UseCard(Card.JANGSEUNG, null, null, null, null, 0, null), RejectionReason.CARD_TARGET);
+            rejected(s, 0, new UseCard(Card.JANGSEUNG, null, null, null, null, 6, null), RejectionReason.CARD_TARGET);
+            YutMadangState after = apply(s, 0, new UseCard(Card.JANGSEUNG, null, null, null, null, 7, null)).newState();
+            assertThat(after.totems()).singleElement().satisfies(t -> assertThat(t.node()).isEqualTo(7));
+        }
+
+        @Test
+        void jangseung_shortens_key_and_pull_and_blocks_chammeogi_and_ganggang() {
+            // 지름길 열쇠: 4 → 모(꺾음) 20 — 21 장승 앞에서 멈춤.
+            YutMadangState key = noBok(hand(results(totem(at(solo2(), 0, 0, 4), 21, 1), YutResult.MO), 0, Card.JIREUMGIL));
+            YutMadangState k = apply(key, 0, new Move(0, 0, Card.JIREUMGIL)).newState();
+            assertThat(p(k, 0, 0).node()).isEqualTo(20);
+            assertThat(p(k, 0, 0).route()).isEqualTo(Route.MO);
+            // 줄다리기: 끌려가는 말도 장승을 넘지 못한다 — 9 에서 8 까지만, 바로 뒤가 장승이면 못 당긴다.
+            YutMadangState pull = hand(totem(at(solo2(), 1, 0, 9), 7, 0), 0, Card.JULDARIGI);
+            assertThat(p(apply(pull, 0, new UseCard(Card.JULDARIGI, null, null, 1, 0, null, null)).newState(), 1, 0).node())
+                    .isEqualTo(8);
+            YutMadangState stuck = hand(totem(at(solo2(), 1, 0, 9), 8, 0), 0, Card.JULDARIGI);
+            rejected(stuck, 0, new UseCard(Card.JULDARIGI, null, null, 1, 0, null, null), RejectionReason.CARD_TARGET);
+            // 참먹이: 나는 길에 장승이 있으면 못 쓴다.
+            YutMadangState cham = hand(results(totem(at(solo2(), 0, 0, 18), 19, 1), YutResult.DO), 0, Card.CHAMMEOGI);
+            rejected(cham, 0, new Move(0, 0, Card.CHAMMEOGI), RejectionReason.CARD_TARGET);
+            // 강강술래: 앞 칸이 장승인 말뭉치는 제자리, 모두 막히면 못 쓴다.
+            YutMadangState gang = hand(totem(at(at(solo2(), 0, 0, 3), 0, 1, 7), 8, 1), 0, Card.GANGGANGSULLAE);
+            YutMadangState g = apply(gang, 0, UseCard.plain(Card.GANGGANGSULLAE)).newState();
+            assertThat(p(g, 0, 0).node()).isEqualTo(4);
+            assertThat(p(g, 0, 1).node()).isEqualTo(7);
+            YutMadangState none = hand(totem(at(solo2(), 0, 1, 7), 8, 1), 0, Card.GANGGANGSULLAE);
+            rejected(none, 0, UseCard.plain(Card.GANGGANGSULLAE), RejectionReason.CARD_TARGET);
+        }
+
+        @Test
+        void jangseung_lasts_until_the_owner_next_next_turn() {
+            YutMadangState s = hand(solo2(), 0, Card.JANGSEUNG);
+            s = apply(s, 0, new UseCard(Card.JANGSEUNG, null, null, null, null, 12, null)).newState();
+            s = apply(s, 0, new YutMadangAction.Throw(), DO).newState(); // 좌석 0: 도(1)
+            s = apply(s, 0, new Move(0, 0, null)).newState();
+            s = apply(s, 1, new YutMadangAction.Throw(), GAE).newState(); // 좌석 1: 개(2)
+            s = apply(s, 1, new Move(0, 0, null)).newState(); // 좌석 0 의 다음 차례 — 1 남음
+            assertThat(s.totems()).singleElement().satisfies(t -> assertThat(t.turnsLeft()).isEqualTo(1));
+            s = apply(s, 0, new YutMadangAction.Throw(), GEOL).newState(); // 1 → 4
+            s = apply(s, 0, new Move(0, 0, null)).newState();
+            s = apply(s, 1, new YutMadangAction.Throw(), DO).newState(); // 2 → 3
+            s = apply(s, 1, new Move(0, 0, null)).newState(); // 다음다음 차례 — 치운다
+            assertThat(s.totems()).isEmpty();
         }
     }
 
