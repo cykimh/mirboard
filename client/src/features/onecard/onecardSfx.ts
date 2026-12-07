@@ -2,7 +2,6 @@ import type { TableCueCall } from '@/features/sound/tableSfx';
 import type {
   CardPlayedPayload,
   CardsDrawnPayload,
-  MatchEndedPayload,
   RaceResolvedPayload,
 } from '@/types/onecard';
 import { isAttack, isSuitChange } from './onecardRules';
@@ -62,14 +61,7 @@ export function onecardCues(
     }
     case 'PLAYER_ELIMINATED':
       return [{ cue: 'seat.out' }];
-    case 'MATCH_ENDED': {
-      if (before.result !== null) return [];
-      const p = envelope.payload as MatchEndedPayload;
-      // 관전자는 누군가의 우승을 작게 듣는다.
-      if (after.mySeat < 0) return [{ cue: 'match.win', gain: OTHERS_GAIN }];
-      const mine = p.standings.find((s) => s.seat === after.mySeat);
-      return [{ cue: mine?.rank === 1 ? 'match.win' : 'match.lose' }];
-    }
+    // D-340 — 판 끝 승패음은 여기서 내지 않는다: 게임판이 붙잡기(마지막 카드 착지) 뒤 결과 카드와 같은 박자에 공용 표로 낸다.
     default:
       return [];
   }

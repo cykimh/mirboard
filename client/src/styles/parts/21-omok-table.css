@@ -304,6 +304,17 @@ button.om-badge {
   opacity: 0.5;
 }
 
+/* D-340 — 흰 돌 미리보기의 진한 테두리. 밝은 나무 판 위에서 반투명 흰 돌이 판에 묻혔다(라이트·다크 모두 판은 밝다). 검은 돌은 그대로. */
+.om-preview-edge {
+  fill: none;
+  stroke: var(--om-line);
+  stroke-width: 0.07;
+}
+
+.om-stone-black .om-preview-edge {
+  display: none;
+}
+
 .om-pending {
   opacity: 0.65;
   animation: om-pending 0.8s ease-in-out infinite;
@@ -561,6 +572,21 @@ button.om-badge {
   justify-content: center;
   gap: 8px;
   margin-top: 4px;
+}
+
+/* D-340 — 판 끝 보조 버튼([대기실로] 옆의 [나가기]) — 주 버튼과 같은 높이의 테 두른 버튼. */
+.om-end .om-end-secondary {
+  min-height: 40px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+
+/* D-340 — 마지막 3초 큰 숫자(공용 `.game-final-count`, 28)는 판 가운데 겹침. 판이 밝은 나무라 기본 밝은 글자 대신 먹색, 1 은 붉은 먹.
+   변수만 덮어쓴다 — 위치·움직임은 공용 규칙 그대로(눌림 통과). */
+.om-final-count {
+  --game-final-color: var(--om-line);
+  --game-final-last-color: var(--om-forbidden-mine);
+  --game-final-size: clamp(96px, 34vw, 220px);
 }
 
 /* ── 튜토리얼 그림 ─────────────────────────────────────────────────── */
@@ -997,6 +1023,17 @@ button.om-badge {
 
 .om-theme-grain .om-preview-stone {
   opacity: 0.62;
+}
+
+/* D-340 — 흰 돌 미리보기는 더 진하게 + 먹 테두리(위 기본 `.om-preview-edge`). 판 전체가 아니라 돌 하나라 움직이지 않는다. */
+.om-theme-grain .om-preview.om-stone-white .om-preview-stone {
+  opacity: 0.9;
+}
+
+.om-theme-grain .om-preview-edge {
+  stroke: var(--om-frame2);
+  stroke-width: 0.06;
+  opacity: 0.85;
 }
 
 .om-theme-grain .om-preview-ring {

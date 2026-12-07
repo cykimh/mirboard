@@ -1,3 +1,4 @@
+import { matchOutcomeCue } from '@/components/game/matchEnd';
 import type { TableCueCall } from '@/features/sound/tableSfx';
 import type { OmokMatchEndedPayload, StonePlacedPayload } from '@/types/omok';
 import type { OmokRoomState } from './omokStore';
@@ -57,19 +58,26 @@ export function omokCues(
     case 'MATCH_ENDED': {
       if (before.result !== null || after.result === null) return [];
       const p = envelope.payload as OmokMatchEndedPayload;
-      if (p.winnerSeats.length === 0) return [{ cue: 'match.draw' }];
+      if (p.winnerSeats.length === 0) return [{ cue: 'match.draw' }]; // 표(D-336)의 비김 — 관전자도 같은 마침음
       const five = p.reason === 'FIVE';
       const fiveTune = five && p.winLine.length >= 2 && OMOK_FX === 'rich';
       const cues: TableCueCall[] = [];
       if (!five) cues.push({ cue: 'match.resign' });
       const bySlam = after.slamMoves.has(after.moves.length) || after.pendingSlam;
       const delaySec = five ? (fiveTune ? fiveOutcomeDelaySec(p.winLine.length, bySlam) : 0) : QUIT_OUTCOME_DELAY_SEC;
-      if (mySeat >= 0 && !p.winnerSeats.includes(mySeat)) {
-        cues.push({ cue: 'match.lose', delaySec });
-      } else if (!fiveTune) {
-        // 이긴 쪽·관전자 — 5목이면 playFive 가 이미 울린다.
-        cues.push({ cue: 'match.win', delaySec, gain: mySeat >= 0 ? 1 : 0.7 });
-      }
+      // D-340 — 승패음은 공용 표(D-336 matchOutcomeCue). 1:1·2:2 팀전 모두 순위전이 아니다(won = 내 편이 이겼나).
+      const spectator = mySeat < 0;
+      const outcome = matchOutcomeCue({
+        spectator,
+        draw: false,
+        ranked: false,
+        won: !spectator && p.winnerSeats.includes(mySeat),
+        rank: null,
+      });
+      // 관전자는 표가 비워 둔 몫 — 오목은 작은 승리음. 5목이면 이긴 쪽·관전자의 승리음은 상승음(playFive)이 대신한다.
+      const cue = outcome ?? 'match.win';
+      if (cue === 'match.win' && fiveTune) return cues;
+      cues.push(cue === 'match.win' ? { cue, delaySec, gain: spectator ? 0.7 : 1 } : { cue, delaySec });
       return cues;
     }
     default:

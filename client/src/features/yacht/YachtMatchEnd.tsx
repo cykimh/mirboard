@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useCardAnimStore } from '@/features/theme/cardAnimStore';
+import {
+  MATCH_END_BACK,
+  MATCH_END_EXIT,
+  matchEndTitle,
+  matchOutcomeCue,
+  type MatchEndView,
+  type OutcomeCue,
+} from '@/components/game/matchEnd';
 import { GoldBurst } from './GoldBurst';
 import { salonTheme } from './yachtTheme';
 import type { MatchResult } from '@/types/yacht';
@@ -55,6 +63,35 @@ export function bestLine(
   return previousBest === null ? null : { text: `내 최고 ${previousBest}점`, record: false };
 }
 
+/**
+ * D-340 — 여럿 판 결과를 공용 제목·승패음 표(D-336)의 말로. 2인 판은 1:1 승패(둘이 같은 점수면 비김), 3인 이상은 순위전 — 같은
+ * 점수는 같은 순위(서버 경쟁 순위 1, 1, 3)라 공동 1위는 "1위!"이고, 탈주자는 순위 밖(null). 모두가 같은 점수일 때만 비김이다.
+ * 이 판에 앉지 않은 사람은 관전자. 혼자 판은 쓰지 않는다(제목은 "총점 N점").
+ */
+export function yachtEndView(result: MatchResult, mySeat: number): MatchEndView {
+  const mine = result.placements.find((p) => p.seat === mySeat);
+  const finished = result.placements.filter((p) => !p.deserted);
+  const draw = finished.length >= 2 && finished.every((p) => p.rank === 1);
+  const ranked = result.placements.length >= 3;
+  const won = !!mine && !mine.deserted && mine.rank === 1;
+  return {
+    spectator: !mine,
+    draw: !!mine && !mine.deserted && draw,
+    ranked,
+    won,
+    rank: mine && !mine.deserted ? mine.rank : null,
+  };
+}
+
+/**
+ * D-340 — 결과 카드가 뜨는 박자의 소리 하나. 여럿 판은 공용 표(`matchOutcomeCue` — 순위전 2위 이하·순위 밖은 조용한 마침음),
+ * 관전자는 마침음, 혼자 판은 새 최고 기록이면 이김음·아니면 마침음.
+ */
+export function yachtOutcomeCue(result: MatchResult, mySeat: number, newRecord: boolean): OutcomeCue {
+  if (result.placements.length === 1) return newRecord ? 'match.win' : 'match.draw';
+  return matchOutcomeCue(yachtEndView(result, mySeat)) ?? 'match.draw';
+}
+
 /** 순위 카드 — 게임판을 유지한 채 보여 준다(D-120·D-153). 1인 판은 내 총점만. */
 export function YachtMatchEnd({
   result,
@@ -100,7 +137,7 @@ export function YachtMatchEnd({
       aria-label="게임 결과"
       ref={ref}
     >
-      <h2 className="yt-end-title">{solo ? `총점 ${result.placements[0].total}점` : '결과'}</h2>
+      <h2 className="yt-end-title">{solo ? `총점 ${result.placements[0].total}점` : matchEndTitle(yachtEndView(result, mySeat))}</h2>
       <p className="yt-end-reason">{REASON_TEXT[result.reason]}</p>
       {best && <p className={`yt-end-best${best.record ? ' yt-end-best-new' : ''}`}>{best.text}</p>}
       {!solo && (
@@ -133,12 +170,12 @@ export function YachtMatchEnd({
       <div className="yt-end-actions">
         {onBackToRoom && (
           <button type="button" className="yt-roll" onClick={onBackToRoom}>
-            대기실로
+            {MATCH_END_BACK}
           </button>
         )}
         {onExit && (
           <button type="button" className="yt-badge" onClick={onExit}>
-            메인으로
+            {MATCH_END_EXIT}
           </button>
         )}
       </div>

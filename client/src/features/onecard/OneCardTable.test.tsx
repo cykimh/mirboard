@@ -693,7 +693,7 @@ describe('OneCardTable — 원카드 경쟁', () => {
     expect(bar(container).style.animationDuration).toBe('1500ms');
   });
 
-  it('창이 닫히면 결과를 한 줄로 보여 주고 알림도 같은 문장이다', () => {
+  it('창이 닫히면 결과를 보여 주고 알림도 같은 문장이다', () => {
     seed({ seatCount: 3, mySeat: 0, hand: [c('HEART', 3)], race: RACE });
     renderTable({ playerIds: [100, 101, 102] });
 
@@ -704,7 +704,10 @@ describe('OneCardTable — 원카드 경쟁', () => {
       });
     });
 
-    expect(screen.getAllByText('잡기 성공: #102')).toHaveLength(2);
+    // D-340 — 화면은 두 줄(잡은 사람 / 잡힌 사람 +1장), 알림은 같은 줄을 이은 한 문장.
+    expect(screen.getByText('#102 잡기 성공!')).toBeInTheDocument();
+    expect(screen.getByText('#101 +1장')).toBeInTheDocument();
+    expect(screen.getByText('#102 잡기 성공! — #101 +1장')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '잡기!' })).toBeNull();
   });
 });
@@ -880,17 +883,18 @@ describe('OneCardTable — 종료·나가기', () => {
     renderTable({ playerIds: [100, 101, 102] });
 
     const end = screen.getByRole('region', { name: '판 종료' });
-    expect(within(end).getByRole('heading')).toHaveTextContent('판 종료');
+    // D-340 — 공용 판 끝 표: 3인 이상은 순위전 제목.
+    expect(within(end).getByRole('heading')).toHaveTextContent('2위');
     const rows = within(end).getAllByRole('listitem').map((li) => li.textContent);
     expect(rows).toEqual(['1위#1010장다 냄', '2위#100 (나)3장', '3위#10221장파산']);
     expect(screen.queryByRole('region', { name: '내 손패' })).toBeNull();
   });
 
-  it('내가 1등이면 승리 표시', () => {
+  it('내가 1등이면 "1위!" (D-340)', () => {
     seed({ seatCount: 3, mySeat: 1, result: RESULT });
     renderTable({ playerIds: [100, 101, 102] });
 
-    expect(screen.getByRole('heading')).toHaveTextContent('승리 🎉');
+    expect(screen.getByRole('heading')).toHaveTextContent('1위!');
   });
 
   it('게임 중 나가기는 탈주 확인을 묻고, 취소하면 나가지 않는다', () => {
@@ -915,14 +919,14 @@ describe('OneCardTable — 종료·나가기', () => {
     expect(onExit).toHaveBeenCalledTimes(1);
   });
 
-  it('방은 끝났는데 결과가 없으면 종료 안내와 메인으로 버튼', () => {
+  it('방은 끝났는데 결과가 없으면 종료 안내와 나가기 버튼', () => {
     seed({ seatCount: 3, mySeat: 0, hand: [c('HEART', 3)] });
     const onExit = vi.fn();
     renderTable({ playerIds: [100, 101, 102], onExit, roomFinished: true });
 
     expect(screen.getByText('게임이 종료되었습니다.')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: '내 손패' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '메인으로' }));
+    fireEvent.click(screen.getByRole('button', { name: '나가기' }));
     expect(onExit).toHaveBeenCalledTimes(1);
   });
 

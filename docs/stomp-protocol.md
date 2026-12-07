@@ -326,7 +326,7 @@ D-131 부터 공개(`AVAILABLE`)다 — 되돌리기는 설정 `mirboard.onecard
 | --- | --- | --- |
 | `MATCH_STARTED` | `{ firstSeat, startCard, handSize, drawPileCount }` | **타입만 정의 — 서버는 시작 때 보내지 않는다**(스컬킹의 첫 라운드와 같다). 시작 상태(분배 직후, §3)는 게임판 진입 resync 의 `tableView` 로 받는다 |
 | `CARD_PLAYED` | `{ seat, card, declaredSuit?, handCount, attackStack, direction }` | 낸 뒤의 손패 장수·공격 누적·방향 |
-| `CARDS_DRAWN` | `{ seat, count, reason, handCount, drawPileCount }` | **장수만**. `reason`: `TURN`·`ATTACK`·`PENALTY` |
+| `CARDS_DRAWN` | `{ seat, count, reason, handCount, drawPileCount, timedOut }` | **장수만**. `reason`: `TURN`·`ATTACK`·`PENALTY`. `timedOut`(D-340): 턴 제한이 지나 서버가 대신 먹었으면 true(구 서버는 없음 = false). 클라는 보낼 수 없다 — 서버 `timeoutAction` 전용 액션 |
 | `PILE_RESHUFFLED` | `{ drawPileCount }` | 버린 더미를 섞어 다시 채움(§7.1) |
 | `TURN_CHANGED` | `{ seat, direction, attackStack }` | 차례 — `attackStack > 0` 이면 공격받는 중 |
 | `RACE_OPENED` | `{ raceId, ownerSeat, slot, jitterX, jitterY, windowMillis }` | 외치기 경쟁 창 — 전원에게 같은 위치. **봇 반응 시각은 싣지 않는다** |

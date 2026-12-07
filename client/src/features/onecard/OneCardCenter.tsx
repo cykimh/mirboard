@@ -13,19 +13,31 @@ import { drawCount } from './onecardRules';
 import { SUIT_CLASS } from './OneCardFace';
 import { attackLevel } from './useOneCardFx';
 
-/** 방금 닫힌 경쟁의 한 줄 안내 — 화면과 스크린리더 알림이 같은 문장을 쓴다. */
-export function raceResultText(race: LastRace, nameOf: (seat: number) => string): string {
+/** D-340 — 잡히면 창 주인이 먹는 장수(룰 §9.1). */
+export const CATCH_PENALTY = 1;
+
+/**
+ * 방금 닫힌 경쟁의 안내 — 화면은 줄마다(D-340 — 잡기는 두 줄: 잡은 사람 / 잡힌 사람과 벌칙, 이름이 길어도 한 줄에 몰려 잘리지 않게),
+ * 스크린리더 알림은 줄을 이은 한 문장({@link raceResultText}).
+ */
+export function raceResultLines(race: LastRace, nameOf: (seat: number) => string): string[] {
   switch (race.outcome) {
     case 'CALLED':
-      return `원카드! ${nameOf(race.bySeat)} 안전`;
+      return [`원카드! ${nameOf(race.bySeat)} 안전`];
     case 'CAUGHT':
-      // D-144 — 잡은 사람만. 벌칙은 상대 손패 장수로 보인다.
-      return `잡기 성공: ${nameOf(race.bySeat)}`;
+      // 창 주인을 모르면(다른 창의 해소) 잡은 사람만.
+      return race.ownerSeat >= 0
+        ? [`${nameOf(race.bySeat)} 잡기 성공!`, `${nameOf(race.ownerSeat)} +${CATCH_PENALTY}장`]
+        : [`${nameOf(race.bySeat)} 잡기 성공!`];
     case 'EXPIRED':
-      return '시간 초과';
+      return ['시간 초과'];
     case 'CANCELLED':
-      return '탈주로 경쟁이 취소됐습니다';
+      return ['탈주로 경쟁이 취소됐습니다'];
   }
+}
+
+export function raceResultText(race: LastRace, nameOf: (seat: number) => string): string {
+  return raceResultLines(race, nameOf).join(' — ');
 }
 
 interface Props {
@@ -157,7 +169,13 @@ export function OneCardCenter({
 
       {/* D-154 — 경쟁 결과 줄도 자리를 둔다(한 줄). */}
       <div className="oc-race-line">
-        {lastRace && !raceOpen && <p className="oc-race-result">{raceResultText(lastRace, nameOf)}</p>}
+        {lastRace &&
+          !raceOpen &&
+          raceResultLines(lastRace, nameOf).map((line, i) => (
+            <p key={i} className={`oc-race-result${i > 0 ? ' oc-race-result-sub' : ''}`}>
+              {line}
+            </p>
+          ))}
         {late && <p className="oc-race-late">늦었어요 — 이미 끝난 경쟁입니다</p>}
       </div>
     </section>

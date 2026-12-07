@@ -6,6 +6,10 @@ import { useCardAnimStore } from '@/features/theme/cardAnimStore';
 import { useStompRoom } from '@/ws/useStompRoom';
 import { ReconnectBanner } from '@/components/ReconnectBanner';
 import { ErrorNotice } from '@/components/notice/FloatingNotice';
+import { TimeoutNotice } from '@/components/game/TimeoutNotice';
+import { useEndHold } from '@/components/game/useEndHold';
+import { matchEndTitle, matchOutcomeCue } from '@/components/game/matchEnd';
+import { playTableSfx } from '@/features/sound/tableSfx';
 import { GameMenu } from '@/components/GameMenu';
 import { seatMinWidth, tableLayout, type TableSide } from '@/components/seatOrder';
 import { useStaleTurnRecovery } from '@/components/game/turnClock';
@@ -28,15 +32,22 @@ import { OneCardSeat, seatAccent } from './OneCardSeat';
 import { OneCardCardChip } from './OneCardCardChip';
 import { OneCardCenter, raceResultText } from './OneCardCenter';
 import { OneCardHand } from './OneCardHand';
-import { OneCardMatchEnd } from './OneCardMatchEnd';
-import { OneCardTurnCountdown } from './OneCardTurnCountdown';
+import { OneCardMatchEnd, oneCardEndView } from './OneCardMatchEnd';
+import { OneCardFinalCount, OneCardTurnCountdown } from './OneCardTurnCountdown';
 import { RaceButton } from './RaceButton';
 import { ONE_CARD_TUTORIAL } from './tutorial/onecardTutorial';
-import { useCardPlayFlight } from './useCardPlayFlight';
+import { CARD_FLIGHT_MS, useCardPlayFlight } from './useCardPlayFlight';
 import { useCardDrawFlight } from './useCardDrawFlight';
 import { neonTheme, oneCardThemeClass } from './oneCardTheme';
 import { OneCardFxLayer, OneCardParty } from './OneCardFx';
 import { useOneCardFx } from './useOneCardFx';
+import { OTHERS_GAIN } from './onecardSfx';
+
+/**
+ * D-340 — 판 끝 붙잡기(D-336 `useEndHold`, 이벤트로 받은 결과만): 마지막 카드가 날아가 맨 위에 내려앉는 것을 보인 뒤 결과 카드·
+ * 승패음·파티. 카드 비행(+ 착지 여유 80ms)에 한 박자를 더 둔다 — 공용 상한 2초 안.
+ */
+export const ONECARD_END_HOLD_MS = CARD_FLIGHT_MS + 520;
 
 /** D-260 — 부채꼴 먹기 비행에 그리는 뒷면 최대 장수(장수는 배지가 읽는다). */
 export const DRAW_FAN_MAX = 5;
@@ -173,6 +184,20 @@ export function OneCardTable({
   const myTurn =
     !spectator && mySeat >= 0 && !iAmOut && s.result === null && !raceOpen && turnSeat === mySeat;
   const canPress = !spectator && mySeat >= 0 && !iAmOut && s.result === null && !roomFinished;
+
+  // D-340 — 판 끝: 마지막 수를 보인 뒤 결과 카드(붙잡기), 그 박자에 승패음 하나(공용 표 — 순위전 2위 이하는 조용한 마침음).
+  const endShown = useEndHold(s.result !== null, ONECARD_END_HOLD_MS, s.resultFresh);
+  const endView = s.result ? oneCardEndView(s.result, mySeat) : null;
+  const cuedResult = useRef<unknown>(null);
+  useEffect(() => {
+    if (!endShown || !s.result || !s.resultFresh || cuedResult.current === s.result) return;
+    cuedResult.current = s.result;
+    const view = oneCardEndView(s.result, mySeat);
+    const cue = matchOutcomeCue(view);
+    // 관전자는 누군가의 우승을 작게 듣는다(D-267 그대로). 순위 밖(그럴 일은 없지만)은 조용히.
+    if (cue) playTableSfx(cue);
+    else if (view.spectator) playTableSfx('match.win', { gain: OTHERS_GAIN });
+  }, [endShown, s.result, s.resultFresh, mySeat]);
 
   // D-154 — 내 차례가 되면 짧은 알림음(음소거면 무음). D-160 — 휴대폰은 한 번 짧게 진동한다(효과음 끄기를 따른다).
   const wasMyTurn = useRef(myTurn);
@@ -371,6 +396,13 @@ export function OneCardTable({
 
       <ReconnectBanner connected={connected} />
       <ErrorNotice message={s.errorMessage} seq={s.errorSeq} sticky={s.errorSticky} onClose={() => s.setError(null)} />
+      {/* D-340 — 내 차례가 시간 초과로 자동 먹기가 됐을 때 한 번(벌칙 없음 — 원카드는 시간 초과로 지지 않는다). */}
+      <TimeoutNotice
+        seq={!spectator && s.timeoutDraw ? s.timeoutDraw.seq : null}
+        did={`${s.timeoutDraw?.count ?? 1}장 먹었어요`}
+        lastChance={null}
+        onClose={s.clearTimeoutDraw}
+      />
 
       {/* D-132 — 테이블. 내 자리는 아래 칸(D-262 — 판 안의 이름표)이고, 관전자는 좌석 0 을 아래 칸에 일반 좌석으로 둔다. */}
       {/* D-173 — 내 차례면 경기장 테두리가 내 색으로 맥박친다(손패 칸·나 줄 대신 — 빛나는 곳은 한 곳). */}
@@ -399,6 +431,14 @@ export function OneCardTable({
         {sideRow('left')}
         {sideRow('top')}
         {sideRow('right')}
+        {/* D-340 — 내 차례 마지막 3초: 가운데 칸 위 큰 3·2·1 + "똑". 경쟁 창·남의 차례·끝난 판·턴 제한 10초 미만에는 없다. */}
+        <OneCardFinalCount
+          turnSeconds={turnSeconds}
+          active={myTurn && !roomFinished}
+          turnKey={`${roomId}:${mySeat}:${s.turnEpoch}`}
+          ended={s.result !== null || roomFinished}
+          animate={cardAnimEnabled}
+        />
 
         <OneCardCenter
           topCard={s.topCard}
@@ -456,12 +496,13 @@ export function OneCardTable({
         )}
       </div>
 
-      {s.result && (
+      {s.result && endShown && endView && (
         <OneCardMatchEnd
           result={s.result}
           mySeat={mySeat}
           nameOf={nameOf}
-          onExit={onExit}
+          title={matchEndTitle(endView)}
+          onExit={onExit ? exit : undefined}
           onBackToRoom={onBackToRoom}
         />
       )}
@@ -472,7 +513,7 @@ export function OneCardTable({
           <p>게임이 종료되었습니다.</p>
           {onExit && (
             <button type="button" className="oc-play" onClick={exit}>
-              메인으로
+              나가기
             </button>
           )}
         </section>
@@ -549,7 +590,7 @@ export function OneCardTable({
         </div>
       )}
       {neonTheme && <OneCardFxLayer items={fx} raceSize={raceButtonSize} />}
-      {neonTheme && s.result && (
+      {neonTheme && s.result && endShown && (
         <OneCardParty win={s.result.standings.some((x) => x.seat === mySeat && x.rank === 1)} />
       )}
     </div>

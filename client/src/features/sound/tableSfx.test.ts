@@ -25,6 +25,7 @@ const ALL_CUES: TableCue[] = [
   'die.hold',
   'die.release',
   'score.commit',
+  'score.bonus',
   'ui.tap',
   'clock.tick',
   'clock.last',
@@ -197,6 +198,31 @@ describe('tableSfx — 소리', () => {
     expect(sfx.playTableSfx('clock.tick')).toBe(false);
     expect(sfx.playTableSfx('clock.last')).toBe(false);
     expect(audioLog.tones).toHaveLength(0);
+  });
+});
+
+describe('tableSfx — 얏추 상단 보너스(D-340)', () => {
+  it('보너스는 칸 적기보다 음이 많고 높이 올라가며, 판 끝 이김보다 짧다. priority 면 상한에 걸려도 울린다', async () => {
+    const sfx = await fresh();
+    const measure = (cue: TableCue) => {
+      audioLog.reset();
+      sfx.resetTableSfx();
+      expect(sfx.playTableSfx(cue)).toBe(true);
+      const tones = [...audioLog.tones];
+      return { n: tones.length, top: Math.max(...tones.map((t) => t.freq)), end: Math.max(...tones.map((t) => t.stop)) };
+    };
+    const commit = measure('score.commit');
+    const bonus = measure('score.bonus');
+    const win = measure('match.win');
+    expect(bonus.n).toBeGreaterThan(commit.n);
+    expect(bonus.top).toBeGreaterThan(commit.top);
+    expect(bonus.end).toBeLessThan(win.end);
+    sfx.resetTableSfx();
+    expect(sfx.playTableSfx('deck.shuffle')).toBe(true);
+    expect(sfx.playTableSfx('seat.out')).toBe(true);
+    expect(sfx.playTableSfx('card.reverse')).toBe(true);
+    expect(sfx.playTableSfx('score.bonus')).toBe(false);
+    expect(sfx.playTableSfx('score.bonus', { priority: true })).toBe(true);
   });
 });
 

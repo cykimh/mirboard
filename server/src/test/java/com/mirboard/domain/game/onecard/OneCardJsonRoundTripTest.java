@@ -8,6 +8,7 @@ import static com.mirboard.domain.game.onecard.OneCardTables.heart;
 import static com.mirboard.domain.game.onecard.OneCardTables.seats;
 import static com.mirboard.domain.game.onecard.OneCardTables.spade;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -104,6 +105,27 @@ class OneCardJsonRoundTripTest {
         }
         assertThat(mapper.readValue("{\"@action\":\"DRAW\"}", OneCardAction.class))
                 .isEqualTo(new OneCardAction.Draw());
+    }
+
+    @Test
+    void the_timeout_draw_cannot_be_sent_by_a_client() {
+        // D-340 — 서버 timeoutAction 만 만든다. 클라가 위조해 timedOut 을 켜지 못하게 하위 타입에 없다.
+        assertThatThrownBy(() -> mapper.readValue("{\"@action\":\"TimeoutDraw\"}", OneCardAction.class))
+                .isInstanceOf(Exception.class);
+        assertThatThrownBy(() -> mapper.readValue("{\"@action\":\"TIMEOUT_DRAW\"}", OneCardAction.class))
+                .isInstanceOf(Exception.class);
+    }
+
+    @Test
+    void cards_drawn_carries_timed_out_and_old_json_reads_as_false() throws Exception {
+        OneCardEvent timed = new OneCardEvent.CardsDrawn(0, 1, OneCardEvent.DrawReason.TURN, 3, 20, true);
+        assertThat(mapper.readTree(mapper.writeValueAsString(timed)).get("timedOut").asBoolean()).isTrue();
+        assertThat(roundTrip(timed, OneCardEvent.class)).isEqualTo(timed);
+
+        String old = "{\"@event\":\"CARDS_DRAWN\",\"seat\":0,\"count\":1,\"reason\":\"TURN\","
+                + "\"handCount\":3,\"drawPileCount\":20}";
+        assertThat(mapper.readValue(old, OneCardEvent.class))
+                .isEqualTo(new OneCardEvent.CardsDrawn(0, 1, OneCardEvent.DrawReason.TURN, 3, 20));
     }
 
     /** sealed 계층 11종 하나씩. 새 이벤트가 생기면 아래 첫 단언이 이 목록을 고치라고 실패한다. */

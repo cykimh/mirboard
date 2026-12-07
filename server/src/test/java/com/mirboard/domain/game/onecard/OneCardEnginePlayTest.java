@@ -514,7 +514,32 @@ class OneCardEnginePlayTest {
         OneCardState state = seats(hand(heart(9), club(3)), hand(spade(4), spade(6), spade(8)))
                 .top(heart(5)).turn(0).build();
 
-        assertThat(engine(2).timeoutAction(state, 0)).isEqualTo(new Draw());
+        assertThat(engine(2).timeoutAction(state, 0)).isEqualTo(new OneCardAction.TimeoutDraw());
         assertThat(engine(2).timeoutAction(state, 1)).isNull();
+    }
+
+    @Test
+    void a_timed_out_draw_is_an_ordinary_draw_marked_timed_out() {
+        OneCardState state = seats(hand(heart(9), club(3)), hand(spade(4), spade(6), spade(8)))
+                .top(heart(5)).drawPile(diamond(9), diamond(10)).turn(0).build();
+
+        OneCardEngine.Result result = engine(2).apply(state, 0, new OneCardAction.TimeoutDraw(), NOW);
+
+        assertThat(result.newState().hands().get(0)).containsExactly(heart(9), club(3), diamond(9));
+        assertThat(result.events()).containsExactly(
+                new CardsDrawn(0, 1, DrawReason.TURN, 3, 1, true),
+                new HandUpdated(0, List.of(heart(9), club(3), diamond(9)), List.of(diamond(9)), 2),
+                new TurnChanged(1, 1, 0));
+    }
+
+    @Test
+    void a_timed_out_draw_under_attack_takes_the_whole_stack() {
+        OneCardState state = seats(hand(heart(9), club(3)), hand(spade(4), spade(6), spade(8)))
+                .top(heart(2)).attack(2).drawPile(diamond(9), diamond(10), diamond(11)).turn(0).build();
+
+        OneCardEngine.Result result = engine(2).apply(state, 0, new OneCardAction.TimeoutDraw(), NOW);
+
+        assertThat(result.events()).filteredOn(CardsDrawn.class::isInstance)
+                .containsExactly(new CardsDrawn(0, 2, DrawReason.ATTACK, 4, 1, true));
     }
 }

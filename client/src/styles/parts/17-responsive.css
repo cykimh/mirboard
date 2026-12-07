@@ -218,7 +218,8 @@
   :root:not(.motion-forced) .oc-theme-neon .oc-top[data-attack] > .oc-card::after,
   :root:not(.motion-forced) .oc-theme-neon .oc-race-vis-normal .oc-race-btn,
   :root:not(.motion-forced) .oc-theme-neon .oc-direction-arrow,
-  :root:not(.motion-forced) .oc-fly-fan-card {
+  :root:not(.motion-forced) .oc-fly-fan-card,
+  :root:not(.motion-forced) .oc-theme-neon .oc-match-end {
     animation: none;
   }
 
@@ -234,7 +235,8 @@
 :root.motion-off .oc-theme-neon .oc-top[data-attack] > .oc-card::after,
 :root.motion-off .oc-theme-neon .oc-race-vis-normal .oc-race-btn,
 :root.motion-off .oc-theme-neon .oc-direction-arrow,
-:root.motion-off .oc-fly-fan-card {
+:root.motion-off .oc-fly-fan-card,
+:root.motion-off .oc-theme-neon .oc-match-end {
   animation: none;
 }
 
@@ -890,6 +892,11 @@
   .yt-theme-salon .yt-card th,
   .yt-theme-salon .yt-card td {
     height: 36px;
+  }
+
+  /* D-340 — 판 아래 "최고 후보" 칩은 휴대폰·태블릿 세로 몫 — 2단에서는 점수표가 옆에 늘 보인다. */
+  .yt-table .yt-best {
+    display: none;
   }
 
   /* 주사위 크기는 **주사위 칸의 폭에서** 정한다(리뷰 — 고정 84px 이면 1024~1110px 에서 줄이 넘쳐 버튼만 찌그러지고 변수는 그대로라

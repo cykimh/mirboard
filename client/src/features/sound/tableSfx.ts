@@ -35,6 +35,8 @@ export type TableCue =
   | 'die.hold'
   | 'die.release'
   | 'score.commit'
+  // 상단 보너스 +35 가 처음 붙음(D-340 얏추) — 칸 적기 "딩-동"보다 한 뼘 큰 마림바 오름 + 반짝임.
+  | 'score.bonus'
   | 'ui.tap'
   // 차례 마감 직전(D-293 얏추) — 3·2 는 짧은 "똑", 1 은 조금 높게.
   | 'clock.tick'
@@ -285,6 +287,12 @@ const RECIPES: Record<TableCue, Recipe> = {
   },
   // 점수 칸에 적기 — 맑게 통통 "딩-동!"(다섯 도 위로).
   'score.commit': (ctx, t, g) => plucks(ctx, t, [783.99, 1174.66], 0.07, 0.08, 0.15 * g, 0.18),
+  // 상단 보너스 — 칸 적기 "딩-동"의 첫 음에서 통통 오르는 네 음(솔-시-레-솔) + 맨 위 반짝이는 두 방울. 판 끝 이김(`match.win`)보다 짧고 작다.
+  'score.bonus': (ctx, t, g) => {
+    const run = plucks(ctx, t, [783.99, 987.77, 1174.66, 1567.98], 0.065, 0.09, 0.16 * g, 0.32);
+    [2349.32, 3135.96].forEach((f, i) => tone(ctx, { f, at: t + 0.22 + i * 0.07, dur: 0.18, peak: 0.045 * g }));
+    return run;
+  },
   // 그 밖의 버튼 — 작은 "뽁" 하나.
   'ui.tap': (ctx, t, g) => {
     pop(ctx, t, 780, 0.13 * g, 0.055);

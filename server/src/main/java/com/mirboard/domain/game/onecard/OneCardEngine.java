@@ -127,7 +127,8 @@ public final class OneCardEngine {
         }
         return switch (action) {
             case OneCardAction.PlayCard play -> play(state, seat, play, now);
-            case OneCardAction.Draw __ -> draw(state, seat);
+            case OneCardAction.Draw __ -> draw(state, seat, false);
+            case OneCardAction.TimeoutDraw __ -> draw(state, seat, true);
             case OneCardAction.CallOneCard call -> press(state, seat, call.raceId(), true);
             case OneCardAction.Catch katch -> press(state, seat, katch.raceId(), false);
         };
@@ -181,7 +182,7 @@ public final class OneCardEngine {
         return new Result(t.freeze(), events);
     }
 
-    private Result draw(OneCardState state, int seat) {
+    private Result draw(OneCardState state, int seat, boolean timedOut) {
         requireTurn(state, seat);
         Table t = new Table(state);
         boolean attacked = t.attackStack > 0;
@@ -194,7 +195,7 @@ public final class OneCardEngine {
         t.passStreak = drawn.isEmpty() ? t.passStreak + 1 : 0;
         t.version++;
         events.add(new OneCardEvent.CardsDrawn(seat, drawn.size(),
-                attacked ? DrawReason.ATTACK : DrawReason.TURN, hand.size(), t.drawPile.size()));
+                attacked ? DrawReason.ATTACK : DrawReason.TURN, hand.size(), t.drawPile.size(), timedOut));
         events.add(new OneCardEvent.HandUpdated(seat, hand, drawn, t.version));
 
         if (hand.size() >= BANKRUPTCY_HAND_SIZE) {
@@ -400,7 +401,7 @@ public final class OneCardEngine {
 
     /** 턴 제한 초과 시의 안전 액션 — 먹기(§4). 차례가 아니면 null. */
     public OneCardAction timeoutAction(OneCardState state, int seat) {
-        return pendingSeats(state).contains(seat) ? new OneCardAction.Draw() : null;
+        return pendingSeats(state).contains(seat) ? new OneCardAction.TimeoutDraw() : null;
     }
 
     // ---------- helpers ----------

@@ -69,6 +69,12 @@ export interface LastPlay {
   under: { card: OneCardCard | null; declaredSuit: OneCardSuit | null };
 }
 
+/** D-340 — 내 차례가 시간 초과로 자동 먹기가 됐다: 이벤트 순번(안내를 다시 띄우는 키)·먹은 장수. */
+export interface TimeoutDraw {
+  seq: number;
+  count: number;
+}
+
 /** D-152 — 방금 먹은 카드(먹기 비행 효과): 순번·좌석·장수. 카드 내용은 비공개라 장수만. */
 export interface LastDraw {
   seq: number;
@@ -92,6 +98,13 @@ export interface OneCardRoomState {
   race: OneCardClientRace | null;
   lastRace: LastRace | null;
   result: OneCardMatchResult | null;
+  /**
+   * D-340 — 결과를 이 세션이 `MATCH_ENDED` 이벤트로 받았는지(스냅샷이면 false). 판 끝 붙잡기·승패음은 이벤트로 받은 결과에만
+   * (D-336 `useEndHold` — 게임판은 마운트 뒤 스토어를 비우고 결과를 비동기로 받으니 출처는 스토어가 알려 준다).
+   */
+  resultFresh: boolean;
+  /** D-340 — 내 시간 초과 자동 먹기 안내(이벤트로 받은 것만, 스냅샷은 비운다). 게임판이 닫으면 `clearTimeoutDraw`. */
+  timeoutDraw: TimeoutDraw | null;
   /** D-139 — 방금 낸 카드(카드 내기 비행 효과). 같은 이벤트를 두 번 적용해도 같다(순번이 같다). */
   lastPlay: LastPlay | null;
   /** D-152 — 방금 먹은 카드. 같은 이벤트를 두 번 적용해도 같다(순번이 같다). */
@@ -170,6 +183,8 @@ export interface OneCardActions {
    */
   notePressRejected: (code: 'BUSY' | 'NO_RACE') => boolean;
   clearRaceNotice: () => void;
+  /** D-340 — 시간 초과 안내를 닫는다(6초 뒤·[×]). */
+  clearTimeoutDraw: () => void;
   /** D-130 — 이 창이 낡았다고 의심되면 권위 스냅샷을 청한다. 같은 창으로는 한 번만(신호를 올리지 않는다). */
   requestRaceResync: (raceId: number) => void;
   /** D-140 — 이 차례가 0초를 지나 멈췄다고 의심되면 권위 스냅샷을 청한다. 같은 턴 번호로는 한 번만. */
@@ -196,6 +211,8 @@ const INITIAL: OneCardRoomState = {
   race: null,
   lastRace: null,
   result: null,
+  resultFresh: false,
+  timeoutDraw: null,
   lastPlay: null,
   lastDraw: null,
   discardTrail: [],
@@ -300,6 +317,9 @@ export const useOneCardStore = create<OneCardRoomState & OneCardActions>((set, g
       // 방금 닫힌 경쟁 안내는 서버 뷰에 없는 값이다 — 오래 떠났다 돌아와도 몇 분 전 줄이 남지 않게 비운다.
       lastRace: null,
       result: t.result,
+      // D-340 — 스냅샷으로 받은 결과는 그 순간이 이미 지났다(붙잡기·승패음 없음). 같은 결과를 이벤트로 이미 받았으면 그대로.
+      resultFresh: t.result !== null && state.result !== null && state.resultFresh,
+      timeoutDraw: null,
       discardTrail: sameCard(t.topCard, state.topCard) ? state.discardTrail : [],
       ...mine,
       // D-130 — 기다리던 누름은 같은 창이라도 비운다. 끊긴 사이에 보낸 누름은 버려졌을 수 있다(소켓이 이미 죽어 있었다) —
@@ -393,6 +413,11 @@ export const useOneCardStore = create<OneCardRoomState & OneCardActions>((set, g
             envelope.seq === undefined || state.lastDraw?.seq === envelope.seq
               ? state.lastDraw
               : { seq: envelope.seq, seat: p.seat, count: p.count },
+          // D-340 — 내 자리의 시간 초과 자동 먹기만 안내한다(남의 것은 좌석 장수로 충분). 순번 없는 이벤트·같은 이벤트는 그대로.
+          timeoutDraw:
+            p.timedOut && p.seat === state.mySeat && envelope.seq !== undefined && state.timeoutDraw?.seq !== envelope.seq
+              ? { seq: envelope.seq, count: p.count }
+              : state.timeoutDraw,
         });
         return 'applied';
       }
@@ -476,7 +501,15 @@ export const useOneCardStore = create<OneCardRoomState & OneCardActions>((set, g
 
       case 'MATCH_ENDED': {
         const p = payload as MatchEndedPayload;
-        set({ phase: 'ENDED', result: p, turnSeat: -1, race: null, press: null, turnClock: null });
+        set({
+          phase: 'ENDED',
+          result: p,
+          resultFresh: true,
+          turnSeat: -1,
+          race: null,
+          press: null,
+          turnClock: null,
+        });
         return 'applied';
       }
 
@@ -532,6 +565,10 @@ export const useOneCardStore = create<OneCardRoomState & OneCardActions>((set, g
 
   clearRaceNotice() {
     set({ raceNotice: null });
+  },
+
+  clearTimeoutDraw() {
+    set({ timeoutDraw: null });
   },
 
   requestRaceResync(raceId) {
