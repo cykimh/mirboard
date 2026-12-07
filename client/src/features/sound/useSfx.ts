@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { playSfxFile } from './sfxFiles';
 
 export type SfxKey = 'bomb' | 'straight-flush';
 
@@ -191,6 +192,8 @@ export function useSfx() {
 
   const play = useCallback((key: SfxKey) => {
     if (muted) return;
+    // D-372 — 운영자가 올린 파일(티츄 폭탄 칸 등)이 있으면 그것을.
+    if (playSfxFile(key) !== null) return;
     try {
       const audio = new Audio(SFX_URL[key]);
       audio.volume = 0.75;
@@ -205,6 +208,7 @@ export function useSfx() {
   /** 내 차례 알림 — 짧은 2음 합성(#9). mp3 불필요. 음소거 시 무음. */
   const playChime = useCallback(() => {
     if (muted) return;
+    if (playSfxFile('turn') !== null) return; // D-372 — 공용 "내 차례 알림" 칸.
     const ctx = getAudioCtx();
     if (!ctx) return;
     try {
@@ -224,6 +228,7 @@ export function useSfx() {
   const playSlam = useCallback(
     (delaySec = 0) => {
       if (muted) return;
+      if (playSfxFile('stone.slam', { delaySec }) !== null) return; // D-372
       const ctx = getAudioCtx();
       if (!ctx) return;
       try {
@@ -269,6 +274,7 @@ export function useSfx() {
   const playFive = useCallback(
     (delaySec = 0, stepSec = 0.14, count = 5) => {
       if (muted) return;
+      if (playSfxFile('five', { delaySec }) !== null) return; // D-372
       const ctx = getAudioCtx();
       if (!ctx) return;
       try {
@@ -397,6 +403,8 @@ export function useSfx() {
   const playRoll = useCallback(
     (mine = true) => {
       if (muted) return;
+      // D-372 — 올린 파일은 남의 굴림이면 합성음과 같은 비율로 작게.
+      if (playSfxFile('roll', { gain: mine ? 1 : ROLL_SFX_PEAK.other / ROLL_SFX_PEAK.mine }) !== null) return;
       const ctx = getAudioCtx();
       if (!ctx) return;
       try {
