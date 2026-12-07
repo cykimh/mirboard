@@ -30,6 +30,9 @@ const KEYS = [
   'yacht.made.YACHT',
   'onecard.call',
   'onecard.catch',
+  'yutmadang.throw.YUT',
+  'yutmadang.throw.MO',
+  'yutmadang.throw.BACK_DO',
 ];
 
 function renderPage() {
@@ -55,7 +58,7 @@ describe('AdminSoundsPage (D-265)', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
   });
 
-  it('키 7개를 한국어 이름으로 보이고, 올린 것과 기본 음성을 구분한다', async () => {
+  it('키 10개를 한국어 이름으로 보이고, 올린 것과 기본 음성을 구분한다', async () => {
     renderPage();
 
     const uploaded = await screen.findByTestId('sound-onecard.call');
@@ -69,7 +72,7 @@ describe('AdminSoundsPage (D-265)', () => {
     expect(within(fallback).getByText('기본 음성')).toBeInTheDocument();
     expect(within(fallback).queryByRole('button', { name: /지우기/ })).toBeNull();
 
-    expect(screen.getAllByRole('listitem')).toHaveLength(7);
+    expect(screen.getAllByRole('listitem')).toHaveLength(KEYS.length);
     expect(adminList).toHaveBeenCalledWith('tok');
   });
 

@@ -160,10 +160,49 @@ function pluck(ctx: AudioContext, at: number, f: number, peak: number, dur: numb
   tone(ctx, { f: f * 4, at, dur: Math.max(0.03, dur * 0.3), peak: peak * 0.22 });
 }
 
-/** 나무 "톡" — 짧게 떨어지는 세모파 바탕 + 살짝 튀는 사인 한 방울(윷가락·나무 말). */
-function woodTok(ctx: AudioContext, at: number, f: number, peak: number, dur = 0.06) {
-  tone(ctx, { f: f * 1.5, to: f, glide: 0.02, at, dur, peak, type: 'triangle' });
-  tone(ctx, { f: f * 2.76, at, dur: Math.max(0.025, dur * 0.4), peak: peak * 0.3 });
+/**
+ * 나무 "딱" (D-371 — 윷가락·나무 말). 단단한 나무끼리 부딪는 소리를 잡음 없이: 살짝 떨어지며 시작하는 세모파 몸통 + 정수배가 아닌
+ * 두 윗소리(2.71배·4.37배)가 몸통보다 먼저 꺼진다. 길이는 20~75ms — 길어지면 나무가 아니라 종소리가 된다.
+ */
+function woodClack(ctx: AudioContext, at: number, f: number, peak: number, dur = 0.045) {
+  tone(ctx, { f: f * 1.35, to: f, glide: 0.012, at, dur, peak, type: 'triangle' });
+  tone(ctx, { f: f * 2.71, at, dur: Math.max(0.02, dur * 0.55), peak: peak * 0.34 });
+  tone(ctx, { f: f * 4.37, at, dur: 0.02, peak: peak * 0.14 });
+}
+
+/** 멍석·말판이 받는 낮은 "툭" — 나무 소리 밑에 깔린다. */
+function matThud(ctx: AudioContext, at: number, peak: number) {
+  tone(ctx, { f: 170, to: 95, glide: 0.04, at, dur: 0.07, peak });
+}
+
+/** 장구 북편 "쿵" — 낮게 내려앉는 사인 + 가죽이 튀는 짧은 윗소리. */
+function drumKung(ctx: AudioContext, at: number, peak: number, dur = 0.26) {
+  tone(ctx, { f: DRUM_KUNG_HZ, to: 82, glide: 0.08, at, dur, peak });
+  tone(ctx, { f: 300, to: 170, glide: 0.03, at, dur: 0.07, peak: peak * 0.35 });
+}
+
+/** 장구 채편 "덕" — 높고 마른 한 방. */
+function drumDeok(ctx: AudioContext, at: number, peak: number) {
+  tone(ctx, { f: 720, to: 560, glide: 0.015, at, dur: 0.06, peak, type: 'triangle' });
+  tone(ctx, { f: 1900, at, dur: 0.025, peak: peak * 0.3 });
+}
+
+/** 장구 "덩" — 양쪽을 같이. */
+function drumDeong(ctx: AudioContext, at: number, peak: number, dur?: number) {
+  drumKung(ctx, at, peak, dur);
+  drumDeok(ctx, at, peak * 0.7);
+}
+
+/** 꽹과리풍 "깽" — 정수배가 아닌 사인 부분음 넷이 짧게 울린다(쇠 소리지만 잡음·거친 파형 없이). */
+function gongKkwaeng(ctx: AudioContext, at: number, peak: number, dur: number) {
+  [1, 1.48, 2.09, 2.83].forEach((r, i) =>
+    tone(ctx, { f: 1150 * r * 1.03, to: 1150 * r, glide: 0.05, at, dur: dur * (1 - i * 0.15), peak: peak * (1 - i * 0.2) }),
+  );
+}
+
+/** 던질 때마다 가락 소리가 조금씩 다르게(±4%). */
+function grain(): number {
+  return 1 + (Math.random() - 0.5) * 0.08;
 }
 
 /** 소리 하나를 예약하고 길이(초)를 돌려준다. `g` 는 크기 배율, `t` 는 시작 시각. */
@@ -472,56 +511,92 @@ const RECIPES: Record<TableCue, Recipe> = {
     for (let i = 0; i < n; i++) pop(ctx, t + i * FLIP_STEP_SEC, 660, 0.06 * g, 0.04);
     return (n - 1) * FLIP_STEP_SEC + 0.04;
   },
-  // ── 윷마당(D-350) ──
-  // 흔들기 — 손안에서 가락 넷이 달그락: 낮은 나무 "톡" 세 번(높이가 조금씩 다르다). 꾹 누르는 동안 내 화면에서만 되풀이된다.
+  // ── 윷마당(D-350, 소리는 D-371 — 실제 윷놀이처럼) ──
+  // 흔들기 — 손안에서 가락 넷이 맞부딪는 달그락: 짧은 나무 "딱" 3~5개가 고르지 않은 간격·높이·세기로. 꾹 누르는 동안 내 화면에서만
+  // 되풀이되고, 부를 때마다 다르게 난다.
   'yut.shake': (ctx, t, g) => {
-    [349.23, 440, 392].forEach((f, i) => woodTok(ctx, t + i * 0.055, f, 0.09 * g));
-    return 0.17;
+    const n = 3 + Math.min(2, Math.floor(Math.random() * 3));
+    let at = t;
+    for (let i = 0; i < n; i++) {
+      const f = YUT_STICK_HZ[Math.min(YUT_STICK_HZ.length - 1, Math.floor(Math.random() * YUT_STICK_HZ.length))] * grain();
+      woodClack(ctx, at, f, (0.05 + Math.random() * 0.05) * g, 0.03 + Math.random() * 0.015);
+      at += 0.025 + Math.random() * 0.04;
+    }
+    return at - t + 0.03;
   },
-  // 떨어짐 — 가락 넷이 멍석에 "토도독"(CSS `ym-stick-drop` 의 가락 간격과 같은 박자), 이어서 결과 가락:
-  // 빽도는 미끄러져 내려가는 휘파람, 도·개·걸은 한·두·세 음, 윷은 네 음 + 반짝, 모는 다섯 음 + 길게 울리는 꼭대기.
+  // 떨어짐 — 가락 넷이 멍석에 시차를 두고 "탁·탁 타닥" 떨어져(가락마다 높이가 다르다) 한 번씩 작게 튀고, 하나는 한 번 더 구른다.
+  // 박자는 CSS `ym-stick-drop` 의 닿는 때·다시 닿는 때 그대로. 이어서 결과 마무리: 빽도는 가락이 삐끗 구르다 미끄러지는 우스운
+  // 소리, 도·개·걸은 담백한 나무 음 한·두·세 개, 윷은 장구 "덩 덕 쿵", 모는 "덩 덕 덕 덩" + 꽹과리 "깽".
   'yut.land': (ctx, t, g, call) => {
     const level = Math.max(0, Math.min(5, Math.round(call.level ?? 1)));
-    [466.16, 392, 523.25, 349.23].forEach((f, i) => woodTok(ctx, t + i * YUT_LAND_STEP_SEC, f, 0.13 * g));
-    const at = t + YUT_LAND_RESULT_SEC;
+    YUT_STICK_HZ.forEach((f0, i) => {
+      const f = f0 * grain();
+      const lag = i * YUT_LAND_STEP_SEC + YUT_STICK_LAG_SEC[i];
+      woodClack(ctx, t + YUT_LAND_HIT_SEC + lag, f, 0.15 * g, 0.05);
+      matThud(ctx, t + YUT_LAND_HIT_SEC + lag, 0.07 * g);
+      woodClack(ctx, t + YUT_LAND_BOUNCE_SEC + lag, f * 1.06, 0.075 * g, 0.035);
+    });
+    woodClack(ctx, t + YUT_LAND_BOUNCE_SEC + YUT_LAND_STEP_SEC + 0.06, YUT_STICK_HZ[1] * 1.12, 0.045 * g, 0.03);
+    const at = t + YUT_LAND_FINISH_SEC;
     if (level === 0) {
-      tone(ctx, { f: 587.33, to: 293.66, at, dur: 0.24, peak: 0.14 * g });
-      pop(ctx, at + 0.22, 261.63, 0.12 * g, 0.1);
-      return YUT_LAND_RESULT_SEC + 0.32;
+      [900, 760, 620].forEach((f, i) => woodClack(ctx, at + [0, 0.07, 0.16][i], f, (0.09 - i * 0.02) * g, 0.04));
+      tone(ctx, { f: 520, to: 170, at: at + 0.1, dur: 0.26, peak: 0.13 * g });
+      pop(ctx, at + 0.36, 147, 0.13 * g, 0.12);
+      return YUT_LAND_FINISH_SEC + 0.48;
     }
-    const SCALE = [523.25, 659.25, 783.99, 1046.5, 1318.51];
-    const big = level >= 4;
-    const len = plucks(ctx, at, SCALE.slice(0, level), 0.07, 0.1, (big ? 0.16 : 0.14) * g, big ? 0.34 : 0.16);
-    if (big) tone(ctx, { f: level === 5 ? 2637.02 : 2093, at: at + (level - 1) * 0.07, dur: 0.3, peak: 0.045 * g });
-    return YUT_LAND_RESULT_SEC + len;
+    if (level <= 3) {
+      return YUT_LAND_FINISH_SEC + plucks(ctx, at, [392, 493.88, 587.33].slice(0, level), 0.085, 0.11, 0.13 * g, 0.16);
+    }
+    if (level === 4) {
+      drumDeong(ctx, at, 0.22 * g);
+      drumDeok(ctx, at + 0.11, 0.15 * g);
+      drumKung(ctx, at + 0.22, 0.22 * g, 0.3);
+      pluck(ctx, at, 783.99, 0.1 * g, 0.12);
+      pluck(ctx, at + 0.22, 1046.5, 0.11 * g, 0.26);
+      return YUT_LAND_FINISH_SEC + 0.52;
+    }
+    drumDeong(ctx, at, 0.22 * g);
+    drumDeok(ctx, at + 0.09, 0.15 * g);
+    drumDeok(ctx, at + 0.17, 0.16 * g);
+    drumDeong(ctx, at + 0.26, 0.24 * g);
+    gongKkwaeng(ctx, at + 0.26, 0.06 * g, 0.28);
+    [783.99, 1046.5, 1318.51].forEach((f, i) => pluck(ctx, at + [0, 0.09, 0.17][i], f, 0.1 * g, 0.09));
+    return YUT_LAND_FINISH_SEC + 0.54;
   },
-  // 말 놓기 — 나무 말이 판에 "톡".
+  // 말 놓기 — 나무 말을 판에 "톡"(나무 딱 + 판이 받는 낮은 툭).
   'piece.step': (ctx, t, g) => {
-    woodTok(ctx, t, 329.63, 0.17 * g, 0.09);
-    return 0.09;
+    woodClack(ctx, t, 640, 0.17 * g, 0.075);
+    matThud(ctx, t, 0.08 * g);
+    return 0.08;
   },
-  // 업기 — 말 위에 말이 "톡톡"(두 번째가 조금 높다).
+  // 업기 — 말 위에 말이 겹치는 "톡톡"(두 번째는 나무끼리라 더 높고 마르다).
   'piece.stack': (ctx, t, g) => {
-    woodTok(ctx, t, 329.63, 0.15 * g, 0.07);
-    woodTok(ctx, t + 0.08, 493.88, 0.17 * g, 0.11);
-    return 0.19;
+    woodClack(ctx, t, 640, 0.14 * g, 0.06);
+    matThud(ctx, t, 0.07 * g);
+    woodClack(ctx, t + 0.085, 880, 0.17 * g, 0.07);
+    return 0.16;
   },
-  // 잡기 — "톡" 치고, 맞은 말이 휘익 날아가고, 통통 두 음으로 맺는다(한 번 더!).
+  // 잡기 — 상대 말을 쳐내는 시원한 "딱", 맞은 말이 휙 날아가고, 작은 장구 "덩 덕"으로 맺는다(한 번 더!).
   'piece.capture': (ctx, t, g) => {
-    woodTok(ctx, t, 392, 0.19 * g, 0.07);
-    tone(ctx, { f: 520, to: 1560, at: t + 0.04, dur: 0.16, peak: 0.12 * g });
-    return 0.2 + plucks(ctx, t + 0.2, [783.99, 1174.66], 0.07, 0.09, 0.16 * g, 0.2);
-  },
-  // 내 말이 잡힘 — 낮게 내려앉는 미끄럼 + 바닥의 "툭".
-  'piece.home': (ctx, t, g) => {
-    tone(ctx, { f: 392, to: 196, at: t, dur: 0.22, peak: 0.16 * g, type: 'triangle' });
-    woodTok(ctx, t + 0.2, 164.81, 0.17 * g, 0.14);
+    woodClack(ctx, t, 1480, 0.21 * g, 0.055);
+    woodClack(ctx, t + 0.004, 1110, 0.11 * g, 0.05);
+    tone(ctx, { f: 700, to: 1700, at: t + 0.03, dur: 0.12, peak: 0.07 * g });
+    drumDeong(ctx, t + 0.13, 0.17 * g, 0.2);
+    drumDeok(ctx, t + 0.25, 0.14 * g);
     return 0.34;
   },
-  // 말이 남 — 솔·시·레·높은 솔로 통통 올라가 맑게 맺는다.
+  // 내 말이 잡힘 — 속 빈 나무 "톡" 뒤에 낮게 내려앉는 미끄럼, 힘 빠진 "쿵".
+  'piece.home': (ctx, t, g) => {
+    woodClack(ctx, t, 520, 0.13 * g, 0.06);
+    tone(ctx, { f: 392, to: 185, at: t + 0.02, dur: 0.24, peak: 0.14 * g, type: 'triangle' });
+    drumKung(ctx, t + 0.24, 0.14 * g, 0.22);
+    return 0.46;
+  },
+  // 말이 남 — 장구 "덩"에 얹혀 솔·시·레·높은 솔로 통통 올라가고 꽹과리가 짧게 받는다.
   'piece.finish': (ctx, t, g) => {
-    const len = plucks(ctx, t, [783.99, 987.77, 1174.66, 1567.98], 0.065, 0.09, 0.15 * g, 0.3);
-    tone(ctx, { f: 3135.96, at: t + 0.2, dur: 0.22, peak: 0.035 * g });
+    drumDeong(ctx, t, 0.18 * g);
+    const len = 0.05 + plucks(ctx, t + 0.05, [783.99, 987.77, 1174.66, 1567.98], 0.065, 0.09, 0.15 * g, 0.3);
+    gongKkwaeng(ctx, t + 0.245, 0.04 * g, 0.26);
     return len;
   },
   // 카드 쓰기 — 종이가 "삭" 넘어가는 짧은 미끄럼 + 두 음.
@@ -540,9 +615,23 @@ const RECIPES: Record<TableCue, Recipe> = {
 
 /** 윷 결과 → `yut.land` 의 `level`. */
 export const YUT_LAND_LEVEL = { BACK_DO: 0, DO: 1, GAE: 2, GEOL: 3, YUT: 4, MO: 5 } as const;
-/** `yut.land` 박자(초) — 가락 사이 간격과, 결과 가락이 시작하는 때. CSS `ym-stick-drop` 의 지연·길이와 같은 값(31 의 윷가락 구역). */
-export const YUT_LAND_STEP_SEC = 0.05;
-export const YUT_LAND_RESULT_SEC = 0.3;
+/**
+ * `yut.land` 박자(초) — 윷마당 던지기 연출(`features/yutmadang/YutSticks` 의 `YUT_TOSS_MS`·`YUT_STICK_STEP_MS`·`YUT_LAND_MS`·
+ * `YUT_RESULT_MS`, D-370)과 같은 값이다(공용 코드라 게임 폴더를 import 하지 않는다 — `yutMadangSfx.test` 가 두 값을 대조).
+ * 가락 i 는 `HIT + i·STEP` 에 멍석에 처음 닿고(`ym-stick-toss` 60%), `BOUNCE + i·STEP` 에 튀었다 다시 닿는다(84%).
+ * 결과 도장은 `RESULT` 에 찍히기 시작해 `FINISH` 쯤 다 찍힌다 — 결과 마무리(장구·외침)는 튐이 가라앉은 `FINISH` 에 시작한다.
+ */
+export const YUT_LAND_STEP_SEC = 0.06;
+export const YUT_LAND_HIT_SEC = 0.456;
+export const YUT_LAND_BOUNCE_SEC = 0.638;
+export const YUT_LAND_RESULT_SEC = 0.726;
+export const YUT_LAND_FINISH_SEC = 0.926;
+/** 가락 넷의 몸통 음높이(Hz) — 저마다 다르다. 던질 때마다 ±4% 흔들린다. */
+export const YUT_STICK_HZ = [1180, 1390, 1040, 1560] as const;
+/** 가락마다 박자에서 살짝 어긋나는 양(초) — 넷이 자로 잰 듯 떨어지지 않게("탁·탁 타닥"). */
+export const YUT_STICK_LAG_SEC = [0, 0.012, -0.01, 0.016] as const;
+/** 장구 "쿵"이 시작하는 음높이(Hz). */
+export const DRUM_KUNG_HZ = 150;
 
 /** 온도 0~100 → 음 높이: 0° 는 낮은 미(329.63Hz), 100° 는 그 두 옥타브 위. 5음계 계단에 맞춰 어느 온도든 고운 음이 난다. */
 export function tempPitch(level: number | undefined): number {

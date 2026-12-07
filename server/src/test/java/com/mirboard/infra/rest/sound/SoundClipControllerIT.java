@@ -15,6 +15,7 @@ import com.mirboard.domain.lobby.auth.JwtService;
 import com.mirboard.domain.lobby.auth.User;
 import com.mirboard.domain.lobby.auth.UserRepository;
 import com.mirboard.domain.sound.SoundClipRepository;
+import com.mirboard.domain.sound.SoundClipKey;
 import com.mirboard.domain.sound.SoundClipService;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
@@ -184,10 +185,10 @@ class SoundClipControllerIT {
                 .andExpect(jsonPath("$.contentType").value("audio/mpeg"))
                 .andExpect(jsonPath("$.byteSize").value(2048));
 
-        // 관리 목록 — 허용 키 7개와 올라온 클립 하나.
+        // 관리 목록 — 허용 키 전부와 올라온 클립 하나.
         mockMvc.perform(get("/api/admin/sounds").header("Authorization", bearer(admin)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.keys.length()").value(7))
+                .andExpect(jsonPath("$.keys.length()").value(SoundClipKey.ALLOWED.size()))
                 .andExpect(jsonPath("$.clips.length()").value(1))
                 .andExpect(jsonPath("$.clips[0].key").value(KEY))
                 .andExpect(jsonPath("$.maxBytes").value(SoundClipService.MAX_BYTES));

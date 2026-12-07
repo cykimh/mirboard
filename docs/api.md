@@ -841,7 +841,7 @@ multipart `file` — 서버가 128px PNG 로 정규화해 BYTEA 저장(upsert). 
 
 얏추 족보·원카드 외침의 음성 파일. 키는 서버 허용 목록(`SoundClipKey`)뿐이다 —
 `yacht.made.SMALL_STRAIGHT`·`yacht.made.FULL_HOUSE`·`yacht.made.LARGE_STRAIGHT`·`yacht.made.FOUR_OF_A_KIND`·`yacht.made.YACHT`·
-`onecard.call`·`onecard.catch`. 올린 파일이 없는 키는 클라가 브라우저 읽어 주기(`speechSynthesis`)로 대신한다.
+`onecard.call`·`onecard.catch`·`yutmadang.throw.YUT`·`yutmadang.throw.MO`·`yutmadang.throw.BACK_DO`(D-371). 올린 파일이 없는 키는 클라가 브라우저 읽어 주기(`speechSynthesis`)로 대신한다.
 
 ### GET `/sounds` *(공개, 비-`/api`)*
 올라와 있는 키 → 버전(바뀐 시각 ms). `Cache-Control: no-cache`. 클라는 버전을 재생 주소에 붙인다(`/sounds/{key}?v=<버전>`).
