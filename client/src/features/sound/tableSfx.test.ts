@@ -201,6 +201,105 @@ describe('tableSfx — 소리', () => {
   });
 });
 
+/** D-371 — 윷마당 소리를 실제 윷놀이처럼: 나무 가락의 시차, 결과별 마무리, 나무 말. */
+describe('tableSfx — 윷마당(D-371)', () => {
+  const T0 = 10; // FakeAudioContext.currentTime
+
+  async function play(cue: TableCue, level?: number) {
+    const sfx = await fresh();
+    vi.spyOn(Math, 'random').mockReturnValue(0.5); // 가락 흔들림 0
+    audioLog.reset();
+    sfx.playTableSfx(cue, { level });
+    vi.restoreAllMocks();
+    return { sfx, tones: [...audioLog.tones] };
+  }
+
+  it('던진 가락 넷은 같은 시각에 울리지 않고 음높이도 저마다 다르다 — 박자는 CSS 의 닿는 때·다시 닿는 때', async () => {
+    const { sfx, tones } = await play('yut.land', 2);
+    // 나무 "딱"의 몸통(세모파)만 — 개의 마무리는 사인뿐이라 섞이지 않는다.
+    const clacks = tones.filter((t) => t.type === 'triangle');
+    // 처음 닿는 소리가 크고, 튀었다 다시 닿는 소리는 작다(마지막 가락이 닿을 때 첫 가락은 벌써 튄다 — 시각으로는 못 가른다).
+    const hits = clacks.filter((t) => t.peak > 0.1);
+    expect(hits).toHaveLength(4);
+    expect(new Set(hits.map((t) => t.start.toFixed(3))).size).toBe(4);
+    expect(new Set(hits.map((t) => Math.round(t.freq))).size).toBe(4);
+    hits.forEach((t, i) => {
+      const beat = T0 + sfx.YUT_LAND_HIT_SEC + i * sfx.YUT_LAND_STEP_SEC;
+      expect(Math.abs(t.start - beat)).toBeLessThan(0.02); // 박자에서 살짝만 어긋난다
+    });
+    // 튀었다 다시 닿는 소리(가락마다 하나 + 한 번 더 구르는 하나)는 처음보다 작다.
+    const bounces = clacks.filter((t) => t.peak <= 0.1);
+    expect(bounces).toHaveLength(5);
+    expect(Math.min(...bounces.map((t) => t.start))).toBeGreaterThanOrEqual(T0 + sfx.YUT_LAND_BOUNCE_SEC - 0.02);
+    // 아무것도 가락이 닿기 전에 울리지 않는다.
+    expect(Math.min(...tones.map((t) => t.start))).toBeGreaterThanOrEqual(T0 + sfx.YUT_LAND_HIT_SEC - 0.02);
+  });
+
+  it('결과 마무리 — 도·개·걸은 담백하게 한·두·세 음, 윷·모만 장구가 울리고 모가 가장 푸짐하다. 빽도는 미끄러져 내려간다', async () => {
+    const finish = async (level: number) => {
+      const { sfx, tones } = await play('yut.land', level);
+      const after = tones.filter((t) => t.start >= T0 + sfx.YUT_LAND_FINISH_SEC - 0.001);
+      return { after, drums: after.filter((t) => t.freq === sfx.DRUM_KUNG_HZ).length };
+    };
+    const back = await finish(0);
+    const doo = await finish(1);
+    const gae = await finish(2);
+    const geol = await finish(3);
+    const yut = await finish(4);
+    const mo = await finish(5);
+    expect([doo, gae, geol].map((r) => r.drums)).toEqual([0, 0, 0]);
+    expect(doo.after.length).toBeLessThan(gae.after.length);
+    expect(gae.after.length).toBeLessThan(geol.after.length);
+    expect(yut.drums).toBe(2);
+    expect(mo.drums).toBe(2);
+    expect(yut.after.length).toBeGreaterThan(geol.after.length);
+    expect(mo.after.length).toBeGreaterThan(yut.after.length);
+    expect(back.drums).toBe(0);
+    // 빽도의 가장 긴 소리는 높은 데서 시작하는 미끄럼(도·개·걸의 음보다 길다).
+    const longest = (r: typeof back) => Math.max(...r.after.map((t) => t.stop - t.start));
+    expect(longest(back)).toBeGreaterThan(longest(geol));
+  });
+
+  it('흔들기는 짧은 나무 "딱" 3~5개 — 부를 때마다 수·박자가 다르다', async () => {
+    const sfx = await fresh();
+    const shake = (r: number) => {
+      vi.spyOn(Math, 'random').mockReturnValue(r);
+      audioLog.reset();
+      sfx.resetTableSfx();
+      sfx.playTableSfx('yut.shake');
+      vi.restoreAllMocks();
+      return audioLog.tones.filter((t) => t.type === 'triangle');
+    };
+    const few = shake(0);
+    const many = shake(0.999);
+    expect(few).toHaveLength(3);
+    expect(many).toHaveLength(5);
+    for (const t of [...few, ...many]) expect(t.stop - t.start).toBeLessThan(0.08);
+    const gap = (ts: typeof few) => ts[1].start - ts[0].start;
+    expect(gap(many)).toBeGreaterThan(gap(few));
+    // 220ms 마다 되풀이돼도 겹쳐 쌓이지 않는다.
+    expect(Math.max(...many.map((t) => t.stop)) - T0).toBeLessThan(0.33);
+  });
+
+  it('말 — 놓기는 나무 "톡" 하나, 업기는 둘, 잡기는 가장 큰 "딱" + 장구, 잡힘·나기도 북이 받는다', async () => {
+    const body = (tones: typeof audioLog.tones) => tones.filter((t) => t.type === 'triangle');
+    const step = await play('piece.step');
+    const stack = await play('piece.stack');
+    const capture = await play('piece.capture');
+    const home = await play('piece.home');
+    const finishCue = await play('piece.finish');
+    expect(body(step.tones)).toHaveLength(1);
+    expect(body(stack.tones)).toHaveLength(2);
+    expect(body(stack.tones)[1].freq).toBeGreaterThan(body(stack.tones)[0].freq);
+    const loudest = (tones: typeof audioLog.tones) => Math.max(...tones.map((t) => t.peak));
+    expect(loudest(capture.tones)).toBeGreaterThan(loudest(step.tones));
+    const drums = (r: typeof step) => r.tones.filter((t) => t.freq === r.sfx.DRUM_KUNG_HZ).length;
+    expect([drums(step), drums(stack), drums(capture), drums(home), drums(finishCue)]).toEqual([0, 0, 1, 1, 1]);
+    // 잡힘은 내려앉고(낮게 끝), 나기는 높이 올라간다.
+    expect(Math.max(...home.tones.map((t) => t.freq))).toBeLessThan(Math.max(...finishCue.tones.map((t) => t.freq)));
+  });
+});
+
 describe('tableSfx — 얏추 상단 보너스(D-340)', () => {
   it('보너스는 칸 적기보다 음이 많고 높이 올라가며, 판 끝 이김보다 짧다. priority 면 상한에 걸려도 울린다', async () => {
     const sfx = await fresh();

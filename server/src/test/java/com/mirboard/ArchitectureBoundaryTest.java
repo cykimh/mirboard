@@ -65,7 +65,7 @@ class ArchitectureBoundaryTest {
             // OMOK_RULE — 오목 룰 방 옵션(D-176·D-177). 방 옵션 열거형이 core 에 있다.
             "com/mirboard/domain/game/core/RoomOption.java", Set.of("omok"),
             // 음성 클립 키 허용 목록 — 클라 VOICE_CLIPS 와 같은 값(D-265).
-            "com/mirboard/domain/sound/SoundClipKey.java", Set.of("yacht", "onecard"));
+            "com/mirboard/domain/sound/SoundClipKey.java", Set.of("yacht", "onecard", "yutmadang"));
 
     /** 규칙 3 의 허용 — 라운드 스타터(파일 이름 규칙). */
     private static final Pattern ROUND_STARTER =

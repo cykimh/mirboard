@@ -1,4 +1,5 @@
-import { YUT_LAND_LEVEL, type TableCueCall } from '@/features/sound/tableSfx';
+import { YUT_LAND_FINISH_SEC, YUT_LAND_LEVEL, type TableCueCall } from '@/features/sound/tableSfx';
+import type { VoiceKey } from '@/features/sound/voiceClips';
 import { matchOutcomeCue } from '@/components/game/matchEnd';
 import type { CardUsedPayload, PieceMovedPayload, ThrowsOfferedPayload, YutMatchResult, YutThrownPayload } from '@/types/yutmadang';
 import type { YutMadangRoomState } from './yutMadangStore';
@@ -38,15 +39,19 @@ export const AFTER_STEP_SEC = 0.16;
 
 /**
  * 윷마당 공개 이벤트 → 효과음(순수 함수 — 이벤트와 적용 전후 상태, 듣는 사람 좌석만 본다). 내 차례 알림음은 게임판의 `playChime`,
- * 흔드는 동안의 `yut.shake` 는 게임판이 내 화면에서만 낸다(남의 흔들기는 소리 없음 — 얏추 D-268 과 같다).
+ * 흔드는 동안의 `yut.shake`(손안의 가락 달그락 — 부를 때마다 다르다)는 게임판이 내 화면에서만 낸다(남의 흔들기는 소리 없음 — 얏추 D-268 과 같다).
  *
  * <pre>
- * YUT_THROWN      yut.land(level = 빽도 0·도 1·개 2·걸 3·윷 4·모 5 — 윷·모는 신나는 가락)
- * THROWS_OFFERED  yut.land(오곡밥의 두 번 던지기 — 둘 중 높은 결과의 가락)
- * PIECE_MOVED     났으면 piece.finish, 내 편 말 위에 섰으면 piece.stack, 아니면 piece.step
- *                 + 잡았으면 piece.capture(내 편이 잡았으면 주인공 소리) — 내 편 말이 잡혔으면 대신 piece.home(주인공 소리)
+ * YUT_THROWN      yut.land(level = 빽도 0·도 1·개 2·걸 3·윷 4·모 5) — 가락 넷이 멍석에 "탁·탁 타닥" 떨어진 뒤 결과 마무리:
+ *                 빽도는 삐끗 구르다 미끄러지는 소리, 도·개·걸은 담백한 나무 음 한·두·세 개, 윷은 장구 "덩 덕 쿵", 모는 "덩 덕 덕 덩" + 꽹과리
+ *                 + 윷·모·빽도면 외침(음성 — {@link yutMadangVoice}, 도·개·걸은 외치지 않는다)
+ * THROWS_OFFERED  yut.land(오곡밥의 두 번 던지기 — 둘 중 높은 결과의 마무리) + 그 결과가 윷·모면 외침
+ * PIECE_MOVED     났으면 piece.finish(장구 "덩" + 올라가는 가락 + 꽹과리), 내 편 말 위에 섰으면 piece.stack(나무 "톡톡"),
+ *                 아니면 piece.step(나무 말을 판에 "톡")
+ *                 + 잡았으면 piece.capture(시원한 "딱" + 작은 장구 — 내 편이 잡았으면 주인공 소리)
+ *                   — 내 편 말이 잡혔으면 대신 piece.home(내려앉는 소리 + 힘 빠진 "쿵", 주인공 소리)
  *                 + 복 칸이면 bok.open
- * CARD_USED       card.use + 그 카드로 내 편 말이 대기로 갔으면 piece.home(주인공 소리), 다시 던졌으면(더위팔기) yut.land
+ * CARD_USED       card.use + 그 카드로 내 편 말이 대기로 갔으면 piece.home(주인공 소리), 다시 던졌으면(더위팔기) yut.land(+ 외침)
  * CARD_GAINED     받았으면 card.draw(안 받기는 조용)
  * CARD_DISCARDED  card.skip
  * SEAT_OUT        seat.out
@@ -97,7 +102,7 @@ export function yutMadangCues(
       if (mySide >= 0 && p.sentHome.some(([side]) => side === mySide)) {
         cues.push({ cue: 'piece.home', delaySec: 0.2, priority: true });
       }
-      if (p.rethrow) cues.push({ cue: 'yut.land', level: YUT_LAND_LEVEL[p.rethrow], gain: g, delaySec: 0.25 });
+      if (p.rethrow) cues.push({ cue: 'yut.land', level: YUT_LAND_LEVEL[p.rethrow], gain: g, delaySec: RETHROW_DELAY_SEC });
       return cues;
     }
     case 'CARD_GAINED': {
@@ -114,6 +119,44 @@ export function yutMadangCues(
     }
     default:
       return [];
+  }
+}
+
+/** 다시 던지기(더위팔기)의 윷 소리가 카드 소리 뒤에 오는 간격(초). */
+export const RETHROW_DELAY_SEC = 0.25;
+
+const SHOUT: Partial<Record<string, VoiceKey>> = {
+  YUT: 'yutmadang.throw.YUT',
+  MO: 'yutmadang.throw.MO',
+  BACK_DO: 'yutmadang.throw.BACK_DO',
+};
+
+/**
+ * D-371 — 던진 결과의 외침("윷이야!"·"모야!"·"빽도!"). 내 던지기든 남의 던지기든 모두가 듣는다(원카드 외침과 같다 — D-265).
+ * 도·개·걸은 외치지 않는다(너무 잦다). 외침은 가락이 다 떨어지고 결과 마무리가 시작하는 때({@link YUT_LAND_FINISH_SEC})에 맞춘다.
+ * 소리를 내는 것은 sink 의 `playVoice` 한 곳 — 여기는 무엇을 언제 외칠지만 정한다.
+ */
+export function yutMadangVoice(envelope: { type: string; payload: unknown }): { key: VoiceKey; delayMs: number } | null {
+  const finish = YUT_LAND_FINISH_SEC * 1000;
+  switch (envelope.type) {
+    case 'YUT_THROWN': {
+      const key = SHOUT[(envelope.payload as YutThrownPayload).result];
+      return key ? { key, delayMs: finish } : null;
+    }
+    case 'THROWS_OFFERED': {
+      // 두 번 던지기 — 효과음처럼 둘 중 높은 쪽만, 윷·모일 때만 외친다.
+      const results = (envelope.payload as ThrowsOfferedPayload).results;
+      const best = results.includes('MO') ? 'MO' : results.includes('YUT') ? 'YUT' : null;
+      const key = best ? SHOUT[best] : undefined;
+      return key ? { key, delayMs: finish } : null;
+    }
+    case 'CARD_USED': {
+      const rethrow = (envelope.payload as CardUsedPayload).rethrow;
+      const key = rethrow ? SHOUT[rethrow] : undefined;
+      return key ? { key, delayMs: finish + RETHROW_DELAY_SEC * 1000 } : null;
+    }
+    default:
+      return null;
   }
 }
 
