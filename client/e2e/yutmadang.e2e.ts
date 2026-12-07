@@ -3,7 +3,7 @@ import { fillBots } from './lobbyBots';
 
 /**
  * 윷마당 한 판(D-350 — S3 완료 기준). 게스트로 들어가 윷마당 방을 만들고 [＋ 봇 추가]로 정원까지 → [4명으로 시작], 판이 끝날 때까지
- * 화면으로만 둔다 — 시작 카드(첫 장), [던지기], 말(또는 [새 말 내기]) → 판의 첫 도착 표시, 복 칸은 [안 받기], 오곡밥은 첫 결과. 카드는 쓰지
+ * 화면으로만 둔다 — 시작 카드(첫 장), [던지기], 말(또는 멍석 구석의 대기 말 — D-378) → 판의 첫 도착 표시, 복 칸은 [안 받기], 오곡밥은 첫 결과. 카드는 쓰지
  * 않는다(배선 점검이지 실력 점검이 아니다). 끝나면 결과 카드와 [대기실로].
  *
  * <p>한 판이 약 1분이라 선택 실행이다 — `E2E_YUTMADANG=1` 일 때만(게임판이 뜨는지는 `practice.e2e.ts` 가 늘 본다, D-351). 다른 스택은
@@ -37,7 +37,7 @@ async function step(page: Page): Promise<boolean> {
   }
   const status = (await page.locator('.ym-status').textContent()) ?? '';
   if (status.startsWith('옮길 말')) {
-    const newPiece = page.getByRole('button', { name: '새 말 내기' });
+    const newPiece = page.getByRole('button', { name: /새 말 내기/ });
     const stack = page.locator('.ym-stack-pickable').first();
     if (await stack.isVisible()) await stack.click(quick);
     else await newPiece.click(quick);

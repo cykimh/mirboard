@@ -4,6 +4,7 @@ import type { StompEnvelope } from '@/types/stomp';
 import type { YutMadangPrivateView, YutMadangTableView } from '@/types/yutmadang';
 import { playCues } from '@/features/sound/tableSfx';
 import { playVoice } from '@/features/sound/voiceClips';
+import { motionReduced, useCardAnimStore } from '@/features/theme/cardAnimStore';
 import { yutMadangCues, yutMadangErrorCues, yutMadangSfxSeat, yutMadangVoice } from './yutMadangSfx';
 import { useYutMadangStore } from './yutMadangStore';
 
@@ -43,7 +44,9 @@ export const yutMadangRoomSink: RoomEventSink<YutMadangTableView, YutMadangPriva
     const before = useYutMadangStore.getState();
     const result = before.applyEvent(envelope);
     if (result === 'applied') {
-      playCues(yutMadangCues(envelope, before, useYutMadangStore.getState(), yutMadangSfxSeat()));
+      // D-378 — 판이 말 이동을 연출하면(연출 켬·동작 줄이기 아님) 이동 소리를 도착 시각에 맞춘다.
+      const motion = useCardAnimStore.getState().enabled && !motionReduced();
+      playCues(yutMadangCues(envelope, before, useYutMadangStore.getState(), yutMadangSfxSeat(), motion));
       // D-371 — 윷·모·빽도 외침(모두가 듣는다). 실제 이벤트에만 — 스냅샷은 이 길을 지나지 않는다.
       const shout = yutMadangVoice(envelope);
       if (shout) playVoice(shout.key, { delayMs: shout.delayMs });

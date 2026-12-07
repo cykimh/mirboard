@@ -141,3 +141,29 @@ describe('31-yutmadang-table.css — 던지기 연출(D-370)', () => {
     }
   });
 });
+
+describe('31-yutmadang-table.css — 대기 말 트레이·말 이동 연출(D-378)', () => {
+  it('대기 말 트레이는 멍석 흐름 밖(절대 위치) — 개수·버튼 여부가 멍석 높이를 바꾸지 않는다', () => {
+    expect(ruleBody('.ym-tray')).toMatch(/position:\s*absolute/);
+  });
+
+  it('이동 연출 키프레임은 transform·opacity 만 움직인다', () => {
+    for (const name of ['ym-seg', 'ym-hop-arc', 'ym-travel-show', 'ym-travel-appear', 'ym-travel-finish', 'ym-arrive-gate']) {
+      const props = [...keyframes(name).matchAll(/([a-z-]+)\s*:/g)].map((m) => m[1]);
+      expect(props.length, name).toBeGreaterThan(0);
+      for (const p of props) expect(['transform', 'opacity'], `${name}: ${p}`).toContain(p);
+    }
+  });
+
+  it('뛰어가는 말은 기본이 투명(연출 동안만 보임), 도착·잡기 연출은 도착 시각 뒤', () => {
+    expect(ruleBody('.ym-traveler')).toMatch(/opacity:\s*0;/);
+    expect(ruleBody('.ym-stack-landed')).toMatch(/var\(--ym-total, 0ms\)/);
+    expect(ruleBody('.ym-ghost-body')).toMatch(/var\(--ym-total, 0ms\)/);
+  });
+
+  it('17 의 동작 줄이기 블록과 motion-off 짝이 뛰어가는 말을 그리지 않는다', () => {
+    for (const head of [':root:not(.motion-forced) ', ':root.motion-off ']) {
+      expect(responsiveCssSource, head + '.ym-traveler').toContain(head + '.ym-traveler');
+    }
+  });
+});

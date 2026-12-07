@@ -1810,7 +1810,7 @@
   }
   button.ym-badge:hover,
   .ym-secondary:hover,
-  .ym-new-piece:hover {
+  .ym-tray-pickable:hover {
     border-color: var(--ym-fire);
   }
   .ym-throw:hover,
@@ -1829,8 +1829,9 @@
     animation: none !important;
     transition: none !important;
   }
-  /* 잡힌 말이 튕겨 나가는 그림은 사라지는 연출이 끝이다 — 움직임이 꺼지면 그리지 않는다(판은 이미 서버 값) */
-  :root:not(.motion-forced) .ym-ghost {
+  /* 잡힌 말이 튕겨 나가는 그림·뛰어가는 말(D-378)은 사라지는 연출이 끝이다 — 움직임이 꺼지면 그리지 않는다(판은 이미 서버 값) */
+  :root:not(.motion-forced) .ym-ghost,
+  :root:not(.motion-forced) .ym-traveler {
     display: none;
   }
   /* 윷가락의 사라지는 연출(닿을 때 먼지 자국·윷·모 빛 번짐·불티, D-370)도 그리지 않는다 — 결과 도장이 말한다 */
@@ -1860,8 +1861,9 @@
   animation: none !important;
   transition: none !important;
 }
-/* 잡힌 말이 튕겨 나가는 그림은 사라지는 연출이 끝이다 — 움직임이 꺼지면 그리지 않는다(판은 이미 서버 값) */
-:root.motion-off .ym-ghost {
+/* 잡힌 말이 튕겨 나가는 그림·뛰어가는 말(D-378)은 사라지는 연출이 끝이다 — 움직임이 꺼지면 그리지 않는다(판은 이미 서버 값) */
+:root.motion-off .ym-ghost,
+:root.motion-off .ym-traveler {
   display: none;
 }
 /* 윷가락의 사라지는 연출(닿을 때 먼지 자국·윷·모 빛 번짐·불티, D-370)도 그리지 않는다 — 결과 도장이 말한다 */
