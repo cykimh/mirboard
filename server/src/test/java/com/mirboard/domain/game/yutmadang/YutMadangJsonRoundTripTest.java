@@ -14,6 +14,7 @@ import com.mirboard.domain.game.yutmadang.state.Mode;
 import com.mirboard.domain.game.yutmadang.state.Phase;
 import com.mirboard.domain.game.yutmadang.state.YutMadangState;
 import com.mirboard.domain.game.yutmadang.yut.YutRandom;
+import java.util.List;
 import java.util.Random;
 import java.util.Set;
 import java.util.TreeSet;
@@ -67,6 +68,6 @@ class YutMadangJsonRoundTripTest {
         assertThat(offer.isPrivate()).isTrue();
         assertThat(offer.sequenced()).isFalse();
         assertThat(new YutMadangEvent.YutShaking(0, true, 1).sequenced()).isFalse();
-        assertThat(new YutMadangEvent.DraftPicked(0).sequenced()).isTrue();
+        assertThat(new YutMadangEvent.DraftPicked(0, List.of()).sequenced()).isTrue();
     }
 }

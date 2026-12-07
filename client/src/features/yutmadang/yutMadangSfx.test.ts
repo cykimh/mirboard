@@ -3,6 +3,7 @@ import type { YutBoardView, YutPieceView } from '@/types/yutmadang';
 import { YUT_LAND_FINISH_SEC } from '@/features/sound/tableSfx';
 import { OTHERS_GAIN, RETHROW_DELAY_SEC, yutMadangCues, yutMadangVoice } from './yutMadangSfx';
 import { useYutMadangStore, type YutMadangRoomState } from './yutMadangStore';
+import { movePlan } from './yutMadangMotion';
 
 const piece = (n: number, node = -1): YutPieceView => ({
   piece: n,
@@ -59,6 +60,18 @@ describe('윷마당 효과음 표', () => {
     expect(iAmCaught.filter((c) => c.priority)).toHaveLength(1);
     const watching = yutMadangCues(moved({ captured: [[1, 0]] }), s, s, -1);
     expect(watching[1]).toMatchObject({ cue: 'piece.capture', priority: false });
+  });
+
+  it('D-378 — 이동 연출이 켜져 있으면 이동 소리를 말이 뛰어 도착하는 시각으로 미룬다(꺼져 있으면 바로)', () => {
+    const before = state({ sides: [[piece(0, 3), piece(1)], EMPTY.sides[1]], totems: [] });
+    const ev = moved({ path: [4, 5], to: 5, captured: [[1, 0]] });
+    const plain = yutMadangCues(ev, before, before, 0);
+    const timed = yutMadangCues(ev, before, before, 0, true);
+    const arrive = movePlan(ev.payload as never, 3)!.totalMs / 1000;
+    expect(names(timed)).toEqual(names(plain));
+    timed.forEach((c, i) => expect(c.delaySec).toBeCloseTo((plain[i].delaySec ?? 0) + arrive, 5));
+    // 대기 말이었으면 참먹이에서 나와 뛴 만큼
+    expect(yutMadangCues(ev, state(EMPTY), state(EMPTY), 0, true)[0].delaySec).toBeCloseTo(movePlan(ev.payload as never, 'HOME')!.totalMs / 1000, 5);
   });
 
   it('카드 — 쓰면 card.use, 안 받기는 조용하다', () => {

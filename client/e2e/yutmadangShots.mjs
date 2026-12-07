@@ -74,13 +74,22 @@ while (Date.now() < deadline) {
     continue;
   }
   const status = (await page.locator('.ym-status').textContent()) ?? '';
-  const throwBtn = page.getByRole('button', { name: '던지기', exact: true });
+  // D-377 — [던지기]는 늘 보인다(던질 수 없으면 aria-disabled). 던질 수 있는 것만 누른다.
+  const throwBtn = page.locator('.ym-throw-main:not([aria-disabled="true"])');
   if (await throwBtn.isVisible()) {
     await shot('02-my-turn');
     const usable = page.locator('.ym-hand .ym-card-usable');
     if (!usedCard && (await usable.count()) > 0) {
       usedCard = true;
       await usable.first().click({ timeout: 3000 }).catch(() => {});
+      // D-379 — 카드를 누르면 설명 창, [쓰기]로 쓴다
+      const sheet = page.locator('.ym-card-sheet');
+      if (await sheet.isVisible().catch(() => false)) {
+        await shot('06a-card-detail');
+        const use = sheet.getByRole('button', { name: '쓰기' });
+        if (await use.isEnabled().catch(() => false)) await use.click().catch(() => {});
+        else await sheet.getByRole('button', { name: '닫기' }).click().catch(() => {});
+      }
       await page.waitForTimeout(300);
       if ((await page.locator('.ym-stack-pickable, .ym-mark, .ym-target-seat').count()) > 0) {
         await shot('06-card-target');
@@ -96,7 +105,7 @@ while (Date.now() < deadline) {
   if (status.startsWith('옮길 말')) {
     const stack = page.locator('.ym-stack-pickable').first();
     if (await stack.isVisible()) await stack.click({ timeout: 3000 }).catch(() => {});
-    else await page.getByRole('button', { name: '새 말 내기' }).click({ timeout: 3000 }).catch(() => {});
+    else await page.getByRole('button', { name: /새 말 내기/ }).click({ timeout: 3000 }).catch(() => {});
     await page.waitForTimeout(200);
     await shot('03-marks');
     continue;

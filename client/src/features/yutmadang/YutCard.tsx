@@ -1,56 +1,138 @@
-import type { YutCard as CardId } from '@/types/yutmadang';
-import { CARD_INFO, CARD_TIER, TIMING_LABEL } from './yutMadangData';
+import { useEffect } from 'react';
+import type { YutCard as CardId, YutCardGroup, YutTurnView } from '@/types/yutmadang';
+import { CARD_INFO, GROUP_LABEL, TIMING_LABEL } from './yutMadangData';
 import { CardEmblem, GROUP_KEY } from './yutMadangArt';
 
-/** 카드 한 장 — 갈래 색 띠 + 문양, 이름·계급 딱지(테두리 색도 계급, D-373)·쓰는 때·한 줄 설명. 누를 수 있을 때만 버튼. */
+/**
+ * 카드 한 장 — 갈래 색 띠 + 문양, 이름 + 갈래(D-379 — 앞면은 이것만). `detail` 이면 쓰는 때·설명까지(시작·복 칸 고르기처럼 견줘 골라야 하는 곳).
+ * 누를 수 있을 때만 버튼.
+ */
 export function YutCardFace({
   card,
   usable = false,
   active = false,
   onPick,
   small = false,
+  detail = false,
 }: {
   card: CardId;
   usable?: boolean;
   active?: boolean;
   onPick?: () => void;
   small?: boolean;
+  detail?: boolean;
 }) {
   const info = CARD_INFO[card];
-  const tier = CARD_TIER[card];
-  const cls = `ym-card ym-tier-${tier.toLowerCase()} ym-card-g-${GROUP_KEY[info.group]} ym-card-${info.group === '역전' ? 'turn' : info.timing.toLowerCase()}${
+  const cls = `ym-card ym-card-g-${GROUP_KEY[info.group]} ym-card-${info.group === '역전' ? 'turn' : info.timing.toLowerCase()}${
     usable ? ' ym-card-usable' : ''
-  }${active ? ' ym-card-active' : ''}${small ? ' ym-card-small' : ''}`;
+  }${active ? ' ym-card-active' : ''}${small ? ' ym-card-small' : ''}${detail ? ' ym-card-detail' : ''}`;
   const body = (
     <>
       <span className="ym-card-art">
         <CardEmblem card={card} />
       </span>
       <span className="ym-card-head">
-        <span className="ym-card-name">
-          {info.name}
-          <span className="ym-card-tier" title={`계급 ${tier}`}>
-            {tier}
-          </span>
-        </span>
+        <span className="ym-card-name">{info.name}</span>
         <span className="ym-card-meta">
           <span className="ym-card-group">{info.group}</span>
-          <span className="ym-card-timing">{TIMING_LABEL[info.timing]}</span>
+          {detail && <span className="ym-card-timing">{TIMING_LABEL[info.timing]}</span>}
         </span>
       </span>
-      {!small && <span className="ym-card-text">{info.text}</span>}
+      {detail && <span className="ym-card-text">{info.text}</span>}
     </>
   );
   if (onPick) {
     return (
-      <button type="button" className={cls} onClick={onPick} aria-pressed={active} aria-disabled={!usable} title={info.text}>
+      <button type="button" className={cls} onClick={onPick} aria-pressed={active}>
         {body}
       </button>
     );
   }
+  return <div className={cls}>{body}</div>;
+}
+
+/** 쓰는 때별 안내(D-379 — 설명 창의 [쓰기]가 꺼진 까닭). */
+const TIMING_HINT: Record<(typeof CARD_INFO)[CardId]['timing'], string> = {
+  PRE: '내 차례에 던지기 전에 써요',
+  POST: '내 차례에 다 던진 뒤, 말을 옮기기 전에 써요',
+  MOVE: '내 차례에 다 던진 뒤 말을 옮길 때 붙여 써요',
+  HELD: '들고만 있으면 내 말이 잡힐 때 저절로 쓰여요',
+};
+
+/**
+ * 지금 [쓰기]를 못 누르는 까닭 한 줄 — null 이면 쓸 수 있다. 쓸 수 있는지는 서버가 보낸 값(`usable` — `CARD_OPTIONS`)만 믿고,
+ * 이 함수는 왜 꺼졌는지를 말로 풀 뿐이다(판정을 새로 하지 않는다).
+ */
+export function cardBlockReason(
+  card: CardId,
+  { usable, myTurn, canAct, turn }: { usable: boolean; myTurn: boolean; canAct: boolean; turn: YutTurnView | null },
+): string | null {
+  if (usable) return null;
+  const timing = CARD_INFO[card].timing;
+  if (timing === 'HELD' || !myTurn || !turn) return TIMING_HINT[timing];
+  if (!canAct) return '보내는 중이에요 — 잠시 뒤에 다시 눌러 주세요';
+  if (turn.cardUsed) return '카드는 한 차례에 한 장 — 이번 차례엔 이미 썼어요';
+  if (turn.bokPending || turn.throwChoice.length > 0) return '고르기를 먼저 끝내 주세요';
+  const inWindow = timing === 'PRE' ? turn.thrown === 0 : turn.throwsLeft === 0 && turn.afterThrowWindow;
+  if (!inWindow) return TIMING_HINT[timing];
+  return timing === 'MOVE' ? '이 카드를 붙여 갈 수 있는 곳이 없어요' : '지금은 이 카드를 쓸 대상이 없어요';
+}
+
+/**
+ * 카드 설명 창(D-379) — 내 손의 카드를 누르면 뜬다. 이름·갈래·쓰는 때·설명 전문 + [쓰기](꺼졌으면 까닭 한 줄).
+ * 닫기는 [×]·바깥 누르기·Esc. 실수로 쓰지 않게 — 카드를 누르는 것만으로는 아무 액션도 보내지 않는다.
+ */
+export function YutCardDetail({
+  card,
+  blockReason,
+  onUse,
+  onClose,
+}: {
+  card: CardId;
+  blockReason: string | null;
+  onUse: () => void;
+  onClose: () => void;
+}) {
+  const info = CARD_INFO[card];
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
   return (
-    <div className={cls} title={info.text}>
-      {body}
+    <div className="ym-card-sheet-backdrop" data-testid="ym-card-backdrop" onClick={onClose}>
+      <div
+        className={`ym-card-sheet ym-card-g-${GROUP_KEY[info.group]}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`${info.name} 카드`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button type="button" className="ym-card-sheet-close" aria-label="닫기" onClick={onClose}>
+          ×
+        </button>
+        <div className="ym-card-sheet-head">
+          <span className="ym-card-art">
+            <CardEmblem card={card} />
+          </span>
+          <span className="ym-card-head">
+            <span className="ym-card-sheet-name">{info.name}</span>
+            <span className="ym-card-meta">
+              <span className="ym-card-group">{info.group}</span>
+              <span className="ym-card-timing">{TIMING_LABEL[info.timing]}</span>
+            </span>
+          </span>
+        </div>
+        <p className="ym-card-sheet-text">{info.text}</p>
+        {info.timing !== 'HELD' && (
+          <button type="button" className="ym-primary ym-card-sheet-use" disabled={blockReason !== null} onClick={onUse}>
+            쓰기
+          </button>
+        )}
+        {blockReason && <p className="ym-card-sheet-why">{blockReason}</p>}
+      </div>
     </div>
   );
 }
@@ -67,13 +149,24 @@ export function YutCardSlot({ hint }: { hint?: string }) {
   );
 }
 
-/** 남의 손 — 뒷면 장수만. */
-export function YutCardBacks({ count }: { count: number }) {
+/**
+ * 좌석 이름표의 손 — 장마다 뒷면에 갈래 색 + 갈래 글자(D-379, 이름은 비공개). 갈래를 모르면(구 서버) 무늬 뒷면 장수만.
+ */
+export function YutCardBacks({ count, groups }: { count: number; groups?: YutCardGroup[] }) {
+  const known = groups && groups.length === count ? groups : null;
+  const label = known ? `카드 ${count}장 — ${known.map((g) => GROUP_LABEL[g]).join('·')}` : `카드 ${count}장`;
   return (
-    <span className="ym-card-backs" aria-label={`카드 ${count}장`}>
-      {Array.from({ length: count }, (_, i) => (
-        <span key={i} className="ym-card-back" aria-hidden="true" />
-      ))}
+    <span className="ym-card-backs" aria-label={label} title={count > 0 ? label : undefined}>
+      {known
+        ? known.map((g, i) => {
+            const name = GROUP_LABEL[g];
+            return (
+              <span key={i} className={`ym-card-back ym-card-back-g ym-card-g-${GROUP_KEY[name]}`} aria-hidden="true">
+                {name}
+              </span>
+            );
+          })
+        : Array.from({ length: count }, (_, i) => <span key={i} className="ym-card-back" aria-hidden="true" />)}
     </span>
   );
 }

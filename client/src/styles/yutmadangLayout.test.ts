@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { responsiveCssSource, yutmadangCssSource } from './cssSources';
-import { YUT_LAND_FRACTION } from '@/features/yutmadang/YutSticks';
+import { YUT_LAND_FRACTION, YUT_TOSS_PATTERNS } from '@/features/yutmadang/YutSticks';
 
 /**
  * D-370 — 윷마당 판 위치·카드 칸 고정과 던지기 연출을 원문으로 지킨다(jsdom 은 크기를 재지 못한다).
@@ -61,9 +61,19 @@ describe('31-yutmadang-table.css — 자리 고정(D-370)', () => {
     expect(status).toMatch(/white-space:\s*nowrap/);
   });
 
-  it('손의 카드 칸·빈 칸은 같은 고정 높이, 설명은 줄 수 제한', () => {
+  it('손의 카드 칸·빈 칸은 같은 고정 높이(D-379 — 앞면은 이름 + 갈래만, 설명은 창으로)', () => {
     expect(ruleBody('.ym-hand .ym-card, .ym-card-slot')).toMatch(/(^|[;\s])height:\s*\d+px/);
-    expect(ruleBody('.ym-hand .ym-card-text')).toMatch(/-webkit-line-clamp:\s*\d/);
+  });
+
+  it('카드 계급 표시는 없다(D-379 — D-373 의 딱지·테두리 색을 걷음)', () => {
+    expect(css).not.toMatch(/ym-tier/);
+    expect(css).not.toMatch(/ym-card-tier/);
+  });
+
+  it('카드 설명 창은 화면 위 층, 남의 손 갈래 쪽지는 좌석 말 줄에서 접히지 않는다(D-379)', () => {
+    expect(ruleBody('.ym-card-sheet-backdrop')).toMatch(/position:\s*fixed/);
+    expect(ruleBody('.ym-seat-info .ym-card-backs')).toMatch(/flex:\s*none/);
+    expect(ruleBody('.ym-card-back.ym-card-back-g')).toMatch(/white-space:\s*nowrap/);
   });
 
   it('윷가락은 예전(16×60)보다 1.4배 넘게 크다', () => {
@@ -107,11 +117,63 @@ describe('31-yutmadang-table.css — 던지기 연출(D-370)', () => {
     }
   });
 
+  it('던지기 패턴(D-377)마다 키프레임이 있고, transform·opacity 만 움직이며 60%·84% 에 닿고 100% 에 같은 자리에 멈춘다', () => {
+    const finalPose = /translate\(var\(--ym-dx\), var\(--ym-rise\)\) rotate\(var\(--ym-tilt\)\)/;
+    for (const pattern of YUT_TOSS_PATTERNS) {
+      const name = pattern === 'spin' ? 'ym-stick-toss' : `ym-toss-${pattern}`;
+      const body = keyframes(name);
+      const props = [...body.matchAll(/([a-z-]+)\s*:/g)].map((m) => m[1]);
+      for (const p of props) expect(['transform', 'opacity', 'animation-timing-function'], `${name}: ${p}`).toContain(p);
+      expect(body, `${name} 60%`).toMatch(new RegExp(`(^|\\s|})${Math.round(YUT_LAND_FRACTION * 100)}%\\s*\\{`));
+      expect(body, `${name} 84%`).toMatch(/(^|\s|})84%\s*\{/);
+      const last = /100%\s*\{([^}]*)\}/.exec(body);
+      expect(last, `${name} 100%`).not.toBeNull();
+      expect(last![1], `${name} 100%`).toMatch(finalPose);
+      if (pattern !== 'spin') {
+        expect(css, `${name} 연결`).toContain(`.ym-toss-${pattern}.ym-sticks-landed .ym-stick { animation-name: ${name};`);
+      }
+    }
+  });
+
+  it('던지기 버튼(D-377) 줄은 높이 고정 — 버튼은 고정 폭·높이', () => {
+    expect(ruleBody('.ym-mat.ym-mat-throw')).toMatch(/grid-template-rows:\s*auto \d+px \d+px/);
+    const btn = ruleBody('.ym-throw.ym-throw-main');
+    expect(btn).toMatch(/(^|[;\s])width:\s*min\(100%, \d+px\)/);
+    expect(btn).toMatch(/(^|[;\s])height:\s*\d+px/);
+    expect(responsiveCssSource).toContain('.ym-mat.ym-mat-throw {');
+  });
+
   it('17 의 동작 줄이기 블록과 motion-off 짝이 윷가락 연출을 끈다', () => {
     for (const head of [':root:not(.motion-forced) ', ':root.motion-off ']) {
       for (const sel of ['.ym-sticks-impact', '.ym-sticks-burst', '.ym-sticks-shaking .ym-sticks-sticks', '.ym-sticks-waiting .ym-sticks-sticks']) {
         expect(responsiveCssSource, head + sel).toContain(head + sel);
       }
+    }
+  });
+});
+
+describe('31-yutmadang-table.css — 대기 말 트레이·말 이동 연출(D-378)', () => {
+  it('대기 말 트레이는 멍석 흐름 밖(절대 위치) — 개수·버튼 여부가 멍석 높이를 바꾸지 않는다', () => {
+    expect(ruleBody('.ym-tray')).toMatch(/position:\s*absolute/);
+  });
+
+  it('이동 연출 키프레임은 transform·opacity 만 움직인다', () => {
+    for (const name of ['ym-seg', 'ym-hop-arc', 'ym-travel-show', 'ym-travel-appear', 'ym-travel-finish', 'ym-arrive-gate']) {
+      const props = [...keyframes(name).matchAll(/([a-z-]+)\s*:/g)].map((m) => m[1]);
+      expect(props.length, name).toBeGreaterThan(0);
+      for (const p of props) expect(['transform', 'opacity'], `${name}: ${p}`).toContain(p);
+    }
+  });
+
+  it('뛰어가는 말은 기본이 투명(연출 동안만 보임), 도착·잡기 연출은 도착 시각 뒤', () => {
+    expect(ruleBody('.ym-traveler')).toMatch(/opacity:\s*0;/);
+    expect(ruleBody('.ym-stack-landed')).toMatch(/var\(--ym-total, 0ms\)/);
+    expect(ruleBody('.ym-ghost-body')).toMatch(/var\(--ym-total, 0ms\)/);
+  });
+
+  it('17 의 동작 줄이기 블록과 motion-off 짝이 뛰어가는 말을 그리지 않는다', () => {
+    for (const head of [':root:not(.motion-forced) ', ':root.motion-off ']) {
+      expect(responsiveCssSource, head + '.ym-traveler').toContain(head + '.ym-traveler');
     }
   });
 });

@@ -187,7 +187,7 @@ public final class Table {
                 throw reject(RejectionReason.BAD_PICK);
             }
             seats.set(seat, st.withHand(List.of(card)).withOffer(List.of()));
-            events.add(new YutMadangEvent.DraftPicked(seat));
+            events.add(new YutMadangEvent.DraftPicked(seat, Card.groupsOf(List.of(card))));
             events.add(new YutMadangEvent.HandUpdated(seat, List.of(card)));
             if (seats.stream().noneMatch(x -> !x.out() && !x.offer().isEmpty())) {
                 beginPlay();
@@ -207,15 +207,15 @@ public final class Table {
                 if (discard == null || !hand.remove(discard)) {
                     throw reject(RejectionReason.BAD_PICK);
                 }
-                events.add(new CardDiscarded(seat, discard, CardDiscarded.Reason.FULL_HAND, hand.size()));
+                events.add(new CardDiscarded(seat, discard, CardDiscarded.Reason.FULL_HAND, hand.size(), Card.groupsOf(hand)));
             }
             hand.add(card);
             seats.set(seat, st.withHand(hand).withOffer(List.of()));
-            events.add(new YutMadangEvent.CardGained(seat, hand.size(), true));
+            events.add(new YutMadangEvent.CardGained(seat, hand.size(), true, Card.groupsOf(hand)));
             events.add(new YutMadangEvent.HandUpdated(seat, hand));
         } else {
             seats.set(seat, st.withOffer(List.of()));
-            events.add(new YutMadangEvent.CardGained(seat, st.hand().size(), false));
+            events.add(new YutMadangEvent.CardGained(seat, st.hand().size(), false, Card.groupsOf(st.hand())));
         }
         bokPending = false;
         settleTurn();
@@ -393,7 +393,8 @@ public final class Table {
             }
         }
         events.add(new YutMadangEvent.PieceMoved(seat, side, List.copyOf(ids), r, card, path, toNode, captured, warded,
-                bok, throwsLeft, List.copyOf(results), board()));
+                bok, throwsLeft, List.copyOf(results), board(), seats.get(seat).hand().size(),
+                Card.groupsOf(seats.get(seat).hand())));
         if (sideDone(side)) {
             finishMatch(EndReason.FINISHED, side);
             return;
@@ -510,7 +511,7 @@ public final class Table {
                 Card gone = hand.remove(rng.nextInt(hand.size()));
                 seats.set(target, seats.get(target).withHand(hand));
                 targetSeat = target;
-                events.add(new CardDiscarded(target, gone, CardDiscarded.Reason.MAGPIE, hand.size()));
+                events.add(new CardDiscarded(target, gone, CardDiscarded.Reason.MAGPIE, hand.size(), Card.groupsOf(hand)));
                 events.add(new YutMadangEvent.HandUpdated(target, hand));
             }
             case BUJEOK -> {
@@ -540,7 +541,7 @@ public final class Table {
         }
         consumeCard(seat, card);
         events.add(new YutMadangEvent.CardUsed(seat, card, targetSeat, node, ho, rethrow, rethrowSticks, sentHome, warded,
-                throwsLeft, List.copyOf(results), board(), handCounts()));
+                throwsLeft, List.copyOf(results), board(), handCounts(), handGroups()));
         if (sideDone(side)) {
             finishMatch(EndReason.FINISHED, side);
             return;
@@ -1072,7 +1073,7 @@ public final class Table {
             List<Card> hand = new ArrayList<>(seats.get(wardSeat).hand());
             hand.remove(Card.AENGMAGI);
             seats.set(wardSeat, seats.get(wardSeat).withHand(hand));
-            events.add(new CardDiscarded(wardSeat, Card.AENGMAGI, CardDiscarded.Reason.WARD, hand.size()));
+            events.add(new CardDiscarded(wardSeat, Card.AENGMAGI, CardDiscarded.Reason.WARD, hand.size(), Card.groupsOf(hand)));
             events.add(new YutMadangEvent.HandUpdated(wardSeat, hand));
             for (int id : ids) {
                 sides.get(side).set(id, Piece.at(Board.DO));
@@ -1187,6 +1188,11 @@ public final class Table {
 
     private List<Integer> handCounts() {
         return seats.stream().map(s -> s.hand().size()).toList();
+    }
+
+    /** 좌석마다 손의 갈래(D-379 — 공개, 정렬). */
+    private List<List<Card.Group>> handGroups() {
+        return seats.stream().map(s -> Card.groupsOf(s.hand())).toList();
     }
 
     public Optional<Integer> turnSeat() {
