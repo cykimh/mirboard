@@ -61,9 +61,19 @@ describe('31-yutmadang-table.css — 자리 고정(D-370)', () => {
     expect(status).toMatch(/white-space:\s*nowrap/);
   });
 
-  it('손의 카드 칸·빈 칸은 같은 고정 높이, 설명은 줄 수 제한', () => {
+  it('손의 카드 칸·빈 칸은 같은 고정 높이(D-379 — 앞면은 이름 + 갈래만, 설명은 창으로)', () => {
     expect(ruleBody('.ym-hand .ym-card, .ym-card-slot')).toMatch(/(^|[;\s])height:\s*\d+px/);
-    expect(ruleBody('.ym-hand .ym-card-text')).toMatch(/-webkit-line-clamp:\s*\d/);
+  });
+
+  it('카드 계급 표시는 없다(D-379 — D-373 의 딱지·테두리 색을 걷음)', () => {
+    expect(css).not.toMatch(/ym-tier/);
+    expect(css).not.toMatch(/ym-card-tier/);
+  });
+
+  it('카드 설명 창은 화면 위 층, 남의 손 갈래 쪽지는 좌석 말 줄에서 접히지 않는다(D-379)', () => {
+    expect(ruleBody('.ym-card-sheet-backdrop')).toMatch(/position:\s*fixed/);
+    expect(ruleBody('.ym-seat-info .ym-card-backs')).toMatch(/flex:\s*none/);
+    expect(ruleBody('.ym-card-back.ym-card-back-g')).toMatch(/white-space:\s*nowrap/);
   });
 
   it('윷가락은 예전(16×60)보다 1.4배 넘게 크다', () => {

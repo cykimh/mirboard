@@ -2,7 +2,6 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { YutMadangTable } from './YutMadangTable';
 import { useYutMadangStore } from './yutMadangStore';
-import { CARD_TIER } from './yutMadangData';
 import { useAuthStore } from '@/features/auth/authStore';
 import type { ResyncEnvelope } from '@/types/stomp';
 import type { YutBoardView, YutMadangPrivateView, YutMadangTableView, YutTurnView } from '@/types/yutmadang';
@@ -59,6 +58,12 @@ function seed(view: Partial<YutMadangTableView>, priv: Partial<YutMadangPrivateV
   });
 }
 
+/** 내 손의 카드를 눌러 설명 창을 열고 [쓰기]를 누른다(D-379). */
+function playFromHand(name: RegExp) {
+  fireEvent.click(within(document.querySelector('.ym-hand') as HTMLElement).getByRole('button', { name }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: /카드$/ })).getByRole('button', { name: '쓰기' }));
+}
+
 const renderTable = () =>
   render(<YutMadangTable roomId="r1" playerIds={PLAYERS} myUserId={10} usernames={{ 10: '가람', 20: '나래' }} turnSeconds={45} />);
 
@@ -77,12 +82,34 @@ describe('YutMadangTable (S3)', () => {
     expect(sendAction).toHaveBeenCalledWith({ '@action': 'PICK_CARD', card: 'BUJEOK' });
   });
 
-  it('내 차례 — [던지기]는 THROW, 남의 손은 장수만', () => {
+  it('내 차례 — [던지기]는 THROW', () => {
     seed({});
     renderTable();
     fireEvent.click(screen.getByRole('button', { name: '던지기' }));
     expect(sendAction).toHaveBeenCalledWith({ '@action': 'THROW' });
-    expect(screen.getAllByLabelText('카드 2장').length).toBeGreaterThan(0);
+  });
+
+  it('남의 손은 장수 + 장마다 갈래(색·글자) — 이름은 없다 (D-379)', () => {
+    seed({
+      seats: [
+        { seat: 0, side: 0, bot: false, out: false, handCount: 1, choosing: false, handGroups: ['GUARD'] },
+        { seat: 1, side: 1, bot: true, out: false, handCount: 2, choosing: false, handGroups: ['THROW', 'BLOCK'] },
+      ],
+    });
+    const { container } = renderTable();
+    const backs = screen.getByLabelText('카드 2장 — 던지기·방해');
+    const chips = [...backs.querySelectorAll('.ym-card-back')];
+    expect(chips.map((c) => c.textContent)).toEqual(['던지기', '방해']);
+    expect(chips[0]).toHaveClass('ym-card-g-throw');
+    expect(chips[1]).toHaveClass('ym-card-g-block');
+    // 내 이름표도 같은 꼴
+    expect(within(container.querySelectorAll('.ym-seat')[0] as HTMLElement).getByLabelText('카드 1장 — 지키기')).toBeInTheDocument();
+  });
+
+  it('갈래를 모르면(구 서버) 뒷면 장수만', () => {
+    seed({});
+    renderTable();
+    expect(screen.getByLabelText('카드 2장').querySelectorAll('.ym-card-back')).toHaveLength(2);
   });
 
   it('옮기기 — 말을 누르면 서버가 보낸 도착 표시가 뜨고, 누르면 MOVE', () => {
@@ -97,10 +124,11 @@ describe('YutMadangTable (S3)', () => {
     expect(sendAction).toHaveBeenCalledWith({ '@action': 'MOVE', piece: 0, result: 0, card: null });
   });
 
-  it('카드 대상 — 부적을 누르면 내 말뭉치가 대상으로 뜨고, 누르면 USE_CARD', () => {
+  it('카드 대상 — 부적 설명 창의 [쓰기]를 누르면 내 말뭉치가 대상으로 뜨고, 누르면 USE_CARD', () => {
     seed({}, { cardUses: [{ card: 'BUJEOK', piece: 0, piece2: null, targetSide: null, targetPiece: null, node: null, targetSeat: null }] });
     renderTable();
-    fireEvent.click(screen.getByRole('button', { name: /부적/ }));
+    playFromHand(/부적/);
+    expect(screen.queryByRole('dialog', { name: '부적 카드' })).toBeNull();
     expect(screen.getByText('부적 — 대상을 고르세요')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /걸의 말 1개/ }));
     expect(sendAction).toHaveBeenCalledWith(expect.objectContaining({ '@action': 'USE_CARD', card: 'BUJEOK', piece: 0 }));
@@ -116,7 +144,7 @@ describe('YutMadangTable (S3)', () => {
       },
     );
     renderTable();
-    fireEvent.click(screen.getByRole('button', { name: /널뛰기/ }));
+    playFromHand(/널뛰기/);
     expect(screen.getByText('널뛰기 — 내 말뭉치를 고르세요')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /걸의 말 1개/ }));
     expect(screen.getByText('널뛰기 — 자리를 바꿀 상대 말뭉치를 고르세요')).toBeInTheDocument();
@@ -126,11 +154,74 @@ describe('YutMadangTable (S3)', () => {
     );
   });
 
-  it('카드에 계급 딱지가 붙는다 (D-373)', () => {
+  it('손의 카드 앞면은 이름 + 갈래만 — 계급·쓰는 때·설명 없음 (D-379)', () => {
     seed({});
+    const { container } = renderTable();
+    const card = within(container.querySelector('.ym-hand') as HTMLElement).getByRole('button', { name: /부적/ });
+    expect(card).toHaveTextContent('부적');
+    expect(within(card).getByText('지키기')).toHaveClass('ym-card-group');
+    expect(card.querySelector('.ym-card-text, .ym-card-timing, .ym-card-tier')).toBeNull();
+    expect(container.querySelector('[class*="ym-tier"]')).toBeNull();
+  });
+
+  it('카드를 누르기만 해서는 아무것도 보내지 않는다 — 설명 창(이름·갈래·때·설명)이 뜨고 [×]·바깥·Esc 로 닫힌다', () => {
+    seed({}, { cardUses: [{ card: 'BUJEOK', piece: null, piece2: null, targetSide: null, targetPiece: null, node: null, targetSeat: null }] });
+    const { container } = renderTable();
+    const open = () => fireEvent.click(within(container.querySelector('.ym-hand') as HTMLElement).getByRole('button', { name: /부적/ }));
+    open();
+    const dialog = screen.getByRole('dialog', { name: '부적 카드' });
+    expect(dialog).toHaveTextContent('지키기');
+    expect(dialog).toHaveTextContent('던지기 전');
+    expect(dialog).toHaveTextContent('내 말뭉치 하나가 내 다음 차례까지 잡히지 않아요.');
+    expect(sendAction).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: '닫기' }));
+    expect(screen.queryByRole('dialog', { name: '부적 카드' })).toBeNull();
+    open();
+    fireEvent.click(screen.getByTestId('ym-card-backdrop'));
+    expect(screen.queryByRole('dialog', { name: '부적 카드' })).toBeNull();
+    open();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: '부적 카드' })).toBeNull();
+    expect(sendAction).not.toHaveBeenCalled();
+    // 대상이 필요 없는 카드는 [쓰기]가 바로 USE_CARD
+    open();
+    fireEvent.click(within(screen.getByRole('dialog', { name: '부적 카드' })).getByRole('button', { name: '쓰기' }));
+    expect(sendAction).toHaveBeenCalledWith(expect.objectContaining({ '@action': 'USE_CARD', card: 'BUJEOK' }));
+  });
+
+  it('쓸 수 없으면 [쓰기]가 꺼지고 까닭 한 줄 — 던진 뒤의 "던지기 전" 카드', () => {
+    seed({ turn: turn({ throwsLeft: 0, results: ['GAE'], thrown: 1, afterThrowWindow: true }) });
+    const { container } = renderTable();
+    fireEvent.click(within(container.querySelector('.ym-hand') as HTMLElement).getByRole('button', { name: /부적/ }));
+    const dialog = screen.getByRole('dialog', { name: '부적 카드' });
+    expect(within(dialog).getByRole('button', { name: '쓰기' })).toBeDisabled();
+    expect(dialog).toHaveTextContent('내 차례에 던지기 전에 써요');
+  });
+
+  it('남의 차례에도 설명은 볼 수 있지만 [쓰기]는 꺼져 있다', () => {
+    seed({ turn: turn({ seat: 1 }) });
+    const { container } = renderTable();
+    fireEvent.click(within(container.querySelector('.ym-hand') as HTMLElement).getByRole('button', { name: /부적/ }));
+    expect(within(screen.getByRole('dialog', { name: '부적 카드' })).getByRole('button', { name: '쓰기' })).toBeDisabled();
+  });
+
+  it('붙여 쓰는 카드(옮길 때)는 [쓰기]가 말 고르기 안내로 간다', () => {
+    seed(
+      { turn: turn({ throwsLeft: 0, results: ['GAE'], thrown: 1, afterThrowWindow: true }), moves: [{ piece: 0, result: 0, value: 'GAE', to: 5, card: null }] },
+      { hand: ['JIREUMGIL'], cardMoves: [{ piece: 0, result: 0, value: 'GAE', to: 22, card: 'JIREUMGIL' }] },
+    );
     renderTable();
-    const card = screen.getByRole('button', { name: /부적/ });
-    expect(within(card).getByText(CARD_TIER.BUJEOK)).toHaveClass('ym-card-tier');
+    playFromHand(/지름길 열쇠/);
+    expect(sendAction).not.toHaveBeenCalled();
+    expect(screen.getByText(/말을 고르면 지름길 열쇠/)).toBeInTheDocument();
+  });
+
+  it('시작·복 칸 고르기 창의 카드는 견줘 고르게 설명까지 보인다', () => {
+    seed({ phase: 'DRAFT', turn: null, draftRemainingMs: 15000 }, { offer: ['OGOKBAP', 'BUJEOK', 'KKACHI'], hand: [] });
+    renderTable();
+    const dialog = screen.getByRole('dialog', { name: '시작 카드 고르기' });
+    expect(dialog.querySelectorAll('.ym-card-text')).toHaveLength(3);
+    expect(dialog).toHaveTextContent('상대 한 사람의 카드 1장을 무작위로 버리게 해요.');
   });
 
   it('남의 차례에는 던지기·도착 표시가 없다', () => {
@@ -187,7 +278,7 @@ describe('YutMadangTable — 자리 고정 (D-370)', () => {
     seed({}, { cardUses: [{ card: 'BUJEOK', piece: 0, piece2: null, targetSide: null, targetPiece: null, node: null, targetSeat: null }] });
     {
       const { container, unmount } = renderTable();
-      fireEvent.click(screen.getByRole('button', { name: /부적/ }));
+      playFromHand(/부적/);
       expect(screen.getByText('부적 — 대상을 고르세요')).toBeInTheDocument();
       shots.push(layoutSignature(container)); // 카드 대상 고르기
       unmount();
@@ -242,8 +333,6 @@ describe('YutMadangTable — 자리 고정 (D-370)', () => {
     r = renderTable();
     expect(r.container.querySelectorAll('.ym-hand > .ym-card')).toHaveLength(2);
     expect(r.container.querySelectorAll('.ym-hand > .ym-card-slot')).toHaveLength(0);
-    // 설명은 말줄임될 수 있으니 전체를 title 로
-    expect(screen.getByRole('button', { name: /부적/ })).toHaveAttribute('title', expect.stringContaining('말뭉치'));
     r.unmount();
   });
 

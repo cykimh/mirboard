@@ -56,6 +56,8 @@ class YutMadangSimulationTest {
                 YutRandom yr = YutRandom.from(rnd);
                 long now = 1_000;
                 YutMadangState s = engine.start(c.mode(), c.seats(), Set.of(), rnd.nextInt(c.seats()), yr, now).newState();
+                List<List<Card.Group>> handMirror = new ArrayList<>(
+                        engine.publicView(s, now).seats().stream().map(v -> v.handGroups()).toList());
                 int steps = 0;
                 while (!s.ended()) {
                     assertThat(steps++).as(c.name() + " game " + game + " steps").isLessThan(6_000);
@@ -69,13 +71,17 @@ class YutMadangSimulationTest {
                                 alive.add(i);
                             }
                         }
-                        s = engine.desert(s, alive.get(rnd.nextInt(alive.size())), yr, now).newState();
+                        var out = engine.desert(s, alive.get(rnd.nextInt(alive.size())), yr, now);
+                        s = out.newState();
+                        assertHandMirror(engine, s, handMirror, out.events(), now);
                         continue;
                     }
                     if (roll < 25) {
                         now += 60_000;
                         if (engine.remainingMillis(s, now).orElse(1) <= 0) {
-                            s = engine.expire(s, yr, now).newState();
+                            var exp = engine.expire(s, yr, now);
+                            s = exp.newState();
+                            assertHandMirror(engine, s, handMirror, exp.events(), now);
                             continue;
                         }
                     }
@@ -87,6 +93,7 @@ class YutMadangSimulationTest {
                     var res = engine.apply(s, seat, legal.get(rnd.nextInt(legal.size())), yr, now);
                     s = res.newState();
                     assertEventMirror(engine, before, s, res.events(), now);
+                    assertHandMirror(engine, s, handMirror, res.events(), now);
                 }
                 YutMadangInvariantChecker.check(s);
                 assertThat(s.result().standings()).hasSize(c.seats());
@@ -109,6 +116,49 @@ class YutMadangSimulationTest {
             }
         } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
             throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * D-379 — 남의 손은 장수 + 갈래만 공개다. 공개 이벤트만 따라가도 공개 뷰의 좌석별 갈래({@code handGroups})가 맞아야 하고(resync 에 기대지 않는다,
+     * D-126), 손이 바뀌었다고만 알리는 이벤트(시작 고르기·복 칸 받기·탈주)에는 카드 이름이 없어야 한다.
+     */
+    private static void assertHandMirror(YutMadangEngine engine, YutMadangState s, List<List<Card.Group>> mirror,
+                                         List<YutMadangEvent> events, long now) {
+        for (YutMadangEvent e : events) {
+            if (e.isPrivate() || !e.sequenced()) {
+                continue;
+            }
+            switch (e) {
+                case YutMadangEvent.DraftPicked d -> mirror.set(d.seat(), d.handGroups());
+                case YutMadangEvent.CardGained g -> mirror.set(g.seat(), g.handGroups());
+                case YutMadangEvent.CardDiscarded d -> mirror.set(d.seat(), d.handGroups());
+                case YutMadangEvent.PieceMoved m -> mirror.set(m.seat(), m.handGroups());
+                case YutMadangEvent.CardUsed u -> {
+                    for (int i = 0; i < u.seatHandGroups().size(); i++) {
+                        mirror.set(i, u.seatHandGroups().get(i));
+                    }
+                }
+                case YutMadangEvent.SeatOut o -> mirror.set(o.seat(), List.of());
+                default -> {
+                }
+            }
+            if (e instanceof YutMadangEvent.DraftPicked || e instanceof YutMadangEvent.CardGained
+                    || e instanceof YutMadangEvent.SeatOut) {
+                try {
+                    String json = MAPPER.writeValueAsString(e);
+                    for (Card c : Card.values()) {
+                        assertThat(json).as("card name leaked in " + e).doesNotContain(c.name());
+                    }
+                } catch (com.fasterxml.jackson.core.JsonProcessingException ex) {
+                    throw new IllegalStateException(ex);
+                }
+            }
+        }
+        var seats = engine.publicView(s, now).seats();
+        for (var v : seats) {
+            assertThat(mirror.get(v.seat())).as("hand groups of seat " + v.seat() + " from events").isEqualTo(v.handGroups());
+            assertThat(v.handGroups()).hasSize(v.handCount());
         }
     }
 

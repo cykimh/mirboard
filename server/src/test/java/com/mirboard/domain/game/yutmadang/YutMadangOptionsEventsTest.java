@@ -48,6 +48,6 @@ class YutMadangOptionsEventsTest {
         bok = engine.apply(bok, 0, new YutMadangAction.Move(0, 0, null), YutRandom.scripted(), 0).newState();
         List<YutMadangEvent> declined = engine.apply(bok, 0, new YutMadangAction.PickCard(null, null), YutRandom.scripted(), 0)
                 .events();
-        assertThat(declined.getFirst()).isEqualTo(new YutMadangEvent.CardGained(0, 0, false));
+        assertThat(declined.getFirst()).isEqualTo(new YutMadangEvent.CardGained(0, 0, false, List.of()));
     }
 }

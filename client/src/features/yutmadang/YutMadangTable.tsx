@@ -26,7 +26,7 @@ import { setYutMadangSfxSeat } from './yutMadangSfx';
 import { YutBoard, type NodeMark, type StackRef } from './YutBoard';
 import { YutSticks } from './YutSticks';
 import { useIdentitySeq } from './yutMadangArt';
-import { HAND_SLOTS, YutCardBacks, YutCardFace, YutCardSlot } from './YutCard';
+import { HAND_SLOTS, YutCardBacks, YutCardDetail, YutCardFace, YutCardSlot, cardBlockReason } from './YutCard';
 import { YutMadangMatchEnd } from './YutMadangMatchEnd';
 import { YutFinalCount, YutTurnCountdown, useDraftSecondsLeft } from './YutTurnClock';
 import { CARD_INFO, RESULT_NAME, SIDE_KEY, SIDE_NAME } from './yutMadangData';
@@ -261,6 +261,15 @@ export function YutMadangTable({
     ...(canAct && !turn?.cardUsed ? s.cardUses.map((u) => u.card) : []),
     ...cardMoveOptions.map((o) => o.card!).filter(Boolean),
   ]);
+  // D-379 — 내 손의 카드를 누르면 설명 창이 뜨고, 창의 [쓰기]만 아래 pickCard 로 간다(누르기만으로는 아무것도 보내지 않는다).
+  const [detailCard, setDetailCard] = useState<YutCard | null>(null);
+  const openCard = (card: YutCard) => {
+    if (targeting?.card === card) {
+      s.startTargeting(null); // 대상 고르는 중인 카드를 다시 누르면 고르기를 그만둔다
+      return;
+    }
+    setDetailCard(card);
+  };
   const pickCard = (card: YutCard) => {
     if (!usableCards.has(card)) return;
     if (CARD_INFO[card].timing === 'MOVE') {
@@ -446,7 +455,7 @@ export function YutMadangTable({
                 </span>
                 <span className="ym-seat-sep"> · </span>
                 <span>대기 {home}</span>
-                <YutCardBacks count={view?.handCount ?? 0} />
+                <YutCardBacks count={view?.handCount ?? 0} groups={view?.handGroups} />
               </span>
               {onKick && !roomFinished && seat !== mySeat && dc && (
                 <button type="button" className="ym-badge ym-seat-kick" onClick={() => onKick(uid)}>
@@ -566,7 +575,7 @@ export function YutMadangTable({
               card={card}
               usable={usableCards.has(card)}
               active={targeting?.card === card}
-              onPick={() => pickCard(card)}
+              onPick={() => openCard(card)}
             />
           ))}
           {Array.from({ length: Math.max(0, HAND_SLOTS - s.hand.length) }, (_, i) => (
@@ -581,7 +590,7 @@ export function YutMadangTable({
           <p className="ym-dialog-sub">모두 동시에 골라요{draftLeft !== null ? ` · ${draftLeft}초` : ''}</p>
           <div className="ym-offer">
             {s.offer.map((card) => (
-              <YutCardFace key={card} card={card} usable onPick={() => send({ '@action': 'PICK_CARD', card })} />
+              <YutCardFace key={card} card={card} usable detail onPick={() => send({ '@action': 'PICK_CARD', card })} />
             ))}
           </div>
         </div>
@@ -598,6 +607,18 @@ export function YutMadangTable({
             ))}
           </div>
         </div>
+      )}
+
+      {detailCard !== null && s.hand.includes(detailCard) && s.phase !== 'DRAFT' && !spectator && (
+        <YutCardDetail
+          card={detailCard}
+          blockReason={cardBlockReason(detailCard, { usable: usableCards.has(detailCard), myTurn, canAct, turn })}
+          onUse={() => {
+            setDetailCard(null);
+            pickCard(detailCard);
+          }}
+          onClose={() => setDetailCard(null)}
+        />
       )}
 
       {choosingBok && <BokDialog offer={s.offer} hand={s.hand} onPick={(card, discard) => send({ '@action': 'PICK_CARD', card, discard })} />}
@@ -663,7 +684,7 @@ function BokDialog({
         <>
           <div className="ym-offer">
             {offer.map((card) => (
-              <YutCardFace key={card} card={card} usable onPick={() => (full ? setTaking(card) : onPick(card, null))} />
+              <YutCardFace key={card} card={card} usable detail onPick={() => (full ? setTaking(card) : onPick(card, null))} />
             ))}
           </div>
           <button type="button" className="ym-secondary" onClick={() => onPick(null, null)}>
@@ -675,7 +696,7 @@ function BokDialog({
           <p className="ym-dialog-sub">손이 찼어요 — {CARD_INFO[taking].name} 대신 버릴 카드를 고르세요(버린 카드는 모두에게 보여요)</p>
           <div className="ym-offer">
             {hand.map((card, i) => (
-              <YutCardFace key={`${card}-${i}`} card={card} usable onPick={() => onPick(taking, card)} />
+              <YutCardFace key={`${card}-${i}`} card={card} usable detail onPick={() => onPick(taking, card)} />
             ))}
           </div>
           <button type="button" className="ym-secondary" onClick={() => setTaking(null)}>

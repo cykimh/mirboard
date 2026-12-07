@@ -1,6 +1,6 @@
 /**
  * 윷마당 와이어 타입 (D-344~D-350, `docs/stomp-protocol.md` "윷마당", 룰 정본 `docs/rules-yutmadang.md`). 손·제시 카드는 비공개 뷰
- * (`privateHand`)·비공개 이벤트로만 온다 — 공개 뷰에는 장수만. 갈 수 있는 곳·쓸 수 있는 카드는 서버가 계산해 보낸다(클라는 판정하지 않는다).
+ * (`privateHand`)·비공개 이벤트로만 온다 — 공개 뷰에는 장수와 장마다 갈래만(D-379, 이름 없음). 갈 수 있는 곳·쓸 수 있는 카드는 서버가 계산해 보낸다(클라는 판정하지 않는다).
  */
 export type YutResult = 'BACK_DO' | 'DO' | 'GAE' | 'GEOL' | 'YUT' | 'MO';
 export type YutRoute = 'OUTER' | 'MO' | 'DWIMO' | 'BANG';
@@ -25,6 +25,9 @@ export type YutCard =
   | 'BOKJUMEONI'
   | 'CHAMMEOGI'
   | 'GOSSAUM';
+
+/** 카드 갈래(D-379 — 서버 `Card.Group`, 남의 손에서도 공개). 화면 이름은 `yutMadangData.GROUP_LABEL`. */
+export type YutCardGroup = 'THROW' | 'MOVE' | 'BLOCK' | 'GUARD' | 'COMEBACK';
 
 export interface YutPieceView {
   piece: number;
@@ -79,6 +82,8 @@ export interface YutSeatView {
   out: boolean;
   handCount: number;
   choosing: boolean;
+  /** 손의 갈래(D-379 — 장마다 하나, 갈래 순서로 정렬). 구 서버는 없음 → 장수만. */
+  handGroups?: YutCardGroup[];
 }
 
 export interface YutTurnView {
@@ -183,6 +188,9 @@ export interface PieceMovedPayload {
   throwsLeft: number;
   results: YutResult[];
   board: YutBoardView;
+  /** 옮긴 좌석의 손 장수·갈래(붙인 카드가 빠진 뒤, D-379). */
+  handCount?: number;
+  handGroups?: YutCardGroup[];
 }
 
 export interface ResultDiscardedPayload {
@@ -205,6 +213,8 @@ export interface CardUsedPayload {
   results: YutResult[];
   board: YutBoardView;
   handCounts: number[];
+  /** 좌석마다 손의 갈래(`handCounts` 와 같은 자리, D-379). */
+  seatHandGroups?: YutCardGroup[][];
 }
 
 export interface CardDiscardedPayload {
@@ -212,6 +222,19 @@ export interface CardDiscardedPayload {
   card: YutCard;
   reason: 'FULL_HAND' | 'MAGPIE' | 'WARD';
   handCount: number;
+  handGroups?: YutCardGroup[];
+}
+
+export interface DraftPickedPayload {
+  seat: number;
+  handGroups?: YutCardGroup[];
+}
+
+export interface CardGainedPayload {
+  seat: number;
+  handCount: number;
+  took: boolean;
+  handGroups?: YutCardGroup[];
 }
 
 export interface TurnOptionsPayload {

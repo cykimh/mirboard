@@ -407,11 +407,10 @@
 .ym-target-hint { margin: 0; text-align: center; font-size: 0.85rem; color: var(--ym-muted); }
 
 /* ── 카드 — 한지 쪽지: 갈래 색 띠 + 문양(던지기·움직임·방해·지키기·역전) ── */
-/* 내 손 — 늘 두 칸, 칸 높이 고정(D-370). 빈 칸은 자리표시, 설명은 세 줄까지(넘치면 말줄임 — 전체는 title).
+/* 내 손 — 늘 두 칸, 칸 높이 고정(D-370). 빈 칸은 자리표시. 앞면은 이름 + 갈래만(D-379 — 설명은 눌러서 뜨는 창).
    카드 수·쓸 수 있음·고름 상태가 바뀌어도 칸 크기가 그대로다(고른 카드의 떠오름은 transform). */
 .ym-hand { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.ym-hand .ym-card, .ym-card-slot { height: 118px; min-height: 0; }
-.ym-hand .ym-card-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+.ym-hand .ym-card, .ym-card-slot { height: 64px; min-height: 0; }
 .ym-card-slot {
   display: grid; place-items: center; padding: 8px 10px; border-radius: 10px; min-width: 0; overflow: hidden;
   border: 1.5px dashed var(--ym-line-soft); background: color-mix(in srgb, var(--ym-surface) 45%, transparent);
@@ -586,32 +585,32 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* ── 카드 계급(D-373) — 이름 옆 둥근 딱지 + 테두리 색. SS 금·S 보라·A 파랑·B 초록·C 회색. 딱지 글자 명암비 4.5 이상(라이트 흰 글자 / 다크 진한 글자).
-   크기·배치는 건드리지 않는다(테두리 두께 그대로, 딱지는 이름 줄 안). ── */
-.ym-tokens {
-  --ym-tier-ss: #8a5a00; --ym-tier-ss-edge: #c8921a;
-  --ym-tier-s: #6b3fa0; --ym-tier-s-edge: #7d4fa8;
-  --ym-tier-a: #1f5fa8; --ym-tier-a-edge: #2b6cb0;
-  --ym-tier-b: #23744a; --ym-tier-b-edge: #2f8a57;
-  --ym-tier-c: #5f6368; --ym-tier-c-edge: #8a8f96;
-  --ym-tier-ink: #ffffff;
+/* ── D-379 — 카드 설명 창·남의 손 갈래 ──
+   내 손의 카드를 누르면 아래에서 올라오는 설명 창(이름·갈래·쓰는 때·설명 + [쓰기]). 바깥(가림막)을 누르면 닫힌다 — 가림막이 눌림을 받으므로 판은 눌리지 않는다.
+   남의 손은 장마다 갈래 색 쪽지 + 갈래 글자(이름은 비공개). 좌석 말 줄 오른쪽 끝에 붙고 접히지 않는다. */
+.ym-card-sheet-backdrop { position: fixed; inset: 0; z-index: 45; background: rgb(12 9 6 / 0.32); }
+.ym-card-sheet {
+  position: absolute; left: 0; right: 0; bottom: 12px; margin: 0 auto; width: min(400px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto;
+  display: flex; flex-direction: column; gap: 10px; padding: 14px 14px 14px 20px; border-radius: 16px; background: var(--ym-paper); color: var(--ym-ink);
+  border: 2px solid var(--ym-accent); box-shadow: 0 12px 34px rgb(0 0 0 / 0.38);
+  animation: ym-sheet-in 0.24s cubic-bezier(0.2, 0.8, 0.3, 1) both;
 }
-:root.dark .ym-tokens {
-  --ym-tier-ss: #f0b94a; --ym-tier-ss-edge: #f0b94a;
-  --ym-tier-s: #c4a0f0; --ym-tier-s-edge: #b78be0;
-  --ym-tier-a: #8dbaf2; --ym-tier-a-edge: #6aa2ea;
-  --ym-tier-b: #7fd0a0; --ym-tier-b-edge: #55ba80;
-  --ym-tier-c: #b8bcc4; --ym-tier-c-edge: #8a8f96;
-  --ym-tier-ink: #1e2132;
+.ym-card-sheet::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 7px; background: var(--ym-accent); }
+.ym-card-sheet-close {
+  position: absolute; top: 6px; right: 6px; width: 40px; height: 40px; min-height: 0; padding: 0; border-radius: 50%;
+  border: 1.5px solid var(--ym-line-soft); background: var(--ym-surface); color: var(--ym-ink); font-size: 1.3rem; line-height: 1;
 }
-.ym-tier-ss { --ym-tier: var(--ym-tier-ss); --ym-tier-edge: var(--ym-tier-ss-edge); }
-.ym-tier-s { --ym-tier: var(--ym-tier-s); --ym-tier-edge: var(--ym-tier-s-edge); }
-.ym-tier-a { --ym-tier: var(--ym-tier-a); --ym-tier-edge: var(--ym-tier-a-edge); }
-.ym-tier-b { --ym-tier: var(--ym-tier-b); --ym-tier-edge: var(--ym-tier-b-edge); }
-.ym-tier-c { --ym-tier: var(--ym-tier-c); --ym-tier-edge: var(--ym-tier-c-edge); }
-.ym-card.ym-tier-ss, .ym-card.ym-tier-s, .ym-card.ym-tier-a, .ym-card.ym-tier-b, .ym-card.ym-tier-c { border-color: var(--ym-tier-edge); }
-.ym-card-tier {
-  display: inline-block; margin-left: 5px; padding: 0 5px; border-radius: 999px; vertical-align: 2px;
-  font-size: 0.62rem; font-weight: 800; line-height: 1.45; letter-spacing: 0.02em;
-  background: var(--ym-tier); color: var(--ym-tier-ink);
+.ym-card-sheet-head { display: flex; align-items: center; gap: 10px; padding-right: 44px; }
+.ym-card-sheet-name { font-weight: 800; font-size: 1.15rem; line-height: 1.25; }
+.ym-card-sheet .ym-card-meta { font-size: 0.78rem; }
+.ym-card-sheet-text { margin: 0; font-size: 0.92rem; line-height: 1.55; color: var(--ym-ink); }
+.ym-card-sheet-use { width: 100%; }
+.ym-card-sheet-use:disabled { opacity: 0.5; box-shadow: none; }
+.ym-card-sheet-why { margin: -2px 0 0; text-align: center; font-size: 0.82rem; color: var(--ym-muted); }
+
+.ym-seat-info .ym-card-backs { flex: none; margin-left: auto; padding-left: 4px; }
+.ym-card-back.ym-card-back-g {
+  width: auto; height: 16px; padding: 0 4px; border-radius: 4px; display: inline-grid; place-items: center;
+  border: 1px solid color-mix(in srgb, var(--ym-accent) 70%, var(--ym-ink)); background: color-mix(in srgb, var(--ym-accent) 22%, var(--ym-surface));
+  color: color-mix(in srgb, var(--ym-accent) 55%, var(--ym-ink)); font-size: 0.62rem; font-weight: 800; line-height: 1; white-space: nowrap;
 }

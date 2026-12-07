@@ -5,7 +5,7 @@
 위치를 단다. 경로는 `server/src/{main,test}/java/com/mirboard/domain/game/yutmadang/` 기준.
 클라는 판정하지 않는다 — 윷 결과·말이 갈 수 있는 칸·잡기·카드 효과는 모두 서버가 계산해 보낸 것을 그린다.
 
-> **상태:** 채택(D-344) · 룰 v1(D-345) · 카드 v1(D-346) · S0 사용자 승인(2026-12-02) · S1 순수 엔진·시뮬레이션(D-347) · S2 어댑터·기록 V27·봇(D-348·D-349) · S3 클라(D-350) · **S4 공개 준비(D-351 — 기본 `AVAILABLE`, 배포는 허락 뒤)** · 약한 카드 4장 강화(D-373 — 장승·널뛰기·연날리기·복주머니). 설계·단계는 `docs/plans/yutmadang.md`.
+> **상태:** 채택(D-344) · 룰 v1(D-345) · 카드 v1(D-346) · S0 사용자 승인(2026-12-02) · S1 순수 엔진·시뮬레이션(D-347) · S2 어댑터·기록 V27·봇(D-348·D-349) · S3 클라(D-350) · **S4 공개 준비(D-351 — 기본 `AVAILABLE`, 배포는 허락 뒤)** · 약한 카드 4장 강화(D-373 — 장승·널뛰기·연날리기·복주머니) · 남의 손 갈래 공개·카드 설명 창(D-379). 설계·단계는 `docs/plans/yutmadang.md`.
 > **독창 게임.** 바탕은 누구의 것도 아닌 **전통 윷놀이**이고, 그 위에 Mirboard 가 새로 만든 카드 16장(정월 대보름 민속 주제)을 얹는다.
 > 출발점이 된 상용 게임(스팀의 카드·증강 윷놀이)의 이름·증강 목록·문구·그림·카드 얻는 방식은 쓰지 않는다 — 저장소 어디에도 그 게임 이름을
 > 적지 않는다. 전통 윷놀이에서 그대로 온 것은 판 29칸·윷 다섯 결과와 빽도·업기·잡기·한 번 더·지름길이고, 집집마다 다른 놀이법 가운데
@@ -87,7 +87,7 @@
 1. 서버가 **선 좌석**을 무작위로 정한다(`SecureRandom`). 차례는 선부터 좌석 +1(시계 방향, D-132). 2:2 는 좌석 +1 이 늘 상대 편이라
    편이 번갈아 던지고, 같은 편 두 사람도 번갈아 던진다. 매 판 새로 뽑는다(지난 판 결과를 보지 않는다). **[결정]**
 2. **시작 카드 고르기**(단계 `DRAFT`): 모두에게 서로 다른 무작위 카드 **3장**이 제시되고(본인 큐로만), 모두 **동시에** 1장을 고른다
-   (`PICK_CARD{card}`). 남은 2장은 버려지고 아무에게도 공개되지 않는다. 남이 무엇을 골랐는지는 장수(1)만 보인다.
+   (`PICK_CARD{card}`). 남은 2장은 버려지고 아무에게도 공개되지 않는다. 남이 무엇을 골랐는지는 장수(1)와 그 카드의 **갈래**만 보인다(D-379 — 고르자마자 `DRAFT_PICKED` 로, 이름은 비공개).
    - 제한 **20초**(엔진 타이머, 방 턴 제한과 무관 — 끔이어도 20초). 지나면 아직 안 고른 사람은 제시된 첫 장을 받는다. 모두 고르면 바로 끝난다.
    - 봇은 엔진 타이머로 1~3초 뒤 고른다.
 3. 고르기가 끝나면 선의 차례가 시작된다(단계 `PLAYING`).
@@ -200,7 +200,7 @@
    - **연날리기 도착은 준다**(D-373 — 도착 칸 모·뒷모·방이 모두 복 칸이라 사실상 한 차례 1번 카드 얻기, 한 차례 1번 제한은 그대로).
      그 밖에 널뛰기·강강술래·줄다리기·복주머니 등 카드로 움직이거나 놓여 멈춘 것은 주지 않는다. **[결정]**
    - 2:2 에서 받는 사람은 지금 차례인 사람이다(팀원이 아니라).
-   - 제시된 2장은 고른 뒤에도 공개되지 않는다. 받았다는 사실과 장수만 공개.
+   - 제시된 2장은 고른 뒤에도 공개되지 않는다. 받았다는 사실과 장수·손의 갈래만 공개(D-379).
 3. 손은 **2장까지**. 손이 찼을 때는 고르면서 버릴 한 장을 같이 낸다(`PICK_CARD{card, discard}`) — 버린 카드는 공개된다. 받지 않아도 된다.
 
 ### 8.3 쓰기
@@ -283,7 +283,7 @@
 | **참먹이** `CHAMMEOGI` | 던진 뒤(이동에 붙임) | 이번 이동(앞 걸음)으로 **나기까지 두 걸음 이내로 모자라면 그대로 난다**. "나기까지 걸음" = 지금 길의 끝 칸까지 걸음 + 1. 그 걸음이 결과 걸음 + 2 를 넘으면 쓸 수 없다. 결과만으로 이미 나는 이동에도 쓸 수 없다. 대기 말에는 쓸 수 없다(가장 짧아도 12걸음). |
 | **고싸움** `GOSSAUM` | 던지기 전 | **내 말뭉치 하나**를 고르면, 그 말뭉치의 지금 길 **앞쪽**(끝 칸까지)에서 가장 가까운 상대 말뭉치와 겨룬다. 그 칸에 상대 말뭉치가 둘 이상이면 말이 가장 많은 것(같으면 칸의 앞 좌석 순). 업힌 말 수가 **많은 쪽은 남고 적은 쪽은 대기로**, 같으면 아무 일 없다. 잡기로 치지 않는다 — 한 번 더 없음. 부적·장승 칸의 말뭉치는 져도 남는다. 앞쪽에 상대 말뭉치가 없으면 쓸 수 없다. 내 말뭉치가 질 수도 있다. |
 
-**코드:** `card/Card`(id·등급·때 — `PRE`·`POST`·`MOVE`·`HELD`)·`card/CardDealer`·효과는 `rules/Table.useCard`·`move`(붙이는 카드) · 장승 막기는 `Table.walk`·`blockedBy`(봇 평가도 같은 함수) · **테스트:** `YutMadangEnginePlayTest$Cards`(22건 — 카드마다 효과·거절 조건, D-373 장승 막기·카드와 만남·차례 마감 자동 진행·널뛰기 대상 거절)·`$Bok`(2건)·`CardDealerTest`(서로 다른 종류·가중치·꼴찌 카드)
+**코드:** `card/Card`(id·등급·때 — `PRE`·`POST`·`MOVE`·`HELD` · 갈래 `Group`, D-379)·`card/CardDealer`·효과는 `rules/Table.useCard`·`move`(붙이는 카드) · 장승 막기는 `Table.walk`·`blockedBy`(봇 평가도 같은 함수) · **테스트:** `YutMadangEnginePlayTest$Cards`(22건 — 카드마다 효과·거절 조건, D-373 장승 막기·카드와 만남·차례 마감 자동 진행·널뛰기 대상 거절)·`$Bok`(2건)·`CardDealerTest`(서로 다른 종류·가중치·꼴찌 카드)
 
 ## 10. 보호·숨김의 만료 순서
 
@@ -313,7 +313,9 @@
 
 ### 12.1 숨기는 것
 
-- **손의 카드**: 본인 큐(비공개 뷰·`HAND_UPDATED`)로만. 공개 뷰·공개 이벤트에는 **장수만**.
+- **손의 카드**: 이름은 본인 큐(비공개 뷰·`HAND_UPDATED`)로만. 공개 뷰·공개 이벤트에는 **장수와 장마다 갈래**(§9 의 다섯 묶음 — 던지기·움직임·방해·지키기·역전,
+  `Card.Group` `THROW`·`MOVE`·`BLOCK`·`GUARD`·`COMEBACK`)만(D-379). 갈래 목록은 갈래 순서로 정렬해 손 순서가 새지 않게 한다.
+  손이 바뀌는 공개 이벤트는 모두 바뀐 뒤의 갈래를 싣는다(`DRAFT_PICKED`·`CARD_GAINED`·`CARD_DISCARDED`·`PIECE_MOVED`(붙인 카드)·`CARD_USED`(좌석마다), `SEAT_OUT` 은 빈 손).
 - **제시된 카드**: 시작 3장은 비공개 뷰(resync 의 `privateHand.offer` — 시작 이벤트는 없다, D-348), 복 칸 2장은 본인 큐 `CARD_OFFER` 로만. 고르지 않은 것은 끝까지 공개하지 않는다.
 - **지금 쓸 수 있는 카드·갈 곳**: 서버가 계산해 진행 중 전이마다 끝에 보낸다 — 공개 `TURN_OPTIONS`(카드 없는 이동), 차례인 사람의 본인 큐 `CARD_OPTIONS`(D-350).
 - 나머지 — 말 자리·길·보호·숨김·장승·떠넘긴 결과·쓴 카드·버린 카드 — 는 모두 공개다.
@@ -325,16 +327,16 @@
 
 ### 12.3 이벤트
 
-- 공개(순번 있음): `DRAFT_PICKED{seat}` · `TURN_STARTED{seat, revealed[], expired[]}` · `YUT_THROWN{seat, sticks, result, forced}` ·
-  `THROWS_OFFERED{seat, results[2]}`(오곡밥) · `THROW_CHOSEN{seat, index}` · `PIECE_MOVED{seat, side, pieces, path, to, captured[], finished[], card?}` ·
-  `RESULT_DISCARDED{seat, result}` · `CARD_USED{seat, card, …효과}` · `CARD_GAINED{seat, handCount}` · `CARD_DISCARDED{seat, card, reason}` ·
+- 공개(순번 있음): `DRAFT_PICKED{seat, handGroups}` · `TURN_STARTED{seat, revealed[], expired[]}` · `YUT_THROWN{seat, sticks, result, forced}` ·
+  `THROWS_OFFERED{seat, results[2]}`(오곡밥) · `THROW_CHOSEN{seat, index}` · `PIECE_MOVED{seat, side, pieces, path, to, captured[], finished[], card?, handCount, handGroups}` ·
+  `RESULT_DISCARDED{seat, result}` · `CARD_USED{seat, card, …효과, handCounts, seatHandGroups}` · `CARD_GAINED{seat, handCount, handGroups}` · `CARD_DISCARDED{seat, card, reason, handCount, handGroups}` ·
   `SEAT_OUT{seat}` · `MATCH_ENDED{standings, reason}` · `TURN_OPTIONS{seat, turnNo, moves}`(D-350 — 진행 중 전이마다 끝에, 차례인 사람의 갈 곳). 필드 정본은 `docs/stomp-protocol.md`.
 - 비공개(순번 없음, D-126): `CARD_OFFER{options}` · `HAND_UPDATED{hand}` · `CARD_OPTIONS{cardMoves, cardUses}`(D-350) · `ERROR`.
 - 미리보기(포트 ⑧, 순번 없음·resync 에 없음): `SHAKE{shaking, n}` → 공개 `YUT_SHAKING{seat, shaking, n}` — **지금 던질 수 있는 좌석만**
   (얏추 D-268 과 같은 모양, 사용자 결정). 받는 쪽이 좌석별 `n` 으로 낡은 프레임을 버린다.
 - 공개 상태가 바뀌는 곳마다 공개 이벤트가 있어야 한다(D-126 교훈) — S1 시뮬레이션의 이벤트 거울로 검사한다.
 
-**코드(S2):** 프로토콜 정본 `docs/stomp-protocol.md` "윷마당" 절 · 어댑터 `privateView`(손·제시·`cardMoves`·`cardUses`)·`preview` · **테스트:** `YutMadangGameEngineTest`(비공개 뷰·공개 뷰에 카드 이름 0·흔들기), `YutMadangServerFlowIT.resync_carries_my_offer_privately_and_only_counts_publicly`
+**코드(S2):** 프로토콜 정본 `docs/stomp-protocol.md` "윷마당" 절 · 어댑터 `privateView`(손·제시·`cardMoves`·`cardUses`)·`preview` · **테스트:** `YutMadangGameEngineTest`(비공개 뷰·공개 뷰에 카드 이름 0·흔들기), `YutMadangEnginePlayTest$Draft`(공개 뷰·`DRAFT_PICKED` 에 갈래만·이름 0, 정렬), `YutMadangSimulationTest`(퍼징 — 공개 이벤트만으로 좌석별 갈래가 공개 뷰와 같다, D-379), `YutMadangServerFlowIT.resync_carries_my_offer_privately_and_only_counts_publicly`
 
 ## 13. 끝·순위
 
@@ -434,5 +436,5 @@
 봇 순서의 맨 끝 카드는 봇이 고르지 않으므로(제시 3장·2장 중 늘 지는 카드) 드묾(가중치 1)인 더위팔기를 끝에 두었다 — 봇 판 통계에서 더위팔기는 0판.
 **봇 강도**(2인 1,000판): 보통 대 쉬움 65.7% → 79.4%(보통 봇이 널뛰기·장승을 쓰고 복 칸 카드를 노린다), 어려움 대 보통 51.2% → 51.6%.
 
-**카드 계급(화면 표시, D-373)** — 위 두 값으로 매긴 클라 `yutMadangData.CARD_TIER`(서버에는 없다, 나오는 비율 등급과 무관):
+**카드 계급(D-373, 기록만 — 화면 표시는 D-379 로 걷었다)** — 위 두 값으로 매겼던 등급(서버에도 클라에도 없다, 나오는 비율 등급과 무관):
 SS 참먹이·고싸움 / S 쥐불놀이·까치 소식·숨바꼭질·부적·강강술래·**널뛰기** / A 오곡밥·더위팔기·지름길 열쇠·줄다리기·**연날리기·복주머니·장승** / B 액막이.
