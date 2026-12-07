@@ -290,17 +290,47 @@
 .ym-sticks-row { display: inline-flex; align-items: center; gap: 14px; }
 .ym-sticks-compact .ym-sticks-row { gap: 8px; }
 .ym-sticks-sticks { position: relative; display: inline-flex; align-items: center; gap: var(--ym-stick-gap); transition: transform 0.18s ease-out; }
+/* 그림자는 두 겹(D-382) — 바로 밑의 진한 접지 + 멍석에 번지는 부드러운 그림자 */
 .ym-stick {
   position: relative; display: inline-block; width: var(--ym-stick-w); height: var(--ym-stick-h);
-  filter: drop-shadow(1.5px 3px 1.5px rgb(0 0 0 / 0.3));
+  filter: drop-shadow(0 1px 0.6px rgb(30 15 4 / 0.4)) drop-shadow(2px 5px 4px rgb(30 15 4 / 0.26));
 }
 .ym-stick-svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.ym-stick-body { fill: var(--ym-stick-back); stroke: var(--ym-stick-edge); stroke-width: 1.2; }
-.ym-stick-flat .ym-stick-body { fill: var(--ym-stick-belly); }
+/* 몸통 색은 YutSticks 의 그라데이션(fill 속성) — 여기서 fill 을 정하면 덮인다 */
+.ym-stick-body { stroke: var(--ym-stick-edge); stroke-width: 1.1; }
 .ym-stick-x { fill: none; stroke: var(--ym-stick-edge); stroke-width: 1.4; stroke-linecap: round; }
 .ym-stick-band { fill: #c43d2b; }
-.ym-stick-shine { fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; opacity: 0.3; }
-.ym-stick-grain { fill: none; stroke: var(--ym-stick-edge); stroke-width: 1; stroke-linecap: round; opacity: 0.35; }
+.ym-stick-shine { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; opacity: 0.34; }
+.ym-stick-grain { fill: none; stroke: var(--ym-stick-edge); stroke-width: 0.8; stroke-linecap: round; opacity: 0.3; }
+/* ── D-382 — 입체 윷가락: 등(원통 음영 — 가장자리 어둡고 왼쪽 가운데 빛줄기)·배(나뭇결)·양 끝 단면(나이테)·아래 두께·옆면.
+   색은 판 토큰(--ym-stick-back·belly·edge)에서 섞어 라이트/다크가 같이 따라간다. 그라데이션 마디는 stop-color 로 받는다. ── */
+.ym-stick-st-back { stop-color: var(--ym-stick-back); }
+.ym-stick-st-back-hi { stop-color: color-mix(in srgb, var(--ym-stick-back) 56%, #fff3d6); }
+.ym-stick-st-back-dark { stop-color: color-mix(in srgb, var(--ym-stick-back) 62%, var(--ym-stick-edge)); }
+.ym-stick-st-back-deep { stop-color: color-mix(in srgb, var(--ym-stick-back) 38%, var(--ym-stick-edge)); }
+.ym-stick-st-belly { stop-color: var(--ym-stick-belly); }
+.ym-stick-st-belly-hi { stop-color: color-mix(in srgb, var(--ym-stick-belly) 68%, #fff); }
+.ym-stick-st-belly-edge { stop-color: color-mix(in srgb, var(--ym-stick-belly) 74%, var(--ym-stick-back)); }
+.ym-stick-st-shade { stop-color: var(--ym-stick-edge); stop-opacity: 0.3; }
+.ym-stick-st-clear { stop-color: var(--ym-stick-edge); stop-opacity: 0; }
+.ym-stick-st-end-hi { stop-color: color-mix(in srgb, var(--ym-stick-belly) 82%, #fff); }
+.ym-stick-st-end { stop-color: color-mix(in srgb, var(--ym-stick-belly) 52%, var(--ym-stick-back)); }
+.ym-stick-st-side { stop-color: color-mix(in srgb, var(--ym-stick-back) 64%, var(--ym-stick-belly)); }
+.ym-stick-st-side-dark { stop-color: color-mix(in srgb, var(--ym-stick-back) 52%, var(--ym-stick-edge)); }
+.ym-stick-depth { fill: var(--ym-stick-edge); opacity: 0.6; }
+.ym-stick-wood {
+  fill: none; stroke: color-mix(in srgb, var(--ym-stick-back) 72%, var(--ym-stick-edge)); stroke-width: 0.55; stroke-linecap: round; opacity: 0.5;
+}
+.ym-stick-knot { fill: none; stroke: color-mix(in srgb, var(--ym-stick-back) 60%, var(--ym-stick-edge)); stroke-width: 0.6; opacity: 0.45; }
+.ym-stick-glint { fill: none; stroke: #fff; stroke-width: 1.3; stroke-linecap: round; opacity: 0.62; }
+.ym-stick-end { stroke: color-mix(in srgb, var(--ym-stick-edge) 70%, transparent); stroke-width: 0.5; }
+.ym-stick-ring { fill: none; stroke: color-mix(in srgb, var(--ym-stick-back) 58%, var(--ym-stick-edge)); stroke-width: 0.45; opacity: 0.6; }
+/* 옆면은 날아가며 모로 설 때만(아래 `ym-stick-side`) — 멈추면 투명 */
+.ym-stick-side { opacity: 0; }
+.ym-stick-side-line { fill: none; stroke: var(--ym-stick-edge); stroke-width: 0.5; opacity: 0; }
+.ym-sticks-fly .ym-stick-side, .ym-sticks-fly .ym-stick-side-line {
+  animation: ym-stick-side var(--ym-toss-ms) linear both; animation-delay: calc(var(--ym-i) * var(--ym-step-ms));
+}
 .ym-stick-back {
   position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 2px; font-size: 11px; line-height: 1; font-weight: 800;
   color: #fff; background: #c43d2b; border-radius: 4px; padding: 1px 4px;
@@ -325,6 +355,14 @@
 .ym-sticks-shaking .ym-sticks-sticks { transform: translateY(-16px) scale(1.06); }
 .ym-sticks-shaking .ym-stick {
   animation: ym-stick-shake 0.16s ease-in-out infinite alternate; animation-delay: calc(var(--ym-i) * -55ms);
+}
+/* D-382 — 흔들기 프레임 값(YutSticks.shakeOffset·handOffset — 가락마다 다른 진폭·주기, 가끔 툭, 힘이 클수록 세게).
+   JS 가 돌고 있을 때(`ym-sticks-live`)만 위의 한 박자 흔들기 대신 이 변수를 쓴다 — 연출이 꺼져 있으면 JS 가 돌지 않는다. */
+.ym-sticks-shaking.ym-sticks-live .ym-sticks-sticks {
+  transform: translate(var(--ym-hx, 0px), calc(var(--ym-hy, 0px) - 16px)) scale(1.06); transition: none;
+}
+.ym-sticks-shaking.ym-sticks-live .ym-stick {
+  animation: none; transform: translate(var(--ym-jx, 0px), var(--ym-jy, 0px)) rotate(var(--ym-jr, 0deg));
 }
 /* 던지고 서버 답을 기다리는 동안 — 들린 채 천천히 흔들린다(답이 오면 이 높이에서 솟아오른다) */
 .ym-sticks-waiting .ym-sticks-sticks { transform: translateY(-22px); }
@@ -865,3 +903,98 @@
   opacity: 0.45; filter: saturate(0.55); cursor: default; box-shadow: 0 2px 0 color-mix(in srgb, var(--ym-btn-deep) 50%, transparent);
 }
 .ym-table .ym-throw.ym-throw-main[aria-disabled='true']:active { transform: none; }
+
+/* ── D-382 — 힘·낙 ──
+   세게 던질수록(`--ym-far` — YutSticks.tossPlan 이 힘에 비례해 넣는다) 가락 줄 전체가 공중에서 한쪽으로 쏠렸다가 처음 닿기(60%) 전에 돌아온다.
+   힘 0 이면 0 — 멈춘 자리·닿는 때·도장 박자는 그대로다. */
+.ym-sticks-fly .ym-sticks-sticks { animation: ym-toss-far var(--ym-toss-ms) linear both; }
+@keyframes ym-toss-far {
+  0% { transform: translateX(0); animation-timing-function: cubic-bezier(0.2, 0.6, 0.35, 1); }
+  32% { transform: translateX(var(--ym-far)); animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.5); }
+  60% { transform: translateX(0); }
+  100% { transform: translateX(0); }
+}
+/* 날아가며 모로 설 때 옆면이 잠깐 비친다(가락이 좌우로 납작해지는 30% 무렵 — 투명도만) */
+@keyframes ym-stick-side {
+  0% { opacity: 0; }
+  22% { opacity: 0.85; }
+  38% { opacity: 0.2; }
+  50% { opacity: 0.7; }
+  60% { opacity: 0; }
+  100% { opacity: 0; }
+}
+/* 낙 — 순번으로 고른 가락 하나(`.ym-stick-nak`, 바깥쪽 `--ym-nak-dir`)가 멍석 끝에 걸려 위로 튕겨 나가며 사라진다.
+   연출이 꺼지면 흐린 가락(opacity 0.3)으로 제자리에 남는다 — 빨간 "낙!" 도장이 말한다. 위로 튕기는 것은 화면 옆으로 넘쳐 가로 스크롤이 생기지 않게. */
+.ym-sticks-nak.ym-sticks-landed .ym-stick.ym-stick-nak { opacity: 0.3; animation-name: ym-stick-nak; }
+@keyframes ym-stick-nak {
+  0% {
+    opacity: 1; transform: translate(0, -22px) rotate(var(--ym-spin)) scale(1.04);
+    animation-timing-function: cubic-bezier(0.2, 0.6, 0.35, 1);
+  }
+  30% {
+    transform: translate(calc(var(--ym-nak-dir, 1) * 16px), var(--ym-peak)) rotate(calc(var(--ym-spin) * 0.5)) scale(0.55, 1.1);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.4);
+  }
+  60% {
+    opacity: 1; transform: translate(calc(var(--ym-nak-dir, 1) * 40px), 6px) rotate(calc(var(--ym-nak-dir, 1) * 64deg)) scale(1.08, 0.92);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  78% {
+    opacity: 1; transform: translate(calc(var(--ym-nak-dir, 1) * 62px), -70px) rotate(calc(var(--ym-nak-dir, 1) * 150deg)) scale(0.85);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5);
+  }
+  100% { opacity: 0; transform: translate(calc(var(--ym-nak-dir, 1) * 78px), -150px) rotate(calc(var(--ym-nak-dir, 1) * 230deg)) scale(0.6); }
+}
+.ym-sticks-result-nak {
+  background: var(--ym-red); border-color: color-mix(in srgb, var(--ym-red) 65%, #000); color: #fff; font-size: 1.55rem;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--ym-red) 30%, transparent), 0 3px 0 rgb(0 0 0 / 0.22);
+  animation: ym-stamp-big 0.56s cubic-bezier(0.2, 0.9, 0.3, 1.2) var(--ym-result-ms) both;
+}
+
+/* ── D-382 — 힘 게이지: 흔드는 동안 [던지기] 바로 위에 뜨는 막대(버튼 안의 겹침 층 — 멍석 높이 불변, 누르는 손가락에 가리지 않게 위쪽).
+   값은 JS 가 인라인으로 넣는다(채움 scaleX·`--ym-power`·`data-risk`) — 연출 끄기·동작 줄이기에도 움직이는 기능이라 애니메이션을 쓰지 않는다.
+   0.8 이상(`--ym-nak-from`)은 "낙 위험" 빨간 빗금 띠, 채움이 그 띠에 들어가면 빨갛게. ── */
+.ym-throw.ym-throw-main { position: relative; }
+.ym-gauge {
+  position: absolute; left: 6px; right: 6px; bottom: calc(100% + 6px); z-index: 3; display: flex; align-items: center; gap: 6px;
+  height: 22px; padding: 3px 7px; border-radius: 999px; pointer-events: none;
+  background: var(--ym-surface); border: 2px solid var(--ym-line); box-shadow: 0 2px 0 color-mix(in srgb, var(--ym-line) 45%, transparent);
+}
+.ym-gauge-track {
+  position: relative; flex: 1; height: 10px; border-radius: 999px; overflow: hidden;
+  background: color-mix(in srgb, var(--ym-line-soft) 55%, var(--ym-surface));
+}
+.ym-gauge-risk {
+  position: absolute; top: 0; bottom: 0; right: 0; left: calc(var(--ym-nak-from) * 100%);
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ym-red) 72%, transparent) 0 3px, color-mix(in srgb, var(--ym-red) 38%, transparent) 3px 6px);
+}
+.ym-gauge-fill {
+  position: absolute; inset: 0; transform-origin: left center; transform: scaleX(0);
+  background: linear-gradient(90deg, var(--ym-gold), var(--ym-fire));
+}
+.ym-gauge[data-risk='true'] { border-color: var(--ym-red); }
+.ym-gauge[data-risk='true'] .ym-gauge-fill { background: linear-gradient(90deg, var(--ym-fire), var(--ym-red)); }
+.ym-gauge-risk-label { flex: none; font-size: 0.66rem; font-weight: 800; letter-spacing: 0; line-height: 1; color: var(--ym-red); opacity: 0.6; }
+.ym-gauge[data-risk='true'] .ym-gauge-risk-label { opacity: 1; }
+
+/* ── D-383 — 지금 쓸 수 있는 카드: 쓸 수 있게 되는 순간 한 번 흔들리고(클래스가 붙을 때 한 번 — 계속 붙어 있어도 다시 돌지 않는다),
+   그 뒤 은은한 빛(겹침 층의 투명도만)과 작은 "지금!" 표. 연출이 꺼지면 흔들림·맥박 없이 빛 테두리와 표만 남는다. ── */
+.ym-card-wiggle { animation: ym-card-wiggle 0.62s ease-out; }
+.ym-card-ready::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0.45;
+  box-shadow: inset 0 0 0 2px var(--ym-accent), inset 0 0 14px 2px color-mix(in srgb, var(--ym-accent) 45%, transparent);
+  animation: ym-glow 1.6s ease-in-out 0.62s infinite alternate;
+}
+.ym-card-now {
+  position: absolute; top: 4px; right: 5px; z-index: 1; padding: 1px 6px; border-radius: 999px; pointer-events: none; white-space: nowrap;
+  font-size: 0.66rem; font-weight: 800; line-height: 1.3; color: #fff; background: var(--ym-fire); box-shadow: 0 1px 0 rgb(0 0 0 / 0.2);
+}
+@keyframes ym-card-wiggle {
+  0% { transform: rotate(0deg); }
+  15% { transform: translateY(-2px) rotate(-4deg); }
+  32% { transform: translateY(-2px) rotate(3.5deg); }
+  48% { transform: rotate(-2.5deg); }
+  64% { transform: rotate(1.5deg); }
+  80% { transform: rotate(-0.6deg); }
+  100% { transform: rotate(0deg); }
+}

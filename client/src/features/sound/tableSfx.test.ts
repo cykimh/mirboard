@@ -36,6 +36,7 @@ const ALL_CUES: TableCue[] = [
   'match.resign',
   'yut.shake',
   'yut.land',
+  'yut.nak',
   'piece.step',
   'piece.stack',
   'piece.capture',

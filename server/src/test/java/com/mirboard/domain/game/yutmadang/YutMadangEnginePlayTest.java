@@ -116,7 +116,7 @@ class YutMadangEnginePlayTest {
         @Test
         void back_do_with_nothing_on_board_is_discarded_and_the_turn_passes() {
             YutMadangState s = solo2();
-            var r = apply(s, 0, new YutMadangAction.Throw(), BACK);
+            var r = apply(s, 0, YutMadangAction.Throw.plain(), BACK);
             assertThat(r.events()).anyMatch(e -> e instanceof YutMadangEvent.ResultDiscarded);
             assertThat(r.newState().turn().seat()).isEqualTo(1);
         }
@@ -124,10 +124,10 @@ class YutMadangEnginePlayTest {
         @Test
         void yut_and_mo_throw_again_and_moving_waits_for_the_last_throw() {
             YutMadangState s = solo2();
-            s = apply(s, 0, new YutMadangAction.Throw(), YUT).newState();
+            s = apply(s, 0, YutMadangAction.Throw.plain(), YUT).newState();
             assertThat(s.turn().throwsLeft()).isEqualTo(1);
             rejected(s, 0, new Move(0, 0, null), RejectionReason.MUST_THROW);
-            s = apply(s, 0, new YutMadangAction.Throw(), GAE).newState();
+            s = apply(s, 0, YutMadangAction.Throw.plain(), GAE).newState();
             assertThat(s.turn().results()).containsExactly(YutResult.YUT, YutResult.GAE);
         }
     }
@@ -197,7 +197,7 @@ class YutMadangEnginePlayTest {
             assertThat(s.turn().results()).containsExactly(YutResult.GAE);
             s = apply(s, 0, new Move(0, 0, null)).newState();
             assertThat(s.turn().seat()).isEqualTo(2);
-            var r = apply(s, 2, new YutMadangAction.Throw(), MO);
+            var r = apply(s, 2, YutMadangAction.Throw.plain(), MO);
             assertThat(r.events()).anyMatch(e -> e instanceof YutMadangEvent.YutThrown t && t.forced() && t.result() == YutResult.DO);
         }
 
@@ -207,9 +207,9 @@ class YutMadangEnginePlayTest {
             s = new YutMadangState(s.mode(), s.seats(), s.sides(), s.totems(), s.phase(), 0, 0, s.turn(),
                     new com.mirboard.domain.game.yutmadang.state.Handover(0, YutResult.BACK_DO), 1, 0, null);
             s = apply(s, 0, UseCard.plain(Card.OGOKBAP)).newState();
-            s = apply(s, 0, new YutMadangAction.Throw(), GEOL).newState();
+            s = apply(s, 0, YutMadangAction.Throw.plain(), GEOL).newState();
             assertThat(s.turn().throwChoice()).containsExactly(YutResult.BACK_DO, YutResult.GEOL);
-            rejected(s, 0, new YutMadangAction.Throw(), RejectionReason.PENDING_CHOICE);
+            rejected(s, 0, YutMadangAction.Throw.plain(), RejectionReason.PENDING_CHOICE);
             s = apply(s, 0, new YutMadangAction.PickThrow(1)).newState();
             assertThat(s.turn().results()).containsExactly(YutResult.GEOL);
         }
@@ -218,7 +218,7 @@ class YutMadangEnginePlayTest {
         void jwibulnori_makes_geol_throw_again() {
             YutMadangState s = hand(solo2(), 0, Card.JWIBULNORI);
             s = apply(s, 0, UseCard.plain(Card.JWIBULNORI)).newState();
-            s = apply(s, 0, new YutMadangAction.Throw(), GEOL).newState();
+            s = apply(s, 0, YutMadangAction.Throw.plain(), GEOL).newState();
             assertThat(s.turn().throwsLeft()).isEqualTo(1);
         }
 
@@ -227,7 +227,7 @@ class YutMadangEnginePlayTest {
             YutMadangState s = hand(solo2(), 0, Card.OGOKBAP, Card.JWIBULNORI);
             YutMadangState used = apply(s, 0, UseCard.plain(Card.JWIBULNORI)).newState();
             rejected(used, 0, UseCard.plain(Card.OGOKBAP), RejectionReason.CARD_ALREADY_USED);
-            YutMadangState thrown = apply(s, 0, new YutMadangAction.Throw(), YUT).newState();
+            YutMadangState thrown = apply(s, 0, YutMadangAction.Throw.plain(), YUT).newState();
             rejected(thrown, 0, UseCard.plain(Card.OGOKBAP), RejectionReason.CARD_TIMING);
         }
 
@@ -317,10 +317,10 @@ class YutMadangEnginePlayTest {
             s = apply(s, 0, new UseCard(Card.SUMBAKKOKJIL, 0, null, null, null, null, null)).newState();
             assertThat(p(s, 0, 0).hidden()).isTrue();
             rejected(YutMadangStates.results(s, YutResult.DO), 0, new Move(0, 0, null), RejectionReason.BAD_PIECE);
-            s = apply(s, 0, new YutMadangAction.Throw(), DO).newState(); // 숨은 말은 못 움직임 — 새 말 → 도(1)
+            s = apply(s, 0, YutMadangAction.Throw.plain(), DO).newState(); // 숨은 말은 못 움직임 — 새 말 → 도(1)
             s = apply(s, 0, new Move(1, 0, null)).newState();
             // 좌석 1: 개(2)로 4 에 — 숨은 말은 잡히지 않는다
-            s = apply(s, 1, new YutMadangAction.Throw(), GAE).newState();
+            s = apply(s, 1, YutMadangAction.Throw.plain(), GAE).newState();
             s = apply(s, 1, new Move(0, 0, null)).newState();
             assertThat(p(s, 0, 0).onBoard()).isTrue();
             assertThat(s.turn().seat()).isZero();
@@ -411,7 +411,7 @@ class YutMadangEnginePlayTest {
                 s = piece(s, 0, i, Piece.DONE);
             }
             s = totem(at(s, 0, 0, 7), 8, 1);
-            var r = apply(s, 0, new YutMadangAction.Throw(), DO);
+            var r = apply(s, 0, YutMadangAction.Throw.plain(), DO);
             assertThat(r.events()).anyMatch(e -> e instanceof YutMadangEvent.ResultDiscarded);
             assertThat(r.newState().turn().seat()).isEqualTo(1);
             // 차례 마감 자동 진행도 막힌 말을 고르지 않는다.
@@ -460,14 +460,14 @@ class YutMadangEnginePlayTest {
         void jangseung_lasts_until_the_owner_next_next_turn() {
             YutMadangState s = hand(solo2(), 0, Card.JANGSEUNG);
             s = apply(s, 0, new UseCard(Card.JANGSEUNG, null, null, null, null, 12, null)).newState();
-            s = apply(s, 0, new YutMadangAction.Throw(), DO).newState(); // 좌석 0: 도(1)
+            s = apply(s, 0, YutMadangAction.Throw.plain(), DO).newState(); // 좌석 0: 도(1)
             s = apply(s, 0, new Move(0, 0, null)).newState();
-            s = apply(s, 1, new YutMadangAction.Throw(), GAE).newState(); // 좌석 1: 개(2)
+            s = apply(s, 1, YutMadangAction.Throw.plain(), GAE).newState(); // 좌석 1: 개(2)
             s = apply(s, 1, new Move(0, 0, null)).newState(); // 좌석 0 의 다음 차례 — 1 남음
             assertThat(s.totems()).singleElement().satisfies(t -> assertThat(t.turnsLeft()).isEqualTo(1));
-            s = apply(s, 0, new YutMadangAction.Throw(), GEOL).newState(); // 1 → 4
+            s = apply(s, 0, YutMadangAction.Throw.plain(), GEOL).newState(); // 1 → 4
             s = apply(s, 0, new Move(0, 0, null)).newState();
-            s = apply(s, 1, new YutMadangAction.Throw(), DO).newState(); // 2 → 3
+            s = apply(s, 1, YutMadangAction.Throw.plain(), DO).newState(); // 2 → 3
             s = apply(s, 1, new Move(0, 0, null)).newState(); // 다음다음 차례 — 치운다
             assertThat(s.totems()).isEmpty();
         }

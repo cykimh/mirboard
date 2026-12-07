@@ -10,7 +10,7 @@ import java.util.List;
  * @param startedAt     차례 시작 시각(ms) — 차례 전체 마감의 기준
  * @param throwsLeft    지금 던질 수 있는 횟수
  * @param results       아직 안 쓴 결과(나온 순서)
- * @param thrown        이 차례에 던진 횟수(오곡밥의 두 결과는 1)
+ * @param thrown        이 차례에 던진 횟수(오곡밥의 두 결과는 1, 낙도 1 — D-381)
  * @param movedSinceThrow 마지막 던지기 뒤로 말을 옮겼는가("던진 뒤" 카드 창)
  * @param cardUsed      이 차례에 카드를 썼는가
  * @param bokTaken      이 차례에 복 칸 카드를 받았는가(받지 않아도 제시됐으면 true)

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { GameEndedNote } from '@/components/game/MatchEndCard';
 import { GameHeaderTitle, SpectatingBadge } from '@/components/game/GameHeaderBadges';
 import type { Tier } from '@/api/users';
@@ -39,8 +39,27 @@ import { YUT_MADANG_TUTORIAL } from './tutorial/yutMadangTutorial';
 export const END_HOLD_MS = HOP_TOTAL_MAX_MS + 300;
 /** 흔들기 유지 프레임 간격(얏추 D-268 과 같은 생각 — 받는 쪽은 {@link SHAKE_STALE_MS} 뒤 저절로 멈춘다). */
 export const SHAKE_KEEPALIVE_MS = 1200;
-/** 이만큼 넘게 누르면 흔들기로 본다(짧은 톡은 바로 던지기). */
+/** 이만큼 넘게 누르면 흔들기로 본다(짧은 톡은 바로 던지기). 흔들기가 시작되면 힘 게이지가 0 에서 출발한다(D-382). */
 export const SHAKE_HOLD_MS = 220;
+/** 힘 게이지 한 왕복(0 → 1 → 0, D-382). */
+export const GAUGE_PERIOD_MS = 1400;
+/**
+ * 이 값부터 "낙 위험" 띠(D-382 — 서버 규칙: 세게 던질수록 낙 위험, 0.8 부터). 화면은 띠로 알리기만 하고 낙을 판정하지 않는다.
+ */
+export const NAK_RISK_POWER = 0.8;
+/** 게이지 이징 세기 — 양 끝을 빨리, 가운데를 천천히 지난다(0 이면 순수 삼각파). */
+const GAUGE_EASE = 0.35;
+
+/**
+ * 흔들기 시작 뒤 `ms` 가 지났을 때의 힘(0~1, 소수 셋째 자리, D-382) — 삼각파(한 왕복 {@link GAUGE_PERIOD_MS})에
+ * `x + a·sin(2πx)/2π` 이징을 얹어 양 끝(특히 낙 위험 쪽)은 빨리 지나가고 가운데는 고르기 쉽다. 연출 설정과 무관한 기능이다.
+ */
+export function gaugeAt(ms: number): number {
+  const phase = ((((ms % GAUGE_PERIOD_MS) + GAUGE_PERIOD_MS) % GAUGE_PERIOD_MS) / GAUGE_PERIOD_MS);
+  const tri = phase < 0.5 ? phase * 2 : 2 - phase * 2;
+  const eased = tri + (GAUGE_EASE * Math.sin(2 * Math.PI * tri)) / (2 * Math.PI);
+  return Math.round(Math.min(1, Math.max(0, eased)) * 1000) / 1000;
+}
 
 interface Props {
   roomId: string;
@@ -201,20 +220,38 @@ export function YutMadangTable({
     throwPendingAt.current = action['@action'] === 'THROW' ? useYutMadangStore.getState().pendingAt : null;
   };
 
-  // ── 던지기·흔들기 ──
+  // ── 던지기·흔들기·힘 게이지(D-382) ──
+  // 꾹 누르면 SHAKE_HOLD_MS 뒤 흔들기가 되고 게이지가 0 에서 출발한다 — 떼는 순간의 값({@link gaugeAt})이 THROW 의 power. 톡은 power 없이.
   const press = useRef<{ start: number; n: number; timer: number; shaking: boolean } | null>(null);
   const shakeN = useRef(0);
   const swallowClick = useRef(false);
-  // 내 흔들기는 ref 에 있다 — 시작·끝에 한 번씩 다시 그려 떨림 연출이 바로 보이게 한다(표시만).
+  const gaugeRef = useRef<HTMLSpanElement>(null);
+  const gaugeFillRef = useRef<HTMLSpanElement>(null);
+  /** 지금 누름의 힘 — 흔들기 전이면 0. 시각만으로 정해진다(그리기 주기와 무관 — 떼는 순간의 값이 보낸 값). */
+  const pressPower = (now = Date.now()) => {
+    const p = press.current;
+    return p && p.shaking ? gaugeAt(now - p.start - SHAKE_HOLD_MS) : 0;
+  };
+  /** 게이지를 지금 값으로 그린다(인라인 값 — 연출 끄기·동작 줄이기에도 움직이는 기능, D-382). */
+  const paintGauge = () => {
+    const v = pressPower();
+    if (gaugeFillRef.current) gaugeFillRef.current.style.transform = `scaleX(${v})`;
+    if (gaugeRef.current) {
+      gaugeRef.current.style.setProperty('--ym-power', String(v));
+      gaugeRef.current.dataset.risk = v >= NAK_RISK_POWER ? 'true' : 'false';
+    }
+  };
+  // 내 흔들기는 ref 에 있다 — 시작·끝에 한 번씩 다시 그려 떨림 연출·게이지가 바로 보이게 한다(표시만).
   const [, redrawShake] = useState(0);
   const stopShake = (throwNow: boolean) => {
     const p = press.current;
+    const power = pressPower();
     press.current = null;
     if (!p) return;
     window.clearInterval(p.timer);
     if (p.shaking) redrawShake((n) => n + 1);
     if (p.shaking) sendPreview({ '@action': 'SHAKE', shaking: false, n: ++shakeN.current });
-    if (throwNow && canThrow) send({ '@action': 'THROW' });
+    if (throwNow && canThrow) send(p.shaking ? { '@action': 'THROW', power } : { '@action': 'THROW' });
   };
   useEffect(() => () => stopShake(false), []); // eslint-disable-line react-hooks/exhaustive-deps
   const onThrowDown = () => {
@@ -229,7 +266,9 @@ export function YutMadangTable({
       }
       if (p.shaking) {
         sendPreview({ '@action': 'SHAKE', shaking: true, n: ++shakeN.current });
-        playTableSfx('yut.shake'); // 내 화면에서만(남의 흔들기는 소리 없음)
+        // 내 화면에서만(남의 흔들기는 소리 없음) — 세게 모을수록 달그락이 조금 크다.
+        playTableSfx('yut.shake', { gain: 0.75 + 0.5 * pressPower() });
+        paintGauge(); // 프레임 루프가 없어도(배경 탭·테스트) 값이 따라온다
       }
     }, Math.min(SHAKE_KEEPALIVE_MS, SHAKE_HOLD_MS));
     press.current = { start, n: 0, timer, shaking: false };
@@ -261,6 +300,14 @@ export function YutMadangTable({
   const usableCards = new Set<YutCard>([
     ...(canAct && !turn?.cardUsed ? s.cardUses.map((u) => u.card) : []),
     ...cardMoveOptions.map((o) => o.card!).filter(Boolean),
+  ]);
+  // D-383 — "지금!" 알림: 쓸 수 있는 목록과 같되 보내고 기다리는 동안(pending)에도 유지한다(액션마다 표가 꺼졌다 켜지며 다시 흔들리지 않게).
+  // 남의 차례·관전에는 없다(내 차례 + 연결만).
+  const readyBase = myTurn && connected && !turn!.bokPending && turn!.throwChoice.length === 0;
+  const readyMoving = readyBase && turn!.throwsLeft === 0 && turn!.results.length > 0 && !turn!.cardUsed;
+  const readyCards = new Set<YutCard>([
+    ...(readyBase && !turn!.cardUsed ? s.cardUses.map((u) => u.card) : []),
+    ...(readyMoving ? s.cardMoves.map((o) => o.card!).filter(Boolean) : []),
   ]);
   // D-379 — 내 손의 카드를 누르면 설명 창이 뜨고, 창의 [쓰기]만 아래 pickCard 로 간다(누르기만으로는 아무것도 보내지 않는다).
   const [detailCard, setDetailCard] = useState<YutCard | null>(null);
@@ -361,6 +408,9 @@ export function YutMadangTable({
   };
 
   // ── 안내 줄 ──
+  // D-382 — 방금(그 뒤 다른 연출 이벤트가 없고 같은 차례) 낙이 났나. 말을 고르기 시작하면 고르기 안내가 앞선다.
+  const nak = s.lastNak;
+  const nakFresh = !!nak && !!turn && nak.fxSeq === s.fxSeq && nak.seat === turn.seat && nak.turnNo === turn.no && s.selected === null;
   let status: string;
   if (s.result) status = '판이 끝났어요';
   else if (roomFinished) status = '게임이 종료되었습니다.';
@@ -372,6 +422,9 @@ export function YutMadangTable({
   else if (targeting) status = `${CARD_INFO[targeting.card].name} — 대상을 고르세요`;
   else if (choosingThrow) status = '오곡밥 — 두 결과 중 하나를 고르세요';
   else if (choosingBok) status = '복 칸! 카드 한 장을 고르세요';
+  else if (nakFresh && myTurn)
+    status = canThrow ? '낙! 던지기 하나를 잃었어요 — 다시 던지세요' : moving ? '낙! 던지기 하나를 잃었어요 — 말을 고르세요' : '낙! 던지기 하나를 잃었어요';
+  else if (nakFresh) status = `${nameOf(turn.seat)} — 낙! 던지기 하나를 잃었어요`;
   else if (canThrow) status = turn.thrown === 0 ? '내 차례 — 윷을 던지세요' : '한 번 더! 다시 던지세요';
   else if (moving && s.selected !== null) status = '갈 곳을 누르세요';
   else if (moving) status = '옮길 말을 누르세요';
@@ -393,6 +446,21 @@ export function YutMadangTable({
   const showThrow = !spectator && mySeat >= 0;
   const throwsLeftMine = myTurn && turn ? turn.throwsLeft : 0;
   const throwState: 'idle' | 'shaking' | 'pending' = press.current?.shaking ? 'shaking' : throwWaiting ? 'pending' : 'idle';
+  const charging = throwState === 'shaking';
+  // 힘 게이지는 프레임마다 그린다(인라인 값 — 연출 설정과 무관한 기능). 다시 그리기(React)는 시작·끝에만.
+  useEffect(() => {
+    if (!charging) return;
+    paintGauge();
+    const raf = window.requestAnimationFrame;
+    if (!raf) return;
+    let id = 0;
+    const step = () => {
+      paintGauge();
+      id = raf(step);
+    };
+    id = raf(step);
+    return () => window.cancelAnimationFrame?.(id);
+  }, [charging]); // eslint-disable-line react-hooks/exhaustive-deps
   const seats = Array.from({ length: seatCount }, (_, i) => i);
   const trail = s.lastMove?.path ?? [];
 
@@ -531,6 +599,9 @@ export function YutMadangTable({
             waiting={throwWaiting}
             fxKey={throwId}
             seed={throwSeed}
+            power={lastThrow?.power ?? 0}
+            nak={lastThrow?.nak ?? false}
+            shakePower={press.current?.shaking ? pressPower : undefined}
           />
           <div className="ym-results" aria-label="남은 결과">
             {(turn?.results ?? []).map((r, i) => (
@@ -563,12 +634,28 @@ export function YutMadangTable({
               onPointerLeave={() => press.current && stopShake(false)}
               onContextMenu={(e) => e.preventDefault()}
               onClick={onThrowClick}
-              title="누르면 던져요 · 꾹 누르면 흔들다가 떼는 순간 던져요"
+              title="누르면 던져요 · 꾹 누르면 흔들며 힘을 모으고, 떼는 순간의 힘으로 던져요(너무 세면 낙)"
             >
+              {/* D-382 — 힘 게이지: 흔드는 동안만 버튼 위에 뜬다(누르는 손가락에 가리지 않게 위쪽). 0.8 이상은 "낙 위험" 빨간 띠. */}
+              {charging && (
+                <span
+                  ref={gaugeRef}
+                  className="ym-gauge"
+                  data-risk="false"
+                  aria-hidden="true"
+                  style={{ ['--ym-nak-from' as string]: NAK_RISK_POWER } as CSSProperties}
+                >
+                  <span className="ym-gauge-track">
+                    <span className="ym-gauge-risk" />
+                    <span ref={gaugeFillRef} className="ym-gauge-fill" />
+                  </span>
+                  <span className="ym-gauge-risk-label">낙 위험</span>
+                </span>
+              )}
               <span className="ym-throw-label">
                 {throwState === 'shaking' ? '흔드는 중…' : throwState === 'pending' ? '던지는 중…' : '던지기'}
                 <span className="ym-throw-hint" aria-hidden="true">
-                  {throwState === 'shaking' ? '떼면 던져요' : throwState === 'pending' ? ' ' : '꾹 누르면 흔들기'}
+                  {throwState === 'shaking' ? '떼는 힘으로 던져요' : throwState === 'pending' ? ' ' : '꾹 누르면 힘 모으기'}
                 </span>
               </span>
               <span className="ym-throw-left" aria-hidden="true">
@@ -599,6 +686,7 @@ export function YutMadangTable({
               key={`${card}-${i}`}
               card={card}
               usable={usableCards.has(card)}
+              ready={readyCards.has(card)}
               active={targeting?.card === card}
               onPick={() => openCard(card)}
             />

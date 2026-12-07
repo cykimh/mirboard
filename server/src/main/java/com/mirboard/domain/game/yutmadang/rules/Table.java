@@ -171,7 +171,7 @@ public final class Table {
         }
         switch (action) {
             case YutMadangAction.PickCard p -> pickCard(seat, p.card(), p.discard());
-            case YutMadangAction.Throw __ -> throwYut(seat);
+            case YutMadangAction.Throw t -> throwYut(seat, t.normalizedPower());
             case YutMadangAction.PickThrow p -> pickThrow(seat, p.index());
             case YutMadangAction.Move m -> move(seat, m.piece(), m.result(), m.card());
             case YutMadangAction.UseCard u -> useCard(seat, u);
@@ -221,7 +221,7 @@ public final class Table {
         settleTurn();
     }
 
-    private void throwYut(int seat) {
+    private void throwYut(int seat, double power) {
         requireTurn(seat);
         requireNoPending();
         if (throwsLeft <= 0) {
@@ -229,6 +229,7 @@ public final class Table {
         }
         boolean forcedAvail = handover != null && handover.toSeat() == seat && thrown == 0;
         if (ogokbap && thrown == 0) {
+            // 오곡밥 두 번 던지기 — 낙 없음, 맞춤은 굴리는 결과마다(D-381).
             int s1;
             YutResult r1;
             if (forcedAvail) {
@@ -236,35 +237,71 @@ public final class Table {
                 s1 = r1.representativeSticks();
                 handover = null;
             } else {
-                s1 = rng.sticks();
+                s1 = sticksWithPower(power);
                 r1 = YutResult.ofSticks(s1);
             }
-            int s2 = rng.sticks();
+            int s2 = sticksWithPower(power);
             YutResult r2 = YutResult.ofSticks(s2);
             throwsLeft--;
             thrown++;
             throwChoice.addAll(List.of(r1, r2));
             choiceSticks.addAll(List.of(s1, s2));
-            events.add(new YutMadangEvent.ThrowsOffered(seat, List.copyOf(choiceSticks), List.copyOf(throwChoice)));
+            events.add(new YutMadangEvent.ThrowsOffered(seat, List.copyOf(choiceSticks), List.copyOf(throwChoice), power));
             return;
         }
         int sticks;
         YutResult r;
         boolean forced = false;
         if (forcedAvail) {
+            // 떠넘겨 받은 결과는 정해져 있다 — 힘·낙과 무관.
             r = handover.result();
             sticks = r.representativeSticks();
             forced = true;
             handover = null;
         } else {
-            sticks = rng.sticks();
+            if (rolls(nakChance(power))) {
+                // 낙 — 결과 없이 던지기 하나를 잃는다. 던진 것으로 쳐서 "던지기 전" 카드는 닫힌다.
+                throwsLeft--;
+                thrown++;
+                events.add(new YutMadangEvent.YutNak(seat, power, throwsLeft, List.copyOf(results)));
+                settleTurn();
+                return;
+            }
+            sticks = sticksWithPower(power);
             r = YutResult.ofSticks(sticks);
         }
         throwsLeft--;
         thrown++;
         addResult(r);
-        events.add(new YutMadangEvent.YutThrown(seat, sticks, r, forced, throwsLeft, List.copyOf(results)));
+        events.add(new YutMadangEvent.YutThrown(seat, sticks, r, forced, throwsLeft, List.copyOf(results), power));
         settleTurn();
+    }
+
+    /** 맞춤 확률 m(p) = 0.10·p — 가락 넷이 모두 같은 면(윷 또는 모)으로 떨어질 덤(D-381). */
+    public static double matchChance(double power) {
+        return 0.10 * power;
+    }
+
+    /** 낙 확률 n(p) — 0.8 까지 0, 그 위로 0.20·((p−0.8)/0.2)² (p=0.9 → 5%, p=1 → 20%, D-381). */
+    public static double nakChance(double power) {
+        if (power < 0.8) {
+            return 0;
+        }
+        double x = (power - 0.8) / 0.2;
+        return 0.20 * x * x;
+    }
+
+    /** 확률이 0 이면 굴리지 않는다 — 힘 0 던지기는 예전 난수 수열 그대로. */
+    private boolean rolls(double chance) {
+        return chance > 0 && rng.nextDouble() < chance;
+    }
+
+    /** 힘을 실은 가락 — 맞춤이면 윷·모 반반의 대표 모양, 아니면 공평한 가락. */
+    private int sticksWithPower(double power) {
+        if (rolls(matchChance(power))) {
+            return (rng.nextInt(2) == 0 ? YutResult.YUT : YutResult.MO).representativeSticks();
+        }
+        return rng.sticks();
     }
 
     private void pickThrow(int seat, int index) {
@@ -451,7 +488,7 @@ public final class Table {
                 YutResult last = results.remove(results.size() - 1);
                 ho = new Handover(nextSeat(seat), last);
                 handover = ho;
-                int sticks = rng.sticks();
+                int sticks = rng.sticks(); // 카드 효과의 다시 던지기 — 힘 없음(D-381)
                 rethrow = YutResult.ofSticks(sticks);
                 rethrowSticks = sticks;
                 addResult(rethrow);
@@ -841,7 +878,7 @@ public final class Table {
             return new YutMadangAction.PickCard(null, null);
         }
         if (throwsLeft > 0) {
-            return new YutMadangAction.Throw();
+            return YutMadangAction.Throw.plain();
         }
         if (results.isEmpty()) {
             return null;

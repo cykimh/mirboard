@@ -6,6 +6,9 @@ import { CardEmblem, GROUP_KEY } from './yutMadangArt';
 /**
  * 카드 한 장 — 갈래 색 띠 + 문양, 이름 + 갈래(D-379 — 앞면은 이것만). `detail` 이면 쓰는 때·설명까지(시작·복 칸 고르기처럼 견줘 골라야 하는 곳).
  * 누를 수 있을 때만 버튼.
+ *
+ * <p>`ready`(D-383) — 지금 쓸 수 있는 내 카드. 이 값이 켜지는 순간 카드가 한 번 흔들리고(`ym-card-wiggle` — 클래스가 붙을 때 한 번 도는
+ * CSS 연출) 그 뒤 은은하게 빛나며(`ym-card-ready` 의 겹침 층 투명도), 카드 위에 작게 "지금!" 표. 꺼지면 모두 사라진다.
  */
 export function YutCardFace({
   card,
@@ -14,6 +17,7 @@ export function YutCardFace({
   onPick,
   small = false,
   detail = false,
+  ready = false,
 }: {
   card: CardId;
   usable?: boolean;
@@ -21,11 +25,15 @@ export function YutCardFace({
   onPick?: () => void;
   small?: boolean;
   detail?: boolean;
+  /** 지금 쓸 수 있음 알림(D-383 — 내 차례의 내 손만). */
+  ready?: boolean;
 }) {
   const info = CARD_INFO[card];
   const cls = `ym-card ym-card-g-${GROUP_KEY[info.group]} ym-card-${info.group === '역전' ? 'turn' : info.timing.toLowerCase()}${
     usable ? ' ym-card-usable' : ''
-  }${active ? ' ym-card-active' : ''}${small ? ' ym-card-small' : ''}${detail ? ' ym-card-detail' : ''}`;
+  }${active ? ' ym-card-active' : ''}${small ? ' ym-card-small' : ''}${detail ? ' ym-card-detail' : ''}${
+    ready ? ' ym-card-ready ym-card-wiggle' : ''
+  }`;
   const body = (
     <>
       <span className="ym-card-art">
@@ -39,6 +47,7 @@ export function YutCardFace({
         </span>
       </span>
       {detail && <span className="ym-card-text">{info.text}</span>}
+      {ready && <span className="ym-card-now">지금!</span>}
     </>
   );
   if (onPick) {

@@ -152,6 +152,56 @@ describe('31-yutmadang-table.css — 던지기 연출(D-370)', () => {
   });
 });
 
+describe('31-yutmadang-table.css — 힘 게이지·낙·입체 가락·카드 알림(D-382·D-383)', () => {
+  it('새 연출 키프레임도 transform·opacity 만 움직인다', () => {
+    for (const name of ['ym-toss-far', 'ym-stick-side', 'ym-stick-nak', 'ym-card-wiggle']) {
+      const props = [...keyframes(name).matchAll(/([a-z-]+)\s*:/g)].map((m) => m[1]);
+      expect(props.length, name).toBeGreaterThan(0);
+      for (const p of props) expect(['transform', 'opacity', 'animation-timing-function'], `${name}: ${p}`).toContain(p);
+    }
+  });
+
+  it('공중 쏠림은 처음 닿기(60%) 전에 0 으로 돌아온다 — 멈춘 자리·박자 불변', () => {
+    expect(keyframes('ym-toss-far')).toMatch(/60%\s*\{\s*transform:\s*translateX\(0\)/);
+    expect(keyframes('ym-toss-far')).toMatch(/100%\s*\{\s*transform:\s*translateX\(0\)/);
+  });
+
+  it('힘 게이지는 버튼 위 겹침 층(흐름 밖·누름 통과), 낙 위험 띠는 --ym-nak-from 에서 시작하고 애니메이션을 쓰지 않는다', () => {
+    const gauge = ruleBody('.ym-gauge');
+    expect(gauge).toMatch(/position:\s*absolute/);
+    expect(gauge).toMatch(/pointer-events:\s*none/);
+    expect(gauge).not.toMatch(/animation/);
+    expect(ruleBody('.ym-gauge-risk')).toMatch(/left:\s*calc\(var\(--ym-nak-from\) \* 100%\)/);
+    expect(ruleBody('.ym-gauge-fill')).not.toMatch(/animation|transition/);
+    expect(css).toMatch(/\.ym-throw\.ym-throw-main\s*\{\s*position:\s*relative;/);
+  });
+
+  it('낙 가락은 패턴 연결보다 강하게 덮이고, 멈추면(연출이 꺼져도) 흐린 가락으로 남는다', () => {
+    const body = ruleBody('.ym-sticks-nak.ym-sticks-landed .ym-stick.ym-stick-nak');
+    expect(body).toMatch(/animation-name:\s*ym-stick-nak/);
+    expect(body).toMatch(/opacity:\s*0\.3/);
+  });
+
+  it('입체 가락 — 몸통 색은 그라데이션 속성(CSS 가 fill 로 덮지 않는다), 옆면은 멈추면 투명', () => {
+    expect(ruleBody('.ym-stick-body')).not.toMatch(/(^|[;\s])fill:/);
+    expect(css).not.toMatch(/\.ym-stick-flat \.ym-stick-body\s*\{/);
+    expect(ruleBody('.ym-stick-side')).toMatch(/opacity:\s*0;/);
+  });
+
+  it('흔들기 프레임 값은 JS 가 돌 때(ym-sticks-live)만 — 그때는 CSS 한 박자 흔들기를 끈다', () => {
+    const body = ruleBody('.ym-sticks-shaking.ym-sticks-live .ym-stick');
+    expect(body).toMatch(/animation:\s*none/);
+    expect(body).toMatch(/var\(--ym-jx, 0px\)/);
+  });
+
+  it('카드 알림 — 흔들림은 한 번(무한 아님), 빛 맥박은 겹침 층 투명도', () => {
+    expect(ruleBody('.ym-card-wiggle')).not.toMatch(/infinite/);
+    const glow = ruleBody('.ym-card-ready::after');
+    expect(glow).toMatch(/ym-glow/);
+    expect(ruleBody('.ym-card-now')).toMatch(/position:\s*absolute/);
+  });
+});
+
 describe('31-yutmadang-table.css — 대기 말 트레이·말 이동 연출(D-378)', () => {
   it('대기 말 트레이는 멍석 흐름 밖(절대 위치) — 개수·버튼 여부가 멍석 높이를 바꾸지 않는다', () => {
     expect(ruleBody('.ym-tray')).toMatch(/position:\s*absolute/);
