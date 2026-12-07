@@ -49,6 +49,7 @@ class YutMadangSimulationTest {
 
     @Test
     void random_legal_play_with_timeouts_and_desertions_keeps_invariants_and_ends() {
+        int[] powerCounts = new int[3]; // 힘 실은 던지기 결과 {가락, 낙, 오곡밥} (D-381)
         for (Config c : CONFIGS) {
             for (int game = 0; game < 300; game++) {
                 Random rnd = new Random(game * 31L + c.seats() * 7L + c.mode().ordinal());
@@ -90,7 +91,20 @@ class YutMadangSimulationTest {
                     List<YutMadangAction> legal = engine.legalActions(s, seat);
                     assertThat(legal).as(c.name() + " legal moves for pending seat").isNotEmpty();
                     YutMadangState before = s;
-                    var res = engine.apply(s, seat, legal.get(rnd.nextInt(legal.size())), yr, now);
+                    YutMadangAction pick = legal.get(rnd.nextInt(legal.size()));
+                    if (pick instanceof YutMadangAction.Throw) {
+                        pick = YutMadangAction.Throw.withPower(rnd.nextDouble()); // 힘 0~1 고르게 — 낙도 거친다(D-381)
+                    }
+                    var res = engine.apply(s, seat, pick, yr, now);
+                    for (YutMadangEvent e : res.events()) {
+                        switch (e) {
+                            case YutMadangEvent.YutThrown __ -> powerCounts[0]++;
+                            case YutMadangEvent.YutNak __ -> powerCounts[1]++;
+                            case YutMadangEvent.ThrowsOffered __ -> powerCounts[2]++;
+                            default -> {
+                            }
+                        }
+                    }
                     s = res.newState();
                     assertEventMirror(engine, before, s, res.events(), now);
                     assertHandMirror(engine, s, handMirror, res.events(), now);
@@ -99,6 +113,10 @@ class YutMadangSimulationTest {
                 assertThat(s.result().standings()).hasSize(c.seats());
             }
         }
+        int throwsTotal = powerCounts[0] + powerCounts[1] + powerCounts[2];
+        assertThat(powerCounts[1]).as("퍼징의 힘 0~1 던지기에서 낙이 난다").isPositive();
+        REPORT.append(String.format("퍼징(힘 0~1 고르게, D-381): 던지기 %d · 낙 %d (%.2f%% — 기대 약 1.33%%) · 오곡밥 %d%n%n",
+                throwsTotal, powerCounts[1], 100.0 * powerCounts[1] / throwsTotal, powerCounts[2]));
     }
 
     private static final com.fasterxml.jackson.databind.ObjectMapper MAPPER = new com.fasterxml.jackson.databind.ObjectMapper();
@@ -255,6 +273,7 @@ class YutMadangSimulationTest {
         int underdogWins = 0;
         long actions = 0;
         int maxThrowsInTurn = 0;
+        int[] rolled = new int[3]; // 힘 실은 가락 {던짐, 윷·모, 낙} — 봇 힘 0.8(D-381), 떠넘김 제외
         Set<Integer> all = new HashSet<>();
         for (int i = 0; i < c.seats(); i++) {
             all.add(i);
@@ -297,8 +316,14 @@ class YutMadangSimulationTest {
                             throwsThisTurn = 0;
                             lastTurn = ts.turnNo();
                         }
-                    } else if (e instanceof YutMadangEvent.YutThrown) {
+                    } else if (e instanceof YutMadangEvent.YutThrown y) {
                         maxThrowsInTurn = Math.max(maxThrowsInTurn, ++throwsThisTurn);
+                        if (!y.forced()) {
+                            rolled[0]++;
+                            rolled[1] += y.result().bonus() ? 1 : 0;
+                        }
+                    } else if (e instanceof YutMadangEvent.YutNak) {
+                        rolled[2]++;
                     }
                 }
                 s = res.newState();
@@ -331,10 +356,13 @@ class YutMadangSimulationTest {
         Arrays.sort(minutes);
         double firstRate = 100.0 * firstWins / games;
         REPORT.append(String.format("%s: 차례 p50 %d · p90 %d · 최대 %d | 어림 %.1f분 p50 · %.1f분 p90 · %.1f분 최대 | 판당 액션 %.0f | "
-                        + "선 승률 %.1f%% (기준 %.1f%%) | 한 차례 최다 던지기 %d | 복주머니 쓴 사람 승 %d판%n",
+                        + "선 승률 %.1f%% (기준 %.1f%%) | 한 차례 최다 던지기 %d | 복주머니 쓴 사람 승 %d판 | "
+                        + "봇 힘 %.1f 윷·모 %.1f%% (공평 12.5%%) · 낙 %d%n",
                 c.name(), turnsArr[games / 2], turnsArr[games * 9 / 10], turnsArr[games - 1],
                 minutes[games / 2], minutes[games * 9 / 10], minutes[games - 1], (double) actions / games,
-                firstRate, 100.0 / (c.mode() == Mode.TEAMS_2V2 ? 2 : c.seats()), maxThrowsInTurn, underdogWins));
+                firstRate, 100.0 / (c.mode() == Mode.TEAMS_2V2 ? 2 : c.seats()), maxThrowsInTurn, underdogWins,
+                YutMadangAction.Throw.BOT_POWER, 100.0 * rolled[1] / Math.max(1, rolled[0]), rolled[2]));
+        assertThat(rolled[2]).as(c.name() + " 봇 힘 0.8 은 낙이 없다").isZero();
     }
 
     @AfterAll

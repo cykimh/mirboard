@@ -222,7 +222,7 @@ public final class YutMadangEngine {
         int side = state.sideOf(seat);
         List<Integer> mine = stackReps(state, side);
         if (t.throwsLeft() > 0) {
-            c.add(new YutMadangAction.Throw());
+            c.add(YutMadangAction.Throw.plain());
             for (Card card : new LinkedHashSet<>(st.hand())) {
                 c.addAll(cardUses(state, seat, card, mine));
             }

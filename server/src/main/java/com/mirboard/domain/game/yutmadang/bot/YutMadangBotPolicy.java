@@ -77,7 +77,7 @@ public final class YutMadangBotPolicy {
                     return card;
                 }
             }
-            return new YutMadangAction.Throw();
+            return YutMadangAction.Throw.withPower(YutMadangAction.Throw.BOT_POWER); // 맞춤 8%·낙 없음(D-381)
         }
         if (level != BotLevel.EASY && !t.cardUsed() && !t.movedSinceThrow() && me.hand().contains(Card.DEOWIPALGI)) {
             YutResult last = t.results().get(t.results().size() - 1);

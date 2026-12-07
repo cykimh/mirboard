@@ -31,8 +31,36 @@ public sealed interface YutMadangAction extends GameAction
     record PickCard(Card card, Card discard) implements YutMadangAction {
     }
 
-    /** 던지기. */
-    record Throw() implements YutMadangAction {
+    /**
+     * 던지기(D-381 — 힘 게이지).
+     *
+     * @param power 뗄 때의 힘 0~1. 클라가 고른 값이라 서버는 진짜인지 확인하지 않고 {@link #normalizedPower()} 로 범위만 맞춘다
+     */
+    record Throw(Double power) implements YutMadangAction {
+
+        /** 봇이 던지는 힘 — 맞춤 8%, 낙 없음. */
+        public static final double BOT_POWER = 0.8;
+
+        /** 힘 없는 던지기(차례 마감 자동 던지기·폴백·예전 클라) — 지금까지의 공평한 가락. */
+        public static Throw plain() {
+            return new Throw(null);
+        }
+
+        public static Throw withPower(double power) {
+            return new Throw(power);
+        }
+
+        /** 없음·NaN → 0, [0,1] 로 자른다. */
+        public double normalizedPower() {
+            return normalize(power);
+        }
+
+        public static double normalize(Double power) {
+            if (power == null || power.isNaN()) {
+                return 0;
+            }
+            return Math.max(0, Math.min(1, power));
+        }
     }
 
     /** 오곡밥 두 결과 중 하나(0·1). */

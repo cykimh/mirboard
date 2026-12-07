@@ -5,7 +5,7 @@
 위치를 단다. 경로는 `server/src/{main,test}/java/com/mirboard/domain/game/yutmadang/` 기준.
 클라는 판정하지 않는다 — 윷 결과·말이 갈 수 있는 칸·잡기·카드 효과는 모두 서버가 계산해 보낸 것을 그린다.
 
-> **상태:** 채택(D-344) · 룰 v1(D-345) · 카드 v1(D-346) · S0 사용자 승인(2026-12-02) · S1 순수 엔진·시뮬레이션(D-347) · S2 어댑터·기록 V27·봇(D-348·D-349) · S3 클라(D-350) · **S4 공개 준비(D-351 — 기본 `AVAILABLE`, 배포는 허락 뒤)** · 약한 카드 4장 강화(D-373 — 장승·널뛰기·연날리기·복주머니) · 남의 손 갈래 공개·카드 설명 창(D-379). 설계·단계는 `docs/plans/yutmadang.md`.
+> **상태:** 채택(D-344) · 룰 v1(D-345) · 카드 v1(D-346) · S0 사용자 승인(2026-12-02) · S1 순수 엔진·시뮬레이션(D-347) · S2 어댑터·기록 V27·봇(D-348·D-349) · S3 클라(D-350) · **S4 공개 준비(D-351 — 기본 `AVAILABLE`, 배포는 허락 뒤)** · 약한 카드 4장 강화(D-373 — 장승·널뛰기·연날리기·복주머니) · 남의 손 갈래 공개·카드 설명 창(D-379) · 던지기 힘·낙(D-381). 설계·단계는 `docs/plans/yutmadang.md`.
 > **독창 게임.** 바탕은 누구의 것도 아닌 **전통 윷놀이**이고, 그 위에 Mirboard 가 새로 만든 카드 16장(정월 대보름 민속 주제)을 얹는다.
 > 출발점이 된 상용 게임(스팀의 카드·증강 윷놀이)의 이름·증강 목록·문구·그림·카드 얻는 방식은 쓰지 않는다 — 저장소 어디에도 그 게임 이름을
 > 적지 않는다. 전통 윷놀이에서 그대로 온 것은 판 29칸·윷 다섯 결과와 빽도·업기·잡기·한 번 더·지름길이고, 집집마다 다른 놀이법 가운데
@@ -66,6 +66,28 @@
 
 **코드:** `yut/YutResult`(`ofSticks` — 비트 i = 가락 i 젖혀짐, 가락 0 이 빽도 표시)·`yut/YutRandom`(순수 엔진은 이것만 받는다 — 테스트는 `scripted`, 어댑터는 `Random`) · **테스트:** `BoardTest.sixteen_stick_patterns_give_the_rule_probabilities`
 
+### 2.1 던지기 힘 — 맞춤과 낙 (D-381, 사용자 결정)
+
+[던지기]를 꾹 누르면 힘 게이지가 오가고, 뗄 때의 힘 `p`(0~1)로 던진다(`THROW{power}`). 힘은 클라가 고른 값이라 서버가 진짜인지 확인할 수 없다 — 알고 고른 것이다.
+서버는 범위만 맞춘다(없음·null·NaN → 0, [0,1] 로 자름).
+
+| 힘 p | 맞춤 m(p) = 0.10·p | 낙 n(p) | 윷·모가 나올 확률(낙이 아닐 때) |
+| --- | --- | --- | --- |
+| 0 (자동 던지기·예전 클라) | 0 | 0 | 12.5% (위 표 그대로) |
+| 0.5 | 5% | 0 | 16.9% |
+| 0.8 (봇) | 8% | 0 | 19.5% |
+| 0.9 | 9% | 5% | 20.4% |
+| 1 (MAX) | 10% | 20% | 21.25% |
+
+- **낙을 먼저** 굴린다: n(p) = p < 0.8 이면 0, 아니면 0.20·((p−0.8)/0.2)². 낙이면 가락이 멍석 밖으로 나가 **그 던지기는 없던 것** — 결과를 만들지 않는다(§5.2).
+- 낙이 아니면 확률 m(p) 로 **가락 넷이 모두 같은 면**(윷 또는 모, 반반 — 각 결과의 대표 가락 모양)이 되고, 아니면 위 표의 공평한 가락이다.
+- 낙이 없는 던지기: 더위팔기로 **떠넘겨 받은 첫 던지기**(결과가 정해져 있다 — 힘과 무관), **오곡밥 두 번 던지기**(두 결과 각각에 맞춤은 적용).
+  더위팔기의 다시 던지기(카드 효과)는 힘 0. 차례 마감 자동 던지기·폴백은 힘 0(§11), 봇은 0.8(맞춤 8%·낙 없음).
+- 확률이 0 이면 난수를 굴리지 않는다 — 힘 0 던지기는 예전과 같은 난수 수열이다(테스트의 정해 둔 수열이 그대로).
+
+**코드:** `action/YutMadangAction.Throw`(`normalizedPower`·`BOT_POWER`)·`rules/Table.throwYut`·`matchChance`·`nakChance`·`yut/YutRandom.nextDouble` ·
+**테스트:** `YutMadangThrowPowerTest`(15건 — 정규화·확률·맞춤·낙 갈래·떠넘김/오곡밥 낙 없음·봇/마감 힘·직렬화), `YutMadangSimulationTest`(퍼징이 힘 0~1 고르게 — 낙 빈도를 통계 파일에)
+
 ## 3. 인원·편·말
 
 방 설정 `TEAM_MODE`(D-176)로 정한다. 대기실에서 방장이 바꾸고, 바꾸면 정원이 같이 바뀐다.
@@ -111,6 +133,9 @@
 
 - `throwsLeft > 0` 일 때만. **던질 수 있으면 먼저 던진다** — `throwsLeft > 0` 이면 말을 옮길 수 없다.
 - 던지면 `throwsLeft − 1`, 결과를 `results` 끝에 붙인다. 윷·모면 `throwsLeft + 1`.
+- 힘(`power`)을 실을 수 있다(§2.1, D-381). **낙**이면 결과 없이 `throwsLeft − 1`·`thrown + 1`(던진 것으로 친다 — "던지기 전" 카드 창은 닫힌다),
+  `results` 그대로 — 공개 `YUT_NAK`. 그 뒤는 보통 던지기와 같은 차례 정리다: 던질 것이 남으면 또 던지고, 없으면 이미 나온 결과만 쓰고(쓸 수 없는 결과는 버린다, §5.5),
+  결과도 없으면 차례가 끝난다(§5.4).
 - 흔드는 동안의 모습은 상태를 바꾸지 않는 미리보기로 남에게 보인다(§12.3 — 사용자 결정).
 
 ### 5.3 옮기기 — `MOVE{piece, result, card?}`
@@ -300,7 +325,7 @@
 - 공개 뷰에 엔진이 계산한 `turnRemainingMs` 를 싣는다(바깥 resync 값은 마지막 액션 기준이라 다르다).
 - 시간이 다 되면 서버가 남은 차례를 **결정적으로** 끝낸다(봇 정책과 섞지 않는다, D-118):
   1. 고르기가 있으면 — 오곡밥: 걸음이 큰 쪽(빽도는 가장 작음) · 복 칸 카드: 받지 않음.
-  2. 던질 것이 있으면 모두 던진다.
+  2. 던질 것이 있으면 모두 던진다 — 힘 0(맞춤·낙 없음, D-381).
   3. 남은 결과를 나온 순서대로, 결과마다 **가장 앞선 내 말뭉치**(나기까지 걸음이 가장 적은 것, 같으면 piece 번호 작은 쪽)에, 빽도는 가장 뒤처진
      말뭉치에 쓴다. 앞 걸음인데 판 위에 말이 없으면 대기 말을 낸다. 카드는 쓰지 않는다. 잡아서 생긴 던지기도 같은 방식으로.
 - **시간 초과로 빠지지 않는다** — 자동 진행만 한다(손 놓은 사람이 있어도 판은 끝난다). **[결정]**
@@ -323,12 +348,12 @@
 
 ### 12.2 액션 (클라 → `/app/room/{roomId}/action`)
 
-`PICK_CARD{card, discard?}` · `THROW` · `PICK_THROW{index}` · `MOVE{piece, result, card?}` · `USE_CARD{card, piece?, piece2?, targetSide?, targetPiece?, node?, targetSeat?}`
+`PICK_CARD{card, discard?}` · `THROW{power?}`(D-381) · `PICK_THROW{index}` · `MOVE{piece, result, card?}` · `USE_CARD{card, piece?, piece2?, targetSide?, targetPiece?, node?, targetSeat?}`
 
 ### 12.3 이벤트
 
-- 공개(순번 있음): `DRAFT_PICKED{seat, handGroups}` · `TURN_STARTED{seat, revealed[], expired[]}` · `YUT_THROWN{seat, sticks, result, forced}` ·
-  `THROWS_OFFERED{seat, results[2]}`(오곡밥) · `THROW_CHOSEN{seat, index}` · `PIECE_MOVED{seat, side, pieces, path, to, captured[], finished[], card?, handCount, handGroups}` ·
+- 공개(순번 있음): `DRAFT_PICKED{seat, handGroups}` · `TURN_STARTED{seat, revealed[], expired[]}` · `YUT_THROWN{seat, sticks, result, forced, power}` · `YUT_NAK{seat, power, throwsLeft, results}`(D-381) ·
+  `THROWS_OFFERED{seat, results[2], power}`(오곡밥) · `THROW_CHOSEN{seat, index}` · `PIECE_MOVED{seat, side, pieces, path, to, captured[], finished[], card?, handCount, handGroups}` ·
   `RESULT_DISCARDED{seat, result}` · `CARD_USED{seat, card, …효과, handCounts, seatHandGroups}` · `CARD_GAINED{seat, handCount, handGroups}` · `CARD_DISCARDED{seat, card, reason, handCount, handGroups}` ·
   `SEAT_OUT{seat}` · `MATCH_ENDED{standings, reason}` · `TURN_OPTIONS{seat, turnNo, moves}`(D-350 — 진행 중 전이마다 끝에, 차례인 사람의 갈 곳). 필드 정본은 `docs/stomp-protocol.md`.
 - 비공개(순번 없음, D-126): `CARD_OFFER{options}` · `HAND_UPDATED{hand}` · `CARD_OPTIONS{cardMoves, cardUses}`(D-350) · `ERROR`.
@@ -435,6 +460,10 @@
 세졌으므로, 다른 카드의 시작 카드 값은 강화 전보다 1~3%p 낮게 나온다(카드 자체는 그대로) — 지금 −4.6(더위팔기·숨바꼭질) ~ +2.4(널뛰기).
 봇 순서의 맨 끝 카드는 봇이 고르지 않으므로(제시 3장·2장 중 늘 지는 카드) 드묾(가중치 1)인 더위팔기를 끝에 두었다 — 봇 판 통계에서 더위팔기는 0판.
 **봇 강도**(2인 1,000판): 보통 대 쉬움 65.7% → 79.4%(보통 봇이 널뛰기·장승을 쓰고 복 칸 카드를 노린다), 어려움 대 보통 51.2% → 51.6%.
+
+**던지기 힘(D-381) 뒤** — 봇이 힘 0.8 로 던져 윷·모가 12.5% → 약 19.5% 로 늘어 한 번 더가 잦아졌고 판이 짧아졌다(위 표는 D-373 값):
+차례 p50 개인전 2인 35 → 29 · 3인 38 → 32 · 4인 50 → 41 · 2:2 36 → 30, 어림 p50 5.5 → 5.1 · 6.3 → 5.7 · 8.6 → 7.8 · 5.6 → 5.2분. 봇 판의 낙은 0.
+퍼징(힘 0~1 고르게)의 낙은 던지기의 약 1.4%(기대 1.33%). 사람 판은 힘을 고르는 만큼 그 사이 어딘가다.
 
 **카드 계급(D-373, 기록만 — 화면 표시는 D-379 로 걷었다)** — 위 두 값으로 매겼던 등급(서버에도 클라에도 없다, 나오는 비율 등급과 무관):
 SS 참먹이·고싸움 / S 쥐불놀이·까치 소식·숨바꼭질·부적·강강술래·**널뛰기** / A 오곡밥·더위팔기·지름길 열쇠·줄다리기·**연날리기·복주머니·장승** / B 액막이.

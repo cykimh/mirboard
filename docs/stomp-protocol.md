@@ -717,7 +717,7 @@ order, history, turnReveal, result }` — `turnReveal`(정답·힌트 전체)은
 | @action | 추가 필드 | 비고 |
 | --- | --- | --- |
 | `PICK_CARD` | `card`, `discard?` | 시작 고르기(3장 중 하나, null 불가 — 모두 동시에) · 복 칸(2장 중 하나, `card: null` = 안 받기, 손이 찼으면 `discard`) |
-| `THROW` | — | 내 차례, `throwsLeft > 0` |
+| `THROW` | `power?` (0~1) | 내 차례, `throwsLeft > 0`. `power` = 꾹 눌렀다 뗄 때의 힘(D-381 — 클라가 고른 값, 서버는 범위만 맞춘다: 없음·null·NaN → 0, [0,1] 로 자름). 세면 윷·모 맞춤 확률 0.10·p, 0.8 을 넘기면 낙(룰 §2.1) |
 | `PICK_THROW` | `index` (0·1) | 오곡밥 두 결과 중 하나 |
 | `MOVE` | `piece`, `result` (남은 결과 자리), `card?` | 대기 말이면 그 말 하나, 판 위 말이면 그 칸의 말뭉치 전체. `card` 는 연날리기·지름길 열쇠·참먹이(던진 뒤 첫 이동). 상대 장승에 첫 걸음부터 막히면 `BAD_PIECE`(D-373 — 갈 곳은 `TURN_OPTIONS` 가 이미 거른다) |
 | `USE_CARD` | `card`, `piece?`, `piece2?`, `targetSide?`, `targetPiece?`, `node?`, `targetSeat?` | 이동에 붙이지 않는 카드 — 대상은 룰 §9. 널뛰기는 `piece`(내 말뭉치) + `targetSide`·`targetPiece`(상대 말뭉치, D-373), `piece2` 는 지금 쓰는 카드 없음(보내도 무시) |
@@ -730,8 +730,9 @@ order, history, turnReveal, result }` — `turnReveal`(정답·힌트 전체)은
 | --- | --- | --- |
 | `DRAFT_PICKED` | `{ seat, handGroups }` | 시작 카드를 골랐다(이름은 비공개, 갈래는 공개 — D-379) |
 | `TURN_STARTED` | `{ seat, turnNo, turnSeconds, board, handover }` | 차례 시작 — 그 좌석의 부적·숨김·장승 만료가 반영된 판. `handover` = 받을 떠넘김 `{toSeat, result}` |
-| `YUT_THROWN` | `{ seat, sticks, result, forced, throwsLeft, results }` | 던짐. `sticks` 비트 i = 가락 i 젖혀짐(가락 0 이 빽도 표시), `forced` = 떠넘겨 받은 결과 |
-| `THROWS_OFFERED` | `{ seat, sticks[2], results[2] }` | 오곡밥 — 두 결과(고르는 중) |
+| `YUT_THROWN` | `{ seat, sticks, result, forced, throwsLeft, results, power }` | 던짐. `sticks` 비트 i = 가락 i 젖혀짐(가락 0 이 빽도 표시), `forced` = 떠넘겨 받은 결과. `power` = 정규화한 힘(D-381 — 연출용, 자동 던지기 0) |
+| `YUT_NAK` | `{ seat, power, throwsLeft, results }` | 낙(D-381) — 가락이 멍석 밖으로, 결과 없이 던지기 하나를 잃음. `results` 는 그대로, 던질 것도 결과도 없으면 바로 뒤에 다음 `TURN_STARTED`(쓸 수 없는 결과만 남았으면 `RESULT_DISCARDED` 뒤) |
+| `THROWS_OFFERED` | `{ seat, sticks[2], results[2], power }` | 오곡밥 — 두 결과(고르는 중). 낙 없음, `power` 는 연출용(D-381) |
 | `THROW_CHOSEN` | `{ seat, index, result, throwsLeft, results }` | 오곡밥 고르기 끝 |
 | `PIECE_MOVED` | `{ seat, side, pieces, result, card, path, to, captured: [[side, piece]], warded, bok, throwsLeft, results, board, handCount, handGroups }` | 이동. `to` −1 = 났음, `bok` = 복 칸 카드 고르는 중. `handCount`·`handGroups` = 옮긴 좌석의 손(붙인 카드가 빠진 뒤, D-379) |
 | `RESULT_DISCARDED` | `{ seat, result, results }` | 쓸 말이 없는 결과를 버림 |

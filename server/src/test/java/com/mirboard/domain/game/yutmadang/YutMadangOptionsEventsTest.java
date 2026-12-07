@@ -20,7 +20,7 @@ class YutMadangOptionsEventsTest {
     @Test
     void a_throw_ends_with_the_movers_options_public_and_card_options_private() {
         YutMadangState s = YutMadangStates.hand(YutMadangStates.solo2(), 0, Card.JIREUMGIL);
-        List<YutMadangEvent> events = engine.apply(s, 0, new YutMadangAction.Throw(), YutRandom.scripted(YutMadangStates.GAE), 0)
+        List<YutMadangEvent> events = engine.apply(s, 0, YutMadangAction.Throw.plain(), YutRandom.scripted(YutMadangStates.GAE), 0)
                 .events();
         YutMadangEvent.TurnOptions opts = (YutMadangEvent.TurnOptions) events.get(events.size() - 2);
         assertThat(opts.sequenced()).isTrue();

@@ -57,10 +57,10 @@ class YutMadangGameEngineTest {
         YutMadangState s = YutMadangStates.solo2();
         assertThat(e.chooseBotAction(s, 0, (st, seat) -> {
             throw new IllegalStateException("boom");
-        })).isEqualTo(new YutMadangAction.Throw());
+        })).isEqualTo(YutMadangAction.Throw.plain());
         assertThat(e.chooseBotAction(s, 0, (st, seat) -> new YutMadangAction.Move(0, 0, null)))
-                .isEqualTo(new YutMadangAction.Throw());
-        assertThat(e.chooseBotAction(s, 1, (st, seat) -> new YutMadangAction.Throw())).isNull();
+                .isEqualTo(YutMadangAction.Throw.plain());
+        assertThat(e.chooseBotAction(s, 1, (st, seat) -> YutMadangAction.Throw.plain())).isNull();
     }
 
     @Test
@@ -111,7 +111,7 @@ class YutMadangGameEngineTest {
         assertThat(e.preview(s, 1, new YutMadangAction.Shake(true, 3))).isEmpty();
         assertThat(e.preview(s, 1, new YutMadangAction.Shake(false, 4))).isPresent();
         assertThat(e.preview(YutMadangStates.results(s, YutResult.DO), 0, new YutMadangAction.Shake(true, 5))).isEmpty();
-        assertThat(e.preview(s, 0, new YutMadangAction.Throw())).isEmpty();
+        assertThat(e.preview(s, 0, YutMadangAction.Throw.plain())).isEmpty();
     }
 
     @Test
