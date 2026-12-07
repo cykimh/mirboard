@@ -1,7 +1,8 @@
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { DAMBADUK_TUTORIAL_STEPS } from './dambadukTutorialSteps';
-import { tutorialFor } from '@/features/tutorial/gameTutorials';
+import { loadTutorial } from '@/features/tutorial/gameTutorials';
+import { DAMBADUK_TUTORIAL } from './dambadukTutorial';
 
 /** 룰을 바꾸면 여기가 먼저 빨개진다 — 핵심 문구를 붙잡는다(`docs/rules-dambaduk.md`). */
 describe('담바둑 튜토리얼', () => {
@@ -12,9 +13,10 @@ describe('담바둑 튜토리얼', () => {
     return t;
   };
 
-  it('레지스트리에 등록돼 있고 판 토큰을 푼다', () => {
-    expect(tutorialFor('DAMBADUK')?.seenKey).toBe('mirboard.tutorial.dambaduk.seen.v1');
-    expect(tutorialFor('DAMBADUK')?.bodyClassName?.split(' ')).toContain('db-tokens');
+  it('레지스트리에 등록돼 있고 판 토큰을 푼다', async () => {
+    await expect(loadTutorial('DAMBADUK')).resolves.toBe(DAMBADUK_TUTORIAL);
+    expect(DAMBADUK_TUTORIAL.seenKey).toBe('mirboard.tutorial.dambaduk.seen.v1');
+    expect(DAMBADUK_TUTORIAL.bodyClassName?.split(' ')).toContain('db-tokens');
   });
 
   it('두 돌·배치 순서·옮기고 담·집과 동점·끝·담 넘기를 설명한다', () => {

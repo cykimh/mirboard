@@ -8,6 +8,7 @@ import { useStompRoom } from '@/ws/useStompRoom';
 import { ReconnectBanner } from '@/components/ReconnectBanner';
 import { ErrorNotice } from '@/components/notice/FloatingNotice';
 import { GameMenu } from '@/components/GameMenu';
+import { useStaleTurnRecovery } from '@/components/game/turnClock';
 import { RoomChat } from '@/features/chat/RoomChat';
 import { useRoomChatStore } from '@/features/chat/roomChatStore';
 import { TutorialDialog } from '@/features/tutorial/TutorialDialog';
@@ -15,6 +16,7 @@ import { useTutorialGate } from '@/features/tutorial/useTutorialGate';
 import { useLiveReactions } from '@/features/chat/reactionStore';
 import { useSeatChatLines } from '@/features/chat/useSeatChatLines';
 import { useSfx } from '@/features/sound/useSfx';
+import { useTurnTitleAlert } from '@/features/notify/useTurnTitleAlert';
 import { useVoiceChat, voiceStatusOf } from '@/features/voice/useVoiceChat';
 import {
   FUEL,
@@ -119,11 +121,17 @@ export function ArtilleryTable({
   tiers = {},
 }: Props) {
   const token = useAuthStore((st) => st.token);
-  const { connected, sendAction, sendPreview, sendChat, sendReaction, sendVoice, subscribeVoice, chatPanelOpenRef } = useStompRoom(
-    roomId,
-    token,
-    artilleryRoomSink,
-  );
+  const {
+    connected,
+    sendAction,
+    sendPreview,
+    sendChat,
+    sendReaction,
+    sendVoice,
+    subscribeVoice,
+    chatPanelOpenRef,
+    requestResync,
+  } = useStompRoom(roomId, token, artilleryRoomSink);
   const [chatOpen, setChatOpen] = useState(false);
   const { muted, toggleMute, playChime } = useSfx();
   const liveReactions = useLiveReactions();
@@ -207,6 +215,20 @@ export function ArtilleryTable({
   const step = live.step;
   useAimPreviewSender({ active: myTurn && connected && s.replay === null, angle, shell, sendPreview });
 
+  // D-140 방식 멈춘 차례 복구(공용 훅, D-360) — 차례 카운트다운이 0 + 유예 + 지터 뒤에도 같은 차례(`좌석:차례 번호`)면 그 차례에
+  // 한 번 권위 스냅샷(서버 resync 의 진행 킥이 사라진 차례 마감 타이머를 다시 건다). 고르기·연출 대기에는 차례 시계가 없다.
+  useStaleTurnRecovery({
+    active: !roomFinished && s.result === null && s.phase === 'AIMING' && turnSeat >= 0,
+    clock: s.turnClock,
+    turnSeconds,
+    turnKey,
+    isStillSame: (key) => {
+      const st = useArtilleryStore.getState();
+      return st.result === null && `${st.turnSeat}:${st.turnNo}` === key;
+    },
+    onStale: () => requestResync(),
+  });
+
   // 내 차례 알림. 처음 차례에는 전장 가운데를 향하게 각도를 잡아 준다(오른쪽 절반이면 왼쪽으로).
   const wasMyTurn = useRef(myTurn);
   useEffect(() => {
@@ -248,6 +270,9 @@ export function ArtilleryTable({
   };
   const picking = s.phase === 'PICKING' && s.result === null && !roomFinished;
   const canPick = picking && !spectator && mySeat >= 0 && connected && !!me?.alive && !me.picked && s.myPick === null;
+  // D-332 — 다른 탭에 가 있는 동안 내가 할 일이 오면 탭 제목이 깜빡인다: 조준 차례가 나, 또는 포대 고르기에서 아직 안 고름.
+  const pickPending = picking && !spectator && mySeat >= 0 && !!me?.alive && !me.picked && s.myPick === null;
+  useTurnTitleAlert(myTurn || pickPending);
   const pick = (kind: UnitKind) => {
     if (!canPick) return;
     s.setMyPick(kind);

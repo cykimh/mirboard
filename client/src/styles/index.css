@@ -9,14 +9,17 @@
  *   (480 블록이 768 에 덮여 사문화)였고, .table-center-trick{max-width} 는
  *   480(44%)→440(46%) 로 비단조라 순서가 값 자체를 바꾼다.
  *
- * ⚠ tailwind → tokens → theme → parts 순서도 고정이다. theme 이 tailwind 뒤여야
+ * ⚠ tailwind → tokens → theme → app-pop(D-361) → parts 순서도 고정이다. theme 이 tailwind 뒤여야
  *   라이트 오버라이드가 이기고, parts 가 tailwind 뒤여야 터치타겟 min-height 보정이
  *   shadcn Button(h-8)을 이긴다.
  */
 
+/* D-361 — 제목·버튼 글꼴 Jua 는 여기서 싣지 않는다(@font-face 87개가 첫 화면을 막는다) — styles/fonts.ts 를 main.tsx 가 그린 뒤 불러온다. */
 @import './tailwind.css';
 @import './tokens.css';
 @import './theme.css';
+/* D-361 — 앱 화면 "캐주얼 팝" 팔레트·토큰·공용 부품 꼴. 게임판이 떠 있지 않은 화면의 `.app-shell` 에만(파일 머리 주석). */
+@import './app-pop.css';
 
 /* 전역 리셋·토큰·기본 엘리먼트(button/input/a)·.room-page */
 @import './parts/01-base.css';
@@ -76,5 +79,9 @@
 @import './parts/28-game-surface.css';
 /* 낱말 온도 게임판(D-319) — `.wt-` 접두 전용, 같은 규칙(공용 클래스 재정의 금지, 미디어 0개 — 폭·동작 줄이기는 17 의 `.wt-` 블록). */
 @import './parts/29-wordtemp-table.css';
+/* 앱 공통 연출(D-331·D-333) — `.fx-` 접두 전용, 미디어 0개(동작 줄이기는 17 의 `.fx-` 블록). */
+@import './parts/30-app-fx.css';
+/* 윷마당 게임판(D-350) — `.ym-` 접두 전용, 같은 규칙(공용 클래스 재정의 금지, 미디어 0개 — 폭·동작 줄이기는 17 의 `.ym-` 블록). 30 은 관제 몫. */
+@import './parts/31-yutmadang-table.css';
 /* ⚠ 폭 미디어 전량(720/768/480/440) + 터치 — 반드시 마지막 */
 @import './parts/17-responsive.css';

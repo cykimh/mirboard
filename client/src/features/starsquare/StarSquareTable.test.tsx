@@ -7,6 +7,15 @@ import { starSquareRoomSink } from './starSquareRoomSink';
 import { useStarSquareStore } from './starSquareStore';
 import { LO_SHU, LO_SHU_CLUES, seat, seedStore } from './starSquareTestFixtures';
 import { SYNC_THROTTLE_MS } from './useSyncSender';
+import { resetFinalCount } from '@/components/game/FinalCount';
+import { STAGE_HOLD_MS, resetSoloBestMemo } from './starSquareEnd';
+
+const sfx = vi.hoisted(() => ({ playTableSfx: vi.fn(), playCues: vi.fn() }));
+vi.mock('@/features/sound/tableSfx', async (orig) => ({
+  ...(await orig<typeof import('@/features/sound/tableSfx')>()),
+  playTableSfx: sfx.playTableSfx,
+  playCues: sfx.playCues,
+}));
 
 const sendAction = vi.fn((_: Record<string, unknown>) => true);
 const requestResync = vi.fn();
@@ -41,6 +50,11 @@ describe('StarSquareTable (S3)', () => {
     vi.useFakeTimers();
     sendAction.mockClear();
     requestResync.mockClear();
+    sfx.playTableSfx.mockClear();
+    sfx.playCues.mockClear();
+    resetFinalCount();
+    resetSoloBestMemo();
+    window.localStorage.clear();
     socketConnected = true;
     useAuthStore.setState({ token: 't' } as never);
   });
@@ -227,7 +241,9 @@ describe('StarSquareTable (S3)', () => {
     });
     renderTable({ onBackToRoom });
     const end = screen.getByRole('region', { name: '판 결과' });
-    expect(within(end).getByRole('heading', { name: '2위' })).toBeInTheDocument();
+    // D-336 — 1:1 은 "이겼어요!"/"졌어요"(순위 표기는 3인 이상)
+    expect(within(end).getByRole('heading', { name: '졌어요' })).toBeInTheDocument();
+    expect(within(end).getByRole('button', { name: '나가기' })).toBeInTheDocument();
     expect(within(end).getByText('4점 · 1등 2번')).toBeInTheDocument();
     fireEvent.click(within(end).getByRole('button', { name: '대기실로' }));
     expect(onBackToRoom).toHaveBeenCalled();
@@ -353,6 +369,137 @@ describe('StarSquareTable (S3)', () => {
     expect(anti).toHaveAttribute('data-state', 'ok');
     expect(anti).toHaveTextContent('↙ 대각선 합 15, 맞음');
     expect(container.querySelector('.sq-sum-row[data-state="ok"]')).toHaveTextContent('1행 합 15, 맞음');
+  });
+
+  // ── D-339 ──
+  const ev = (type: string, payload: unknown) => act(() => void starSquareRoomSink.applyEvent({ type, seq: 2, payload }));
+  const ended = (reason: 'ALL_SOLVED' | 'CLOSED' | 'TIME_UP', last: boolean, mineSolved: boolean) => ({
+    index: 0,
+    reason,
+    results: [
+      { seat: 0, rank: mineSolved ? 2 : 2, points: 0, solved: mineSolved, elapsedMs: mineSolved ? 30_000 : -1, filled: 9, lines: 8, deserted: false },
+      { seat: 1, rank: 1, points: 1, solved: true, elapsedMs: 20_000, filled: 9, lines: 8, deserted: false },
+    ],
+    grids: [LO_SHU, LO_SHU],
+    solution: LO_SHU,
+    totals: [0, 1],
+    nextInMs: last ? 0 : 8_000,
+  });
+  const outcomeCues = () => sfx.playTableSfx.mock.calls.map((c) => c[0]).filter((c) => String(c).startsWith('match.'));
+
+  it('D-339 완성 무대 — 이벤트로 받은 끝은 판을 붙잡아 도장을 보이고, 그 뒤 판 끝 카드(위)·접힌 퍼즐 결과·승패음', () => {
+    seedStore({ puzzleCount: 1, seats: [seat(0), seat(1, { solved: true, solvePlace: 1, elapsedMs: 20_000 })] });
+    renderTable({ onBackToRoom: vi.fn() });
+    ev('SOLVED', { seat: 0, place: 2, elapsedMs: 30_000 });
+    ev('PUZZLE_ENDED', ended('ALL_SOLVED', true, true));
+    ev('MATCH_ENDED', { reason: 'FINISHED', placements: [{ seat: 1, rank: 1, points: 1, firsts: 1, deserted: false }, { seat: 0, rank: 2, points: 0, firsts: 0, deserted: false }] });
+    // 무대 — 판·도장이 남고 결과는 아직
+    expect(screen.getByRole('grid', { name: '내 판' })).toBeInTheDocument();
+    expect(document.querySelector('.sq-fx-stamp[data-place="2"]')).not.toBeNull();
+    expect(screen.queryByRole('region', { name: '판 결과' })).toBeNull();
+    expect(screen.getByText('완성! 2등 · 0:30')).toBeInTheDocument();
+    expect(outcomeCues()).toEqual([]);
+    act(() => vi.advanceTimersByTime(STAGE_HOLD_MS));
+    const end = screen.getByRole('region', { name: '판 결과' });
+    expect(within(end).getByRole('heading', { name: '졌어요' })).toBeInTheDocument();
+    expect(outcomeCues()).toEqual(['match.lose']);
+    // 판 끝 카드가 퍼즐 결과보다 위, 퍼즐 결과는 접혀 있다
+    const folded = document.querySelector('details.sq-result-folded');
+    expect(folded).not.toBeNull();
+    expect(folded!.hasAttribute('open')).toBe(false);
+    expect(end.compareDocumentPosition(folded!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole('grid', { name: '내 판' })).toBeNull();
+  });
+
+  it('D-339 스냅샷으로 받은 끝은 무대 없이 바로, 승패음도 없다', () => {
+    seedStore({ phase: 'ENDED', result: { reason: 'FINISHED', placements: [{ seat: 0, rank: 1, points: 2, firsts: 1, deserted: false }, { seat: 1, rank: 2, points: 0, firsts: 0, deserted: false }] } });
+    renderTable();
+    expect(screen.getByRole('heading', { name: '이겼어요!' })).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(STAGE_HOLD_MS));
+    expect(outcomeCues()).toEqual([]);
+  });
+
+  it('D-339 시간으로 끝난 순간 — 푸는 중이던 판에 "시간 끝" 도장, 숫자판은 꺼진 채 남고, 무대 뒤 퍼즐 결과', () => {
+    seedStore();
+    renderTable();
+    ev('PUZZLE_ENDED', ended('TIME_UP', false, false));
+    expect(document.querySelector('.sq-play-timeup .sq-fx-stamp-timeup')).not.toBeNull();
+    expect(screen.getByText('시간이 다 됐어요')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '지우기' })).toBeDisabled();
+    expect(screen.queryByRole('region', { name: '퍼즐 1 결과' })).toBeNull();
+    act(() => vi.advanceTimersByTime(STAGE_HOLD_MS));
+    expect(screen.getByRole('region', { name: '퍼즐 1 결과' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '지우기' })).toBeNull();
+  });
+
+  it('D-339 혼자 판 — "M:SS 만에 완성" 과 이 기기 최고 기록', () => {
+    seedStore({ puzzleCount: 1, seats: [seat(0)] });
+    render(<StarSquareTable roomId="r1" playerIds={[10]} myUserId={10} usernames={NAMES} onExit={vi.fn()} />);
+    ev('SOLVED', { seat: 0, place: 1, elapsedMs: 83_000 });
+    ev('PUZZLE_ENDED', { ...ended('ALL_SOLVED', true, true), results: [{ seat: 0, rank: 1, points: 0, solved: true, elapsedMs: 83_000, filled: 9, lines: 8, deserted: false }] });
+    ev('MATCH_ENDED', { reason: 'FINISHED', placements: [{ seat: 0, rank: 1, points: 0, firsts: 1, deserted: false }] });
+    act(() => vi.advanceTimersByTime(STAGE_HOLD_MS));
+    expect(screen.getByRole('heading', { name: '1:23 만에 완성' })).toBeInTheDocument();
+    expect(screen.getByText('이 기기 최고 기록!')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '나가기' })).toHaveClass('sq-primary');
+    expect(outcomeCues()).toEqual(['match.win']);
+  });
+
+  it('D-339 마감 — 30초 전 시계 색, 마지막 3초는 시계가 커지고 숫자마다 한 번 "똑"', () => {
+    seedStore({ remainingMs: 25_000 });
+    renderTable();
+    const timer = screen.getByRole('timer', { name: '남은 시간' });
+    expect(timer).toHaveClass('sq-clock-low');
+    expect(timer).not.toHaveClass('sq-clock-final');
+    seedStore({ remainingMs: 2_500, closing: true });
+    act(() => vi.advanceTimersByTime(250));
+    const closing = screen.getByRole('timer', { name: '마감까지' });
+    expect(closing).toHaveClass('sq-clock-final');
+    expect(sfx.playTableSfx).toHaveBeenCalledWith('clock.tick');
+    act(() => vi.advanceTimersByTime(750)); // 1.5초 남음 → 2
+    act(() => vi.advanceTimersByTime(1_000)); // 0.5초 남음 → 1
+    expect(screen.getByRole('timer', { name: '마감까지' })).toHaveClass('sq-clock-final-last');
+    expect(sfx.playTableSfx.mock.calls.filter((c) => c[0] === 'clock.tick')).toHaveLength(2);
+    expect(sfx.playTableSfx).toHaveBeenCalledWith('clock.last');
+  });
+
+  it('D-339 다 푼 사람에게는 3·2·1 을 세지 않는다', () => {
+    seedStore({ remainingMs: 2_500, closing: true, seats: [seat(0, { solved: true, solvePlace: 1, elapsedMs: 9_000 }), seat(1)] }, { puzzleIndex: 0, grid: LO_SHU, version: 1, solved: true });
+    renderTable();
+    expect(screen.getByRole('timer')).not.toHaveClass('sq-clock-final');
+    expect(sfx.playTableSfx).not.toHaveBeenCalledWith('clock.tick');
+  });
+
+  it('D-339 판 모서리의 목표 합, 마감 중 상태 줄은 누가 몇 초에 완성했는지', () => {
+    seedStore({ closing: true, seats: [seat(0), seat(1, { solved: true, solvePlace: 1, elapsedMs: 61_000 })] });
+    renderTable();
+    expect(within(screen.getByRole('grid', { name: '내 판' })).getByText('목표 합 15')).toBeInTheDocument();
+    expect(screen.getByText(/^나래 완성! 61초/)).toBeInTheDocument();
+  });
+
+  it('D-339 숫자를 옮기면 별이 날아가고 비운 칸이 깜빡인다(화면 전용)', () => {
+    seedStore();
+    const { container } = renderTable();
+    fireEvent.click(cell(1, 2));
+    fireEvent.click(screen.getByRole('button', { name: '7' }));
+    expect(container.querySelector('.sq-fly-star')).toBeNull();
+    fireEvent.click(cell(1, 3));
+    fireEvent.click(screen.getByRole('button', { name: /^7/ }));
+    expect(container.querySelector('.sq-fly-star')).toHaveTextContent('7');
+    expect(cell(1, 2).querySelector('.sq-cell-vacate')).not.toBeNull();
+  });
+
+  it('D-339 진행 막대는 빈 칸 기준, 남이 새 줄을 맞추면 그 카드만 반짝(내 것·처음 그림은 아님)', () => {
+    seedStore({ seats: [seat(0), seat(1)] });
+    const { container } = renderTable();
+    const rival = () => container.querySelector('.sq-seat[data-seat="1"]') as HTMLElement;
+    expect(rival().style.getPropertyValue('--sq-fill')).toBe('0'); // 단서 2칸만 — 0%
+    expect(container.querySelector('.sq-seat-spark')).toBeNull();
+    ev('PROGRESS', { seat: 1, filled: 5, lines: 1 });
+    expect(rival().style.getPropertyValue('--sq-fill')).toBe(String(3 / 7));
+    expect(rival().querySelector('.sq-seat-spark')).not.toBeNull();
+    ev('PROGRESS', { seat: 0, filled: 5, lines: 1 });
+    expect(container.querySelector('.sq-seat[data-seat="0"] .sq-seat-spark')).toBeNull();
   });
 
   it('스토어가 다시 받기를 청하면 훅의 resync 를 부른다', () => {

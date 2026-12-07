@@ -1,0 +1,28 @@
+name: Docs
+
+# D-360 — 문서·지킴이 스크립트 검사. ci.yml 은 문서만 바뀐 푸시·PR 을 건너뛰지만(paths-ignore), decisions.md 의 같은 D 번호·
+# 남은 충돌 표식은 바로 그런 병합(merge=union, .gitattributes)에서 생기므로 이 워크플로는 경로 필터 없이 매번 돈다(수 초).
+# 병합 커밋에는 pre-commit 이 돌지 않을 수 있어 여기가 본 방어선이다. 배포(deploy.yml)와는 무관하다.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: decisions.md · 지킴이 스크립트
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: decisions.md — D 번호 중복·충돌 표식
+        run: ./scripts/check.sh decisions
+
+      - name: 지킴이 스크립트 자체 검사(decisions·Flyway 번호 순서)
+        run: ./scripts/check-scripts.test.sh

@@ -12,6 +12,7 @@ import { matchEndTitle, matchOutcomeCue } from '@/components/game/matchEnd';
 import { playTableSfx } from '@/features/sound/tableSfx';
 import { GameMenu } from '@/components/GameMenu';
 import { seatMinWidth, tableLayout, type TableSide } from '@/components/seatOrder';
+import { useStaleTurnRecovery } from '@/components/game/turnClock';
 import { RoomChat } from '@/features/chat/RoomChat';
 import { useRoomChatStore } from '@/features/chat/roomChatStore';
 import { TutorialDialog } from '@/features/tutorial/TutorialDialog';
@@ -21,6 +22,7 @@ import { useSeatChatLines } from '@/features/chat/useSeatChatLines';
 import { useSfx } from '@/features/sound/useSfx';
 import { playVoice } from '@/features/sound/voiceClips';
 import { useVoiceChat, voiceStatusOf } from '@/features/voice/useVoiceChat';
+import { useTurnTitleAlert } from '@/features/notify/useTurnTitleAlert';
 import { cardKey, type OneCardCard } from '@/types/onecard';
 import type { RaceButtonSize, RaceButtonVisibility } from '@/types/api';
 import { onecardRoomSink } from './onecardRoomSink';
@@ -59,13 +61,6 @@ export const LATE_NOTICE_MS = 1500;
  * 다시 받는다(서버 resync 는 진행 킥으로 사라진 타이머를 다시 건다). 폴링 주기·왕복 시간보다 넉넉히.
  */
 export const STALE_RACE_GRACE_MS = 1500;
-/**
- * D-140 — 턴 카운트다운이 0 이 된 뒤 이만큼(+ 무작위 0~{@link STALE_TURN_JITTER_MS}) 지나도 같은 차례면 시간 초과 처리를 못 받은
- * 것으로 보고 그 차례에 한 번 권위 스냅샷을 다시 받는다(서버 resync 는 진행 킥으로 사라진 턴 데드라인을 다시 건다). 지터는 폴러가
- * 밀린 순간 그 방의 모든 클라가 한꺼번에 resync 하지 않게.
- */
-export const STALE_TURN_GRACE_MS = 2000;
-export const STALE_TURN_JITTER_MS = 1000;
 
 interface Props {
   roomId: string;
@@ -213,6 +208,8 @@ export function OneCardTable({
     }
     wasMyTurn.current = myTurn;
   }, [myTurn, playChime, muted]);
+  // D-332 — 다른 탭에 가 있는 동안 내 차례가 오면 탭 제목이 깜빡인다(경쟁 창은 몇 초라 넣지 않는다).
+  useTurnTitleAlert(myTurn);
 
   // D-265 — 경쟁이 누름으로 닫히면 외침 음성("원카드!"·"잡기!") — 외침이라 모두가 듣는다(구경꾼 포함). 창 번호가 바뀔 때만
   // 반응한다 — 스토어는 모듈 전역이라 다시 마운트돼도 지난 값이 남는다. 음소거를 따른다(playVoice 가 읽는다).
@@ -288,21 +285,16 @@ export function OneCardTable({
     return () => window.clearTimeout(timer);
   }, [staleRaceId, staleRaceClosesAt]);
 
-  // D-140 — 멈춘 차례 복구. 카운트다운(아래 상태 줄)이 보이는 동안에만 — 0 + 유예 + 지터 뒤에도 같은 차례면 그 차례에 한 번.
-  const turnClock = s.turnClock;
-  const turnEpoch = s.turnEpoch;
-  const countingTurn = !roomFinished && !raceOpen && turnSeat >= 0 && turnSeconds > 0 && turnClock !== null;
-  useEffect(() => {
-    if (!countingTurn || turnClock === null) return;
-    const fullTurnMs = turnSeconds * 1000;
-    const deadline = turnClock.since + Math.min(turnClock.remainingMs ?? fullTurnMs, fullTurnMs);
-    const jitter = Math.random() * STALE_TURN_JITTER_MS;
-    const timer = window.setTimeout(() => {
-      const current = useOneCardStore.getState();
-      if (current.turnEpoch === turnEpoch) current.requestTurnResync(turnEpoch);
-    }, Math.max(0, deadline + STALE_TURN_GRACE_MS + jitter - Date.now()));
-    return () => window.clearTimeout(timer);
-  }, [countingTurn, turnClock, turnEpoch, turnSeconds]);
+  // D-140 — 멈춘 차례 복구(공용 훅, D-360). 카운트다운(아래 상태 줄)이 보이는 동안에만 — 0 + 유예 + 지터 뒤에도 같은 차례
+  // (스토어 `turnEpoch`)면 그 차례에 한 번. 스토어도 차례마다 한 번만 다시 받기 신호를 올린다.
+  useStaleTurnRecovery({
+    active: !roomFinished && !raceOpen && turnSeat >= 0,
+    clock: s.turnClock,
+    turnSeconds,
+    turnKey: s.turnEpoch,
+    isStillSame: (epoch) => useOneCardStore.getState().turnEpoch === epoch,
+    onStale: (epoch) => useOneCardStore.getState().requestTurnResync(epoch),
+  });
 
   // 스토어가 다시 받기를 청하면(낡은 창 — 마감 초과·창이 열린 채 NO_RACE) 훅으로 권위 스냅샷을 받는다. 처리한 값을 ref 로
   // 기억한다 — 스토어는 모듈 전역이라 이전 방 세션이 남긴 값을 첫 렌더가 읽을 수 있는데, 값이 아니라 변화에만 반응해야

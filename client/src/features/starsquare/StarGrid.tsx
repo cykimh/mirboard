@@ -1,4 +1,5 @@
 import type { Grid } from '@/types/starsquare';
+import type { BoardMove } from './starSquareStore';
 import { lineSums, looksComplete, usesOf, type LineState, type LineSum } from './starSquareMath';
 
 const STATE_MARK: Record<LineState, string> = {
@@ -30,6 +31,10 @@ interface Props {
   label?: string;
   /** 작게 — 결과 비교용 미니 판(합 칩·별자리 선 없이). */
   mini?: boolean;
+  /** D-339 — 목표 합. 있으면 합 행의 오른쪽 아래 빈 모서리에 "합 N" 으로 늘 보인다. */
+  magicSum?: number;
+  /** D-339 — 방금 옮긴 숫자(별이 원래 칸에서 새 칸으로 날아가고, 비운 칸이 잠깐 깜빡인다). 화면 전용·`.sq-anim` 일 때만 움직인다. */
+  move?: BoardMove | null;
 }
 
 /** 줄 합 칩의 읽는 글자 — "1행 합 12, 모자람"(빈 줄은 합 없이). */
@@ -53,7 +58,7 @@ function lineEnds(sum: LineSum, n: number) {
  * 그 대각선이 <b>끝나는 모서리</b>(↘ 오른쪽 아래 · ↙ 왼쪽 아래)에 작은 알약으로 붙인다(D-294). 맞은 줄은 판 위 SVG 층에 <b>별자리 선</b>으로
  * 잇는다(§3.2). 합은 그 판에서 더하기만 한다 — 판정은 서버(§5).
  */
-export function StarGrid({ n, board, clues, selected, editable, onSelect, label = '내 판', mini = false }: Props) {
+export function StarGrid({ n, board, clues, selected, editable, onSelect, label = '내 판', mini = false, magicSum = 0, move = null }: Props) {
   const sums = lineSums(board, n);
   const uses = usesOf(board);
   const rows = sums.slice(0, n);
@@ -65,6 +70,9 @@ export function StarGrid({ n, board, clues, selected, editable, onSelect, label 
   const linked = new Set<number>();
   for (const s of ok) for (const c of s.line.cells) linked.add(c);
   const complete = looksComplete(board, n);
+  // 옮긴 숫자가 아직 그 자리에 있을 때만(되돌렸거나 다시 바뀌었으면 그리지 않는다)
+  const flight =
+    !mini && move && move.to < board.length && board[move.to] === move.value && board[move.from] === 0 ? move : null;
 
   // 줄 합 칩 — 역할 없는 span 의 aria-label 은 읽히지 않는다. 보이는 숫자·모양은 가리고 읽을 글자(줄·합·상태)를 sr-only 로 둔다.
   // 가로 줄 칩은 grid 의 row 안이라 gridcell 이어야 한다(row 의 자식 규칙).
@@ -111,6 +119,7 @@ export function StarGrid({ n, board, clues, selected, editable, onSelect, label 
                 if (dup) cls.push('sq-cell-dup');
                 if (linked.has(i)) cls.push('sq-cell-linked');
                 if (!mini && i === selected && editable) cls.push('sq-cell-selected');
+                if (flight && flight.to === i) cls.push('sq-cell-arrive');
                 return (
                   <button
                     key={c}
@@ -125,6 +134,7 @@ export function StarGrid({ n, board, clues, selected, editable, onSelect, label 
                     onClick={() => onSelect?.(i)}
                   >
                     <span className="sq-cell-value">{v || ''}</span>
+                    {flight && flight.from === i && <span key={flight.seq} className="sq-cell-vacate" aria-hidden="true" />}
                   </button>
                 );
               })}
@@ -134,10 +144,43 @@ export function StarGrid({ n, board, clues, selected, editable, onSelect, label 
           {!mini && (
             <div className="sq-row sq-row-sums" role="row">
               {cols.map((s) => chip(s, 'col'))}
-              <span className="sq-sum-corner" aria-hidden="true" />
+              {/* 목표 합 — 마감 중에도 사라지지 않게 판에 붙여 둔다(상태 줄은 바뀐다). 읽는 글자는 판 이름 옆이 아니라 여기 하나 */}
+              <span
+                className={`sq-sum-corner${magicSum > 0 ? ' sq-sum-target' : ''}`}
+                role={magicSum > 0 ? 'gridcell' : undefined}
+                aria-hidden={magicSum > 0 ? undefined : true}
+              >
+                {magicSum > 0 && (
+                  <>
+                    <span className="sq-sum-target-label" aria-hidden="true">
+                      합
+                    </span>
+                    <span className="sq-sum-target-value" aria-hidden="true">
+                      {magicSum}
+                    </span>
+                    <span className="sr-only">목표 합 {magicSum}</span>
+                  </>
+                )}
+              </span>
             </div>
           )}
         </div>
+        {/* 옮긴 숫자 — 별이 원래 칸에서 새 칸으로 날아간다(판 좌표, 눌림 통과). 끝나면 투명하게 남는다(다음 옮기기가 열쇠를 바꾼다) */}
+        {flight && (
+          <span
+            key={flight.seq}
+            className="sq-fly-star"
+            aria-hidden="true"
+            style={{
+              ['--sq-fr' as string]: Math.floor(flight.from / n),
+              ['--sq-fc' as string]: flight.from % n,
+              ['--sq-tr' as string]: Math.floor(flight.to / n),
+              ['--sq-tc' as string]: flight.to % n,
+            }}
+          >
+            {flight.value}
+          </span>
+        )}
         {/* 맞은 줄은 별자리 선으로 잇는다 — 판 좌표(0~N) 위의 SVG 층, 눌림 통과 */}
         {ok.length > 0 && (
           <svg className="sq-constellation" viewBox={`0 0 ${n} ${n}`} aria-hidden="true" preserveAspectRatio="none">

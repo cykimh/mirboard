@@ -16,6 +16,7 @@ import { useSeatChatLines } from '@/features/chat/useSeatChatLines';
 import { TutorialDialog } from '@/features/tutorial/TutorialDialog';
 import { useTutorialGate } from '@/features/tutorial/useTutorialGate';
 import { useSfx } from '@/features/sound/useSfx';
+import { useTurnTitleAlert } from '@/features/notify/useTurnTitleAlert';
 import { playTableSfx } from '@/features/sound/tableSfx';
 import { WIN_START_AFTER_SLAM_SEC, WIN_START_SEC, WIN_STEP_SEC, setOmokSfxSeat } from './omokSfx';
 import { BOARD_SIZE, COLUMN_LETTERS, type OmokPoint, type OmokStone } from '@/types/omok';
@@ -268,6 +269,8 @@ export function OmokTable({
     }
     wasMyTurn.current = myTurn;
   }, [myTurn, playChime, muted]);
+  // D-332 — 다른 탭에 가 있는 동안 내 차례가 오면 탭 제목이 깜빡인다.
+  useTurnTitleAlert(myTurn);
 
   // 다시 받기 신호.
   const resyncNonce = s.resyncNonce;

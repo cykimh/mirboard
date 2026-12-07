@@ -3,9 +3,12 @@ package com.mirboard.infra.bot;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -14,6 +17,7 @@ import static org.mockito.Mockito.when;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import com.mirboard.domain.game.core.GameAction;
+import com.mirboard.domain.game.core.GameActionRejectedException;
 import com.mirboard.domain.game.core.GameEngine;
 import com.mirboard.domain.game.core.GameState;
 import com.mirboard.domain.lobby.auth.BotUserRegistry;
@@ -180,6 +184,138 @@ class BotSchedulerTest {
                     .extracting(ILoggingEvent::getLevel)
                     .containsOnly(Level.DEBUG);
             assertThat(logs.messages(Level.WARN)).isEmpty();
+        }
+    }
+
+    // ---------- D-365 — 봇 수가 예외·거절이면 포트 폴백을 한 번 ----------
+
+    private final GameAction botMove = mock(GameAction.class);
+    private final GameAction fallback = mock(GameAction.class);
+
+    /** 첫 토막은 봇(좌석 1) 차례, 그 뒤는 사람 차례 — 폴백 수 뒤 재귀가 이어지는지 본다. */
+    private void botTurnThenHumanTurn() {
+        humanTurnInABotRoom();
+        when(engine.pendingSeats(state)).thenReturn(List.of(1), List.of(0));
+        when(lock.tryAcquire(ROOM)).thenReturn(true);
+    }
+
+    /** 봇 차례가 끝나지 않는 방 — 폴백까지 실패하면 루프가 멈추는지(다시 돌지 않는지) 본다. */
+    private void botTurnForever() {
+        humanTurnInABotRoom();
+        when(engine.pendingSeats(state)).thenReturn(List.of(1));
+        when(lock.tryAcquire(ROOM)).thenReturn(true);
+    }
+
+    private static GameActionRejectedException rejected() {
+        return new GameActionRejectedException("NOT_ALLOWED", "simulated rejection");
+    }
+
+    @Test
+    void a_throwing_bot_policy_gets_one_fallback_move_and_the_loop_goes_on() {
+        botTurnThenHumanTurn();
+        when(engine.botAction(eq(state), eq(1), any())).thenThrow(new IllegalStateException("policy bug"));
+        when(engine.botFallbackAction(state, 1)).thenReturn(fallback);
+        when(engine.apply(state, 1, fallback)).thenReturn(new GameEngine.Result(state, List.of()));
+
+        try (LogCapture logs = LogCapture.of(BotScheduler.class)) {
+            scheduler(0).scheduleBots(ROOM);
+
+            // 폴백 수가 저장·진행된 뒤 재귀가 이어졌다 — 다음 토막이 상태를 다시 읽고 락을 다시 잡았다 풀었다.
+            verify(engine, timeout(2_000).times(2)).loadState();
+            verify(lock, timeout(2_000).times(2)).release(ROOM);
+            verify(engine, times(1)).apply(state, 1, fallback);
+            verify(engine, times(1)).saveState(state);
+            assertThat(logs.messages(Level.ERROR)).anyMatch(m -> m.contains("trying the fallback once"));
+            assertThat(logs.messages(Level.ERROR)).noneMatch(m -> m.contains("BotScheduler error in room"));
+        }
+    }
+
+    @Test
+    void a_rejected_bot_move_gets_one_fallback_move() {
+        botTurnThenHumanTurn();
+        when(engine.botAction(eq(state), eq(1), any())).thenReturn(botMove);
+        when(engine.apply(state, 1, botMove)).thenThrow(rejected());
+        when(engine.botFallbackAction(state, 1)).thenReturn(fallback);
+        when(engine.apply(state, 1, fallback)).thenReturn(new GameEngine.Result(state, List.of()));
+
+        try (LogCapture logs = LogCapture.of(BotScheduler.class)) {
+            scheduler(0).scheduleBots(ROOM);
+
+            verify(engine, timeout(2_000).times(2)).loadState();
+            verify(engine, times(1)).apply(state, 1, botMove);
+            verify(engine, times(1)).apply(state, 1, fallback);
+            verify(engine, times(1)).saveState(state);
+            assertThat(logs.messages(Level.ERROR)).anyMatch(m -> m.contains("trying the fallback once"));
+        }
+    }
+
+    @Test
+    void when_the_fallback_is_rejected_too_the_loop_stops_with_an_error() {
+        botTurnForever();
+        when(engine.botAction(eq(state), eq(1), any())).thenReturn(botMove);
+        when(engine.apply(state, 1, botMove)).thenThrow(rejected());
+        when(engine.botFallbackAction(state, 1)).thenReturn(fallback);
+        when(engine.apply(state, 1, fallback)).thenThrow(rejected());
+
+        try (LogCapture logs = LogCapture.of(BotScheduler.class)) {
+            scheduler(0).scheduleBots(ROOM);
+
+            verify(lock, timeout(2_000)).release(ROOM);
+            // 멈춘다 — 같은 상태로 다시 돌지 않는다(예전엔 거절 뒤 재귀해 같은 거절을 루프 상한까지 되풀이했다).
+            verify(engine, after(300).times(1)).loadState();
+            verify(engine, times(1)).apply(state, 1, botMove);
+            verify(engine, times(1)).apply(state, 1, fallback);
+            verify(engine, never()).saveState(any());
+            assertThat(logs.messages(Level.ERROR)).anyMatch(m -> m.contains("fallback failed too"));
+        }
+    }
+
+    @Test
+    void without_a_fallback_the_loop_stops_with_an_error() {
+        botTurnForever();
+        when(engine.botAction(eq(state), eq(1), any())).thenThrow(new IllegalStateException("policy bug"));
+        when(engine.botFallbackAction(state, 1)).thenReturn(null);
+
+        try (LogCapture logs = LogCapture.of(BotScheduler.class)) {
+            scheduler(0).scheduleBots(ROOM);
+
+            verify(lock, timeout(2_000)).release(ROOM);
+            verify(engine, after(300).times(1)).loadState();
+            verify(engine, never()).apply(any(), anyInt(), any());
+            assertThat(logs.messages(Level.ERROR)).anyMatch(m -> m.contains("no fallback"));
+        }
+    }
+
+    @Test
+    void a_throwing_fallback_stops_the_loop_with_an_error() {
+        botTurnForever();
+        when(engine.botAction(eq(state), eq(1), any())).thenThrow(new IllegalStateException("policy bug"));
+        when(engine.botFallbackAction(state, 1)).thenThrow(new IllegalStateException("fallback bug"));
+
+        try (LogCapture logs = LogCapture.of(BotScheduler.class)) {
+            scheduler(0).scheduleBots(ROOM);
+
+            verify(lock, timeout(2_000)).release(ROOM);
+            verify(engine, after(300).times(1)).loadState();
+            verify(engine, never()).apply(any(), anyInt(), any());
+            assertThat(logs.messages(Level.ERROR)).anyMatch(m -> m.contains("fallback failed too"));
+        }
+    }
+
+    @Test
+    void a_good_bot_move_never_asks_for_the_fallback() {
+        botTurnThenHumanTurn();
+        when(engine.botAction(eq(state), eq(1), any())).thenReturn(botMove);
+        when(engine.apply(state, 1, botMove)).thenReturn(new GameEngine.Result(state, List.of()));
+
+        try (LogCapture logs = LogCapture.of(BotScheduler.class)) {
+            scheduler(0).scheduleBots(ROOM);
+
+            verify(engine, timeout(2_000).times(2)).loadState();
+            verify(lock, timeout(2_000).times(2)).release(ROOM);
+            verify(engine, times(1)).apply(state, 1, botMove);
+            verify(engine, never()).botFallbackAction(any(), anyInt());
+            assertThat(logs.messages(Level.ERROR)).isEmpty();
         }
     }
 }

@@ -84,6 +84,11 @@ export const roomsApi = {
     });
   },
 
+  /** D-333 — 방장이 [N명으로 시작]을 눌렀다: 방 안 모두에게 3·2·1 카운트다운을 알린다(상태 무변경, 거절은 startNow 와 같다). */
+  startCountdown(token: string, roomId: string): Promise<void> {
+    return apiRequest(`/api/rooms/${encodeURIComponent(roomId)}/start-countdown`, { method: 'POST', token });
+  },
+
   /** D-136 — 친구와 하기 대기실에서 방장이 "지금 N명으로 시작"(정원을 현재 인원으로 줄이고 시작). 응답은 시작된 방. */
   startNow(token: string, roomId: string): Promise<Room> {
     return apiRequest(`/api/rooms/${encodeURIComponent(roomId)}/start`, { method: 'POST', token });

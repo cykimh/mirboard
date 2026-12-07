@@ -8,6 +8,7 @@ import com.mirboard.domain.game.wordtemp.action.RejectionReason;
 import com.mirboard.domain.game.wordtemp.action.WordTempAction;
 import com.mirboard.domain.game.wordtemp.bot.WordTempBotLevel;
 import com.mirboard.domain.game.wordtemp.event.WordTempEvent;
+import com.mirboard.domain.game.wordtemp.rules.GuessPoints;
 import com.mirboard.domain.game.wordtemp.rules.SetterPoints;
 import com.mirboard.domain.game.wordtemp.state.Phase;
 import com.mirboard.domain.game.wordtemp.state.WordTempState;
@@ -128,7 +129,8 @@ class WordTempEngineFlowTest {
         assertThat(second.setterGain()).isZero();
         assertThat(second.guesses().stream().map(WordTempEvent.RevealedGuess::correct))
                 .containsExactly(true, false, true);
-        assertThat(g.state.totals()).containsExactly(1, 1, 0, 1);
+        assertThat(second.guessGain()).isEqualTo(4); // D-367 — 2차 정답 4점
+        assertThat(g.state.totals()).containsExactly(1, 4, 0, 4);
 
         g.timer(); // 결과 보기 → 차례 끝
         assertThat(g.state.phase()).isEqualTo(Phase.TURN_END);
@@ -139,7 +141,7 @@ class WordTempEngineFlowTest {
         // revealed = 그 차수의 기준을 넘긴 힌트였는가
         assertThat(ended.hints()).containsExactly(new WordTempEvent.HintInfo(1, "여름", 58, false),
                 new WordTempEvent.HintInfo(1, "갈매기", 71, true), new WordTempEvent.HintInfo(2, "짠맛", 64, false));
-        assertThat(ended.totals()).containsExactly(1, 1, 0, 1);
+        assertThat(ended.totals()).containsExactly(1, 4, 0, 4);
 
         assertThat(g.engine.timer(g.state, g.now)).hasValue(7_000); // D-330 — 정답 공개 7초
         g.timer(); // 10초 → 다음 출제자
@@ -241,8 +243,8 @@ class WordTempEngineFlowTest {
         assertThat(g.state.phase()).isEqualTo(Phase.GUESS);
         assertThat(g.event(WordTempEvent.HintRevealed.class))
                 .isEqualTo(new WordTempEvent.HintRevealed(1, "여름", 58, 70, false));
-        g.guess(1, "바다").passAll(); // 추리자는 그대로 점수를 받는다
-        assertThat(g.state.totals()).containsExactly(0, 1, 0, 0);
+        g.guess(1, "바다").passAll(); // 추리자는 그대로 점수를 받는다(1차 4점, D-367)
+        assertThat(g.state.totals()).containsExactly(0, 4, 0, 0);
     }
 
     /**
@@ -458,7 +460,7 @@ class WordTempEngineFlowTest {
         g.timer();
         WordTempEvent.GuessesRevealed r = g.event(WordTempEvent.GuessesRevealed.class);
         assertThat(r.guesses().stream().map(WordTempEvent.RevealedGuess::pass)).containsExactly(true, false, true);
-        assertThat(g.state.totals()).containsExactly(0, 0, 1, 0);
+        assertThat(g.state.totals()).containsExactly(0, 0, 4, 0);
     }
 
     @Test
@@ -486,9 +488,48 @@ class WordTempEngineFlowTest {
     @Test
     void two_correct_in_the_first_attempt_give_the_setter_nothing() {
         Game g = game().selectAll(0).hint("파도").guess(1, "바다").guess(2, "바다입니다").guess(3, "강");
-        assertThat(g.state.totals()).containsExactly(0, 1, 1, 0);
+        // D-367 — 1차 정답은 4점씩(× 1라운드)
+        assertThat(g.state.totals()).containsExactly(0, 4, 4, 0);
+        WordTempEvent.GuessesRevealed shown = g.event(WordTempEvent.GuessesRevealed.class);
+        assertThat(shown.guessGain()).isEqualTo(4);
+        assertThat(shown.setterGain()).isZero();
+        assertThat(shown.scores()).extracting(WordTempEvent.ScoreChange::delta).containsExactly(0, 4, 4, 0);
         g.timer();
         assertThat(g.event(WordTempEvent.TurnEnded.class).reason()).isEqualTo(TurnEndReason.SOLVED);
+    }
+
+    @Test
+    void guessers_score_four_four_three_three_two_by_the_attempt_they_solve_it_in() {
+        // D-367 — 일찍 맞힐수록 더: 1차 4 · 2차 4 · 3차 3 · 4차 3 · 5차 2(× 라운드). 앞 차수는 기준을 넘기고 전원 오답.
+        String[] passing = {"배", "모래", "항구", "해변", "파도"}; // 70·75·80·88·93
+        for (int solveAt = 1; solveAt <= 5; solveAt++) {
+            Game g = game().selectAll(0);
+            for (int a = 1; a < solveAt; a++) {
+                g.hint(passing[a - 1]).passAll().timer();
+            }
+            g.hint(passing[solveAt - 1]).guess(2, "바다").passAll();
+            WordTempEvent.GuessesRevealed shown = g.event(WordTempEvent.GuessesRevealed.class);
+            int points = GuessPoints.of(solveAt);
+            assertThat(points).isEqualTo(new int[] {4, 4, 3, 3, 2}[solveAt - 1]);
+            assertThat(shown.attempt()).isEqualTo(solveAt);
+            assertThat(shown.guessGain()).as("%d차 정답", solveAt).isEqualTo(points);
+            assertThat(shown.scores().get(2).delta()).isEqualTo(points);
+            assertThat(g.state.seat(2).guessPoints()).isEqualTo(points);
+            assertThat(g.state.seat(1).guessPoints()).isZero();
+            // 공개 뷰(스냅샷)의 차수 결과도 같은 값을 싣는다 — 화면은 이 값을 그대로 쓴다
+            assertThat(WordTempViews.publicView(g.state, g.engine.config(), g.now).attempts())
+                    .extracting(WordTempViews.PublicAttempt::guessGain)
+                    .last().isEqualTo(points);
+            g.timer();
+            assertThat(g.event(WordTempEvent.TurnEnded.class).reason()).isEqualTo(TurnEndReason.SOLVED);
+        }
+    }
+
+    @Test
+    void an_attempt_nobody_solved_carries_no_guess_points() {
+        Game g = game().selectAll(0).hint("배").passAll();
+        assertThat(g.event(WordTempEvent.GuessesRevealed.class).guessGain()).isZero();
+        assertThat(WordTempViews.publicView(g.state, g.engine.config(), g.now).attempts().get(0).guessGain()).isZero();
     }
 
     @Test
@@ -543,8 +584,8 @@ class WordTempEngineFlowTest {
         g.hint("여름").endHints();        // 58 < 80
         assertThat(g.event(WordTempEvent.HintRevealed.class))
                 .isEqualTo(new WordTempEvent.HintRevealed(3, "여름", 58, 80, false));
-        g.guess(1, "바다").passAll();
-        assertThat(g.state.totals()).containsExactly(1, 1, 0, 0);
+        g.guess(1, "바다").passAll(); // 3차 정답 3점(D-367)
+        assertThat(g.state.totals()).containsExactly(1, 3, 0, 0);
     }
 
     @Test
@@ -582,6 +623,20 @@ class WordTempEngineFlowTest {
     }
 
     @Test
+    void a_three_attempt_match_pays_guessers_from_the_front_of_the_table_too() {
+        // D-367 — 정답 점수도 출제 점수와 같은 방식(앞에서부터): 3차 판이면 4·4·3, 마지막(3차) 정답은 3점
+        Game g = new Game(WordTempConfig.of(4, Set.of(), 1, 90, WordTempBotLevel.NORMAL)
+                .withTuning(WordTempTuning.DEFAULT.withFloors(30, 30, 30)), 0);
+        g.selectAll(0).hint("하늘").passAll().timer().hint("여행").passAll().timer();
+        assertThat(g.total(0)).isEqualTo(2); // 1 + 1
+        g.hint("여름").guess(3, "바다").passAll();
+        assertThat(g.event(WordTempEvent.GuessesRevealed.class).guessGain()).isEqualTo(3);
+        assertThat(g.state.totals()).containsExactly(2, 0, 0, 3);
+        g.timer();
+        assertThat(g.event(WordTempEvent.TurnEnded.class).reason()).isEqualTo(TurnEndReason.SOLVED);
+    }
+
+    @Test
     void points_are_multiplied_by_the_round_number() {
         Game g = game(3, Set.of(), 2);
         g.selectAll(0);
@@ -600,8 +655,9 @@ class WordTempEngineFlowTest {
         assertThat(g.state.turnNo()).isEqualTo(4);
         g.hint("빨강").passAll(); // 70 — 1차 전원 오답 → +1 × 2
         assertThat(g.total(0)).isEqualTo(2);
-        g.timer().hint("과일").guess(1, "사과").passAll(); // 2차 정답 → +1 × 2
-        assertThat(g.state.totals()).containsExactly(2, 2, 0);
+        g.timer().hint("과일").guess(1, "사과").passAll(); // 2차 정답 → +4 × 2(D-367)
+        assertThat(g.event(WordTempEvent.GuessesRevealed.class).guessGain()).isEqualTo(8);
+        assertThat(g.state.totals()).containsExactly(2, 8, 0);
     }
 
     @Test
@@ -624,10 +680,11 @@ class WordTempEngineFlowTest {
     @Test
     void the_match_ends_after_the_last_turn_of_the_last_round_with_shared_ranks() {
         Game g = game(3, Set.of(), 1).selectAll(0);
-        g.hint("소금").endHints().guess(1, "바다").passAll().until(Phase.TURN_END).timer(); // 좌석 1 +1
-        g.hint("생일").guess(0, "케이크").passAll().until(Phase.TURN_END).timer();          // 좌석 0 +1
-        g.hint("건반").passAll(); // 좌석 2 +1 (1차 전원 오답, 92 ≥ 70)
-        g.until(Phase.HINT).idleTurn(); // 2차 힌트 0개 → 차례 끝(D-325), 더는 점수 없음
+        g.hint("소금").endHints().guess(1, "바다").passAll().until(Phase.TURN_END).timer(); // 좌석 1 +4(1차 정답, D-367)
+        g.hint("생일").guess(0, "케이크").passAll().until(Phase.TURN_END).timer();          // 좌석 0 +4
+        // 좌석 2 +1 +1 +2 — 1·2·3차 전원 오답(74 ≥ 70, 77 ≥ 75, 86 ≥ 80)
+        g.hint("연주").passAll().timer().hint("음악").passAll().timer().hint("악기").passAll();
+        g.until(Phase.HINT).idleTurn(); // 4차 힌트 0개 → 차례 끝(D-325), 더는 점수 없음
         assertThat(g.event(WordTempEvent.TurnEnded.class).reason()).isEqualTo(TurnEndReason.NO_HINTS);
         assertThat(g.state.phase()).isEqualTo(Phase.TURN_END);
         g.timer();
@@ -636,8 +693,8 @@ class WordTempEngineFlowTest {
         assertThat(result.endReason()).isEqualTo(EndReason.FINISHED);
         assertThat(result.draw()).isTrue();
         assertThat(result.standings().stream().map(Standing::rank)).containsExactly(1, 1, 1);
-        assertThat(result.standings().get(2).setterPoints()).isEqualTo(1);
-        assertThat(result.standings().get(0).guessPoints()).isEqualTo(1);
+        assertThat(result.standings().get(2).setterPoints()).isEqualTo(4);
+        assertThat(result.standings().get(0).guessPoints()).isEqualTo(4);
         assertThat(g.engine.timer(g.state, g.now)).isEmpty();
         assertThat(g.rejected(0, new WordTempAction.SelectWord(1, 0))).isEqualTo(RejectionReason.MATCH_OVER);
         assertThat(g.engine.pendingSeats(g.state)).isEmpty();

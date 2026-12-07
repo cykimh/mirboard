@@ -1658,7 +1658,8 @@ button.wt-badge {
   font-variant-numeric: tabular-nums;
 }
 
-/* 차수 알약 — 위: 차수·기준 온도, 아래: 걸린 점수(아무도 못 맞히면 출제자가 얻는다) */
+/* 차수 알약 — 위: 차수·기준 온도, 아래 두 줄: 걸린 점수(D-367 — "정답" 맞힌 사람이 받는다, "출제" 아무도 못 맞히면 출제자가 얻는다).
+   점수 줄은 머리 줄보다 좁아 알약 폭은 그대로다(390px 휴대폰에서 다섯 알약이 한 줄) */
 .wt-attempt {
   flex-direction: column;
   align-items: center;
@@ -1674,11 +1675,19 @@ button.wt-badge {
 }
 
 .wt-attempt-stake {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
   font-size: 10.5px;
   font-weight: 700;
   line-height: 1.15;
   color: var(--wt-muted);
   font-variant-numeric: tabular-nums;
+}
+
+.wt-attempt-stake-label {
+  font-size: 10px;
+  font-weight: 500;
 }
 
 .wt-attempt-now .wt-attempt-stake {
@@ -2039,4 +2048,135 @@ button.wt-badge {
 .wt-end-me {
   outline: 1.5px solid var(--wt-ink);
   outline-offset: -1.5px;
+}
+
+/* ── D-337 손맛 2단계 ── */
+
+/* 기준과 견준 색 — 힌트 판 줄의 온도계는 띠가 아니라 그 차수 기준과 견준다(못 미침 파랑·근접 노랑·통과 주황, 끓음은 그대로) */
+.wt-gauge.wt-vs-below {
+  --wt-fill: var(--wt-cold);
+  --wt-band-ink: var(--wt-cold-ink);
+  --wt-band-soft: var(--wt-cold-soft);
+}
+
+.wt-gauge.wt-vs-near {
+  --wt-fill: var(--wt-warm);
+  --wt-band-ink: var(--wt-warm-ink);
+  --wt-band-soft: var(--wt-warm-soft);
+}
+
+.wt-gauge.wt-vs-pass {
+  --wt-fill: var(--wt-hot);
+  --wt-band-ink: var(--wt-hot-ink);
+  --wt-band-soft: var(--wt-hot-soft);
+}
+
+/* 딱지 칸(통과·거의!)은 늘 같은 폭 — 줄마다 온도 관 길이가 같다 */
+.wt-hint-tags {
+  flex: none;
+  display: inline-flex;
+  justify-content: flex-start;
+  width: 46px;
+}
+
+/* 고르는 모드의 [이상해요]·"알림 ✓" 도 같은 폭 */
+.wt-flag {
+  min-width: 60px;
+  text-align: center;
+}
+
+/* 길게 누르기로 "온도가 이상해요" — 휴대폰의 길게 누르기 메뉴·글자 고르기가 뜨지 않게(세로 스크롤은 그대로) */
+.wt-hint {
+  -webkit-touch-callout: none;
+}
+
+/* ⋮ 메뉴로 켠 고르는 모드의 머리 띠 */
+.wt-flag-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 6px;
+  padding: 4px 4px 4px 10px;
+  border-radius: 10px;
+  background: var(--wt-row);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--wt-ink);
+}
+
+.wt-flag-bar-close {
+  box-sizing: border-box;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1.5px solid var(--wt-line);
+  background: var(--wt-panel);
+  color: var(--wt-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.wt-flag-cancel {
+  color: var(--wt-muted);
+}
+
+/* 출제자 입력란 밑 "방금: 낱말 N° · 상태" — 자판이 올라와 아래 힌트 판이 가려져도 방금 낸 힌트의 온도가 보인다 */
+.wt-latest {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: var(--wt-row);
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--wt-ink);
+}
+
+.wt-latest-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--wt-muted);
+}
+
+.wt-latest-word {
+  font-weight: 800;
+}
+
+.wt-latest-temp {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.wt-latest-state {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--wt-muted);
+}
+
+.wt-latest-below .wt-latest-temp,
+.wt-latest-below .wt-latest-state {
+  color: var(--wt-cold-ink);
+}
+
+.wt-latest-near .wt-latest-temp,
+.wt-latest-near .wt-latest-state {
+  color: var(--wt-warm-ink);
+}
+
+.wt-latest-pass {
+  background: var(--wt-ok-soft);
+}
+
+.wt-latest-pass .wt-latest-temp,
+.wt-latest-pass .wt-latest-state {
+  color: var(--wt-ok);
+}
+
+/* 힌트 단계의 추리 메모 — 추리 칸보다 한 단계 조용하게(점선 테두리) */
+.wt-guess-memo {
+  border-style: dashed;
 }

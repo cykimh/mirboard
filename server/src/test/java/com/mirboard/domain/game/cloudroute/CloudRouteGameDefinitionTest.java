@@ -29,7 +29,12 @@ class CloudRouteGameDefinitionTest {
         assertThat(def.maxPlayers()).isEqualTo(4);
         assertThat(def.defaultPlayers()).isEqualTo(4);
         assertThat(def.supportedRoomOptions()).containsExactly(com.mirboard.domain.game.core.RoomOption.MATCH_LENGTH);
+        assertThat(def.playerCounts()).containsExactly(2, 3, 4);
+        assertThat(def.defaultTurnSeconds()).isEqualTo(30);
         assertThat(def.turnSecondsChoices()).containsExactly(0, 15, 30, 60).contains(def.defaultTurnSeconds());
+        // D-286 — 시간 라벨은 기본 "턴 제한"·"끔".
+        assertThat(def.turnLimitLabel()).isEqualTo("턴 제한");
+        assertThat(def.turnLimitZeroLabel()).isEqualTo("끔");
         assertThat(def.newEngine(new GameContext("r", List.of(1L, 2L)))).isInstanceOf(CloudRouteGameEngine.class);
     }
 

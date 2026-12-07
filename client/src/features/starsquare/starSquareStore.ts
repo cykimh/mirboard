@@ -25,6 +25,20 @@ export interface PhaseClock {
   remainingMs: number;
 }
 
+/** 내가 완성한 퍼즐 하나(D-339). */
+export interface MySolve {
+  size: number;
+  elapsedMs: number;
+}
+
+/** 숫자 옮기기(D-339) — `from` 칸의 `value` 가 `to` 칸으로. `seq` 는 연출을 다시 거는 열쇠. */
+export interface BoardMove {
+  from: number;
+  to: number;
+  value: number;
+  seq: number;
+}
+
 /** 되돌리기 기록 상한. */
 export const UNDO_LIMIT = 200;
 
@@ -97,6 +111,17 @@ export interface StarSquareRoomState {
    * 푸는 동안은 늘 비어 있다. 보기 전용이고 퍼즐이 바뀌거나 끝나면 비운다(끝난 퍼즐의 판은 `lastPuzzle` 로 모두 공개된다).
    */
   peers: Record<number, Grid>;
+
+  // ── 화면 전용(D-339) ──
+  /**
+   * 지금 보이는 퍼즐 끝·판 끝을 <b>이 세션이 이벤트로</b> 받았는가(`PUZZLE_ENDED`·`MATCH_ENDED`) — 완성 무대(판 붙잡기)와 승패음은 이때만.
+   * 스냅샷으로 받은 끝(resync·늦게 들어옴)은 false 라 바로 결과를 보인다(D-336 `useEndHold` 의 출처).
+   */
+  freshEnd: boolean;
+  /** 내가 완성한 퍼즐(번호 → 크기·걸린 시간) — 혼자 판의 "M:SS 만에 완성"·이 기기 최고 기록. 다시 받으면 지금 퍼즐 것만 다시 안다. */
+  mySolves: Record<number, MySolve>;
+  /** 마지막으로 숫자를 옮긴 입력(별이 날아가는 연출) — 고른 칸이 아닌 칸에서 이미 쓴 숫자를 가져왔을 때만. 판이 바뀌면 비운다. */
+  lastMove: BoardMove | null;
 
   // ── 메타 ──
   disconnectedSeats: Set<number>;
@@ -171,6 +196,9 @@ const INITIAL: StarSquareRoomState = {
   mySolved: false,
   sync: FRESH_SYNC,
   peers: NO_PEERS,
+  freshEnd: false,
+  mySolves: {},
+  lastMove: null,
   disconnectedSeats: new Set(),
   errorMessage: null,
   errorSeq: 0,
@@ -251,6 +279,12 @@ export const useStarSquareStore = create<StarSquareRoomState & StarSquareActions
       mine && t.phase === 'PLAYING' && mine.solved && mine.peers && mine.peers.length > 0
         ? Object.fromEntries(mine.peers.map((p) => [p.seat, p.grid]))
         : NO_PEERS;
+    // 지금 퍼즐을 내가 완성했으면 걸린 시간을 적어 둔다(혼자 판 제목 — 지난 퍼즐들은 이 세션이 받은 것만 안다)
+    let mySolves = state.mySolves;
+    const meNow = state.mySeat >= 0 ? t.seats[state.mySeat] : undefined;
+    if (meNow?.solved && meNow.elapsedMs >= 0 && t.size > 0 && !(t.puzzleIndex in mySolves)) {
+      mySolves = { ...mySolves, [t.puzzleIndex]: { size: t.size, elapsedMs: meNow.elapsedMs } };
+    }
     const selected =
       board.length > 0 && t.clues && state.selected >= 0 && state.selected < board.length && t.clues[state.selected] === 0
         ? state.selected
@@ -274,6 +308,9 @@ export const useStarSquareStore = create<StarSquareRoomState & StarSquareActions
       mySolved,
       sync,
       peers,
+      freshEnd: false,
+      mySolves,
+      lastMove: null,
       disconnectedSeats: new Set(snap.disconnectedSeats ?? []),
       errorMessage: null,
     });
@@ -321,6 +358,9 @@ export const useStarSquareStore = create<StarSquareRoomState & StarSquareActions
           mySolved: false,
           sync: FRESH_SYNC,
           peers: NO_PEERS,
+          freshEnd: false,
+          lastMove: null,
+          ...(p.index === 0 ? { mySolves: {} } : {}),
         });
         return 'applied';
       }
@@ -343,7 +383,13 @@ export const useStarSquareStore = create<StarSquareRoomState & StarSquareActions
             filled: n * n,
             lines: 2 * n + 2,
           }),
-          ...(mine ? { mySolved: true, sync: { ...state.sync, dirty: false, awaitingSolveSince: 0 } } : {}),
+          ...(mine
+            ? {
+                mySolved: true,
+                sync: { ...state.sync, dirty: false, awaitingSolveSince: 0 },
+                mySolves: { ...state.mySolves, [state.puzzleIndex]: { size: n, elapsedMs: p.elapsedMs } },
+              }
+            : {}),
           // 완성한 좌석은 더 볼 판이 아니다(끝나면 `PUZZLE_ENDED` 가 모두 공개한다)
           peers: withoutPeer(state.peers, p.seat),
         });
@@ -373,14 +419,22 @@ export const useStarSquareStore = create<StarSquareRoomState & StarSquareActions
             firsts: s.firsts + (r && r.rank === 1 && !r.deserted ? 1 : 0),
           };
         });
+        const myResult = p.results.find((x) => x.seat === state.mySeat);
+        const mySolves =
+          myResult?.solved && myResult.elapsedMs >= 0 && state.size > 0
+            ? { ...state.mySolves, [p.index]: { size: state.size, elapsedMs: myResult.elapsedMs } }
+            : state.mySolves;
         set({
           phase: 'RESULT',
           closing: false,
           lastPuzzle: outcome,
+          mySolves,
           seats,
           clock: { since: Date.now(), remainingMs: p.nextInMs },
           sync: { ...state.sync, dirty: false, awaitingSolveSince: 0 },
           peers: NO_PEERS,
+          freshEnd: true,
+          lastMove: null,
         });
         return 'applied';
       }
@@ -400,6 +454,9 @@ export const useStarSquareStore = create<StarSquareRoomState & StarSquareActions
           result: { reason: p.reason, placements: p.placements },
           sync: { ...state.sync, dirty: false, awaitingSolveSince: 0 },
           peers: NO_PEERS,
+          // 퍼즐 끝과 같은 묶음으로 왔으면(마지막 퍼즐) 그 무대를 이어 간다 — 퍼즐 도중 끝(모두 나감)도 이 세션이 본 끝이다
+          freshEnd: true,
+          lastMove: null,
         });
         return 'applied';
       }
@@ -436,9 +493,13 @@ export const useStarSquareStore = create<StarSquareRoomState & StarSquareActions
     }
     if (base[cell] === value && !merged) return false;
     const next = [...base];
+    let moved: BoardMove | null = null;
     if (value !== 0) {
       const other = next.findIndex((v, i) => v === value && i !== cell && s.clues![i] === 0);
-      if (other >= 0) next[other] = 0; // 이미 쓴 숫자 → 이 칸으로 옮긴다
+      if (other >= 0) {
+        next[other] = 0; // 이미 쓴 숫자 → 이 칸으로 옮긴다
+        moved = { from: other, to: cell, value, seq: (s.lastMove?.seq ?? 0) + 1 };
+      }
     }
     next[cell] = value;
     if (sameGrid(next, s.board)) return false;
@@ -452,6 +513,7 @@ export const useStarSquareStore = create<StarSquareRoomState & StarSquareActions
       board: next,
       history: [...history, base].slice(-UNDO_LIMIT),
       sync: edit,
+      ...(moved ? { lastMove: moved } : {}),
     });
     return true;
   },

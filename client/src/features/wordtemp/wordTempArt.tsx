@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { BAND_LABEL, tempBand } from './wordTempMath';
+import { BAND_LABEL, STANDING_LABEL, floorStanding, tempBand } from './wordTempMath';
 
 /**
  * 낱말 온도 그림 조각(D-319) — 전부 직접 그린 인라인 SVG·CSS. 외부 자산 없음.
@@ -17,6 +17,11 @@ interface GaugeProps {
   small?: boolean;
   /** 방금 공개·채점됐다 — 수은주가 0 에서 차오른다(연출이 켜져 있을 때만 CSS 가 움직인다). */
   fresh?: boolean;
+  /**
+   * D-337 — 색을 온도 띠가 아니라 <b>그 차수 기준과 견준 값</b>으로(못 미침·근접·통과). 힌트 판의 줄이 쓴다 — 기준 60° 판의 58° 는
+   * "미지근"이 아니라 "거의"다. 96° 이상(끓음)은 그대로 끓는 색. `floor` 가 있어야 한다.
+   */
+  vsFloor?: boolean;
   className?: string;
 }
 
@@ -24,19 +29,20 @@ interface GaugeProps {
  * 온도계 한 줄 — 왼쪽 둥근 구(球)에서 유리관으로 수은주가 온도만큼 차 있고, 오른쪽에 숫자. 띠(차가움·미지근·뜨거움·거의 정답)마다 색이
  * 다르고, 색만으로 가르지 않게 숫자와 띠 이름(`aria-label`)을 같이 둔다. 96 이상은 관 안에 방울이 올라온다.
  */
-export function TempGauge({ temp, floor, small = false, fresh = false, className }: GaugeProps) {
+export function TempGauge({ temp, floor, small = false, fresh = false, vsFloor = false, className }: GaugeProps) {
   const t = Math.max(0, Math.min(100, Math.round(temp)));
   const band = tempBand(t);
+  const vs = vsFloor && floor !== undefined && band !== 'boil' ? floorStanding(t, floor) : null;
   const style = {
     '--wt-temp': t / 100,
     ...(floor !== undefined ? { '--wt-floor': floor / 100 } : {}),
   } as CSSProperties;
   return (
     <span
-      className={`wt-gauge wt-band-${band}${small ? ' wt-gauge-sm' : ''}${fresh ? ' wt-gauge-fresh' : ''}${className ? ` ${className}` : ''}`}
+      className={`wt-gauge wt-band-${band}${vs ? ` wt-vs-${vs}` : ''}${small ? ' wt-gauge-sm' : ''}${fresh ? ' wt-gauge-fresh' : ''}${className ? ` ${className}` : ''}`}
       style={style}
       role="img"
-      aria-label={`온도 ${t}도, ${BAND_LABEL[band]}`}
+      aria-label={`온도 ${t}도, ${vs ? `${STANDING_LABEL[vs]}(${floor}도)` : BAND_LABEL[band]}`}
       data-temp={t}
     >
       <span className="wt-gauge-bulb" aria-hidden="true" />

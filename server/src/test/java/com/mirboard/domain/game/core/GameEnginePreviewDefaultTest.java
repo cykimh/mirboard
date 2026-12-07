@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * D-229 — 포트 ⑧ 미리보기는 옵트인이다. 기본 구현은 아무것도 내지 않고, 구현한 게임 말고는 어느 어댑터도 덮어쓰지 않는다(`docs/plans/
- * artillery-s6.md` §5.1 근거 ①②). 구현 게임은 씨앗포(조준, D-229)와 얏추(컵 흔들기, D-268) 둘이다 — 나머지 게임(담바둑·별자리 수판·낱말 온도 포함)의 동작 0 변화.
+ * artillery-s6.md` §5.1 근거 ①②). 구현 게임은 씨앗포(조준, D-229)·얏추(컵 흔들기, D-268)·윷마당(윷 흔들기, D-348) 셋이다 — 나머지 게임(담바둑·별자리 수판·낱말 온도 포함)의 동작 0 변화.
  */
 class GameEnginePreviewDefaultTest {
 
@@ -29,7 +29,7 @@ class GameEnginePreviewDefaultTest {
     }
 
     @Test
-    void only_artillery_and_yacht_override_preview() throws Exception {
+    void only_artillery_yacht_and_yut_madang_override_preview() throws Exception {
         for (Class<?> adapter : List.of(TichuGameEngine.class, SkullKingGameEngine.class, OneCardGameEngine.class,
                 OmokGameEngine.class, CloudRouteGameEngine.class,
                 com.mirboard.domain.game.dambaduk.DambadukGameEngine.class,
@@ -39,7 +39,8 @@ class GameEnginePreviewDefaultTest {
                     .as(adapter.getSimpleName())
                     .isInstanceOf(NoSuchMethodException.class);
         }
-        for (Class<?> adapter : List.of(ArtilleryGameEngine.class, YachtGameEngine.class)) {
+        for (Class<?> adapter : List.of(ArtilleryGameEngine.class, YachtGameEngine.class,
+                com.mirboard.domain.game.yutmadang.YutMadangGameEngine.class)) {
             assertThat(adapter.getDeclaredMethod("preview", GameState.class, int.class, GameAction.class))
                     .as(adapter.getSimpleName())
                     .isNotNull();

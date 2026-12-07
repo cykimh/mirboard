@@ -128,7 +128,7 @@ private record Rung(Predicate<Context> applies, ToIntFunction<Context> pick) {}
 `SkullKingInvariantChecker` 를 통과 케이스뿐 아니라 **고의로 위반시킨 상태 8건**
 (+ 오탐 방지 통과 2건)으로 검출 능력 자체를 테스트했습니다.
 
-**여기 한 줄만 숫자를 씁니다** — 서버 테스트 **1971건 중 1690건(86%)이 Docker 불필요**합니다(D-223 시점, 부록 (6)).
+**여기 한 줄만 숫자를 씁니다** — 서버 테스트 **2832건 중 2444건(86%)이 Docker 불필요**합니다(D-351 시점 2026-12-03, 부록 (6) — D-360 시점 2770건 중 2391건, D-223 시점 1971건 중 1690건, 같은 86%).
 자랑이 아니라 §2 의 2계층 분리가 값을 냈다는 인과 증거입니다.
 
 `코드:` `skullking/trick/TrickResolver.java` · `skullking/invariant/SkullKingInvariantChecker.java` ·
@@ -553,6 +553,25 @@ p99 46.5ms · 최대 노드 88,356.
 `WordTempRealDataTest`(진짜 표·모든 정답) · `WordTempBotMatchSimulationIT`(봇 3~6인 완주·실시간 채점 전 갈래) · `WordTempRecorderFailureTest` ·
 e2e `wordtemp.e2e.ts`(선택 실행) · `결정:` D-310 ~ D-330
 
+## §16 열한 번째 게임 — 전통 놀이에 카드를 얹다 (윷마당, D-344~D-351)
+
+사용자가 넣고 싶어 한 것은 스팀의 한 상용 카드 윷놀이였습니다. 특정 게임의 이름·증강 목록·문구를 옮기는 복제는 하지 않기로 하고, 누구의 것도 아닌
+**전통 윷놀이** 위에 정월 대보름 민속에서 새로 지은 카드 16장을 얹었습니다 — 카드를 얻는 때(시작 1장 + 복 칸에 멈추면 2장 중 1장)·쓰는 때(내 차례 1장,
+남의 차례에 끼어들지 않음)도 원작과 다르게 짰습니다. 판·윷·말 수·팀전 규칙은 룰 정본(`docs/rules-yutmadang.md`)이 닫았습니다.
+
+- **포트 확장 0건.** 한 차례가 던지기 → (윷·모·잡기면 또) → 결과를 말에 나눠 쓰기 → 카드·복 칸 고르기의 여러 액션이라, 얏추(D-183)처럼 차례 시작 시각을
+  상태에 두고 엔진 타이머 하나가 시작 카드 고르기 20초·봇 고르기·차례 전체 마감 중 가장 이른 것을 맡습니다. 윷 흔들기는 씨앗포·얏추가 쓴 미리보기 ⑧ 의
+  세 번째 구현입니다. 인프라·공용 코드의 게임 이름은 D-360 의 `ArchitectureBoundaryTest` 가 0으로 지킵니다(손 grep 대신).
+- **포트가 아니라 프로토콜이 샜습니다.** S2 는 서버가 계산한 "지금 갈 수 있는 곳"과 "쓸 수 있는 카드"를 resync 뷰에만 실었습니다 — 그러면 클라는 매 수
+  resync(D-126 이 없앤 모양)하거나 길을 스스로 계산(Server-Authoritative 위반)해야 했습니다. 관제 검토가 잡았고, 진행 중 전이마다 끝에 공개
+  `TURN_OPTIONS`·비공개 `CARD_OPTIONS` 를 싣는 것으로 닫았습니다(D-350). 담바둑 `TURN_CHANGED{options}`·얏추 `DICE_ROLLED{candidates}` 와 같은 결이고,
+  같은 검토에서 "공개 뷰가 바뀐 액션은 공개 이벤트를 하나 이상 낸다"는 이벤트 거울 불변식을 퍼징(4설정 × 300판)에 넣었습니다.
+- **운의 천장.** 봇 시뮬레이션(4설정 × 2,000판)으로 판 길이(어림 p50 2인 5.6분 · 4인 8.8분)와 "카드 한 장의 힘"(시작 카드로 쥐었을 때 승률 −4.0~+0.3%p)을 재
+  말 수·카드 수치를 그대로 두었습니다(D-347). 어려움 봇에 공격·위험 항을 더해 봤지만 보통과 51% 를 넘지 못했습니다 — 윷은 결과가 운이라 한 수 평가가 이미
+  둘 수 있는 수의 대부분을 고릅니다. 더한 항은 걷었습니다(D-349).
+
+윷마당 도메인 3,864줄(부록 (8)), 도메인 테스트는 부록 (15).
+
 ## 부록 — 재현 명령
 
 ```bash
@@ -574,20 +593,14 @@ git diff --stat d1c5ca1^ 95b4bc6 -- client/src | tail -1
 # (5) 룰 테스트는 Docker 없이 돈다
 ./scripts/check.sh rules
 
-# (6) 서버 테스트 수·Docker 불필요 비율(§3). check.sh server 는 빌드 캐시로 FROM-CACHE 에 끝나 실측이 안 될 수 있어 --rerun.
-#     클래스는 XML 파일 이름의 바깥 클래스로 센다 — @DisplayName 을 단 @Nested 는 스위트 이름이 표시 이름이 된다.
-./gradlew :server:test --rerun
-python3 - <<'EOF'
-import glob, os, re, xml.etree.ElementTree as ET
-t = s = f = d = 0
-for p in glob.glob('server/build/test-results/test/TEST-*.xml'):
-    r = ET.parse(p).getroot(); n = int(r.get('tests'))
-    outer = os.path.basename(p)[5:-4].split('$')[0]
-    t += n; s += int(r.get('skipped')); f += int(r.get('failures')) + int(r.get('errors'))
-    if not re.search(r'(IT|IntegrationTest)$', outer): d += n
-print(f"tests={t} skipped={s} failed={f} dockerfree={d} ({d/t:.0%})")
-EOF
-# → tests=2691 skipped=10 failed=0 dockerfree=2315 (86%)   (D-330 시점 — 열 게임, 낱말 온도 도메인 278 / 272. D-288 시점 2353 / 2014 — 아홉 게임, 별자리 수판 도메인 68 / 68. D-281 시점 2302 / 1990 — 여덟 게임, 담바둑 도메인 111 / 106. D-223 시점 1971 / 1690 — 일곱 게임 공개 뒤, 씨앗포 도메인 51 / 49. D-196 시점 1955 / 1679 — 오목 도메인 144 / 138. D-200 시점 1825 / 1567, D-165 시점 1495 / 1253, D-162 시점 1489 / 1248, D-161 시점 1482 / 1242, D-160 시점 1471 / 1233, D-158 시점 1470 / 1233, D-156 시점 1469 / 1233, D-155 시점 1460 / 1224, D-149 시점 1452 / 1221, D-131 시점 1327 / 1121)
+# (6) 서버 테스트 수·Docker 불필요 비율(§3) + 클라 테스트 수 — scripts/metrics.sh(D-360) 하나로. 서버 단위·통합 태스크를 --rerun 으로
+#     다시 돌리고(check.sh server 는 빌드 캐시로 FROM-CACHE 에 끝나 실측이 안 될 수 있다) XML 을 센다. 클래스는 XML 파일 이름의 바깥
+#     클래스로 센다 — @DisplayName 을 단 @Nested 는 스위트 이름이 표시 이름이 된다. Docker 불필요 = 바깥 클래스 이름이 IT·IntegrationTest 로
+#     끝나지 않는 것(= :server:unitTest). 출력은 README 머리·§3 한 줄·implementation-status §13 에 같은 날 한꺼번에 옮긴다.
+./scripts/metrics.sh
+# → 서버 tests=2832 skipped=10 failed=0 dockerfree=2444 (86%) classes=357 · 클라 tests=2522 files=195   (D-351 시점 2026-12-03 — 열한 게임, 윷마당 도메인 65 / 62. 그 전 → 아래)
+#   서버 tests=2770 dockerfree=2391 classes=345 · 클라 2358 / 177   (D-360 시점 — 열 게임 + 윷마당 순수 계층(S1))
+#   tests=2691 skipped=10 failed=0 dockerfree=2315 (86%)   (D-330 시점 — 열 게임, 낱말 온도 도메인 278 / 272. D-288 시점 2353 / 2014 — 아홉 게임, 별자리 수판 도메인 68 / 68. D-281 시점 2302 / 1990 — 여덟 게임, 담바둑 도메인 111 / 106. D-223 시점 1971 / 1690 — 일곱 게임 공개 뒤, 씨앗포 도메인 51 / 49. D-196 시점 1955 / 1679 — 오목 도메인 144 / 138. D-200 시점 1825 / 1567, D-165 시점 1495 / 1253, D-162 시점 1489 / 1248, D-161 시점 1482 / 1242, D-160 시점 1471 / 1233, D-158 시점 1470 / 1233, D-156 시점 1469 / 1233, D-155 시점 1460 / 1224, D-149 시점 1452 / 1221, D-131 시점 1327 / 1121)
 
 # (7) 세 번째 게임(§8) — 인프라가 이름을 아는가 / 서버 통합에서 바뀐 공용 파일 / 클라 통합 규모
 grep -rniE 'onecard|one_card|원카드' server/src/main/java/com/mirboard/infra   # → 0건
@@ -596,9 +609,10 @@ git diff --stat 27910d1^1 27910d1 -- client/src | tail -1
 git diff --name-only 27910d1^1 27910d1 -- client/src | grep -v features/onecard   # 공용 파일(원카드 전용 신규·테스트 포함 목록)
 
 # (8) 포트 뒤 게임별 코드 규모(§8~§15) — main 소스 줄 수
-for d in core tichu skullking onecard yacht omok cloudroute artillery dambaduk starsquare wordtemp; do echo $d $(find server/src/main/java/com/mirboard/domain/game/$d -name '*.java' | xargs cat | wc -l); done
+for d in core tichu skullking onecard yacht omok cloudroute artillery dambaduk starsquare wordtemp yutmadang; do echo $d $(find server/src/main/java/com/mirboard/domain/game/$d -name '*.java' | xargs cat | wc -l); done
 wc -l server/src/main/java/com/mirboard/domain/game/core/GameEngine.java
-# → core 821 · tichu 6048 · skullking 4803 · onecard 2647 · yacht 2517 · omok 3736 · cloudroute 3106 · artillery 4018 · dambaduk 3018 · starsquare 3258 · wordtemp 5364, GameEngine.java 204   (D-330 시점 — 열 게임 공개)
+# → core 916 · tichu 6050 · skullking 4813 · onecard 2647 · yacht 2517 · omok 3753 · cloudroute 3106 · artillery 4018 · dambaduk 3035 · starsquare 3258 · wordtemp 5577 · yutmadang 3864, GameEngine.java 226   (D-351 시점 — 열한 게임, D-360·D-365 뒤)
+# 그 전 → core 821 · tichu 6048 · skullking 4803 · onecard 2647 · yacht 2517 · omok 3736 · cloudroute 3106 · artillery 4018 · dambaduk 3018 · starsquare 3258 · wordtemp 5364, GameEngine.java 204   (D-330 시점 — 열 게임 공개)
 # 그 전 → core 803 · tichu 6048 · skullking 4802 · onecard 2647 · yacht 2518 · omok 3735 · cloudroute 3106 · artillery 4017 · dambaduk 3017 · starsquare 3173, GameEngine.java 204   (D-288 시점 — 아홉 게임 병합 뒤)
 # 그 전 → core 782 · tichu 6048 · skullking 4802 · onecard 2647 · yacht 2518 · omok 3735 · cloudroute 3106 · artillery 4017 · dambaduk 3017, GameEngine.java 204   (D-281 시점. D-226 시점 core 733 · skullking 3815 · yacht 2170 · omok 2838 · cloudroute 2840 · artillery 3756, GameEngine.java 184. D-196 시점 — D-214 시점 core 702, D-200 시점 core 684, D-131 시점 core 515 · tichu 6009 · skullking 3766 · onecard 2612)
 
@@ -643,6 +657,11 @@ git diff --stat 6c0c41c^ 6c0c41c -- client/src | tail -1   # → 34 files change
 git diff --name-only 6c0c41c^ 6c0c41c -- client/src | grep -vE 'features/wordtemp|types/wordtemp|wordtemp-table|wordtempCss'   # → 공용 10파일
 ./gradlew :server:test --tests 'com.mirboard.domain.game.wordtemp.*'   # → 278건(Docker 불필요 272 — Docker 는 WordTempMatchRecorderIT 만) + 서버 경로 IT(WordTempBotMatchSimulationIT)·기록 실패 격리(WordTempRecorderFailureTest)
 npm --prefix client run test -- wordtemp   # → 200건 (D-330 시점)
+# (15) 열한 번째 게임 윷마당(§16) — 인프라·공용 코드가 이름을 아는가 / 도메인 테스트 / 클라 테스트
+./gradlew :server:test --tests 'com.mirboard.ArchitectureBoundaryTest'   # 게임 이름은 게임 패키지 밖 코드에 0(D-360)
+grep -rn '윷' server/src/main/java/com/mirboard/infra   # → 0건
+./gradlew :server:test --tests 'com.mirboard.domain.game.yutmadang.*'   # → 65건(Docker 불필요 62 — Docker 는 YutMadangMatchRecorderIT 만) + 서버 경로 IT 6(YutMadangServerFlowIT)·기록 실패 격리 1
+npm --prefix client run test -- yutmadang   # → 23건 (D-351 시점)
 ```
 
 관련 문서: [game-port.md](game-port.md)(포트 계약 정본) ·

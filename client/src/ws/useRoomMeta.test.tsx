@@ -284,3 +284,23 @@ describe('useRoomMeta — 오래 숨긴 탭은 끊는다 (D-273)', () => {
     expect(client.deactivated).toBe(false);
   });
 });
+
+describe('useRoomMeta — 시작 카운트다운 (D-333)', () => {
+  beforeEach(() => {
+    clients.length = 0;
+    setVisibility('visible');
+  });
+
+  it('ROOM_START_COUNTDOWN 을 받으면 초를 넘긴다(잘못된 값은 버린다)', () => {
+    const onCountdown = vi.fn();
+    renderHook(() => useRoomMeta('r1', 'tok', vi.fn(), undefined, undefined, undefined, onCountdown));
+    const client = clients.at(-1)!;
+    act(() => client.cfg.onConnect());
+    const send = (payload: unknown) =>
+      act(() => client.handlers.get(META)!({ body: JSON.stringify({ type: 'ROOM_START_COUNTDOWN', payload }) }));
+    send({ roomId: 'r1', seconds: 3 });
+    send({ roomId: 'r1', seconds: 0 });
+    send(null);
+    expect(onCountdown.mock.calls).toEqual([[3]]);
+  });
+});

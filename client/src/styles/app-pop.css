@@ -1,0 +1,478 @@
+/**
+ * D-361 — 앱 화면 "캐주얼 팝"(시안 B2): 크림 바탕·남색 외곽선·아래로 떨어지는 단색 그림자·Jua 제목.
+ *
+ * 범위 — **게임판이 떠 있지 않은 화면의 `.app-shell`** 만 바뀐다(메인·로그인·가입·프로필·관리·대기실과 거기서 연 창).
+ *   선택자 머리 `html:not(:has(.game-surface)) .app-shell` 가 그 뜻이다. 게임판(`.app-shell` 밖, styles/parts)은 물론
+ *   게임 중에 뜨는 `.app-shell` 창(티츄 소원·용 트릭·라운드 점수, 관전 안내)도 예전(slate) 모습 그대로다 — `:root`·`.dark` 의
+ *   shadcn 변수(theme.css)는 건드리지 않고, 이 범위 안에서만 B2 값으로 갈아 끼운다.
+ *
+ * 1. 팔레트(HSL 세 값) — `:root`(라이트)·`.dark`. 새 이름뿐이라 게임판에 닿지 않는다. tailwind 색 `line`·`drop`·`rule`·`row`·
+ *    `pop`·`sel`·`medal-*` 와 그림자 `shadow-lift*` 이 이 값을 쓴다(그림자 이름을 색 이름과 겹치게 짓지 말 것 — `shadow-<색>` 은 그림자 색 유틸이라 둘이 같이 생긴다).
+ * 2. 범위 안의 shadcn 변수 갈아 끼우기 + 화면 바탕(점무늬).
+ * 3. 공용 부품의 B2 꼴 — Button(`.ui-btn`)·Card(`.ui-card`)·Badge(`.ui-badge`)·Input(`.ui-input`)·Select(`.ui-select-*`)·
+ *    Dialog(`.ui-dialog`·`.ui-dialog-overlay`)·ToggleGroup 칩(`.ui-toggle`) 이 표식 클래스를 단다. 색은 cva 그대로(토큰이 바뀌어 따라온다), 여기서는 외곽선·그림자·모서리·글꼴만.
+ *
+ * 4. 대기실(D-362) — 참가자 스티커(`.room-sticker[data-tone]`·방장 리본 `.room-ribbon`)·[✕] 누르는 곳(`.room-x`)·이어 붙인 고르기 칸
+ *    (`.ui-seg`), #root 폭 풀기(`.room-wait`).
+ * 5. 토스트(`.ui-toast`)·떠 있는 안내(`.ui-notice`)(D-362) — body 포털이라 `.app-shell` 밖이다. 화면 바탕과 같은 조건(앱 화면 + 게임판
+ *    없음)으로 고르므로 게임판 위에서는 예전 모습 그대로다.
+ *
+ * 6. 메인 칸 접기(`.hub-fold`, D-366) — 휴대폰 메인의 "열린 방"·게임 묶음 몸통이 위로 말린다(features/lobby/HubFold).
+ *
+ * 움직임은 버튼 눌림(transform)과 칸 접기 전환(6) 둘이다. 접기 전환은 명시도 0(`:where`)이라 동작 줄이기·연출 끄기면 17 의
+ * `.hub-fold` 블록이 끈다(바로 접힌다). 스티커 기울기는 멈춘 꼴.
+ * 미디어 쿼리 0개 — 폭 규칙은 컴포넌트의 tailwind 반응형 클래스로.
+ */
+
+/* ── 1. 팔레트 ─────────────────────────────────────────────────────────── */
+:root {
+  --paper: 42.4 100% 92%; /* #FFF3D6 크림 바탕 */
+  --paper-dot: 42.2 74.3% 78.6%; /* #F1D9A0 바탕 점 */
+  --tile: 0 0% 100%; /* #FFFFFF 카드 */
+  --row: 43.2 100% 95.1%; /* #FFF8E6 목록 줄·입력란 */
+  --ink: 252.8 41.6% 22.2%; /* #2B2150 글자 */
+  --ink-soft: 255 20% 39.2%; /* #5A5078 흐린 글자(바탕·카드·줄 위 6.7:1 이상) */
+  --line: 252.8 41.6% 22.2%; /* 외곽선 */
+  --drop: 252.8 41.6% 22.2%; /* 떨어지는 그림자 */
+  --ctl-line: 252.8 41.6% 22.2%; /* 입력·선택 상자 경계(3:1 이상) */
+  --rule: 43.2 62.1% 74.1%; /* #E6CF94 구분선 */
+  --pop: 44 100% 60.2%; /* #FFC934 강조(노랑) — 새 방 만들기 */
+  --pop-foreground: 252.8 41.6% 22.2%;
+  --solid: 250.9 42.7% 40.4%; /* #4B3B93 주 버튼(보라) — 입장·참여하기·돌아가기 */
+  --solid-foreground: 0 0% 100%;
+  --sel: 252.8 41.6% 22.2%; /* 고른 칩 */
+  --sel-foreground: 0 0% 100%;
+  --hover: 43.6 100% 89.2%; /* #FFF0C8 */
+  --danger: 4.3 64.4% 46.3%; /* #C2352A — 바탕 위 글자 4.9:1 */
+  --danger-foreground: 0 0% 100%;
+  --focus: 250.9 42.7% 40.4%;
+  --medal-gold: 45.1 100% 68.4%; /* #FFD75E */
+  --medal-silver: 218.8 33.3% 90%; /* #DDE3EE */
+  --medal-bronze: 25 81.4% 76.9%; /* #F4BC94 */
+  --medal-foreground: 252.8 41.6% 22.2%;
+  --pastel: 45 100% 78%; /* #FFE38F 아바타 빈 얼굴 */
+  --scrim: 252.8 41.6% 22.2% / 0.6; /* 창 뒤 가림막(글자색 남색) — 크림 위 검정은 흙빛이 된다 */
+  --sticker-1: 45 100% 78%; /* #FFE38F 대기실 참가자 스티커(D-362) — 글자 ink 11:1 */
+  --sticker-2: 341.1 100% 88.8%; /* #FFC6D8 */
+  --sticker-3: 150 52.4% 83.5%; /* #BFEBD5 */
+  --coral: 5.5 100% 70%; /* #FF7466 방장 리본 — 글자 ink 5.5:1 */
+  --coral-foreground: 252.8 41.6% 22.2%;
+  --font-display: 'Jua', system-ui, sans-serif;
+}
+
+.dark {
+  --paper: 247 50.6% 16.7%; /* #1A1540 */
+  --paper-dot: 246.3 48.9% 26.9%; /* #2A2366 */
+  --tile: 245.6 46.4% 27.1%; /* #2B2565 */
+  --row: 246.3 50.4% 22.2%; /* #221C55 */
+  --ink: 260 100% 97.1%; /* #F5F0FF */
+  --ink-soft: 251.4 43.8% 81.2%; /* #C2BAE4 */
+  --line: 246.7 33.1% 48%; /* #5B52A3 */
+  --drop: 248.6 63.6% 8.6%; /* #0C0824 */
+  --ctl-line: 248.3 39.6% 64.3%; /* #8A80C8 */
+  --rule: 246.2 37.1% 41.2%; /* #4A4290 */
+  --pop: 42.7 85.7% 58.8%; /* #F0BC3C */
+  --pop-foreground: 247 50.6% 16.7%;
+  --solid: 42.7 85.7% 58.8%; /* 다크의 주 버튼은 노랑 */
+  --solid-foreground: 247 50.6% 16.7%;
+  --sel: 42.7 85.7% 58.8%;
+  --sel-foreground: 247 50.6% 16.7%;
+  --hover: 246.1 40.4% 33.5%; /* #3A3378 */
+  --danger: 5.1 78.9% 64.7%; /* #EC6A5E — 바탕 위 글자 5.5:1 */
+  --danger-foreground: 247 50.6% 16.7%;
+  --focus: 42.7 85.7% 58.8%;
+  --medal-gold: 43.8 70% 55.5%; /* #DDB23E */
+  --medal-silver: 221.4 21.8% 73.9%; /* #AEB7CB */
+  --medal-bronze: 24.7 52.7% 60.2%; /* #CF9064 */
+  --medal-foreground: 247 50.6% 16.7%;
+  --pastel: 42.2 53.6% 27.1%; /* #6A5420 */
+  --scrim: 248.6 63.6% 8.6% / 0.7; /* 그림자색 */
+  --sticker-1: 42.2 53.6% 27.1%; /* #6A5420 — 글자 ink 6.4:1 */
+  --sticker-2: 329 36.9% 32.9%; /* #733555 — 7.8:1 */
+  --sticker-3: 162.5 42.6% 25.3%; /* #255C4C — 6.9:1 */
+  --coral: 5.1 78.9% 64.7%; /* #EC6A5E — 글자 5.5:1 */
+  --coral-foreground: 247 50.6% 16.7%;
+}
+
+/* ── 2. 범위 안의 shadcn 변수 + 화면 바탕 ───────────────────────────────── */
+html:not(:has(.game-surface)) .app-shell {
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --card: var(--tile);
+  --card-foreground: var(--ink);
+  --popover: var(--tile);
+  --popover-foreground: var(--ink);
+  --primary: var(--solid);
+  --primary-foreground: var(--solid-foreground);
+  --secondary: var(--row);
+  --secondary-foreground: var(--ink);
+  --muted: var(--row);
+  --muted-foreground: var(--ink-soft);
+  --accent: var(--hover);
+  --accent-foreground: var(--ink);
+  --destructive: var(--danger);
+  --destructive-foreground: var(--danger-foreground);
+  --border: var(--rule);
+  --input: var(--ctl-line);
+  --ring: var(--focus);
+  --radius: 1rem;
+}
+
+/* 화면 바탕 — 앱 화면이면 페이지 전체(#root 의 폭 상한·여백 바깥까지)에 점무늬를 깔고, 화면 뿌리 `.app-shell` 은 비워 둔다
+   (뿌리를 칠하면 #root 상자 가장자리에서 무늬가 끊긴다). 창(Dialog)은 #root 밖이라 제 바탕을 그대로 칠한다. */
+html:has(> body > #root > .app-shell) {
+  background-color: hsl(var(--paper));
+  background-image:
+    radial-gradient(hsl(var(--paper-dot)) 2px, transparent 2.6px),
+    radial-gradient(hsl(var(--paper-dot)) 2px, transparent 2.6px);
+  background-size: 28px 28px;
+  background-position: 0 0, 14px 14px;
+}
+
+#root > .app-shell {
+  background-color: transparent;
+}
+
+/* 메인은 넓은 화면에서 두 단(랭킹·열린 방 | 게임 묶음)이라 #root 의 폭 상한(1080px)·여백을 풀고 제 틀(1280px)을 쓴다. */
+#root:has(> .hub-page) {
+  max-width: none;
+  padding: 0;
+}
+
+/* D-362 — 대기실도 #root 의 여백을 풀고 제 틀(최대 1080px + 화면 여백 16·32px)을 쓴다 — 휴대폰 좌우 16px(방장 리본이 카드 밖으로 나오는 몫 포함). */
+#root:has(> .room-wait) {
+  max-width: none;
+  padding: 0;
+}
+
+/* ── 3. 공용 부품 ──────────────────────────────────────────────────────── */
+
+/* Jua 는 한 굵기(400)라 굵게를 흉내 내지 않는다 — 글꼴이 늦거나 막혀 대체 글꼴로 떨어질 때만 굵어 보인다. */
+.font-display {
+  font-synthesis: none;
+  letter-spacing: -0.01em;
+}
+
+html:not(:has(.game-surface)) .app-shell :is(h1, h2, h3, .ui-card-title, .ui-dialog-title) {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-synthesis: none;
+  letter-spacing: -0.01em;
+}
+
+/* 버튼 — 2px 외곽선 + 아래로 떨어지는 단색 그림자, 누르면 그림자만큼 내려앉는다(전환 없음). 그림자는 tailwind 의 링 변수와
+   합쳐 그려 포커스 링(focus-visible:ring-2)이 지워지지 않게 한다. 꺼짐은 cva 그대로(흐리게·누를 수 없음). */
+html:not(:has(.game-surface)) .app-shell .ui-btn {
+  --btn-drop: 4px;
+  --tw-shadow: 0 var(--btn-drop) 0 hsl(var(--drop));
+  border: 2px solid hsl(var(--line));
+  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-synthesis: none;
+  letter-spacing: -0.01em;
+}
+
+html:not(:has(.game-surface)) .app-shell .ui-btn[data-size='sm'] {
+  --btn-drop: 3px;
+}
+
+html:not(:has(.game-surface)) .app-shell .ui-btn:active:not(:disabled) {
+  --tw-shadow: 0 0 #0000;
+  transform: translateY(var(--btn-drop));
+}
+
+/* 누르는 영역 — 내려앉은 동안 버튼 위쪽(내려앉은 만큼)이 비면, 그 자리를 누르고 뗀 손이 버튼 밖(부모)에서 떨어져 click 이 사라진다
+   (버튼 위 끝 3~4px). 누르는 동안만 투명 층을 외곽선 + 내려앉은 만큼 위로 넓혀 그 자리도 버튼으로 남긴다. 층의 기준 상자가 되게
+   버튼을 relative 로 두되, 명시도 0(:where)이라 absolute·fixed 같은 위치 유틸이 있으면 그쪽이 이긴다(그때도 기준 상자다). */
+:where(html:not(:has(.game-surface)) .app-shell .ui-btn) {
+  position: relative;
+}
+
+html:not(:has(.game-surface)) .app-shell .ui-btn:active:not(:disabled, [data-variant='ghost'], [data-variant='link'])::before {
+  content: '';
+  position: absolute;
+  inset: calc(-2px - var(--btn-drop)) -2px -2px;
+}
+
+html:not(:has(.game-surface)) .app-shell .ui-btn:is([data-variant='ghost'], [data-variant='link']) {
+  --tw-shadow: 0 0 #0000;
+  border-color: transparent;
+}
+
+html:not(:has(.game-surface)) .app-shell .ui-btn:is([data-variant='ghost'], [data-variant='link']):active {
+  transform: none;
+}
+
+/* 세로로 쌓인 폼에서 버튼 다음 요소 — 떨어지는 그림자만큼 더 띄운다(그림자가 간격을 먹어 다음 줄에 붙어 보이지 않게). */
+html:not(:has(.game-surface)) .app-shell form.flex-col > .ui-btn:not(:last-child) {
+  margin-bottom: var(--btn-drop);
+}
+
+html:not(:has(.game-surface)) .app-shell .ui-card {
+  border-width: 2px;
+  border-color: hsl(var(--line));
+  border-radius: 1.375rem;
+  box-shadow: 0 5px 0 hsl(var(--drop));
+}
+
+/* 고르기 칩(ToggleGroup — 대기실 설정) — 꺼짐은 흰 칩 + 굵은 외곽선, 켜짐은 고른 칩 색(sel, 다크는 노랑). 크림 바탕 위에
+   예전 회청색(01-base 의 맨 버튼 바탕)이 남지 않게. */
+html:not(:has(.game-surface)) .app-shell .ui-toggle {
+  border: 2px solid hsl(var(--line));
+  background-color: hsl(var(--card));
+  color: hsl(var(--foreground));
+}
+
+html:not(:has(.game-surface)) .app-shell .ui-toggle:hover:not(:disabled, [data-state='on']) {
+  background-color: hsl(var(--accent));
+  color: hsl(var(--accent-foreground));
+}
+
+html:not(:has(.game-surface)) .app-shell .ui-toggle[data-state='on'] {
+  background-color: hsl(var(--sel));
+  color: hsl(var(--sel-foreground));
+}
+
+html:not(:has(.game-surface)) .app-shell .ui-badge {
+  border: 2px solid hsl(var(--line));
+  border-radius: 999px;
+  font-weight: 700;
+}
+
+html:not(:has(.game-surface)) .app-shell .ui-input {
+  border: 2px solid hsl(var(--input));
+  border-radius: 0.875rem;
+  background-color: hsl(var(--row));
+}
+
+html:not(:has(.game-surface)) .app-shell .ui-input::placeholder {
+  color: hsl(var(--muted-foreground));
+  opacity: 1;
+}
+
+html:not(:has(.game-surface)) .app-shell .ui-select-trigger {
+  --tw-shadow: 0 3px 0 hsl(var(--drop));
+  border: 2px solid hsl(var(--input));
+  border-radius: 0.875rem;
+  background-color: hsl(var(--card));
+  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+}
+
+/* 입력란·선택 상자·고르기 칩의 포커스 — shadcn 의 1px 링은 2px 남색 테두리 바로 바깥에 붙어(보라 링과 대비 1.6:1) 라이트에서 거의 안
+   보인다. 링은 걷고, 테두리와 2px 떨어진 2px 바깥선으로 보인다(버튼의 ring-2 ring-offset-2 와 같은 꼴). 떨어지는 그림자(--tw-shadow)는 그대로. */
+html:not(:has(.game-surface)) .app-shell :is(.ui-input, .ui-select-trigger, .ui-toggle):focus-visible {
+  --tw-ring-offset-shadow: 0 0 #0000;
+  --tw-ring-shadow: 0 0 #0000;
+  outline: 2px solid hsl(var(--focus));
+  outline-offset: 2px;
+}
+
+/* 받는 중 자리표시(Skeleton) — 범위 안의 muted 는 줄 바탕(row)이라 흰 카드 위에서 1.06:1 로 묻힌다. 구분선 색으로. */
+html:not(:has(.game-surface)) .app-shell .ui-skeleton {
+  background-color: hsl(var(--rule));
+}
+
+/* 펼친 목록·창은 body 포털이라 제 요소가 `.app-shell` 을 단다(같은 요소) — 조상 쪽 선택자와 같이 쓴다. */
+html:not(:has(.game-surface)) :is(.app-shell.ui-select-content, .app-shell .ui-select-content) {
+  border: 2px solid hsl(var(--line));
+  border-radius: 0.875rem;
+  box-shadow: 0 4px 0 hsl(var(--drop));
+}
+
+html:not(:has(.game-surface)) :is(.app-shell.ui-dialog, .app-shell .ui-dialog) {
+  border: 2px solid hsl(var(--line));
+  border-radius: 1.375rem;
+  box-shadow: 0 6px 0 hsl(var(--drop));
+}
+
+/* 창 뒤 가림막 — 가림막은 body 포털이라 `.app-shell` 밖이다. 화면 바탕(점무늬)과 같은 조건(앱 화면 + 게임판 없음)으로 고른다. */
+html:not(:has(.game-surface)):has(> body > #root > .app-shell) .ui-dialog-overlay {
+  background-color: hsl(var(--scrim));
+}
+
+/* 창 닫기(×) — 맨 버튼 기본 바탕(01-base 의 회색 면)을 걷고 외곽선 동그라미로. 위치는 그대로(Dialog). */
+html:not(:has(.game-surface)) :is(.app-shell.ui-dialog, .app-shell .ui-dialog) .ui-dialog-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 2px solid hsl(var(--line));
+  border-radius: 999px;
+  background-color: hsl(var(--card));
+  color: hsl(var(--foreground));
+  opacity: 1;
+}
+
+/* 보이는 동그라미는 2rem 그대로, 누르는 영역만 사방 6px 넓혀 44px(터치 규칙). 닫기는 absolute(Dialog)라 층의 기준 상자이고, 기준은
+   외곽선 안쪽이라 외곽선(2px) 몫을 더해 -8px. */
+html:not(:has(.game-surface)) :is(.app-shell.ui-dialog, .app-shell .ui-dialog) .ui-dialog-close::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+
+/* ── 4. 대기실(D-362) ─────────────────────────────────────────────────── */
+
+/* 참가자 스티커 — 자리 순서로 파스텔 셋(data-tone 1~3, 뜻 없는 꾸밈)을 돌려 쓰고 살짝 기울인다. 기울기는 `rotate` 속성이라 입장 팝
+   (fx-pop-in — transform 애니메이션)과 서로 덮지 않는다. 외곽선·그림자·모서리는 컴포넌트의 tailwind 클래스(ParticipantCard). */
+html:not(:has(.game-surface)) .app-shell .room-sticker[data-tone='1'] {
+  background-color: hsl(var(--sticker-1));
+  rotate: -1deg;
+}
+
+html:not(:has(.game-surface)) .app-shell .room-sticker[data-tone='2'] {
+  background-color: hsl(var(--sticker-2));
+  rotate: 1deg;
+}
+
+html:not(:has(.game-surface)) .app-shell .room-sticker[data-tone='3'] {
+  background-color: hsl(var(--sticker-3));
+  rotate: -0.6deg;
+}
+
+/* 방장 리본 — 카드 양옆으로 9px 나오고(위치·크기는 tailwind) 양 끝 아래로 접힌 귀퉁이를 그린다. 카드는 넘침을 자르지 않고 목록은 좌우
+   10px 을 비운다. */
+html:not(:has(.game-surface)) .app-shell .room-ribbon {
+  background-color: hsl(var(--coral));
+  color: hsl(var(--coral-foreground));
+}
+
+html:not(:has(.game-surface)) .app-shell .room-ribbon::before,
+html:not(:has(.game-surface)) .app-shell .room-ribbon::after {
+  content: '';
+  position: absolute;
+  bottom: -9px;
+  border-style: solid;
+  border-color: hsl(var(--line)) transparent transparent transparent;
+}
+
+html:not(:has(.game-surface)) .app-shell .room-ribbon::before {
+  left: -2px;
+  border-width: 7px 0 0 7px;
+}
+
+html:not(:has(.game-surface)) .app-shell .room-ribbon::after {
+  right: -2px;
+  border-width: 7px 7px 0 0;
+}
+
+/* 방장의 [✕] — 보이는 동그라미는 26px, 버튼은 40px(D-272), 누르는 곳은 투명 층으로 사방 2px 더 넓혀 44px. */
+html:not(:has(.game-surface)) .app-shell .room-x::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+}
+
+/* 이어 붙인 고르기 칸(대기실 설정 — ToggleGroup 에 `ui-seg`) — 칸 사이 선은 그림자로 그려 자리가 모자라 줄이 바뀌어도 맞는다(넘침을 잘라 바깥
+   선은 테두리와 겹친다). 칸은 남는 폭을 나눠 가진다. 고른 칸은 sel(다크는 노랑). */
+html:not(:has(.game-surface)) .app-shell .ui-seg {
+  flex-wrap: wrap;
+  gap: 0;
+  border: 2px solid hsl(var(--ctl-line));
+  border-radius: 14px;
+  overflow: hidden;
+  background-color: hsl(var(--row));
+  box-shadow: 0 3px 0 hsl(var(--drop));
+}
+
+html:not(:has(.game-surface)) .app-shell .ui-seg > .ui-toggle {
+  flex: 1 0 auto;
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow:
+    -2px 0 0 hsl(var(--ctl-line)),
+    0 -2px 0 hsl(var(--ctl-line));
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  font-synthesis: none;
+  transform: none;
+}
+
+html:not(:has(.game-surface)) .app-shell .ui-seg > .ui-toggle:hover:not(:disabled, [data-state='on']) {
+  background-color: hsl(var(--accent));
+}
+
+html:not(:has(.game-surface)) .app-shell .ui-seg > .ui-toggle[data-state='on'] {
+  background-color: hsl(var(--sel));
+  color: hsl(var(--sel-foreground));
+}
+
+/* 칸 묶음이 넘침을 자르므로 포커스 바깥선(2px 떨어짐)은 잘려 보이지 않는다 — 칸 안쪽에 그린다. 고른 칸(남색·노랑) 위에서는 그 위 글자색. */
+html:not(:has(.game-surface)) .app-shell .ui-seg > .ui-toggle:focus-visible {
+  outline: 3px solid hsl(var(--focus));
+  outline-offset: -5px;
+}
+
+html:not(:has(.game-surface)) .app-shell .ui-seg > .ui-toggle[data-state='on']:focus-visible {
+  outline-color: hsl(var(--sel-foreground));
+}
+
+/* ── 5. 토스트·떠 있는 안내(D-362) ─────────────────────────────────────── */
+
+/* 토스트(D-157) — 글자색을 바탕으로 뒤집은 알약(라이트 남색·다크 흰빛) + 외곽선·떨어지는 그림자. 오류는 위험 색. 다크의 노랑(sel·pop)은
+   경고 안내가 쓰므로 토스트는 쓰지 않는다. body 포털이라 화면 바탕과 같은 조건으로 고른다. */
+html:not(:has(.game-surface)):has(> body > #root > .app-shell) .ui-toast {
+  border: 2px solid hsl(var(--line));
+  border-radius: 14px;
+  background-color: hsl(var(--ink));
+  color: hsl(var(--paper));
+  box-shadow: 0 4px 0 hsl(var(--drop));
+  font-weight: 700;
+}
+
+html:not(:has(.game-surface)):has(> body > #root > .app-shell) .ui-toast[data-tone='error'] {
+  background-color: hsl(var(--danger));
+  color: hsl(var(--danger-foreground));
+}
+
+/* 떠 있는 안내(D-269 FloatingNotice·관전 안내) — 경고는 강조 노랑, 오류는 위험 색, 관전 안내(종류 없음)는 카드 색. */
+html:not(:has(.game-surface)):has(> body > #root > .app-shell) .ui-notice {
+  border: 2px solid hsl(var(--line));
+  border-radius: 14px;
+  background-color: hsl(var(--tile));
+  color: hsl(var(--ink));
+  box-shadow: 0 4px 0 hsl(var(--drop));
+  font-weight: 700;
+}
+
+html:not(:has(.game-surface)):has(> body > #root > .app-shell) .ui-notice[data-floating-notice='warning'] {
+  background-color: hsl(var(--pop));
+  color: hsl(var(--pop-foreground));
+}
+
+html:not(:has(.game-surface)):has(> body > #root > .app-shell) .ui-notice[data-floating-notice='error'] {
+  background-color: hsl(var(--danger));
+  color: hsl(var(--danger-foreground));
+}
+
+/* ── 6. 메인 칸 접기(D-366) ────────────────────────────────────────────── */
+/* 격자 행을 1fr → 0fr 로 말고, 다 말린 뒤에 visibility 로 숨겨 접힌 칸이 키보드·보조기기에서도 빠지게 한다(펼 때는 바로 보인다 —
+   전환 값은 도착하는 쪽 규칙의 것을 쓴다). 안쪽 상자의 -8px/8px 은 카드의 떨어지는 그림자·포커스 선이 말리는 상자에 잘리지 않게
+   하는 몫이다. 명시도 0 — 17 의 동작 줄이기·motion-off 규칙이 이긴다. */
+:where(html:not(:has(.game-surface)) .app-shell .hub-fold) {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows 220ms ease-out,
+    visibility 0s linear 0s;
+}
+
+:where(html:not(:has(.game-surface)) .app-shell .hub-fold[data-folded]) {
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows 220ms ease-in,
+    visibility 0s linear 220ms;
+}
+
+:where(html:not(:has(.game-surface)) .app-shell .hub-fold-inner) {
+  min-height: 0;
+  overflow: hidden;
+  margin: -8px;
+  padding: 8px;
+}

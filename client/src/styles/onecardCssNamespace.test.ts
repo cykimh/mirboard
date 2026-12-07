@@ -149,9 +149,9 @@ function lastDeclared(selector: string, prop: string): string | undefined {
 
 /**
  * jsdom(css:false)은 캐스케이드를 계산하지 않는다 — 전역 규칙이 OC 규칙을 이기는지는 원문으로 고정한다.
- * `01-base.css` 의 `button:hover:not(:disabled)`(0,2,1)·`button:disabled { opacity: .5 }` 와 `08-hand.css` 의
- * `.card-chip:hover:not(:disabled)`(0,3,0)는 단일 클래스(0,1,0) 규칙을 이긴다. 그래서 hover·disabled 상태를 19 가 직접
- * 선언한다(스컬킹 C5 와 같은 문제).
+ * `01-base.css` 의 `button:disabled { opacity: .5 }`(0,1,1)와 `08-hand.css` 의 `.card-chip:hover:not(:disabled)`(0,3,0)는
+ * 단일 클래스(0,1,0) 규칙을 이긴다. 그래서 hover·disabled 상태를 19 가 직접 선언한다(스컬킹 C5 와 같은 문제). 01-base 의 전역
+ * button hover 는 D-360 부터 `button:where(…)`(0,0,1)라 단일 클래스에 진다(그 전에는 (0,2,1)).
  */
 describe('19-onecard-table.css — 전역 hover·disabled 규칙을 이기는 상태 규칙', () => {
   const HOVER_BACKGROUNDS = [

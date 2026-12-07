@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link2 } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -16,6 +18,10 @@ interface InviteLinkButtonProps {
   env?: ShareEnv;
   /** 링크의 사이트 주소. 기본은 지금 주소의 origin. */
   origin?: string;
+  /** D-362 — 버튼 크기·폭(대기실 머리 줄이 정한다). */
+  className?: string;
+  /** D-362 — 고리 아이콘(장식)에 붙일 클래스 — 아주 좁은 휴대폰에서 뺄 때. */
+  iconClassName?: string;
 }
 
 /**
@@ -45,7 +51,16 @@ function browserShareEnv(): ShareEnv {
  * 로그인 안 된 친구는 로그인 화면을 거쳐 이 방으로 돌아온다. 공유창 → 복사 → 수동 순서는 `shareRoomLink` 가 정하고 여기는
  * 결과만 그린다. 수동(앱 내 브라우저)이면 링크를 선택해 둔 입력란을 보여 길게 눌러 복사하게 한다.
  */
-export function InviteLinkButton({ roomId, roomName, gameName, full = false, env, origin }: InviteLinkButtonProps) {
+export function InviteLinkButton({
+  roomId,
+  roomName,
+  gameName,
+  full = false,
+  env,
+  origin,
+  className,
+  iconClassName,
+}: InviteLinkButtonProps) {
   const [result, setResult] = useState<ShareResult | null>(null);
   const [busy, setBusy] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -85,11 +100,12 @@ export function InviteLinkButton({ roomId, roomName, gameName, full = false, env
       <Button
         type="button"
         variant="outline"
-        className="h-10 px-3"
+        className={cn('h-10 px-3', className)}
         onClick={handleClick}
         disabled={busy}
         title={full ? '자리가 다 찼어요 — 링크를 받은 친구는 관전으로 들어와요' : '링크를 보내면 친구가 바로 이 방에 들어와요'}
       >
+        <Link2 aria-hidden className={iconClassName} />
         초대 링크
       </Button>
       {result === 'manual' && (

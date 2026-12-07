@@ -9,6 +9,8 @@ import { clockText } from './starSquareMath';
 interface Props {
   seats: SeatView[];
   n: number;
+  /** 단서 칸 수 — 진행 막대는 빈 칸 기준(단서 몫을 빼고 0→100%, D-339). */
+  clueCount: number;
   mySeat: number;
   playerIds: number[];
   nameOf: (seat: number) => string;
@@ -45,18 +47,50 @@ function useFreshSolved(seats: SeatView[]): ReadonlySet<number> {
 }
 
 /**
+ * D-339 — 이 화면이 떠 있는 동안 <b>남이</b> 새 줄을 맞춘 순간(공개 진행도 `lines` 가 늘었다 — D-294 은닉 그대로, 판 숫자는 보지 않는다).
+ * 좌석 → 반짝임 열쇠(늘 때마다 1 씩 — 같은 좌석이 또 맞추면 연출을 다시 건다). 처음 그릴 때·내 좌석·완성(별똥별이 따로 있다)·퍼즐이 바뀌어
+ * 줄 수가 줄어든 때는 넣지 않는다. 무음.
+ */
+function useLineSparks(seats: SeatView[], mySeat: number, active: boolean): Record<number, number> {
+  const prev = useRef<Map<number, number> | null>(null);
+  const [sparks, setSparks] = useState<Record<number, number>>({});
+  useEffect(() => {
+    const before = prev.current;
+    prev.current = new Map(seats.map((s) => [s.seat, s.lines]));
+    if (!before || !active) return;
+    const gained = seats.filter((s) => s.seat !== mySeat && !s.solved && !s.deserted && s.lines > (before.get(s.seat) ?? s.lines));
+    if (gained.length === 0) return;
+    setSparks((cur) => {
+      const next = { ...cur };
+      for (const s of gained) next[s.seat] = (next[s.seat] ?? 0) + 1;
+      return next;
+    });
+  }, [seats, mySeat, active]);
+  return sparks;
+}
+
+/** 진행 막대 비율 — 채운 칸 중 단서를 뺀 몫 / 빈 칸 수(0~1). */
+export function fillRatio(filled: number, n: number, clueCount: number): number {
+  const open = n * n - clueCount;
+  if (open <= 0) return 0;
+  return Math.min(1, Math.max(0, (filled - clueCount) / open));
+}
+
+/**
  * 좌석 띠(§3.2) — 좌석마다 이름·계급, <b>채운 칸·맞은 줄</b>(남의 판 숫자는 서버가 보내지 않는다 — §5.1), 완성 도장(순서·시간), 점수 합.
  */
-export function RivalStrip({ seats, n, mySeat, playerIds, nameOf, tiers, disconnected, showProgress, chatLines = {}, onKick }: Props) {
+export function RivalStrip({ seats, n, clueCount, mySeat, playerIds, nameOf, tiers, disconnected, showProgress, chatLines = {}, onKick }: Props) {
   const nn = n * n;
   const lines = 2 * n + 2;
   const fresh = useFreshSolved(seats);
+  const sparks = useLineSparks(seats, mySeat, showProgress);
   return (
     <ol className="sq-strip" aria-label="모두의 진행">
       {seats.map((s) => {
         const uid = playerIds[s.seat];
         const me = s.seat === mySeat;
-        const ratio = nn > 0 ? Math.min(1, s.filled / nn) : 0;
+        const ratio = fillRatio(s.filled, n, clueCount);
+        const spark = showProgress && !s.solved ? sparks[s.seat] ?? 0 : 0;
         return (
           <li
             key={s.seat}
@@ -66,6 +100,8 @@ export function RivalStrip({ seats, n, mySeat, playerIds, nameOf, tiers, disconn
           >
             {/* 새로 완성한 순간의 별똥별 — 장식(눌림 통과) */}
             {fresh.has(s.seat) && <span className="sq-seat-meteor" aria-hidden="true" />}
+            {/* 남이 새 줄을 맞춘 순간의 반짝임 — 장식(눌림 통과, 무음) */}
+            {spark > 0 && <span key={spark} className="sq-seat-spark" aria-hidden="true" />}
             <span className="sq-seat-head">
               <TelescopeArt className="sq-seat-scope" size={16} />
               {uid != null && tiers[uid] && <TierBadge tier={tiers[uid]} size={14} />}

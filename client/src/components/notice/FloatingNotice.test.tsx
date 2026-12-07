@@ -50,7 +50,7 @@ describe('FloatingNotice', () => {
     const close = screen.getByRole('button', { name: '닫기' });
     expect(alert).toHaveClass('pointer-events-none');
     expect(close).toHaveClass('pointer-events-auto');
-    // 01-base.css 의 button:hover 회색 바탕을 이기도록 !important 로 적는다.
+    // 전역 button 규칙(01-base)에 기대지 않게 hover 바탕을 !important 로 적는다(D-360 전에는 전역 회색 hover 가 (0,2,1)이었다).
     expect(close.className).toContain('hover:!bg-white/20');
 
     fireEvent.click(alert); // 본문을 눌러도 닫히지 않는다
@@ -197,5 +197,13 @@ describe('FloatingNotice — Radix 모달과 함께 (D-269)', () => {
     // 대조 — 다른 바깥 누름은 그대로 대화상자를 닫는다(위 검사가 헛돌지 않는다는 확인).
     fireEvent.pointerDown(document.body);
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+});
+
+/** D-362 — 앱 화면(게임판 없음)에서만 B2 꼴로 그리는 표식(styles/app-pop.css `.ui-notice`). 게임판 위 모습은 그대로다. */
+describe('FloatingNotice — B2 표식 (D-362)', () => {
+  it('안내 본문에 표식 ui-notice', () => {
+    render(<FloatingNotice tone="warning">재연결 중...</FloatingNotice>);
+    expect(screen.getByRole('status')).toHaveClass('ui-notice');
   });
 });

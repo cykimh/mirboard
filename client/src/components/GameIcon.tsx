@@ -285,6 +285,29 @@ const ICONS: Record<string, IconDef> = {
       </>
     ),
   },
+  // 윷마당 — 밤색 멍석 타일, 대보름달 앞에 부채꼴로 선 윷가락 넷(둘은 배가 위 — X 무늬). 작을 때는 무늬를 뺀다.
+  YUT_MADANG: {
+    tile: { hi: '#bd7b49', lo: '#5a2b1b', deep: '#2c1109' },
+    glyph: ({ detail, deep }) => (
+      <>
+        <circle cx="24" cy="19.5" r="13.5" fill="#ffe7a3" {...line(deep)} />
+        {detail && <circle cx="19" cy="15" r="2.6" fill="#f4cf74" />}
+        {[-27, -9, 9, 27].map((a, i) => (
+          <g key={a} transform={`rotate(${a} 24 47)`}>
+            <rect x="21.3" y="15.5" width="5.4" height="27" rx="2.7" fill={i % 2 === 1 ? CREAM : '#dc9c56'} {...line(deep)} />
+            {detail && i % 2 === 1 && (
+              <path
+                d="M22.7 21.5l2.6 2.8M25.3 21.5l-2.6 2.8M22.7 27.5l2.6 2.8M25.3 27.5l-2.6 2.8"
+                stroke={deep}
+                strokeWidth="1.1"
+                strokeLinecap="round"
+              />
+            )}
+          </g>
+        ))}
+      </>
+    ),
+  },
 };
 
 /** 모르는 게임 — 회색 타일의 말(폰). */

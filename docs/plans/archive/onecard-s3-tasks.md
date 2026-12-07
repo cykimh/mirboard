@@ -15,7 +15,7 @@ Redis 저장·뷰·기록 발행을 붙인다. 인프라 코드에는 게임 이
 JUnit 5 + AssertJ + Mockito, Testcontainers(PostgreSQL 16·Redis 7), Awaitility.
 
 **참고:** 설계 `docs/plans/onecard.md` §4.4~§4.10·§6 S3 행 · 룰 정본 `docs/rules-onecard.md`(D-125) · S2 계획
-`docs/plans/onecard-s2-tasks.md` · 포트 계약 `docs/game-port.md`. 이 계획의 코드는 검증용 스파이크에서 옮겼고, 스파이크에서
+`docs/plans/archive/onecard-s2-tasks.md` · 포트 계약 `docs/game-port.md`. 이 계획의 코드는 검증용 스파이크에서 옮겼고, 스파이크에서
 서버 전체(1214건, 실패 0)와 아래 각 단계의 실패·통과·테스트 수를 확인했다.
 
 ## Global Constraints

@@ -34,6 +34,15 @@ const ALL_CUES: TableCue[] = [
   'match.lose',
   'match.draw',
   'match.resign',
+  'yut.shake',
+  'yut.land',
+  'piece.step',
+  'piece.stack',
+  'piece.capture',
+  'piece.home',
+  'piece.finish',
+  'card.use',
+  'bok.open',
 ];
 
 async function fresh() {

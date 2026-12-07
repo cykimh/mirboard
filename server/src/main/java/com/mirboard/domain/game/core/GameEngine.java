@@ -11,7 +11,7 @@ import java.util.Random;
  * 만들어진다 — 인프라는 게임 이름을 직접 쓰지 않는다.
  *
  * <p>표면은 티츄 구현에서 역산했다. 여섯 가지 책임이 있다: ① 액션 적용 ② 상태 직렬화
- * ③ 공개/비공개 뷰 ④ 단계 이름 ⑤ 라운드·매치 진행 ⑥ 봇·타임아웃용 합법 액션. 여기에 기본값이 있는
+ * ③ 공개/비공개 뷰 ④ 단계 이름 ⑤ 라운드·매치 진행 ⑥ 봇·타임아웃 수(봇 폴백 D-365). 여기에 기본값이 있는
  * 선택형 확장이 둘 붙었다: ⑦ 엔진 타이머(D-128 — 시간이 지나면 저절로 일어나는 전이, 구현하지 않으면 없음), ⑧ 미리보기
  * (D-229 — 상태를 바꾸지 않는 실시간 표시, 구현하지 않으면 없음).
  * 자세한 근거와 "요트가 깨는 지점"은 {@code docs/game-port.md}.
@@ -86,21 +86,43 @@ public interface GameEngine {
 
     // ---------- ⑥ 봇 / 타임아웃 ----------
 
-    /** 해당 좌석이 지금 취할 수 있는 액션들. 비어 있으면 할 수 있는 게 없다. */
-    List<GameAction> legalActions(GameState state, int seat);
+    /**
+     * 해당 좌석이 지금 취할 수 있는 액션들. 비어 있으면 할 수 있는 게 없다.
+     *
+     * <p>D-365: 기본 빈 목록 — 인프라는 부르지 않는다(봇 정책·테스트가 쓴다). 낱말 입력처럼 늘어놓을 수 없는 게임은 구현하지 않아도 된다.
+     */
+    default List<GameAction> legalActions(GameState state, int seat) {
+        return List.of();
+    }
 
     /**
-     * 봇이 고를 액션. 기본은 합법 액션 균등 분포 — 게임별 휴리스틱이 있으면 override.
+     * 봇이 고를 액션 — 게임별 정책으로 override 한다(D-118·D-119). 기본은 {@link #botFallbackAction}.
+     *
+     * <p>D-365: 예전 기본은 {@link #legalActions} 균등 분포였지만 모든 게임이 덮어써 쓰는 곳이 없었다. 정책이 던지거나 이 수를
+     * {@link #apply} 가 거절하면 인프라가 {@link #botFallbackAction} 을 한 번 둔다.
      *
      * @return null 이면 그 좌석은 지금 행동할 게 없다.
      */
     default GameAction botAction(GameState state, int seat, Random random) {
-        List<GameAction> legal = legalActions(state, seat);
-        return legal.isEmpty() ? null : legal.get(random.nextInt(legal.size()));
+        return botFallbackAction(state, seat);
     }
 
     /** 턴 제한 초과 시 적용할 안전 액션 (결정적). null 이면 아무것도 안 한다. */
     GameAction timeoutAction(GameState state, int seat);
+
+    /**
+     * D-365 — 봇 좌석의 수({@link #botAction})가 예외를 던지거나 {@link #apply} 가 거절했을 때 인프라({@code BotScheduler})가 <b>한 번</b>
+     * 대신 둘 수. 이것도 실패하면 인프라는 ERROR 를 남기고 그 방의 봇 루프를 멈춘다(턴 제한이 있으면 시간 초과가, 없으면 다음
+     * resync·구독 킥이 다시 돌린다). 그래서 새 게임은 봇 어댑터에 안전망을 따로 쓰지 않아도 정책 버그 한 번에 방이 서지 않는다.
+     *
+     * <p>기본은 {@link #timeoutAction}. 시간 초과 수를 세어 벌을 주는 게임(오목·담바둑 — 연속 시간 초과면 빠진다)은 이 기본이면 봇이
+     * 정책 버그로 벌을 받으므로 같은 자리의 <b>보통 수</b>로 override 한다.
+     *
+     * @return null 이면 대신 둘 수 없음 — 인프라는 ERROR 후 멈춘다.
+     */
+    default GameAction botFallbackAction(GameState state, int seat) {
+        return timeoutAction(state, seat);
+    }
 
     // ---------- ⑦ 엔진 타이머 (D-128) ----------
 

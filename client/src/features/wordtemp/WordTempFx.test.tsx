@@ -164,7 +164,7 @@ describe('낱말 온도 연출 (D-328)', () => {
     // 차수 공개·추리·결과를 지나도 같은 도장 요소 그대로다(연출이 처음부터 다시 돌지 않는다)
     pub('HINT_REVEALED', { attempt: 1, text: '갈매기', temp: 71, floor: 70, floorMet: true });
     pub('GUESS_PHASE_STARTED', { attempt: 1, seats: [0, 2, 3], remainingMs: 30_000 });
-    pub('GUESSES_REVEALED', { attempt: 1, setterSeat: 1, setterGain: 1, guesses: [], scores: [], remainingMs: 8_000 });
+    pub('GUESSES_REVEALED', { attempt: 1, setterSeat: 1, setterGain: 1, guessGain: 0, guesses: [], scores: [], remainingMs: 8_000 });
     expect(container.querySelector('.wt-pass-stamp')).toBe(stamp);
     // 다음 차수 — 도장은 걷히고, 지난 차수 알약은 통과색으로 남는다. 새 차수 알약이 한 번 튄다
     pub('HINT_PHASE_STARTED', { turnNo: 1, attempt: 2, remainingMs: 90_000 });
@@ -184,14 +184,18 @@ describe('낱말 온도 연출 (D-328)', () => {
   });
 
   // ── 걸린 점수·라운드 배수 ──
-  it('걸린 점수 — 알약마다 차수 점수(1·1·2·2·3, D-334) × 라운드, 2라운드부터 머리 줄 ×N 과 출제자 안내. 마지막 차수 알약은 "마지막"', () => {
+  it('걸린 점수 — 알약마다 정답 점수(4·4·3·3·2, D-367)·출제 차수 점수(1·1·2·2·3, D-334) × 라운드, 2라운드부터 머리 줄 ×N 과 출제자 안내. 마지막 차수 알약은 "마지막"', () => {
     seedStore({ round: 2, setterSeat: 0, attempt: 5 }, mine({ answer: '바다' }));
     const { container } = renderTable();
     const pills = screen.getByRole('list', { name: '차수 5 / 5' });
     expect(within(pills).getAllByLabelText('아무도 못 맞히면 출제자 2점')).toHaveLength(2); // 1·2차
     expect(within(pills).getAllByLabelText('아무도 못 맞히면 출제자 4점')).toHaveLength(2); // 3·4차
-    expect(within(pills).getByLabelText('아무도 못 맞히면 출제자 6점')).toHaveTextContent('+6');
-    expect(container.querySelector('.wt-attempt-last')).toHaveTextContent('마지막88°+6');
+    expect(within(pills).getByLabelText('아무도 못 맞히면 출제자 6점')).toHaveTextContent('출제+6');
+    // 맞히면 받는 점수 — 2라운드라 4·4·3·3·2 × 2
+    expect(within(pills).getAllByLabelText('맞히면 8점')).toHaveLength(2); // 1·2차
+    expect(within(pills).getAllByLabelText('맞히면 6점')).toHaveLength(2); // 3·4차
+    expect(within(pills).getByLabelText('맞히면 4점')).toHaveTextContent('정답+4');
+    expect(container.querySelector('.wt-attempt-last')).toHaveTextContent('마지막88°정답+4출제+6');
     expect(screen.getByLabelText('2라운드, 모두 2라운드, 점수 2배')).toHaveTextContent('2/2 라운드×2');
     expect(screen.getByRole('region', { name: '내 문제' })).toHaveTextContent('아무도 못 맞히면 +6점');
   });
@@ -234,6 +238,7 @@ describe('낱말 온도 연출 (D-328)', () => {
       attempt: 3,
       setterSeat: 1,
       setterGain: 3,
+      guessGain: 0,
       guesses: [{ seat: 0, text: '항구', pass: false, correct: false, masked: false }],
       scores: [{ seat: 1, delta: 3, total: 3 }],
       remainingMs: 8_000,
@@ -242,15 +247,16 @@ describe('낱말 온도 연출 (D-328)', () => {
     expect(container.querySelector('[data-seat="1"] .wt-seat-delta')).toHaveClass('wt-seat-delta-big');
   });
 
-  it('누가 맞혔으면 결과 칸은 정답 모습 그대로 — 맞힌 사람의 +1 은 보통 크기', () => {
+  it('누가 맞혔으면 결과 칸은 정답 모습 그대로 — 맞힌 사람의 +N 은 보통 크기', () => {
     seedStore({ phase: 'GUESS' });
     const { container } = renderTable();
     pub('GUESSES_REVEALED', {
       attempt: 1,
       setterSeat: 1,
       setterGain: 0,
+      guessGain: 4,
       guesses: [{ seat: 2, text: '바다', pass: false, correct: true, masked: false }],
-      scores: [{ seat: 2, delta: 1, total: 1 }],
+      scores: [{ seat: 2, delta: 4, total: 4 }],
       remainingMs: 8_000,
     });
     expect(screen.getByRole('region', { name: '1차 결과' })).not.toHaveClass('wt-result-setter');

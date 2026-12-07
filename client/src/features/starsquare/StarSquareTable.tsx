@@ -4,6 +4,9 @@ import { GameIcon } from '@/components/GameIcon';
 import { GameMenu } from '@/components/GameMenu';
 import { ReconnectBanner } from '@/components/ReconnectBanner';
 import { ErrorNotice } from '@/components/notice/FloatingNotice';
+import { useFinalCountCue } from '@/components/game/FinalCount';
+import { useEndHold } from '@/components/game/useEndHold';
+import { playTableSfx } from '@/features/sound/tableSfx';
 import { useAuthStore } from '@/features/auth/authStore';
 import { RoomChat } from '@/features/chat/RoomChat';
 import { useRoomChatStore } from '@/features/chat/roomChatStore';
@@ -18,6 +21,7 @@ import { PuzzleResult } from './PuzzleResult';
 import { RivalStrip } from './RivalStrip';
 import { StarGrid } from './StarGrid';
 import { StarSquareMatchEnd } from './StarSquareMatchEnd';
+import { STAGE_HOLD_MS, compareSoloBest, soloTotal, starSquareEndCue } from './starSquareEnd';
 import { ObservatoryArt } from './starSquareArt';
 import { clockText, magicSumOf } from './starSquareMath';
 import { starSquareRoomSink } from './starSquareRoomSink';
@@ -29,6 +33,11 @@ import { useSyncSender } from './useSyncSender';
 
 /** 키보드 두 자리 수 — 이 시간 안에 이어 치면 한 수(1, 2 → 12, §13). */
 export const TWO_DIGIT_MS = 600;
+
+/** D-339 — 퍼즐 제한이 이만큼 남으면 시계 색을 바꾼다(마감 전에도 서두를 때를 알린다). */
+export const CLOCK_LOW_MS = 30_000;
+/** 퍼즐 제한을 "자동"(0)으로 둔 방 — 3·2·1 을 셀 만큼 긴 제한이다(공용 부품의 10초 미만 규칙에 걸리지 않게 넘기는 값). */
+const AUTO_LIMIT_SECONDS = 600;
 
 /** 판 키보드를 쉬게 하는 겹친 층 — 규칙 다이얼로그(Radix)·게임 메뉴·확인 창. 열려 있으면 키는 그 층의 것이다. */
 const KEY_OVERLAYS = '[role="dialog"], [role="alertdialog"], [role="menu"], [aria-modal="true"]';
@@ -90,6 +99,7 @@ export function StarSquareTable({
   botSeats = [],
   usernames = {},
   spectatorCount = 0,
+  turnSeconds = 0,
   onExit,
   onAbort,
   practice = false,
@@ -100,6 +110,7 @@ export function StarSquareTable({
 }: Props) {
   const token = useAuthStore((st) => st.token);
   const mySeat = spectator ? -1 : playerIds.indexOf(myUserId);
+  // D-332 의 숨긴 탭 제목 깜빡임(useTurnTitleAlert)은 넣지 않는다 — 차례 없이 모두가 같은 퍼즐을 동시에 푸는 레이스라 "내 차례"가 없다.
   // 스토어가 내 좌석을 알아야 SOLVED·비공개 뷰를 내 것으로 읽는다 — 첫 스냅샷 전에(레이아웃 단계에서) 알린다
   useLayoutEffect(() => {
     useStarSquareStore.getState().setMySeat(mySeat);
@@ -124,6 +135,37 @@ export function StarSquareTable({
   const editable = canEditBoard(s) && !roomFinished;
   const n = s.size;
   const solo = playerIds.length === 1;
+
+  // ── D-339 완성 무대 — 퍼즐·판이 끝난 것을 이 세션이 이벤트로 받았으면 판을 잠깐 붙잡아 금테·도장(또는 시간 끝)을 보인 뒤 결과로 ──
+  const over = s.phase === 'RESULT' || s.phase === 'ENDED' || s.result !== null;
+  const endShown = useEndHold(over, STAGE_HOLD_MS, s.freshEnd);
+  const staging = over && !endShown;
+  const soloRun = solo && mySeat >= 0 && s.result ? soloTotal(s.mySolves, s.puzzleCount) : null;
+  const soloBest = soloRun ? compareSoloBest(soloRun.sizes, soloRun.ms) : null;
+  // 판 끝 승패음은 무대가 끝나는 박자에 한 번(이벤트로 받은 끝만 — 다시 받은 결과는 조용히)
+  const cuedResult = useRef<unknown>(null);
+  const result = s.result;
+  const freshEnd = s.freshEnd;
+  const soloMs = soloRun?.ms ?? null;
+  useEffect(() => {
+    if (!endShown || !result || !freshEnd || cuedResult.current === result) return;
+    cuedResult.current = result;
+    const cue = starSquareEndCue(result, mySeat, solo, soloMs);
+    if (cue) playTableSfx(cue);
+  }, [endShown, result, freshEnd, mySeat, solo, soloMs]);
+
+  // ── D-339 마감 — 마지막 3초는 시계가 커지고 숫자마다 "똑"(지금 푸는 내 자리만) ──
+  const mySeatViewNow = mySeat >= 0 ? s.seats[mySeat] : undefined;
+  const secondsLeft = remaining === null ? null : Math.ceil(remaining / 1000);
+  const finalCount = useFinalCountCue({
+    seconds: secondsLeft,
+    turnSeconds: turnSeconds > 0 ? turnSeconds : AUTO_LIMIT_SECONDS,
+    active:
+      s.phase === 'PLAYING' && !spectator && mySeat >= 0 && !s.mySolved && !(mySeatViewNow?.deserted ?? false) && !roomFinished && s.result === null,
+    turnKey: `${roomId}:${s.puzzleIndex}`,
+    ended: s.result !== null,
+  });
+  const clockLow = s.phase === 'PLAYING' && remaining !== null && remaining <= CLOCK_LOW_MS;
 
   // ── 남의 판 보기(D-294) — 내가 완성한 뒤, 아직 푸는 살아 있는 좌석만. 고른 좌석이 완성하거나 나가면 내 판으로 돌아온다 ──
   const [watchPick, setWatchPick] = useState<number | null>(null);
@@ -250,8 +292,12 @@ export function StarSquareTable({
 
   const mySeatView = mySeat >= 0 ? s.seats[mySeat] : undefined;
   const awaiting = s.sync.awaitingSolveSince > 0 && !s.mySolved;
+  const firstSolver = s.seats.find((v) => v.solvePlace === 1 && v.seat !== mySeat);
   let status: string;
-  if (roomFinished && !s.result) status = '게임이 종료되었습니다.';
+  if (staging && s.mySolved && mySeatView && mySeatView.solvePlace > 0)
+    status = `완성! ${mySeatView.solvePlace}등 · ${clockText(mySeatView.elapsedMs)}`;
+  else if (staging && s.lastPuzzle && s.lastPuzzle.reason !== 'ALL_SOLVED') status = '시간이 다 됐어요';
+  else if (roomFinished && !s.result) status = '게임이 종료되었습니다.';
   else if (s.result) status = '판이 끝났어요.';
   else if (s.phase === 'INTRO' || s.phase === null) status = '곧 첫 퍼즐이 열려요';
   else if (s.phase === 'RESULT') status = '퍼즐이 끝났어요';
@@ -263,10 +309,16 @@ export function StarSquareTable({
         ? `완성! ${mySeatView.solvePlace}번째 — 아직 푸는 사람의 판을 볼 수 있어요`
         : `완성! ${mySeatView.solvePlace}번째 — 다른 사람을 기다려요`;
   else if (awaiting) status = '마방진인지 확인하는 중…';
+  else if (s.closing && firstSolver)
+    status = `${nameOf(firstSolver.seat)} 완성! ${Math.max(1, Math.round(firstSolver.elapsedMs / 1000))}초 — 마감 전에 마저 풀어요`;
   else if (s.closing) status = '누군가 완성했어요 — 마감이 다가와요!';
   else status = `1~${n * n} 을 한 번씩 — 모든 줄의 합을 ${s.magicSum || magicSumOf(n)}로`;
 
-  const showBoard = s.phase === 'PLAYING' && s.clues !== null && n > 0;
+  const showBoard = (s.phase === 'PLAYING' || staging) && s.clues !== null && n > 0;
+  // 시간으로 끝난 순간 아직 푸는 중이던 내 판 — "시간 끝" 도장(완성 무대의 짝)
+  const timeUpStage = staging && !s.mySolved && !spectator && mySeat >= 0 && s.lastPuzzle !== null && s.lastPuzzle.reason !== 'ALL_SOLVED';
+  // 무대 동안 숫자판은 꺼진 채 남긴다(사라지며 판이 밀리지 않게)
+  const showPad = editable || (staging && !s.mySolved && !spectator && mySeat >= 0 && s.board.length === n * n);
   const nextInMs = s.phase === 'RESULT' && s.result === null && remaining !== null && remaining > 0 ? remaining : null;
 
   return (
@@ -288,7 +340,7 @@ export function StarSquareTable({
         {/* D-294 — 시계는 머리 줄에(판 위 한 줄을 판에 준다) */}
         {remaining !== null && s.phase !== 'ENDED' && s.phase !== 'RESULT' && !s.result && (
           <div
-            className={`sq-clock${s.closing ? ' sq-clock-closing' : ''}${s.phase === 'INTRO' ? ' sq-clock-intro' : ''}`}
+            className={`sq-clock${s.closing ? ' sq-clock-closing' : ''}${clockLow ? ' sq-clock-low' : ''}${finalCount !== null ? ' sq-clock-final' : ''}${finalCount === 1 ? ' sq-clock-final-last' : ''}${s.phase === 'INTRO' ? ' sq-clock-intro' : ''}`}
             role="timer"
             aria-live="off"
             aria-label={s.phase === 'INTRO' ? '시작까지' : s.closing ? '마감까지' : '남은 시간'}
@@ -298,7 +350,9 @@ export function StarSquareTable({
             ) : (
               <>
                 <span className="sq-clock-label">{s.closing ? '마감' : '남은 시간'}</span>
-                <span className="sq-clock-value">{clockText(remaining)}</span>
+                <span key={finalCount ?? 'clock'} className="sq-clock-value">
+                  {clockText(remaining)}
+                </span>
               </>
             )}
           </div>
@@ -325,12 +379,13 @@ export function StarSquareTable({
       <RivalStrip
         seats={s.seats}
         n={n}
+        clueCount={s.clues ? s.clues.filter((v) => v !== 0).length : 0}
         mySeat={mySeat}
         playerIds={playerIds}
         nameOf={nameOf}
         tiers={tiers}
         disconnected={s.disconnectedSeats}
-        showProgress={s.phase === 'PLAYING'}
+        showProgress={s.phase === 'PLAYING' || staging}
         chatLines={chatLines}
         onKick={onKick && !roomFinished ? onKick : undefined}
       />
@@ -351,7 +406,7 @@ export function StarSquareTable({
         {showBoard && s.clues && (
           <div
             ref={playRef}
-            className={`sq-play${s.mySolved ? ' sq-play-solved' : ''}${awaiting ? ' sq-play-checking' : ''}${watching !== null ? ' sq-play-watching' : ''}${editable ? ' sq-play-editing' : ''}`}
+            className={`sq-play${s.mySolved ? ' sq-play-solved' : ''}${awaiting ? ' sq-play-checking' : ''}${watching !== null ? ' sq-play-watching' : ''}${editable ? ' sq-play-editing' : ''}${staging ? ' sq-play-stage' : ''}${timeUpStage ? ' sq-play-timeup' : ''}`}
           >
             {/* 내가 완성한 뒤 — 누구 판을 볼지 고른다(보기 전용). 넓은 화면은 내 판 옆에, 좁은 화면은 판 위에 */}
             {watchable.length > 0 && (
@@ -391,11 +446,14 @@ export function StarSquareTable({
                   s.select(cell);
                 }}
                 label={spectator || mySeat < 0 ? '퍼즐(단서)' : '내 판'}
+                magicSum={s.magicSum || magicSumOf(n)}
+                move={editable ? s.lastMove : null}
               />
               {/* 완성 도장 — 글자는 CSS(`attr(data-place)` + "등!")가 그린다. 장식이라 눌림을 받지 않는다 */}
               {s.mySolved && mySeatView && mySeatView.solvePlace > 0 && (
                 <span className="sq-fx-stamp" data-place={mySeatView.solvePlace} aria-hidden="true" />
               )}
+              {timeUpStage && <span className="sq-fx-stamp sq-fx-stamp-timeup" aria-hidden="true" />}
             </div>
             {watching !== null && (
               <div className="sq-board sq-board-peer" aria-live="off">
@@ -413,12 +471,12 @@ export function StarSquareTable({
                 />
               </div>
             )}
-            {editable && (
+            {showPad && (
               <NumberPad
                 n={n}
                 board={s.board}
                 enabled={editable && s.selected >= 0}
-                canUndo={s.history.length > 0}
+                canUndo={editable && s.history.length > 0}
                 canReset={editable && s.board.some((v, i) => v !== 0 && s.clues![i] === 0)}
                 onNumber={(v) => {
                   pendingDigit.current = null;
@@ -455,7 +513,20 @@ export function StarSquareTable({
           </div>
         )}
 
-        {s.lastPuzzle && s.clues && (s.phase === 'RESULT' || s.phase === 'ENDED') && (
+        {/* D-339 — 판 끝 카드가 위, 퍼즐 결과는 그 아래에 접어 둔다. 둘 다 완성 무대가 끝난 뒤에 */}
+        {s.result && endShown && (
+          <StarSquareMatchEnd
+            result={s.result}
+            mySeat={mySeat}
+            nameOf={nameOf}
+            solo={solo}
+            soloBest={soloBest}
+            onExit={onExit}
+            onBackToRoom={onBackToRoom}
+          />
+        )}
+
+        {s.lastPuzzle && s.clues && (s.phase === 'RESULT' || s.phase === 'ENDED') && endShown && (
           <PuzzleResult
             outcome={s.lastPuzzle}
             n={n}
@@ -463,6 +534,7 @@ export function StarSquareTable({
             mySeat={mySeat}
             nameOf={nameOf}
             nextInMs={nextInMs}
+            folded={s.result !== null}
           />
         )}
       </div>
@@ -471,23 +543,12 @@ export function StarSquareTable({
         {status}
       </p>
 
-      {s.result && (
-        <StarSquareMatchEnd
-          result={s.result}
-          mySeat={mySeat}
-          nameOf={nameOf}
-          solo={solo}
-          onExit={onExit}
-          onBackToRoom={onBackToRoom}
-        />
-      )}
-
       {roomFinished && !s.result && (
         <section className="sq-end" aria-label="게임 종료">
           <p>게임이 종료되었습니다.</p>
           {onExit && (
             <button type="button" className="sq-primary" onClick={onExit}>
-              메인으로
+              나가기
             </button>
           )}
         </section>

@@ -253,64 +253,47 @@ UPDATE users SET password_hash = '__retired_no_login__' WHERE username = 'demo';
 
 ---
 
-## 원카드 공개 상태 (`MIRBOARD_ONECARD_STATUS`, D-128)
+## 게임 공개 상태 (`MIRBOARD_<GAME>_STATUS`, D-128·D-364)
 
-원카드의 카탈로그 상태는 설정이다(`mirboard.onecard.status`, 코드 기본값은 `application.yml` — **D-131 부터 `AVAILABLE`**, 공개).
-운영에서는 시크릿으로만 덮어쓴다 — `fly.toml` 의 `[env]` 에 같은 키를 두지 않는다(두 곳에 있으면 어느 값이 이기는지 헷갈린다).
-평소에는 시크릿을 **두지 않는다**(코드 기본값 그대로 공개). 공개 전(D-131 이전)에 `AVAILABLE` 로 열어 둔 시크릿이 남아 있으면
-지운다 — 아래 "지금 값 확인".
+게임마다 카탈로그 상태가 설정이다(`mirboard.<게임>.status`). 코드 기본값은 `application.yml` 과 그 게임 `*GameDefinition` 의 `@Value` 두 곳에
+있고 같아야 한다(지금은 열한 게임 모두 같다 — 두 곳을 대조하는 정의 테스트는 원카드·구름항로·담바둑·별자리 수판·낱말 온도뿐이라 나머지 다섯은 바꿀 때
+손으로 맞춘다). 운영에서는 **시크릿으로만** 덮어쓰고 `fly.toml [env]` 에는 같은 키를 두지 않는다(두 곳에 있으면 어느 값이 이기는지 헷갈린다). 평소에는
+시크릿을 두지 않는다 — 운영 `fly.toml` 에는 덮어쓰기가 없지만 시크릿은 이 문서로 알 수 없으니 바꾸기 전에 아래 `flyctl secrets list` 로 본다(공개 전에
+넣어 둔 시크릿이 남았을 수 있다 — 표의 낱말 온도 줄).
 
-| 값 | 허브 카탈로그 | 새 원카드 방 | 진행 중인 원카드 방 |
+| 게임 | 환경 변수 | 코드 기본값 | 비고 |
 | --- | --- | --- | --- |
-| `AVAILABLE` | 보인다 | 만들 수 있다 | 정상 |
-| `COMING_SOON` | "Coming Soon" | 404 `GAME_NOT_AVAILABLE` | **끝까지 정상 진행** |
-| `DISABLED` | 안 보인다 | 404 `GAME_NOT_AVAILABLE` | **멈춘다** — 액션은 `GAME_NOT_AVAILABLE`, resync 404, 봇·턴·경쟁 타이머가 오류로 멈추고 '나가기'도 404. 방은 마지막 입장부터 6시간(방 해시 TTL)까지 IN_GAME 으로 남고 결과는 기록되지 않는다 |
+| 티츄 | `MIRBOARD_TICHU_STATUS` | `AVAILABLE` | D-168 로 잠깐 `fly.toml [env]` 에서 `COMING_SOON`, D-184 로 그 줄을 지워 다시 엶 |
+| 스컬킹 | `MIRBOARD_SKULLKING_STATUS` | `AVAILABLE` | 티츄와 같음 |
+| 원카드 | `MIRBOARD_ONECARD_STATUS` | `AVAILABLE` | D-131 공개. 운영 점검은 아래 "원카드 운영" |
+| 얏추(코드 이름 요트) | `MIRBOARD_YACHT_STATUS` | `AVAILABLE` | D-200 공개 |
+| 오목 | `MIRBOARD_OMOK_STATUS` | `AVAILABLE` | D-190 공개 |
+| 구름항로 | `MIRBOARD_CLOUDROUTE_STATUS` | `AVAILABLE` | D-214 공개 |
+| 씨앗포 | `MIRBOARD_ARTILLERY_STATUS` | `AVAILABLE` | D-223 공개. 매치 표 `V16__artillery_match.sql`(배포 때 Flyway) |
+| 담바둑 | `MIRBOARD_DAMBADUK_STATUS` | `AVAILABLE` | D-281 공개(그전까지 `DISABLED`). 매치 표 `V21__dambaduk_match.sql` |
+| 별자리 수판 | `MIRBOARD_STAR_SQUARE_STATUS` | `AVAILABLE` | D-287 공개. 매치 표 `V22__star_square_match.sql`, 퍼즐은 jar 안 자원 4개(약 140KB — 기동 때 읽고 하나라도 없으면 기동 실패), 시간 배율 `mirboard.starsquare.time-scale` 은 운영 1.0(통합 테스트 전용) |
+| 낱말 온도 | `MIRBOARD_WORD_TEMP_STATUS` | `AVAILABLE` | D-330 공개(그전까지 `DISABLED`). 공개 전에 넣어 둔 시크릿 `=AVAILABLE` 은 값이 같아 지워도 된다. 자원·실시간 채점은 아래 "낱말 온도" |
+| 윷마당 | `MIRBOARD_YUTMADANG_STATUS` | `AVAILABLE` | D-351 공개(그전까지 `DISABLED`). 매치 표 `V27__yut_madang.sql` |
 
-**D-200 — 요트도 같은 손잡이가 있다**: `MIRBOARD_YACHT_STATUS`(코드 기본 `AVAILABLE` — 공개). 되돌리기·확인은 아래 원카드 명령에서
-이름만 바꾼다(`flyctl secrets set MIRBOARD_YACHT_STATUS=COMING_SOON -a mirboard`, 다시 열기는 `unset`). 진행 중인 판은 끝까지 간다.
+| 값 | 허브 카탈로그 | 새 방 만들기 | 이미 있는 대기 중인 방 | 진행 중인 판 |
+| --- | --- | --- | --- | --- |
+| `AVAILABLE` | 보인다 | 된다 | 입장·준비·시작 | 정상 |
+| `COMING_SOON` | 'Coming Soon' 배지(공개 게임 뒤) | 404 `GAME_NOT_AVAILABLE` | 그대로 입장·준비·시작이 된다(막는 것은 방 만들기뿐) | 끝까지 정상 |
+| `DISABLED` | 안 보인다 | 404 `GAME_NOT_AVAILABLE` | 입장·설정·준비 풀기는 되고, 준비·시작·시작 카운트다운은 404 `GAME_NOT_AVAILABLE`(Lua 전에 거절 — 판이 시작되지 않는다) | 끝까지 정상(D-364 — 액션·resync·봇·타이머·'나가기'·탈주·결과 기록). 정상 종료면 대기실로 돌아가지만 그 방은 다시 시작할 수 없다 |
 
-**D-214 — 구름항로도 같은 손잡이**: `MIRBOARD_CLOUDROUTE_STATUS`(기본값 `AVAILABLE` — `application.yml` 과 정의의 `@Value` 두 곳, 같아야 한다). 운영 `fly.toml` 에는 덮어쓰기 줄을 두지 않는다.
-되돌리기·다시 열기·값 확인은 아래 원카드 명령에서 키 이름만 바꾼다. 표의 동작(진행 중인 판·`DISABLED` 의 멈춤)도 같다.
-
-**D-168 — 티츄·스컬킹도 같은 손잡이가 있다**: `MIRBOARD_TICHU_STATUS`·`MIRBOARD_SKULLKING_STATUS`. 2026-10-30~11-09 에는 원카드만 하려고
-`fly.toml [env]` 에 둘 다 `COMING_SOON` 이었고, **D-184(2026-11-09)로 그 두 줄을 지워 다시 열었다**. 지금 운영 `fly.toml` 에는 게임 공개 상태
-덮어쓰기가 없다 — 모든 게임이 코드 기본값을 따른다. 다시 숨기려면 `MIRBOARD_<GAME>_STATUS = "COMING_SOON"` 을 넣고 배포한다(시크릿이 아니라 공개
-설정이라 배포로 바뀐다).
-
-**되돌리기는 `COMING_SOON` 으로만 한다.** 새 방만 막고 진행 중인 판은 끝까지 간다. 이미 열려 있던 WAITING 원카드 방은
-허브 목록에 남고 입장·준비·시작이 된다(막는 것은 방 만들기뿐이다).
+**되돌리기는 `COMING_SOON` 으로 한다** — 새 방만 막고 이미 있는 방과 진행 중인 판은 그대로 둔다. `DISABLED` 는 카탈로그에서까지 빼야 할 때만 쓴다
+(공개 전 게임의 기본값이 이것이다). D-364 부터는 `DISABLED` 도 진행 중인 판을 멈추지 않으므로 바꾸기 전에 방이 비었는지 확인할 필요가 없다.
 
 ```bash
-# 끄기(되돌리기) — 머신이 재시작된다
+# 되돌리기(새 방 막기) — 머신이 재시작된다. 키 이름은 위 표의 환경 변수
 flyctl secrets set MIRBOARD_ONECARD_STATUS=COMING_SOON -a mirboard
 # 다시 열기 — 시크릿을 지우면 코드 기본값(AVAILABLE)으로 돌아간다. 이것도 머신 재시작이다
 flyctl secrets unset MIRBOARD_ONECARD_STATUS -a mirboard
-# 지금 값 확인 — 이름과 digest 만 보인다(값은 안 보인다). 목록에 MIRBOARD_ONECARD_STATUS 가 없으면 코드 기본값(공개)이다.
-# 있으면 실제 상태는 허브 카탈로그로 본다(로그인 뒤 원카드 카드에 'Coming Soon' 이 붙었는가). 공개 전에 AVAILABLE 로
-# 열어 둔 것이면 위 unset 으로 지워 코드 기본값을 따르게 한다.
+# 지금 값 확인 — 이름과 digest 만 보인다(값은 안 보인다). 목록에 그 키가 없으면 코드 기본값이다.
+# 있으면 실제 상태는 허브 카탈로그로 본다(그 게임 카드에 'Coming Soon' 이 붙었는가, 아예 없는가).
 flyctl secrets list -a mirboard
 ```
 
-- **`DISABLED` 는 진행 중인 원카드 방도 대기 중인 방도 없을 때만.** 경과 시간으로는 보장되지 않는다 — `COMING_SOON` 뒤에도 남은
-  WAITING 방은 입장·준비·시작될 수 있고, 방 해시 TTL(6시간)은 **입장할 때마다** 다시 걸린다(게임 상태 키는 저장할 때마다
-  6시간씩 밀린다). Redis 에서 직접 확인한 뒤에만 바꾼다 — 아래 출력에 `IN_GAME` 줄도 `WAITING` 줄도 없을 때(빈 출력이거나
-  `FINISHED` 만):
-
-  ```bash
-  flyctl ssh console -a mirboard-redis
-  # 머신 안(sh)에서 — REDISCLI_AUTH 에 Redis 비밀번호(시크릿 REDIS_PASSWORD)를 넣는다
-  export REDISCLI_AUTH="$REDIS_PASSWORD"
-  redis-cli --scan --pattern 'room:*' | while read -r k; do
-    [ "$(redis-cli TYPE "$k")" = hash ] && [ "$(redis-cli HGET "$k" gameType)" = ONE_CARD ] && echo "$k $(redis-cli HGET "$k" status)"
-  done
-  ```
-
-  (`room:*` 키 가운데 해시이고 `gameType` 이 `ONE_CARD` 인 것만 — 방 해시다. `redis-cli` 7.4 의 `--scan` 에는 `--type` 이
-  없어서 키마다 `TYPE` 을 본다. 스크립트는 `redis:7-alpine` 에서 검증했다 — 운영 머신 셸에 `REDIS_PASSWORD` 가 보이는지는
-  처음 쓸 때 한 번 확인한다.)
-
-  `WAITING` 방은 `DISABLED` 뒤에도 입장·준비·시작되고(시작 경로에 게임 상태 검사가 없다) 시작하는 순간 위 표의 '멈춘다'가
-  된다. `COMING_SOON` 은 새 방을 막으므로 `IN_GAME`·`WAITING` 줄은 늘지 않는다 — 비워질 때까지 기다린다.
 - **잘못된 값은 앱 전체 기동 실패다**(빈 값·오타 — 의도된 fail-fast). 사고 중에 쓰는 손잡이이므로 값은 위 명령을
   그대로 복사한다(대문자).
 - **시크릿 변경은 앱 전체 재시작이다** — 다른 게임의 진행 중 방도 끊긴다. 콜드 스타트 ~100초가 탈주 유예 180초(D-158) 안쪽이지만 넉넉하지 않다
@@ -319,6 +302,9 @@ flyctl secrets list -a mirboard
   내보내진다(혼자면 방 소멸). 재시작 순간 봇
   차례였던 방은 클라가 다시 붙을 때(resync·게임 토픽 구독) 진행 킥이 봇 루프와 사라진 경쟁 타이머를 다시 건다(D-130) — 판이
   멈춘 채 남지 않는다.
+
+## 원카드 운영 (D-128~D-131)
+
 - **머신은 1대로 둔다**(`fly scale count 1`). 진행 킥은 **이 인스턴스의** 봇 루프만 보고(다른 인스턴스의 루프 위에 겹쳐 걸면
   봇이 지연 없이 연달아 둔다), 같은 방 킥 합치기(D-131)도 인스턴스 메모리다. 엔진 타이머·턴 데드라인은 Redis 라 인계되지만,
   원카드 경쟁 창의 정확도는 단일 폴러 지연을 그대로 받는다(`docs/plans/onecard.md` §8 남은 후속 — 봇 차례도 데드라인으로).
@@ -360,7 +346,7 @@ FINISHED 전이·티츄 칩 정산과 리매치 대기). 대신 Sentry 에 ERROR
 
 1. `flyctl scale show -a mirboard` — app 머신이 **1대**다(위 "머신은 1대로 둔다". Fly 는 첫 배포 때 HA 기본으로 2대를 만들기도 한다 —
    2대면 `flyctl scale count 1 -a mirboard`).
-2. `flyctl secrets list -a mirboard` — `MIRBOARD_ONECARD_STATUS` 가 **없다**(있으면 위 "지금 값 확인"대로 지운다).
+2. `flyctl secrets list -a mirboard` — `MIRBOARD_ONECARD_STATUS` 가 **없다**(있으면 위 "게임 공개 상태"의 다시 열기로 지운다).
 3. 허브의 원카드 카드에 'Coming Soon' 이 없고, 원카드 4인 봇 채우기 방 한 판이 끝까지 간다 — 내 차례 카운트다운이 줄고
    0 에서 자동으로 먹으며, 1장 남으면 경쟁 버튼이 뜬다(`docs/qa-scenarios.md` "원카드 게임판 확인").
 4. 그 판이 끝난 뒤 `flyctl logs -a mirboard --no-tail | grep "OneCard race resolved"` 가 1줄 이상 나온다(위 "경쟁 튜닝" — `--no-tail` 없이
@@ -370,69 +356,9 @@ FINISHED 전이·티츄 칩 정산과 리매치 대기). 대신 Sentry 에 ERROR
 ---
 
 
-## 오목 공개 상태 (`MIRBOARD_OMOK_STATUS`, D-190)
+## 낱말 온도 — 자원·실시간 채점 (`ANTHROPIC_API_KEY`, D-310·D-316·D-317·D-330)
 
-원카드와 같은 손잡이다 — 코드 기본값 `AVAILABLE`(공개), 운영에서는 시크릿으로만 덮어쓰고 `fly.toml [env]` 에는 두지 않는다. 값의 뜻도 같다
-(`COMING_SOON` — 카탈로그 "준비 중"·새 방 거절, `DISABLED` — 카탈로그에서도 뺌, 진행 중인 방은 그대로 끝까지).
-
-```bash
-# 되돌리기(새 오목 방 막기)
-flyctl secrets set MIRBOARD_OMOK_STATUS=COMING_SOON -a mirboard
-# 다시 열기(시크릿을 지워 코드 기본값 — 공개)
-flyctl secrets unset MIRBOARD_OMOK_STATUS -a mirboard
-```
-
-## 씨앗포 공개 상태 (`MIRBOARD_ARTILLERY_STATUS`, D-223)
-
-오목과 같은 손잡이다 — 코드 기본값 `AVAILABLE`(공개), 운영에서는 시크릿으로만 덮어쓰고 `fly.toml [env]` 에는 두지 않는다(`COMING_SOON` — 카탈로그
-"준비 중"·새 방 거절, `DISABLED` — 카탈로그에서도 뺌, 진행 중인 방은 끝까지). 매치 테이블은 `V16__artillery_match.sql`(배포 때 Flyway 가 적용).
-
-```bash
-# 되돌리기(새 씨앗포 방 막기)
-flyctl secrets set MIRBOARD_ARTILLERY_STATUS=COMING_SOON -a mirboard
-# 다시 열기(시크릿을 지워 코드 기본값 — 공개)
-flyctl secrets unset MIRBOARD_ARTILLERY_STATUS -a mirboard
-```
-## 담바둑 공개 상태 (`MIRBOARD_DAMBADUK_STATUS`, D-274·D-281)
-
-오목·씨앗포와 같은 손잡이다 — 코드 기본값 `AVAILABLE`(공개, D-281 — 그전까지 `DISABLED`), 운영에서는 시크릿으로만 덮어쓰고 `fly.toml [env]` 에는
-두지 않는다(`COMING_SOON` — 카탈로그 "준비 중"·새 방 거절, `DISABLED` — 카탈로그에서도 뺌, 진행 중인 방은 끝까지). 매치 테이블은
-`V21__dambaduk_match.sql`(배포 때 Flyway 가 적용).
-
-```bash
-# 되돌리기(새 담바둑 방 막기)
-flyctl secrets set MIRBOARD_DAMBADUK_STATUS=COMING_SOON -a mirboard
-# 다시 열기(시크릿을 지워 코드 기본값 — 공개)
-flyctl secrets unset MIRBOARD_DAMBADUK_STATUS -a mirboard
-```
-## 별자리 수판 공개 상태 (`MIRBOARD_STAR_SQUARE_STATUS`, D-287)
-
-오목·씨앗포와 같은 손잡이다 — 코드 기본값 `AVAILABLE`(공개 — `application.yml` 과 `StarSquareGameDefinition` 의 `@Value`, 테스트가 둘을 대조한다),
-운영에서는 시크릿으로만 덮어쓰고 `fly.toml [env]` 에는 두지 않는다(`COMING_SOON` — 카탈로그 "준비 중"·새 방 거절, `DISABLED` — 카탈로그에서도 뺌,
-진행 중인 방은 끝까지). 매치 테이블은 `V22__star_square_match.sql`(배포 때 Flyway 가 적용), 퍼즐은 서버 jar 안의 자원 4개(약 140KB — 기동 때 읽고 하나라도
-없으면 기동 실패). 시간 배율 `mirboard.starsquare.time-scale` 은 운영 1.0 그대로(통합 테스트 전용).
-
-```bash
-# 되돌리기(새 별자리 수판 방 막기)
-flyctl secrets set MIRBOARD_STAR_SQUARE_STATUS=COMING_SOON -a mirboard
-# 다시 열기(시크릿을 지워 코드 기본값 — 공개)
-flyctl secrets unset MIRBOARD_STAR_SQUARE_STATUS -a mirboard
-```
-## 낱말 온도 — 공개 상태·실시간 채점 (`MIRBOARD_WORD_TEMP_STATUS`·`ANTHROPIC_API_KEY`, D-310·D-316·D-317·D-330)
-
-**공개 상태**: 코드 기본값 **`AVAILABLE`**(공개, D-330 — 그전까지 `DISABLED`. `application.yml` 과 `WordTempGameDefinition` 의 `@Value`,
-테스트가 둘을 대조한다). 오목·씨앗포·담바둑·별자리 수판과 같은 손잡이다 — 운영에서는 시크릿으로만 덮어쓰고 `fly.toml [env]` 에는 두지 않는다
-(`COMING_SOON` — 카탈로그 "준비 중"·새 방 거절, `DISABLED` — 카탈로그에서도 뺌, 진행 중인 방은 끝까지). 공개 전에 미리 열려고 넣어 둔 운영 시크릿
-`MIRBOARD_WORD_TEMP_STATUS=AVAILABLE` 은 이 기본값이 배포된 뒤에는 지워도 된다(값이 같다).
-
-```bash
-# 공개 배포 뒤 정리(코드 기본값과 같은 시크릿 지우기 — 선택)
-flyctl secrets unset MIRBOARD_WORD_TEMP_STATUS -a mirboard
-# 되돌리기(새 낱말 온도 방 막기)
-flyctl secrets set MIRBOARD_WORD_TEMP_STATUS=COMING_SOON -a mirboard
-# 다시 열기(시크릿을 지워 코드 기본값 — 공개)
-flyctl secrets unset MIRBOARD_WORD_TEMP_STATUS -a mirboard
-```
+공개 상태(`MIRBOARD_WORD_TEMP_STATUS`)는 위 "게임 공개 상태" 표를 따른다.
 
 매치·캐시 테이블은 `V25__word_temp.sql`(배포 때 Flyway 가 적용), 낱말 자원(은행 351·표 v2 약 490KB·금칙어·기준문)은 서버 jar 안에 있고 기동 때 읽는다
 (힙 약 1.4MB — 하나라도 없거나 어긋나면 기동 실패). 시간 배율 `mirboard.wordtemp.time-scale` 은 운영 1.0 그대로(통합 테스트 전용).
@@ -598,9 +524,25 @@ flyctl auth token
 gh secret set FLY_API_TOKEN --body "<위 명령의 출력>"
 ```
 
-배포 전 게이트는 클라 `tsc`+`vitest` + 서버 컴파일까지입니다. 전체 통합 테스트는 CI
+배포 전 게이트는 마이그레이션 번호 순서(아래) + 클라 `tsc`+`vitest` + 서버 컴파일까지입니다. 전체 통합 테스트는 CI
 워크플로가 담당합니다 — 배포 경로에서 Testcontainers 를 또 돌리면 배포가 20분씩 걸립니다.
 `concurrency: deploy-production` + `cancel-in-progress: false` 로 배포 중간 취소를 막습니다.
+
+### 마이그레이션 번호 순서 (D-360)
+
+`deploy.yml` 의 '마이그레이션 번호 순서' 단계가 빌드 전에 `scripts/check-migrations.sh` 로 새 `V*.sql` 이 모두 **마지막으로 성공한 배포
+커밋**(없으면 푸시 전 커밋)의 최대 번호보다 큰지 본다(같은 번호 둘·`V<정수>__<설명>.sql` 꼴이 아닌 이름도 막는다). 운영 Flyway 는
+out-of-order 를 켜지 않아, 운영 DB 에 V{N} 이 적용된 뒤 더 낮은 번호가 들어오면 기동 검증이 실패해 앱이 뜨지 않는다 — CI 의 IT 는
+매번 빈 DB 라 못 잡는다. PR CI 도 대상 브랜치를 기준으로 같은 검사를 한다.
+
+막혔을 때(로그 `ERROR: V… 은 이미 있는 V… 보다 낮거나 같다 — 다음 번호는 V…`):
+
+1. 그 파일의 **번호만** 로그가 말한 다음 번호(main 최대 + 1)로 바꾼다 — `git mv` 로 이름만, 내용은 그대로(막힌 배포는 운영 DB 에 아무것도
+   적용하지 않았다). 같은 번호를 쓰는 다른 작업이 있으면 그쪽 번호와도 겹치지 않게.
+2. **새 커밋**으로 main 에 푸시한다 — 그 푸시가 다시 배포다. 되돌리기·강제 푸시는 필요 없다(기준이 마지막 성공 배포 커밋이라 막힌 커밋은
+   기준이 되지 않는다). 수동으로 다시 돌리려면 Actions → Deploy → Run workflow(같은 기준).
+
+로컬에서 미리 보기: `./scripts/check-migrations.sh origin/main HEAD`.
 
 ---
 

@@ -424,6 +424,65 @@ describe('starSquareStore', () => {
     expect(st().peers).toEqual({});
   });
 
+  it('D-339 숫자 옮기기 — 이미 쓴 숫자를 다른 칸에 넣으면 옮긴 기록(별 날아가기), 새 숫자·지우기는 기록하지 않는다', () => {
+    act(() => {
+      st().select(1);
+      st().place(7);
+    });
+    expect(st().lastMove).toBeNull();
+    act(() => {
+      st().select(2);
+      st().place(7);
+    });
+    expect(st().lastMove).toEqual({ from: 1, to: 2, value: 7, seq: 1 });
+    act(() => {
+      st().select(3);
+      st().place(7);
+    });
+    expect(st().lastMove).toMatchObject({ from: 2, to: 3, seq: 2 });
+    act(() => {
+      st().place(0);
+    });
+    expect(st().lastMove?.seq).toBe(2);
+    // 다시 받은 판은 연출을 비운다
+    seedStore();
+    expect(st().lastMove).toBeNull();
+  });
+
+  it('D-339 끝의 출처 — 이벤트로 받은 퍼즐 끝·판 끝만 freshEnd, 스냅샷·다음 퍼즐은 아니다. 내 완성 시간을 퍼즐마다 기억', () => {
+    expect(st().freshEnd).toBe(false);
+    ev('SOLVED', { seat: 0, place: 1, elapsedMs: 30_000 });
+    expect(st().mySolves).toEqual({ 0: { size: 3, elapsedMs: 30_000 } });
+    ev('PUZZLE_ENDED', {
+      index: 0,
+      reason: 'ALL_SOLVED',
+      results: [{ seat: 0, rank: 1, points: 1, solved: true, elapsedMs: 30_000, filled: 9, lines: 8, deserted: false }],
+      grids: [LO_SHU, LO_SHU],
+      solution: LO_SHU,
+      totals: [1, 0],
+      nextInMs: 8_000,
+    });
+    expect(st().freshEnd).toBe(true);
+    ev('PUZZLE_STARTED', { index: 1, count: 3, size: 3, magicSum: 15, clues: LO_SHU_CLUES, limitMs: 60_000, filled: 2, lines: 0 });
+    expect(st().freshEnd).toBe(false);
+    expect(st().mySolves[0]).toEqual({ size: 3, elapsedMs: 30_000 });
+    ev('MATCH_ENDED', { reason: 'LAST_SEAT', placements: [{ seat: 0, rank: 1, points: 1, firsts: 1, deserted: false }] });
+    expect(st().freshEnd).toBe(true);
+    // 결과를 스냅샷으로 다시 받으면 이미 지난 순간이다
+    seedStore({ phase: 'ENDED', result: { reason: 'LAST_SEAT', placements: [] } });
+    expect(st().freshEnd).toBe(false);
+  });
+
+  it('D-339 다시 받은 스냅샷 — 지금 퍼즐을 내가 완성했으면 걸린 시간을 안다', () => {
+    seedStore({ puzzleIndex: 1, seats: [seat(0, { solved: true, solvePlace: 1, elapsedMs: 12_000 }), seat(1)] }, {
+      puzzleIndex: 1,
+      grid: LO_SHU,
+      version: 2,
+      solved: true,
+    });
+    expect(st().mySolves).toEqual({ 1: { size: 3, elapsedMs: 12_000 } });
+  });
+
   it('준비 단계는 판이 없다', () => {
     seedStore({ phase: 'INTRO', size: 0, magicSum: 0, clues: null, seats: [seat(0), seat(1)] }, null);
     expect(st().board).toEqual([]);

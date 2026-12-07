@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import type { YutBoardView, YutPieceView } from '@/types/yutmadang';
+import { OTHERS_GAIN, yutMadangCues } from './yutMadangSfx';
+import { useYutMadangStore, type YutMadangRoomState } from './yutMadangStore';
+
+const piece = (n: number, node = -1): YutPieceView => ({
+  piece: n,
+  where: node >= 0 ? 'BOARD' : 'HOME',
+  node,
+  route: null,
+  index: 0,
+  charmed: false,
+  hidden: false,
+});
+
+function state(board: YutBoardView): YutMadangRoomState {
+  return {
+    ...useYutMadangStore.getState(),
+    mode: 'SOLO',
+    seats: [0, 1].map((seat) => ({ seat, side: seat, bot: false, out: false, handCount: 0, choosing: false })),
+    board,
+  };
+}
+
+const EMPTY: YutBoardView = { sides: [[piece(0), piece(1)], [piece(0), piece(1)]], totems: [] };
+const moved = (over: Record<string, unknown>) => ({
+  type: 'PIECE_MOVED',
+  payload: { seat: 0, side: 0, pieces: [0], result: 'GAE', card: null, path: [1, 2], to: 2, captured: [], warded: [], bok: false, throwsLeft: 0, results: [], board: EMPTY, ...over },
+});
+const names = (cues: ReturnType<typeof yutMadangCues>) => cues.map((c) => c.cue);
+
+/** 이벤트 → 소리 표(`yutMadangSfx` 머리 주석)를 붙잡는다. */
+describe('윷마당 효과음 표', () => {
+  it('던지기는 결과마다 다른 가락(level 0~5)이고 남의 것은 작다', () => {
+    const s = state(EMPTY);
+    const thrown = (seat: number, result: string) =>
+      yutMadangCues({ type: 'YUT_THROWN', payload: { seat, sticks: 0, result, forced: false, throwsLeft: 0, results: [] } }, s, s, 0);
+    expect(thrown(0, 'BACK_DO')).toEqual([{ cue: 'yut.land', level: 0, gain: 1 }]);
+    expect(thrown(0, 'MO')).toEqual([{ cue: 'yut.land', level: 5, gain: 1 }]);
+    expect(thrown(1, 'GEOL')).toEqual([{ cue: 'yut.land', level: 3, gain: OTHERS_GAIN }]);
+  });
+
+  it('말 놓기 — 그냥 놓기·업기·나기를 가른다', () => {
+    const s = state(EMPTY);
+    expect(names(yutMadangCues(moved({}), s, s, 0))).toEqual(['piece.step']);
+    const mineThere = state({ sides: [[piece(0), piece(1, 2)], EMPTY.sides[1]], totems: [] });
+    expect(names(yutMadangCues(moved({}), mineThere, s, 0))).toEqual(['piece.stack']);
+    expect(names(yutMadangCues(moved({ to: -1 }), s, s, 0))).toEqual(['piece.finish']);
+  });
+
+  it('잡기 — 내가 잡으면 주인공 소리, 내 말이 잡히면 낮은 소리(주인공)로 바뀐다. 복 칸은 뒤에 붙는다', () => {
+    const s = state(EMPTY);
+    const iCapture = yutMadangCues(moved({ captured: [[1, 0]], bok: true }), s, s, 0);
+    expect(names(iCapture)).toEqual(['piece.step', 'piece.capture', 'bok.open']);
+    expect(iCapture[1].priority).toBe(true);
+    const iAmCaught = yutMadangCues(moved({ captured: [[1, 0]] }), s, s, 1);
+    expect(names(iAmCaught)).toEqual(['piece.step', 'piece.home']);
+    expect(iAmCaught.filter((c) => c.priority)).toHaveLength(1);
+    const watching = yutMadangCues(moved({ captured: [[1, 0]] }), s, s, -1);
+    expect(watching[1]).toMatchObject({ cue: 'piece.capture', priority: false });
+  });
+
+  it('카드 — 쓰면 card.use, 안 받기는 조용하다', () => {
+    const s = state(EMPTY);
+    const used = { seat: 1, card: 'JULDARIGI', targetSeat: null, node: null, handover: null, rethrow: null, rethrowSticks: null, sentHome: [], warded: [], throwsLeft: 1, results: [], board: EMPTY };
+    expect(names(yutMadangCues({ type: 'CARD_USED', payload: used }, s, s, 0))).toEqual(['card.use']);
+    expect(names(yutMadangCues({ type: 'CARD_USED', payload: { ...used, card: 'GOSSAUM', sentHome: [[0, 1]] } }, s, s, 0))).toEqual(['card.use', 'piece.home']);
+    expect(yutMadangCues({ type: 'CARD_GAINED', payload: { seat: 0, handCount: 0, took: false } }, s, s, 0)).toEqual([]);
+    expect(names(yutMadangCues({ type: 'CARD_GAINED', payload: { seat: 0, handCount: 1, took: true } }, s, s, 0))).toEqual(['card.draw']);
+  });
+});

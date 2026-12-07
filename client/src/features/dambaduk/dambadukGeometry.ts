@@ -74,3 +74,14 @@ export const DIR_LABEL: Record<DambadukDir, string> = { UP: '위', RIGHT: '오�
 export function pathLabel(path: readonly DambadukDir[]): string {
   return path.map((d) => DIR_LABEL[d]).join(' → ');
 }
+
+/** D-338 — 길이 지나는 칸(출발 · 방향이 꺾이는 칸 · 도착). 곧은 길이면 [출발, 도착] 둘, 꺾은 길이면 셋 이상. 그림용 — 판정이 아니다. */
+export function pathWaypoints(from: DambadukCell, path: readonly DambadukDir[]): DambadukCell[] {
+  const pts = [from];
+  let at = from;
+  path.forEach((d, i) => {
+    at = step(at, d);
+    if (i === path.length - 1 || path[i + 1] !== d) pts.push(at);
+  });
+  return pts;
+}

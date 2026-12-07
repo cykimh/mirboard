@@ -262,6 +262,40 @@
 }
 /* motion-off:end */
 
+/* D-331·D-333 — 앱 공통 연출(30): 동작 줄이기면 튀어나오기·숫자 팝·반짝임을 멈춘다(숫자·문구·카드는 그대로 보인다). */
+@media (prefers-reduced-motion: reduce) {
+  :root:not(.motion-forced) .fx-pop-in,
+  :root:not(.motion-forced) .fx-count-digit,
+  :root:not(.motion-forced) .fx-rating,
+  :root:not(.motion-forced) .fx-tier-pop,
+  :root:not(.motion-forced) .fx-sparkle {
+    animation: none;
+  }
+}
+
+/* motion-off:begin — 위 동작 줄이기 블록의 짝(D-291). 메뉴에서 연출을 끄면 OS 설정과 무관하게 같은 규칙이 적용된다. 손으로 고치지 말고 위 블록을 고친 뒤 똑같이 맞출 것(motionForced.test 가 대조). */
+:root.motion-off .fx-pop-in,
+:root.motion-off .fx-count-digit,
+:root.motion-off .fx-rating,
+:root.motion-off .fx-tier-pop,
+:root.motion-off .fx-sparkle {
+  animation: none;
+}
+/* motion-off:end */
+
+/* D-366 — 메인 칸 접기(app-pop.css 의 .hub-fold): 동작 줄이기면 말리는 전환 없이 바로 접고 편다(접힌 칸은 그대로 숨는다). */
+@media (prefers-reduced-motion: reduce) {
+  :root:not(.motion-forced) .hub-fold {
+    transition: none;
+  }
+}
+
+/* motion-off:begin — 위 동작 줄이기 블록의 짝(D-291). 메뉴에서 연출을 끄면 OS 설정과 무관하게 같은 규칙이 적용된다. 손으로 고치지 말고 위 블록을 고친 뒤 똑같이 맞출 것(motionForced.test 가 대조). */
+:root.motion-off .hub-fold {
+  transition: none;
+}
+/* motion-off:end */
+
 /* D-193·D-195 — 휴대폰 폭에서 오목판은 화면 폭을 거의 다 쓴다(양쪽 4px, 판 틀 3px). 위아래 몫도 줄인다(틈 6px, 판 말고 세로 몫 260px 안쪽). */
 @media (max-width: 720px) {
   .om-table {
@@ -1103,18 +1137,19 @@
     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
     gap: 4px;
   }
+  /* D-339 — 카드 높이는 한 줄로 고정한다(남이 완성해 도장이 붙어도 두 줄이 되며 판·숫자판을 밀지 않게). 자리가 모자라면 이름이 줄어든다 */
   .sq-seat {
     flex-direction: row;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     gap: 2px 6px;
-    min-height: 26px;
+    height: 30px;
     padding: 2px 8px 5px;
     font-size: 12px;
   }
-  /* 이름 줄은 96px 아래로 줄지 않는다 — 끊김 표시·[내보내기]가 붙어 자리가 모자라면 그것들이 다음 줄로 내려간다 */
   .sq-seat-head {
-    flex: 1 1 96px;
+    flex: 1 1 0;
+    min-width: 0;
   }
   .sq-seat-points {
     flex: none;
@@ -1151,6 +1186,7 @@
     align-self: center;
     padding: 0 5px;
     font-size: 11px;
+    line-height: 15px;
   }
   /* 끊김·나감 표시와 [내보내기]도 한 줄 안에 들게 작게(누르는 [내보내기]만 높이를 남긴다) */
   .sq-seat .sq-badge {
@@ -1160,7 +1196,7 @@
     align-self: center;
   }
   .sq-seat button.sq-badge {
-    min-height: 28px;
+    min-height: 24px;
   }
   .sq-status {
     font-size: 12px;
@@ -1347,7 +1383,10 @@
     transition: none !important;
   }
   :root:not(.motion-forced) .sq-fx-layer,
-  :root:not(.motion-forced) .sq-seat-meteor {
+  :root:not(.motion-forced) .sq-seat-meteor,
+  :root:not(.motion-forced) .sq-fly-star,
+  :root:not(.motion-forced) .sq-cell-vacate,
+  :root:not(.motion-forced) .sq-seat-spark {
     display: none;
   }
 }
@@ -1362,7 +1401,10 @@
   transition: none !important;
 }
 :root.motion-off .sq-fx-layer,
-:root.motion-off .sq-seat-meteor {
+:root.motion-off .sq-seat-meteor,
+:root.motion-off .sq-fly-star,
+:root.motion-off .sq-cell-vacate,
+:root.motion-off .sq-seat-spark {
   display: none;
 }
 /* motion-off:end */
@@ -1408,8 +1450,8 @@
     flex-basis: 28%;
     font-size: 15px;
   }
-  /* D-323 — 좁은 화면: [이상해요]가 있는 줄은 "통과" 딱지를 뺀다(초록 줄과 아래 판정 줄이 이미 말한다) */
-  .wt-hint:has(.wt-flag) .wt-hint-tag {
+  /* D-323·D-337 — 좁은 화면: 고르는 모드에서 [이상해요]가 있는 줄은 딱지 칸을 통째로 뺀다(줄의 색이 이미 말한다 — 관 길이는 줄마다 같게) */
+  .wt-hint:has(.wt-flag) .wt-hint-tags {
     display: none;
   }
   .wt-round-now {
@@ -1482,6 +1524,157 @@
   }
 }
 
+/* D-337 — PC(1024px~): 화면을 쓴다. 판 폭 1440px 까지, 글자·온도계·알약 한 단계 크게. 판이 진행 중이면(판 끝 카드가 없으면) 게임판이
+   화면 높이에 맞춰 서고, 왼쪽 힌트 판 칸이 남은 높이를 다 채우며 그 안에서만 스크롤한다(최신이 위 그대로). 오른쪽 칸(입력·차수 결과·
+   정답 공개·[다음으로])은 같은 줄 위에 붙어 따라 내려올 필요가 없다 — 넘치면 그 칸만 스크롤. 휴대폰·태블릿(~1023px)은 그대로.
+   무대의 직계 자식: 단계 머리(.wt-phase)·라운드 띠·낱말 고르기·기다림은 전체 폭, 힌트 판은 왼쪽, 결과·정답 공개·출제자·추리 칸은 오른쪽. */
+@media (min-width: 1024px) {
+  /* 앱 뿌리(#root)의 폭 상한 1080px 을 이 게임판에서만 푼다(별자리 `#root:has(.sq-table)` 와 같은 길). 위아래 여백도 줄여 판이 화면 높이를 쓴다 */
+  #root:has(.wt-table) {
+    max-width: 1488px;
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+  .wt-table {
+    max-width: 1440px;
+    gap: 12px;
+    padding: 0 24px 20px;
+  }
+  .wt-header {
+    margin: 0 -24px;
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+  .wt-stage {
+    grid-template-columns: minmax(0, 1.35fr) minmax(380px, 1fr);
+    gap: 16px 20px;
+  }
+  .wt-stage > .wt-turn-end {
+    grid-column: 2;
+  }
+  /* 글자 한 단계 */
+  .wt-badge {
+    font-size: 15px;
+  }
+  .wt-seat {
+    padding: 8px 12px;
+    font-size: 15px;
+  }
+  .wt-seat-status {
+    font-size: 14px;
+  }
+  .wt-phase-title {
+    font-size: 20px;
+  }
+  .wt-attempt {
+    padding: 4px 12px 3px;
+    font-size: 15px;
+  }
+  .wt-attempt-stake {
+    font-size: 12.5px;
+  }
+  .wt-board-title,
+  .wt-round-head {
+    font-size: 15px;
+  }
+  .wt-round-wrong {
+    font-size: 14px;
+  }
+  .wt-round-no {
+    font-size: 17px;
+  }
+  .wt-panel-title {
+    font-size: 18px;
+  }
+  .wt-panel-help,
+  .wt-verdict,
+  .wt-status,
+  .wt-guess-name,
+  .wt-input-why {
+    font-size: 15px;
+  }
+  .wt-result-summary {
+    font-size: 17px;
+  }
+  .wt-guess-word {
+    font-size: 21px;
+  }
+  .wt-input {
+    height: 50px;
+    font-size: 18px;
+  }
+  .wt-secondary,
+  .wt-primary {
+    min-height: 50px;
+    font-size: 16px;
+  }
+  /* 힌트 줄 — 낱말·온도계·숫자 */
+  .wt-hint {
+    min-height: 42px;
+    padding: 5px 12px;
+    gap: 12px;
+  }
+  .wt-hint-word {
+    font-size: 21px;
+  }
+  .wt-gauge-sm {
+    --wt-h: 14px;
+  }
+  .wt-gauge-sm .wt-gauge-num {
+    font-size: 21px;
+  }
+  .wt-hint-tags {
+    width: 58px;
+  }
+  .wt-hint-tag,
+  .wt-hint-near {
+    font-size: 13px;
+  }
+  .wt-latest {
+    font-size: 16px;
+  }
+  /* 판 끝 카드는 가운데 한 칸 — 1440px 로 퍼지면 순위 줄의 이름과 점수가 너무 멀다 */
+  .wt-table > .wt-end {
+    width: 100%;
+    max-width: 880px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+
+/* PC 에서 판이 진행 중이면 화면 높이에 맞춘다 — 힌트 판 칸이 남은 높이를 채우고 안에서 스크롤. 판 끝(.wt-end)은 평소처럼 길게 흐른다.
+   높이가 낮은 창(600px 미만)은 예전처럼 페이지가 스크롤한다. */
+@media (min-width: 1024px) and (min-height: 600px) {
+  .wt-table:not(:has(> .wt-end)) {
+    height: calc(100dvh - 24px);
+  }
+  .wt-table:not(:has(> .wt-end)) > .wt-stage {
+    flex: 1 1 auto;
+    min-height: 0;
+    grid-template-rows: auto minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .wt-table:not(:has(> .wt-end)) > .wt-stage > .wt-phase {
+    grid-row: 1;
+  }
+  .wt-table:not(:has(> .wt-end)) > .wt-stage > .wt-board {
+    grid-row: 2;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .wt-table:not(:has(> .wt-end)) > .wt-stage > .wt-result,
+  .wt-table:not(:has(> .wt-end)) > .wt-stage > .wt-turn-end,
+  .wt-table:not(:has(> .wt-end)) > .wt-stage > .wt-setter,
+  .wt-table:not(:has(> .wt-end)) > .wt-stage > .wt-guess {
+    grid-row: 2;
+    align-self: start;
+    max-height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
 @media (hover: hover) {
   .wt-cand:not(:disabled):not([aria-disabled='true']):hover {
     border-color: var(--wt-accent);
@@ -1526,6 +1719,133 @@
 /* D-328 — 도장은 사라지는 연출이 끝이다: 움직임이 꺼지면 그리지 않는다(판정은 줄 색·딱지·아래 문구가 말한다) */
 :root.motion-off .wt-pass-stamp {
   display: none;
+}
+/* motion-off:end */
+
+/* D-350 — 윷마당(31 은 미디어 0개라 여기 둔다).
+   ① 휴대폰(≤480px): 마당이 화면 폭을 다 쓴다(둥근 모서리·옆 여백 줄임), 좌석 띠·카드 글자를 조금 줄인다. 아주 좁으면(≤359px) 버튼 폭도 줄인다.
+   ② 넓은 화면(≥900px): 왼쪽 윷판 · 오른쪽 멍석 2단.
+   ③ 마우스: 누를 수 있는 것에만 떠오름.
+   ④ 동작 줄이기: 움직임을 모두 끄고 결과만 남긴다 — 잡힌 말이 튕겨 나가는 그림은 그리지 않는다(D-291 — `:root:not(.motion-forced)` 아래 + 바로 뒤 motion-off 짝). */
+@media (max-width: 480px) {
+  .ym-table {
+    padding: 8px 10px 16px;
+    border-radius: 0;
+  }
+  .ym-seat {
+    font-size: 0.8rem;
+  }
+  .ym-seat-name {
+    max-width: 7.5em;
+  }
+  .ym-mat {
+    gap: 6px 8px;
+    padding: 8px 8px 10px;
+  }
+  .ym-card-text {
+    font-size: 0.74rem;
+  }
+}
+
+@media (max-width: 359px) {
+  .ym-throw,
+  .ym-primary {
+    min-width: 104px;
+  }
+  .ym-card-art {
+    width: 34px;
+    height: 34px;
+  }
+  .ym-emblem {
+    width: 26px;
+    height: 26px;
+  }
+}
+
+@media (min-width: 900px) {
+  .ym-table {
+    max-width: 980px;
+    padding: 14px 18px 22px;
+  }
+  .ym-strip {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .ym-stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(280px, 1fr);
+    align-items: center;
+    gap: 16px;
+  }
+  .ym-board-wrap {
+    max-width: 540px;
+  }
+  .ym-mat {
+    flex-direction: column;
+    padding: 18px 12px;
+  }
+}
+
+@media (hover: hover) {
+  .ym-card-usable:hover {
+    transform: translateY(-2px);
+  }
+  button.ym-badge:hover,
+  .ym-secondary:hover,
+  .ym-new-piece:hover {
+    border-color: var(--ym-fire);
+  }
+  .ym-throw:hover,
+  .ym-primary:hover {
+    filter: brightness(1.06);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not(.motion-forced) .ym-table,
+  :root:not(.motion-forced) .ym-table *,
+  :root:not(.motion-forced) .ym-table::before,
+  :root:not(.motion-forced) .ym-table::after,
+  :root:not(.motion-forced) .ym-table *::before,
+  :root:not(.motion-forced) .ym-table *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  /* 잡힌 말이 튕겨 나가는 그림은 사라지는 연출이 끝이다 — 움직임이 꺼지면 그리지 않는다(판은 이미 서버 값) */
+  :root:not(.motion-forced) .ym-ghost {
+    display: none;
+  }
+  /* 누른 버튼·고른 카드의 자리 옮김도 뺀다(테두리·빛이 말한다) */
+  :root:not(.motion-forced) .ym-card-active,
+  :root:not(.motion-forced) .ym-throw-shaking,
+  :root:not(.motion-forced) .ym-throw:active,
+  :root:not(.motion-forced) .ym-new-piece:active,
+  :root:not(.motion-forced) .ym-primary:active,
+  :root:not(.motion-forced) .ym-secondary:active {
+    transform: none;
+  }
+}
+/* motion-off:begin — 위 동작 줄이기 블록의 짝(D-291). 메뉴에서 연출을 끄면 OS 설정과 무관하게 같은 규칙이 적용된다. 손으로 고치지 말고 위 블록을 고친 뒤 똑같이 맞출 것(motionForced.test 가 대조). */
+:root.motion-off .ym-table,
+:root.motion-off .ym-table *,
+:root.motion-off .ym-table::before,
+:root.motion-off .ym-table::after,
+:root.motion-off .ym-table *::before,
+:root.motion-off .ym-table *::after {
+  animation: none !important;
+  transition: none !important;
+}
+/* 잡힌 말이 튕겨 나가는 그림은 사라지는 연출이 끝이다 — 움직임이 꺼지면 그리지 않는다(판은 이미 서버 값) */
+:root.motion-off .ym-ghost {
+  display: none;
+}
+/* 누른 버튼·고른 카드의 자리 옮김도 뺀다(테두리·빛이 말한다) */
+:root.motion-off .ym-card-active,
+:root.motion-off .ym-throw-shaking,
+:root.motion-off .ym-throw:active,
+:root.motion-off .ym-new-piece:active,
+:root.motion-off .ym-primary:active,
+:root.motion-off .ym-secondary:active {
+  transform: none;
 }
 /* motion-off:end */
 

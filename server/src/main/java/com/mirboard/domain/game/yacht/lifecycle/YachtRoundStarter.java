@@ -47,8 +47,8 @@ public class YachtRoundStarter {
         }
         int seatCount = event.playerIds().size();
         if (seatCount < 1 || seatCount > 4) {
-            log.warn("Yacht needs 1~4 players, got {} — skipping room={}", seatCount, event.roomId());
-            return;
+            // D-364 — 조용히 건너뛰면 방이 판 상태 없는 IN_GAME 으로 남는다. 던지면 RoomService 가 방을 FINISHED 로 정리한다.
+            throw new IllegalStateException("Yacht needs 1~4 players, got " + seatCount + " — room=" + event.roomId());
         }
         // 시작에는 차례 제한·봇 좌석이 필요 없다 — 시작 시각만 쓴다(마감은 어댑터가 방 설정으로 계산). 진행 방식(D-202)은 옵션으로.
         YachtEngine engine = new YachtEngine(new GameContext(event.roomId(), event.playerIds(), 0, 0, List.of(),

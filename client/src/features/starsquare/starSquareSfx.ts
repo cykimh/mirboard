@@ -6,6 +6,13 @@ import type { StarSquareRoomState } from './starSquareStore';
 export const RIVAL_SOLVED_GAIN = 0.45;
 /** 별 켜는 소리 뒤, 별자리 선·완성 반짝임이 따라 울리기까지(초) — 같은 순간에 겹쳐 뭉개지지 않게. */
 export const LINE_AFTER_PLACE_SEC = 0.07;
+/**
+ * D-339 — 내 완성의 별똥별은 완성 반짝임(`star.complete` ≈0.75초)이 끝난 뒤에. 서버 `SOLVED` 는 마지막 숫자 뒤 0.1초쯤 오므로 이만큼 미뤄
+ * 두 소리가 겹치지 않는다. 판 끝 승패음은 게임판이 완성 무대가 끝나는 박자에 낸다(여기 표에 없다).
+ */
+export const MY_METEOR_DELAY_SEC = 0.7;
+/** 시간 끝 "땡" — 이미 다 푼 사람·관전자에게는 작게. */
+export const TIMEUP_SOFT_GAIN = 0.5;
 
 /**
  * 별자리 수판 이벤트 → 효과음(D-267 방식 — 실제로 적용한 공개 이벤트에서만, 스냅샷·첫 렌더는 울리지 않는다). 순수 함수.
@@ -15,8 +22,12 @@ export const LINE_AFTER_PLACE_SEC = 0.07;
  *   <li>`PUZZLE_STARTED` — 밤하늘이 켜지는 세 음(`star.open`). 같은 퍼즐의 늦은 프레임은 조용히.</li>
  *   <li>`SOLVED` — 별똥별(`star.solved`). 내 것은 또렷하게, 남의 것은 작게.</li>
  *   <li>`CLOSING` — 새벽 종 두 번(`star.closing`). 이미 마감 중이거나 내가 다 푼 뒤면 조용히(재촉할 사람이 아니다).</li>
- *   <li>`MATCH_ENDED` — 내 순위로 이김·짐(관전자는 조용히).</li>
+ *   <li>`PUZZLE_ENDED` — 마감·제한 시간으로 끝나면 "땡"(`star.timeup`, D-339). 아직 푸는 중이던 내게는 우선권, 다 푼 사람·관전자는 작게.
+ *       모두 완성으로 끝나면 조용히(완성음이 이미 울렸다).</li>
  * </ul>
+ *
+ * <p>판 끝 승패음(`MATCH_ENDED`)은 여기서 내지 않는다 — 완성 무대(D-339)가 끝나는 박자에 게임판이 `matchOutcomeCue` 로 낸다.
+ * 한 이벤트에 우선권 소리는 하나뿐이다(D-336).
  */
 export function starSquareCues(
   envelope: { type: string; payload: unknown },
@@ -31,17 +42,19 @@ export function starSquareCues(
     }
     case 'SOLVED': {
       const seat = (envelope.payload as { seat: number }).seat;
-      return [{ cue: 'star.solved', gain: seat === me ? 1 : RIVAL_SOLVED_GAIN }];
+      return seat === me
+        ? [{ cue: 'star.solved', delaySec: MY_METEOR_DELAY_SEC }]
+        : [{ cue: 'star.solved', gain: RIVAL_SOLVED_GAIN }];
     }
     case 'CLOSING': {
       if (before.closing || after.mySolved) return [];
       return [{ cue: 'star.closing', gain: me >= 0 ? 1 : 0.6 }];
     }
-    case 'MATCH_ENDED': {
-      if (me < 0 || !after.result) return [];
-      const mine = after.result.placements.find((p) => p.seat === me);
-      if (!mine || before.result) return [];
-      return [{ cue: mine.rank === 1 && !mine.deserted ? 'match.win' : 'match.lose' }];
+    case 'PUZZLE_ENDED': {
+      const reason = (envelope.payload as { reason: string }).reason;
+      if (reason === 'ALL_SOLVED' || before.phase !== 'PLAYING') return [];
+      const solving = me >= 0 && !before.mySolved && !(before.seats[me]?.deserted ?? false);
+      return [solving ? { cue: 'star.timeup', priority: true } : { cue: 'star.timeup', gain: TIMEUP_SOFT_GAIN }];
     }
     default:
       return [];
@@ -62,7 +75,7 @@ const okLines = (grid: readonly number[], n: number) => lineSums(grid, n).filter
  * <ul>
  *   <li>숫자 넣기·옮기기 — `star.place`, 지우기(채운 칸이 줄어듦) — `star.erase`, 되돌리기 — `star.undo`</li>
  *   <li>맞은 줄이 새로 생김 — `star.line`(늘어난 줄 수만큼 음이 붙는다)</li>
- *   <li>판이 완성처럼 보임 — `star.complete`(줄 소리 대신)</li>
+ *   <li>판이 완성처럼 보임 — `star.complete`(줄 소리 대신). 그 순간 결과의 주인공 소리라 우선권(D-336)</li>
  * </ul>
  */
 export function starSquareLocalCues(before: LocalBoardState, after: LocalBoardState): TableCueCall[] {
@@ -84,7 +97,7 @@ export function starSquareLocalCues(before: LocalBoardState, after: LocalBoardSt
 
   const gained = okLines(after.board, n) - okLines(before.board, n);
   if (looksComplete(after.board, n) && !looksComplete(before.board, n)) {
-    cues.push({ cue: 'star.complete', delaySec: LINE_AFTER_PLACE_SEC });
+    cues.push({ cue: 'star.complete', delaySec: LINE_AFTER_PLACE_SEC, priority: true });
   } else if (gained > 0) {
     cues.push({ cue: 'star.line', level: Math.min(3, gained), delaySec: LINE_AFTER_PLACE_SEC });
   }

@@ -19,6 +19,13 @@ D-97 시점에 `CLAUDE.md` 와 D-06/D-11 의 "새 게임 = 패키지 + `GameDefi
 CLAUDE.md 의 "새 게임 = Bean 추가" 문구는 이제 **인게임까지 참**이다. 남은 잔여 1파일의
 근거는 §2(칩은 포트 밖) 에 있다.
 
+**새 게임을 붙일 때의 공용 접점은 [`new-game-checklist.md`](new-game-checklist.md) 하나가 정본이다(D-360)** — 단계(S0~S4)마다
+'파일 | 무엇을 | 빠뜨리면 무엇이 잡나'. 이 문서는 포트가 왜 이 모양인지를 말하고, 무엇을 고쳐야 하는지는 체크리스트가 말한다.
+정의끼리 맞아야 하는 조건은 `GameRegistry` 가 **기동 때** 검사한다(D-360 — 모두 코드에서 나오는 값이라 운영 기동만 깨지는 일은 없고,
+조건을 모르는 새 게임 작성자도 테스트 컨텍스트에서 바로 멈춘다): id 는 영문 대문자 스네이크·중복 없음, `1 ≤ minPlayers ≤ maxPlayers`,
+`defaultPlayers` 는 그 안, `defaultTurnSeconds` 는 `turnSecondsChoices` 안, 지원 옵션의 모든 조합에서
+`minPlayers ≤ playersToStart ≤ capacityFor ≤ maxPlayers`. 어기면 게임 id 를 담은 `IllegalStateException`.
+
 ## 1. 포트 표면 — 티츄 구현에서 역산
 
 지금 인게임이 실제로 요구하는 것은 6가지이고, 기본값이 있는 **선택형 확장** 둘(⑦ 엔진 타이머 D-128, ⑧ 미리보기 D-229 — 구현 게임은 씨앗포·얏추 D-268)이 붙었다.
@@ -62,9 +69,10 @@ public interface GameEngine {                       // per-room. newEngine(ctx) 
     Optional<Object> privateView(GameState state, int seat);  // 요트는 empty
 
     // ⑥ 봇 / 타임아웃
-    List<GameAction> legalActions(GameState state, int seat);
-    default GameAction botAction(GameState state, int seat, Random random) { ... }  // 기본 균등분포
+    default List<GameAction> legalActions(GameState state, int seat) { return List.of(); }  // 인프라는 부르지 않음(D-365)
+    default GameAction botAction(GameState state, int seat, Random random) { ... }  // 기본 botFallbackAction(D-365)
     GameAction timeoutAction(GameState state, int seat);
+    default GameAction botFallbackAction(GameState state, int seat) { ... }  // 봇 수 실패 때 인프라가 한 번. 기본 timeoutAction(D-365)
 
     // ⑦ 엔진 타이머 (D-128) — 기본 없음. 시간이 지나면 저절로 일어나는 전이(§2)
     default Optional<Duration> timer(GameState state) { return Optional.empty(); }  // 지금부터 남은 시간
@@ -99,12 +107,18 @@ FINISHED 로 만들었다. 스컬킹의 "남은 사람끼리 계속"(D-104)은 2
 `sequenced()` 만 노출한다(브로드캐스터가 게임을 모른 채 라우팅할 최소치). `GameContext` 는
 `(roomId, playerIds, targetScore, stake, botSeats, options, turnSeconds)` — 방 설정이 엔진에 들어오는 유일한 창구다(`options` 는 D-176, `turnSeconds` 는 D-183).
 
-*(D-126)* `GameEvent.sequenced()`(기본 true)가 false 면 브로드캐스터는 방 순번을 발급하지
+*(D-126)* `GameEvent.sequenced()` 가 false 면 브로드캐스터는 방 순번을 발급하지
 않고 envelope 의 `seq` 를 비운다. 방 순번은 클라가 **공개 토픽**에서 구멍을 찾는 기준이라,
 비공개 이벤트가 순번을 쓰면 그 이벤트를 받지 않는 클라에게 다음 공개 이벤트가 항상 구멍으로
-보여 resync 를 부른다. 새 게임은 비공개 이벤트를 false 로 두는 것이 맞다(티츄·원카드는
-`!isPrivate()` — 원카드는 D-129). 기본값이 true 인 것은 스컬킹이 아직 그 구멍을 라운드 경계 resync 로 쓰고
-있어서다(D-103) — 옮기려면 그 resync 에 기대는 화면 상태를 먼저 이벤트로 옮겨야 한다.
+보여 resync 를 부른다.
+
+*(D-365)* 그래서 **기본값이 `!isPrivate()`** 다 — 새 게임은 비공개 이벤트에 `privateSeat()` 만 선언하면 순번 없음이 된다
+(예전 기본 true 라 티츄·원카드·낱말 온도·별자리 수판이 손으로 덮어썼다 — 그 덮어쓰기는 같은 값이라 그대로 둔다). 예외 둘:
+**스컬킹**은 비공개 손패 `HAND_DEALT` 도 순번을 쓰도록 `SkullKingEvent.sequenced()` 를 true 로 고정했다 — 클라가 그 구멍을 라운드 경계
+resync 로 쓰고 있어서다(D-103, 옮기려면 그 resync 에 기대는 화면 상태를 먼저 이벤트로 옮긴다). 브로드캐스터는 비공개인데 순번을 쓰는
+이벤트를 그대로 보내되 이벤트 타입마다 한 번 WARN 을 남긴다. **미리보기 이벤트**(⑧)는 공개인데 순번 없음이라 게임이 false 로 덮어쓴다.
+`isPrivate()` 는 `@JsonIgnore` 라 payload 에 `"private"` 키가 없다 — 게임마다 `@JsonAutoDetect(isGetterVisibility = NONE)` 를
+달 필요가 없다(이미 단 게임은 그대로).
 
 ### D-98 구현에서 고친 3곳
 
@@ -151,6 +165,9 @@ FINISHED 로 만들었다. 스컬킹의 "남은 사람끼리 계속"(D-104)은 2
 "어느 팀이 이겼는가"에 붙어 있어서 포트로 올리려면 팀 개념을 다시 끌어올려야 하고, 신규
 게임은 `stake=0` 으로 시작하므로 지금 일반화하면 **쓰이지 않는 추상**이 된다. 스컬킹에
 내기를 붙이는 시점에 "승자 집합"만 다루는 게임 중립 정산 이벤트를 별건으로 검토한다.
+그래서 **`BETTING` 은 티츄만 선언할 수 있다** — `RoomChipService` 생성자가 기동 때 모든 정의를 보고 다른 게임이 선언하면
+`IllegalStateException` 으로 멈춘다(D-360 — 예전엔 선언해도 칩이 조용히 안 생겼다. 검사를 티츄를 아는 이 클래스에 둔 것은 core 에
+게임 이름을 넣지 않기 위해서다).
 
 ### 매치 기록기 계약 (D-115·D-117·D-131)
 
@@ -171,6 +188,9 @@ ELO·전적은 포트 밖이지만, 새 게임의 매치 기록기(`MatchResultR
    **같은 배율을 전적 기록에도 넘긴다(D-301)** — `UserGameStatsService.record(…, deserted, eloFactor)`·
    `recordDraw(…, eloFactor)` 가 참가 점수(`EloCalculator.participationBonus` — 사람끼리 +6·봇 판 +2, 탈주·게스트
    본인 0, 무승부도 받음)를 ELO 결과에 더해 저장한다. 기록기에서 따로 더하지 말 것.
+   **배율 없는 기록 함수는 없다(D-360)** — ELO 를 적용하지 않는 판을 기록할 때도 배율을 빼지 말고
+   `RatedMatchPolicy.UNRATED`(0 — ELO·참가 점수 없음)를 넘긴다. 예전의 짧은 오버로드(`record` 5인자·`recordDraw` 2인자)는
+   새 기록기가 고르면 참가 점수가 조용히 0 이 돼서 지웠다.
 2. **비봇 참가자마다 `user_game_stats` 행을 남긴다**(`UserGameStatsService.record` — 게스트도 승패 행은 남는다, rating 만 안 쓴다). 게스트 정리(`GuestAccountSweeper`)가 이 행을 "매치를 끝낸 증거"로 쓴다.
    참가자 테이블에만 쓰고 stats 를 빠뜨리면, 그 게스트는 48h 뒤 정리 대상이 됐다가 참가자 FK
    때문에 삭제가 매번 실패한다(그 행만 건너뛰고 warn — 정리 자체는 커서로 계속 진행).
@@ -190,6 +210,9 @@ ELO·전적은 포트 밖이지만, 새 게임의 매치 기록기(`MatchResultR
 `users` 를 FK 로 참조하는 테이블을 **매치와 무관한 용도**(신고·역할처럼)로 새로 만들면
 `UserRepository.findExpiredGuestIds` 에 `NOT EXISTS` 를 더할 것. 매치 참가자 테이블은 2번이
 지켜지는 한 수정이 필요 없다. `GuestAccountSweeperIT` 가 이 경계를 고정한다.
+회원 초기화(`ops/db/reset-members.sql`, `docs/deploy.md` "회원 초기화")도 같은 경계다 — 이름이 `*_match_participants`·`*_match_results`
+인 표는 지금 스키마에서 이름 규칙으로 찾아 지우므로(D-360) 새 게임의 매치 표는 그 이름을 따르면 손댈 것이 없다. 그 밖의 이름으로
+`users` 를 가리키는 표를 만들면 스크립트 위쪽에 `DELETE` 한 줄을 더할 것(빠지면 마지막 `DELETE FROM users` 가 FK 로 실패해 전체가 롤백된다).
 
 ### 그런데 "포트에 안 넣는다"가 UI 를 자동으로 고쳐주지는 않았다 (D-106)
 
@@ -394,21 +417,26 @@ default Optional<Result> onTimer(GameState state) { return Optional.empty(); }
    `engine.actionType()` 이 대상 타입을 주고 컨트롤러가 변환한다. 목적지는 하나로 유지되어
    클라 계약은 바뀌지 않았다. 알 수 없는 판별자는 `ERROR(INVALID_ACTION)`.
 3. **봇 정책은 포트 메서드 + 게임별 override 로 분리.** `botAction(state, seat, random)` 의
-   기본 구현이 "합법 액션 균등 분포"다. 세 게임 모두 이를 결정적 휴리스틱으로 override 한다 —
+   기본 구현은 `botFallbackAction`이다(*D-365* — 예전 기본 "합법 액션 균등 분포"는 모든 게임이 덮어써 쓰는 곳이 없었다). 게임마다 이를 결정적 휴리스틱으로 override 한다 —
    티츄는 `HeuristicBotPolicy`(D-118), 스컬킹은 `SkullKingBotPolicy`(D-119 → D-230 상대 모델 몬테카를로 — 표본 시드를 뷰에서 만든다), 원카드는 `OneCardBotPolicy`(D-128 — 경쟁 창의
    누름은 정책이 아니라 창을 열 때 추첨한 반응 시간으로 엔진 타이머가 한다). 셋 다 공개 정보만
    보고 `random` 인자를 쓰지 않으므로 같은 상태면 같은 수다(`rules-tichu.md` §16 ·
-   `rules-skullking.md` §16). 시드 `Random` 은 스케줄러가 계속 보유하므로 포트 기본 봇을 쓰는
-   새 게임에는 `mirboard.bot.seed` 재현성이 그대로 남는다.
+   `rules-skullking.md` §16). 시드 `Random` 은 스케줄러가 계속 보유한다(무작위를 쓰는 정책이 받는다 — `mirboard.bot.seed`).
    **새 게임 권장 패턴**: 봇 정책은 공개 정보만 담은 뷰를 받아 `legalActions` 의 원소를
    고르고, 어댑터는 정책이 예외·null·비합법 액션을 내면 ERROR 로그 후 `timeoutAction` 으로
-   폴백한다 — 턴 제한 0 방에선 스케줄러가 재시도하지 않아 정책 버그가 방 정지로 이어진다.
-   `timeoutAction`(사람·탈주 좌석 대리)은 봇 정책과 섞지 않는다.
+   폴백한다. `timeoutAction`(사람·탈주 좌석 대리)은 봇 정책과 섞지 않는다.
+   *(D-365)* 인프라도 안전망을 하나 진다 — `botAction` 이 던지거나 그 수를 `apply` 가 거절(또는 던짐)하면 `BotScheduler` 가 ERROR 를
+   남기고 `botFallbackAction(state, seat)` 을 **한 번** 적용한다(락·저장·진행·방송·턴 데드라인 재무장 순서는 보통 봇 수와 같다). 그것도
+   null 이거나 실패하면 ERROR 후 그 루프를 끝낸다 — 같은 상태로 다시 돌지 않는다(예전엔 거절 뒤 재귀해 같은 거절을 루프 상한까지
+   되풀이했고, 정책 예외는 그대로 멈췄다). 그래서 어댑터 안전망이 없는 새 게임도 정책 버그 한 번에 방이 서지 않는다(정책이 **null** 을
+   내면 "둘 것 없음"이라 폴백하지 않는다 — 둘 차례에 null 을 내지 말 것). 기본 폴백은 `timeoutAction` 이고, 시간 초과 수를 세어 벌을
+   주는 게임(오목 `TimeoutPlace`·담바둑 `TimeoutAct` — 연속 시간 초과면 빠진다)은 같은 자리의 보통 수로 override 했다. 기존 어댑터
+   안전망(D-118·D-119)은 그대로 둔다.
 
 ### 턴 제한 선택지·상대 전적도 게임이 선언한다 (D-154)
 
 - `GameDefinition.turnSecondsChoices()` — 방 만들기 모달의 턴 제한 선택지(기본 끔·30·60·90). 원카드는 끔·5·10·20·30.
-  `defaultTurnSeconds()` 는 이 안이어야 한다(`RoomCreationDefaultsTest`). 서버는 선택지 밖 값을 거절하지 않는다(화면 목록).
+  `defaultTurnSeconds()` 는 이 안이어야 한다(`GameRegistry` 기동 검사 — D-360). 서버는 선택지 밖 값을 거절하지 않는다(화면 목록).
 - `HeadToHeadSource`(`domain.game.core`) — 게임이 자기 매치 기록에서 "나 대 상대" 승·패·무를 센다. `@Component` 로 두면
   `HeadToHeadService` 가 모은다(게스트·봇 거르기·이름 붙이기는 모으는 쪽). 무엇을 이긴 것으로 볼지는 게임이 정한다.
   - 티츄: 상대 팀만 센다(내 팀 승패).
@@ -417,6 +445,9 @@ default Optional<Result> onTimer(GameState state) { return Optional.empty(); }
 - `BestScoreSource`(`domain.game.core`, D-201) — 점수를 겨루는 게임이 자기 기록에서 한 사람의 개인 최고 점수를 낸다. 같은 모양으로
   `BestScoreService` 가 모으고(게스트·봇은 빈 결과) `GET /api/users/{id}/stats` 의 `games[].bestScore` 로 싣는다. 어떤 판을 셀지는 게임이
   정한다 — 요트: 혼자 끝까지 친 판(`yacht_solo_scores`, 승패·전적은 없음) + 탈주 없이 `FINISHED` 로 끝난 여럿 판의 총점. 승패만 있는 게임은 두지 않는다.
+- 두 소스 모두 **`gameType()` 은 그 게임 정의의 id 상수**(`OmokGameDefinition.ID` 처럼)를 돌려주고 **게임마다 하나**만 둔다. 모으는 쪽이
+  기동 때 등록된 게임 id 인지 본다(`GameRegistry.requireRegisteredGameType` — D-360, 공개 전 `DISABLED` 도 등록된 id. 예전엔 오타가 모으는 쪽
+  필터에서 조용히 빠졌다). 같은 게임에 둘을 두면 상대 전적은 같은 상대가 두 줄로, 최고 점수는 뒤의 것이 앞의 것을 덮는다.
 
 ### 방 설정이 엔진에 닿는다 — 게임 중립 확장 3건 (D-176)
 
@@ -480,6 +511,9 @@ default Optional<GameEvent> preview(GameState state, int seat, GameAction input)
   **유지 프레임(1.5초) + 무소식 만기(4초)** 가 메운다(그 좌석의 굴림·기록·차례 넘어감·resync 도 지운다). 근거:
   `YachtShakePreviewTest`·`YachtGameEngineTest.preview_…`, `GameEnginePreviewDefaultTest`(이제 씨앗포·얏추 둘만 override — 나머지 다섯은 그대로),
   인프라 `grep -rniE 'yacht|요트' server/src/main/java/com/mirboard/infra` 0건 유지.
+
+- **세 번째 구현 — 윷마당 윷 흔들기(D-348)**: 얏추와 같은 모양(`YutMadangAction.Shake{shaking, n}` → 공개·순번 없음 `YUT_SHAKING{seat, shaking, n}`,
+  시작·유지는 지금 던질 수 있는 좌석만, 멈춤은 빠지지 않은 좌석이면). 포트·인프라 변경 0, `GameEnginePreviewDefaultTest` 가 세 어댑터를 확인한다.
 
 ### 비공개 뷰 없음 — 오목에서 실증 (D-175)
 
