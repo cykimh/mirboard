@@ -329,7 +329,8 @@ public final class YutMadangEngine {
         List<YutMadangPublicView.SeatView> seats = new ArrayList<>();
         for (int i = 0; i < state.seatCount(); i++) {
             SeatState s = state.seat(i);
-            seats.add(new YutMadangPublicView.SeatView(i, s.side(), s.bot(), s.out(), s.hand().size(), !s.offer().isEmpty()));
+            seats.add(new YutMadangPublicView.SeatView(i, s.side(), s.bot(), s.out(), s.hand().size(), !s.offer().isEmpty(),
+                    Card.groupsOf(s.hand())));
         }
         TurnState t = state.turn();
         YutMadangPublicView.TurnView turn = t == null ? null

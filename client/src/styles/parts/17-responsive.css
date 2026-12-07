@@ -1845,7 +1845,6 @@
   :root:not(.motion-forced) .ym-sticks-waiting .ym-sticks-sticks,
   :root:not(.motion-forced) .ym-throw-shaking,
   :root:not(.motion-forced) .ym-throw:active,
-  :root:not(.motion-forced) .ym-new-piece:active,
   :root:not(.motion-forced) .ym-primary:active,
   :root:not(.motion-forced) .ym-secondary:active {
     transform: none;
@@ -1877,7 +1876,6 @@
 :root.motion-off .ym-sticks-waiting .ym-sticks-sticks,
 :root.motion-off .ym-throw-shaking,
 :root.motion-off .ym-throw:active,
-:root.motion-off .ym-new-piece:active,
 :root.motion-off .ym-primary:active,
 :root.motion-off .ym-secondary:active {
   transform: none;

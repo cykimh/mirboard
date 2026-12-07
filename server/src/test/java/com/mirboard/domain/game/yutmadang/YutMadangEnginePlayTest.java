@@ -565,13 +565,39 @@ class YutMadangEnginePlayTest {
         }
 
         @Test
-        void the_public_view_shows_hand_counts_only() throws Exception {
+        void the_public_view_shows_hand_counts_and_groups_only() throws Exception {
             YutMadangState s = hand(hand(solo2(), 0, Card.AENGMAGI), 1, Card.GOSSAUM);
             String json = new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(engine.publicView(s, 0));
             for (Card c : List.of(Card.AENGMAGI, Card.GOSSAUM)) {
                 assertThat(json).doesNotContain(c.name());
             }
+            // D-379 — 갈래는 공개(이름은 비공개)
+            var seats = engine.publicView(s, 0).seats();
+            assertThat(seats.get(0).handGroups()).containsExactly(Card.Group.GUARD);
+            assertThat(seats.get(1).handGroups()).containsExactly(Card.Group.COMEBACK);
             assertThat(engine.privateView(s, 0).hand()).containsExactly(Card.AENGMAGI);
+        }
+
+        @Test
+        void hand_groups_are_sorted_so_the_hand_order_does_not_leak() {
+            assertThat(Card.groupsOf(List.of(Card.GOSSAUM, Card.OGOKBAP)))
+                    .containsExactly(Card.Group.THROW, Card.Group.COMEBACK);
+            assertThat(Card.groupsOf(List.of(Card.OGOKBAP, Card.GOSSAUM)))
+                    .containsExactly(Card.Group.THROW, Card.Group.COMEBACK);
+        }
+
+        @Test
+        void the_draft_pick_shows_the_group_but_not_the_card() throws Exception {
+            var start = engine.start(Mode.SOLO, 2, Set.of(), 0, YutRandom.scripted(), 0);
+            YutMadangState s = start.newState();
+            Card picked = s.seat(0).offer().get(0);
+            var r = engine.apply(s, 0, new YutMadangAction.PickCard(picked, null), YutRandom.scripted(), 0);
+            var drafted = r.events().stream().filter(e -> e instanceof YutMadangEvent.DraftPicked).findFirst().orElseThrow();
+            assertThat(((YutMadangEvent.DraftPicked) drafted).handGroups()).containsExactly(picked.group());
+            String json = new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(drafted);
+            for (Card c : Card.values()) {
+                assertThat(json).doesNotContain(c.name());
+            }
         }
     }
 }

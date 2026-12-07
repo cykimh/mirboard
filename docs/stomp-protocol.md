@@ -728,17 +728,17 @@ order, history, turnReveal, result }` — `turnReveal`(정답·힌트 전체)은
 
 | type | payload | 의미 |
 | --- | --- | --- |
-| `DRAFT_PICKED` | `{ seat }` | 시작 카드를 골랐다(무엇인지는 비공개) |
+| `DRAFT_PICKED` | `{ seat, handGroups }` | 시작 카드를 골랐다(이름은 비공개, 갈래는 공개 — D-379) |
 | `TURN_STARTED` | `{ seat, turnNo, turnSeconds, board, handover }` | 차례 시작 — 그 좌석의 부적·숨김·장승 만료가 반영된 판. `handover` = 받을 떠넘김 `{toSeat, result}` |
 | `YUT_THROWN` | `{ seat, sticks, result, forced, throwsLeft, results }` | 던짐. `sticks` 비트 i = 가락 i 젖혀짐(가락 0 이 빽도 표시), `forced` = 떠넘겨 받은 결과 |
 | `THROWS_OFFERED` | `{ seat, sticks[2], results[2] }` | 오곡밥 — 두 결과(고르는 중) |
 | `THROW_CHOSEN` | `{ seat, index, result, throwsLeft, results }` | 오곡밥 고르기 끝 |
-| `PIECE_MOVED` | `{ seat, side, pieces, result, card, path, to, captured: [[side, piece]], warded, bok, throwsLeft, results, board }` | 이동. `to` −1 = 났음, `bok` = 복 칸 카드 고르는 중 |
+| `PIECE_MOVED` | `{ seat, side, pieces, result, card, path, to, captured: [[side, piece]], warded, bok, throwsLeft, results, board, handCount, handGroups }` | 이동. `to` −1 = 났음, `bok` = 복 칸 카드 고르는 중. `handCount`·`handGroups` = 옮긴 좌석의 손(붙인 카드가 빠진 뒤, D-379) |
 | `RESULT_DISCARDED` | `{ seat, result, results }` | 쓸 말이 없는 결과를 버림 |
-| `CARD_USED` | `{ seat, card, targetSeat, node, handover, rethrow, rethrowSticks, sentHome, warded, throwsLeft, results, board, handCounts }` | 카드 쓰기(쓴 카드는 공개) |
-| `CARD_GAINED` | `{ seat, handCount, took }` | 복 칸 고르기 끝 — `took` 이면 한 장 받음(무엇인지는 비공개), 아니면 안 받음(D-350) |
-| `CARD_DISCARDED` | `{ seat, card, reason, handCount }` | 버린 카드 공개 — `FULL_HAND`·`MAGPIE`(까치 소식)·`WARD`(액막이가 저절로) |
-| `SEAT_OUT` | `{ seat, board }` | 탈주로 빠짐(3~4인은 판 계속) |
+| `CARD_USED` | `{ seat, card, targetSeat, node, handover, rethrow, rethrowSticks, sentHome, warded, throwsLeft, results, board, handCounts, seatHandGroups }` | 카드 쓰기(쓴 카드는 공개). `seatHandGroups` = 좌석마다 손의 갈래(`handCounts` 와 같은 자리, D-379) |
+| `CARD_GAINED` | `{ seat, handCount, took, handGroups }` | 복 칸 고르기 끝 — `took` 이면 한 장 받음(이름은 비공개, 갈래는 `handGroups` 로 — D-379), 아니면 안 받음(D-350) |
+| `CARD_DISCARDED` | `{ seat, card, reason, handCount, handGroups }` | 버린 카드 공개 — `FULL_HAND`·`MAGPIE`(까치 소식)·`WARD`(액막이가 저절로). `handGroups` = 버린 뒤의 손 갈래 |
+| `SEAT_OUT` | `{ seat, board }` | 탈주로 빠짐(3~4인은 판 계속) — 그 좌석의 손은 비운다(장수 0·갈래 없음) |
 | `MATCH_ENDED` | `{ result: { reason, winnerSide, standings: [{seat, side, rank, finished, remaining, out}] } }` | `reason`: `FINISHED`·`DESERTED`·`LAST_STANDING` |
 | `TURN_OPTIONS` | `{ seat, turnNo, moves: [{piece, result, value, to, card}] }` | D-350 — 진행 중 전이마다 맨 끝에. 차례인 사람이 지금 할 수 있는 이동(카드 없이, `to` −1 = 나기). 공개 뷰 `moves` 와 같은 값 — 클라는 길을 계산하지 않는다 |
 | `YUT_SHAKING` | `{ seat, shaking, n }` | **순번 없음**·resync 에 없음(포트 ⑧) — 받는 쪽이 좌석별 `n` 보다 낡은 프레임을 버린다 |
@@ -747,9 +747,10 @@ order, history, turnReveal, result }` — `turnReveal`(정답·힌트 전체)은
 `ERROR` — 윷마당 고유 코드 `MATCH_OVER`·`NOT_YOUR_TURN`·`WRONG_PHASE`·`PENDING_CHOICE`·`NO_CHOICE`·`MUST_THROW`·`NO_THROW_LEFT`·`BAD_RESULT`·
 `BAD_PIECE`·`BAD_PICK`·`CARD_NOT_IN_HAND`·`CARD_TIMING`·`CARD_ALREADY_USED`·`CARD_TARGET`·`INVALID_ACTION`.
 
-**resync**: `phase` = `DRAFT`·`PLAYING`·`ENDED`, `tableView` = `{ phase, mode, piecesPerSide, firstSeat, seats: [{seat, side, bot, out, handCount, choosing}],
+**resync**: `phase` = `DRAFT`·`PLAYING`·`ENDED`, `tableView` = `{ phase, mode, piecesPerSide, firstSeat, seats: [{seat, side, bot, out, handCount, choosing, handGroups}],
 board, turn: {seat, no, throwsLeft, results, thrown, cardUsed, bokTaken, jwibul, ogokbap, throwChoice, choiceSticks, bokPending, afterThrowWindow}, handover,
-turnSeconds, turnRemainingMs(차례 전체 — 바깥 값과 다르다, D-183), draftRemainingMs, moves: [{piece, result, value, to}], result }` — 카드 이름 없음.
+turnSeconds, turnRemainingMs(차례 전체 — 바깥 값과 다르다, D-183), draftRemainingMs, moves: [{piece, result, value, to}], result }` — 카드 이름 없음. `handGroups`(D-379) = 손의 갈래
+`THROW`·`MOVE`·`BLOCK`·`GUARD`·`COMEBACK`(룰 §9 의 던지기·움직임·방해·지키기·역전), 장마다 하나·갈래 순서로 정렬(손 순서가 새지 않게) — 위 손이 바뀌는 공개 이벤트가 같은 값을 싣는다.
 `privateHand` = `{ seat, hand, offer, cardMoves, cardUses }` — 지금 쓸 수 있는 카드와 대상(서버가 거르고 보낸다, 클라 판정 금지).
 
 ## 보안 검토 체크리스트

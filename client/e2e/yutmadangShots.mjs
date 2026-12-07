@@ -82,6 +82,14 @@ while (Date.now() < deadline) {
     if (!usedCard && (await usable.count()) > 0) {
       usedCard = true;
       await usable.first().click({ timeout: 3000 }).catch(() => {});
+      // D-379 — 카드를 누르면 설명 창, [쓰기]로 쓴다
+      const sheet = page.locator('.ym-card-sheet');
+      if (await sheet.isVisible().catch(() => false)) {
+        await shot('06a-card-detail');
+        const use = sheet.getByRole('button', { name: '쓰기' });
+        if (await use.isEnabled().catch(() => false)) await use.click().catch(() => {});
+        else await sheet.getByRole('button', { name: '닫기' }).click().catch(() => {});
+      }
       await page.waitForTimeout(300);
       if ((await page.locator('.ym-stack-pickable, .ym-mark, .ym-target-seat').count()) > 0) {
         await shot('06-card-target');

@@ -1,4 +1,4 @@
-import type { YutCard, YutResult } from '@/types/yutmadang';
+import type { YutCard, YutCardGroup, YutResult } from '@/types/yutmadang';
 
 /**
  * 윷판 29칸의 그림 좌표(0~100 정사각, 룰 §1 그림) — 참먹이(0)는 오른쪽 아래, 바깥길은 위로 올라가 시계 반대 방향.
@@ -173,26 +173,13 @@ export const CARD_INFO: Record<YutCard, CardInfo> = {
   },
 };
 
-/** 카드 계급(D-373) — 봇 시뮬레이션(쓴 사람 승률 차이 + 시작 카드 실험, 룰 §17.1)으로 매긴 화면 표시. 서버에는 없다(나오는 비율 등급과 무관). */
-export type CardTier = 'SS' | 'S' | 'A' | 'B' | 'C';
-
-export const CARD_TIER: Record<YutCard, CardTier> = {
-  CHAMMEOGI: 'SS',
-  GOSSAUM: 'SS',
-  JWIBULNORI: 'S',
-  KKACHI: 'S',
-  SUMBAKKOKJIL: 'S',
-  BUJEOK: 'S',
-  GANGGANGSULLAE: 'S',
-  NEOLTTWIGI: 'S',
-  OGOKBAP: 'A',
-  DEOWIPALGI: 'A',
-  JIREUMGIL: 'A',
-  JULDARIGI: 'A',
-  YEONNALLIGI: 'A',
-  BOKJUMEONI: 'A',
-  JANGSEUNG: 'A',
-  AENGMAGI: 'B',
+/** 와이어 갈래(서버 `Card.Group`, D-379) → 화면 갈래 이름. `CARD_INFO[c].group` 과 같은 값이어야 한다(`yutMadangData.test`). */
+export const GROUP_LABEL: Record<YutCardGroup, CardInfo['group']> = {
+  THROW: '던지기',
+  MOVE: '움직임',
+  BLOCK: '방해',
+  GUARD: '지키기',
+  COMEBACK: '역전',
 };
 
 /** 편 색 이름(화면) — 색 + 모양으로 가른다(색약). */
