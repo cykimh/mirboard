@@ -53,9 +53,8 @@ const [me, ...others] = ids;
 // 게임별 전적(레이팅·승·패·탈주). 통합 행은 넣지 않는다 — 아래 V24 가 만든다.
 const stat = (id, game, rating, w, l, d = 0) =>
   `INSERT INTO user_game_stats (user_id, game_type, rating, win_count, lose_count, desert_count) VALUES (${id}, '${game}', ${rating}, ${w}, ${l}, ${d});`;
-const month = (id, game, w, l, recent) =>
-  `INSERT INTO user_monthly_stats (user_id, game_type, stat_month, win_count, lose_count, recent)
-   VALUES (${id}, '${game}', date_trunc('month', (now() AT TIME ZONE 'Asia/Seoul'))::date, ${w}, ${l}, '${recent}');`;
+// D-376 — 메인 랭킹은 리셋 없는 누적 전적. 최근 결과는 누적 전적의 통합 행('*', 아래 V24 가 만든다)에 덧쓴다.
+const recent = (id, value) => `UPDATE user_game_stats SET recent = '${value}' WHERE user_id = ${id} AND game_type = '*';`;
 const seed = [
   stat(me, 'ONE_CARD', 1236, 21, 9, 1),
   stat(me, 'TICHU', 1088, 7, 5),
@@ -67,12 +66,14 @@ const seed = [
   stat(others[2], 'TICHU', 1170, 12, 9),
   stat(others[3], 'YACHT', 1046, 4, 5),
   stat(others[4], 'OMOK', 930, 1, 8),
-  month(me, '*', 9, 4, 'WWLWW'),
-  month(others[0], '*', 12, 3, 'WWWLW'),
-  month(others[1], '*', 7, 6, 'LWLWL'),
-  month(others[2], '*', 5, 5, 'WLLWD'),
-  month(others[3], '*', 2, 4, 'LLWL'),
-  month(others[4], '*', 0, 3, 'LLL'),
+];
+const recents = [
+  recent(me, 'WWLWW'),
+  recent(others[0], 'WWWLW'),
+  recent(others[1], 'LWLWL'),
+  recent(others[2], 'WLLWD'),
+  recent(others[3], 'LLWL'),
+  recent(others[4], 'LLL'),
 ];
 // 상대 전적 — 원카드 2인 판 몇 개(내가 이긴 판·진 판).
 let rivalSql = '';
@@ -89,7 +90,7 @@ const duel = (opp, iWin) => {
   [others[3], [true, true, true]],
   [others[4], [false]],
 ].forEach(([opp, results]) => results.forEach((w) => duel(opp, w)));
-sql(seed.join('\n') + '\n' + rivalSql + '\n' + v24);
+sql(seed.join('\n') + '\n' + rivalSql + '\n' + v24 + '\n' + recents.join('\n'));
 
 const browser = await chromium.launch({ channel: 'chrome' });
 const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -128,7 +129,7 @@ await shoot('/profile', 'profile', async () => {
   await page.waitForTimeout(500);
 });
 await shoot('/games', 'hub', async () => {
-  await page.getByText('이번 달 전적').waitFor();
+  await page.getByText('누적 전적').waitFor();
   await page.getByTestId('ranking-scroll').locator('tbody tr').first().waitFor();
 });
 

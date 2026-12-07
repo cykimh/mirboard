@@ -18,10 +18,13 @@ import java.util.Objects;
 public class UserGameStats {
 
     /**
-     * D-305 — 통합 레이팅 행의 {@code game_type}. 게임 id 로 쓸 수 없는 글자라 실제 게임과 겹치지 않는다
-     * ({@link UserMonthlyStats#ALL_GAMES} 와 같은 값). 이 행의 rating 이 계급의 근거이고 승·패·탈주는 모든 게임 합이다.
+     * D-305 — 통합 레이팅 행의 {@code game_type}. 게임 id 로 쓸 수 없는 글자라 실제 게임과 겹치지 않는다.
+     * 이 행의 rating 이 계급의 근거이고 승·패·탈주·최근 결과는 모든 게임 합이다(D-376 메인 랭킹 "전체"도 이 행).
      */
     public static final String ALL_GAMES = "*";
+
+    /** D-376 — {@code recent} 에 남기는 결과 수. */
+    public static final int RECENT_LIMIT = 5;
 
     @Id
     @Column(name = "user_id")
@@ -42,6 +45,10 @@ public class UserGameStats {
 
     @Column(name = "desert_count", nullable = false)
     private int desertCount;
+
+    /** D-376 — 최근 결과, 오래된 것 → 최근, 최대 {@value #RECENT_LIMIT}글자(W 승 · L 패 · D 무). */
+    @Column(nullable = false, length = RECENT_LIMIT)
+    private String recent;
 
     protected UserGameStats() {
     }
@@ -68,6 +75,10 @@ public class UserGameStats {
 
     public int getDesertCount() {
         return desertCount;
+    }
+
+    public String getRecent() {
+        return recent;
     }
 
     public static class Pk implements Serializable {

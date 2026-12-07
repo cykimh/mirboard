@@ -79,8 +79,8 @@ const NARROW_LINE = 'block sm:hidden lg:block xl:hidden';
 const NARROW_LAST = 'rounded-r-[14px] border-r-2 pr-2 sm:rounded-r-none sm:border-r-0 sm:pr-1.5 lg:rounded-r-[14px] lg:border-r-2 lg:pr-2 xl:rounded-r-none xl:border-r-0 xl:pr-1.5';
 
 /**
- * D-199·D-209 — 이번 달 랭킹. 오른쪽 위에서 게임을 고른다 — 기본은 "전체"(모든 게임 합), 선택지는 많이 한 게임부터(D-160).
- * 순서는 서버가 정한다(이번 달 승수 → 승률 → 판수). 계급은 통합 레이팅 것(D-305 — 어느 게임을 골라도 같다)이라 별명 왼쪽에 아이콘으로만 둔다.
+ * D-199·D-376 — 랭킹(리셋 없는 누적 전적). 오른쪽 위에서 게임을 고른다 — 기본은 "전체"(모든 게임 합), 선택지는 많이 한 게임부터(D-160).
+ * 순서는 서버가 정한다(누적 승수 → 승률 → 판수, 기간 없음). 계급은 통합 레이팅 것(D-305 — 어느 게임을 골라도 같다)이라 별명 왼쪽에 아이콘으로만 둔다.
  */
 export function RankingCard({ token, games, myUserId }: Props) {
   const [gameType, setGameType] = useState<string>(RANKING_ALL);
@@ -151,8 +151,8 @@ export function RankingCard({ token, games, myUserId }: Props) {
       <div className="flex items-center gap-2 px-1">
         <div className="flex min-w-0 flex-col sm:flex-row sm:items-center sm:gap-2">
           <h2 className="m-0 whitespace-nowrap font-display text-[26px] leading-none">랭킹</h2>
-          {/* D-306 — 설명은 이 한 마디만. */}
-          <p className="m-0 mt-1 whitespace-nowrap text-[13px] font-bold text-muted-foreground sm:mt-0">이번 달 전적</p>
+          {/* D-306 — 설명은 이 한 마디만(D-376 — 리셋 없는 누적). */}
+          <p className="m-0 mt-1 whitespace-nowrap text-[13px] font-bold text-muted-foreground sm:mt-0">누적 전적</p>
         </div>
         <span className="flex-1" />
         {/* D-266 — [계급표]는 게임 선택 상자 왼쪽. 휴대폰 폭에서 둘이 한 줄에 들도록 선택 상자 폭을 줄였다. */}
@@ -180,7 +180,7 @@ export function RankingCard({ token, games, myUserId }: Props) {
           <p className="m-0 flex h-full items-center justify-center text-sm text-muted-foreground">불러오는 중…</p>
         ) : entries.length === 0 ? (
           <p className="m-0 flex h-full items-center justify-center text-sm text-muted-foreground">
-            이번 달 아직 기록이 없어요
+            아직 기록이 없어요
           </p>
         ) : (
           // D-164·D-361 — 좁은 표는 전적 칸 아래에 승률을 붙이고 승률·탈주 칸을 뺀다(WIDE_COL). 줄 사이를 띄운 표(border-separate)라

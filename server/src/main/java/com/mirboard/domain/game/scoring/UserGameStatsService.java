@@ -3,8 +3,6 @@ package com.mirboard.domain.game.scoring;
 import com.mirboard.domain.lobby.auth.GuestPolicy;
 import com.mirboard.domain.lobby.auth.User;
 import com.mirboard.domain.lobby.auth.UserRepository;
-import java.time.Clock;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -27,21 +25,16 @@ public class UserGameStatsService {
     public static final int DEFAULT_RATING = 1000;
 
     private final UserGameStatsRepository repo;
-    private final UserMonthlyStatsRepository monthly;
     private final UserRepository users;
     private final HonoraryTierPolicy honorary;
-    private final Clock clock;
 
-    public UserGameStatsService(UserGameStatsRepository repo, UserMonthlyStatsRepository monthly,
-                                UserRepository users, HonoraryTierPolicy honorary, Clock clock) {
+    public UserGameStatsService(UserGameStatsRepository repo, UserRepository users, HonoraryTierPolicy honorary) {
         this.repo = repo;
-        this.monthly = monthly;
         this.users = users;
         this.honorary = honorary;
-        this.clock = clock;
     }
 
-    /** D-209 — 이번 달 전적에 남기는 한 판의 결과. {@code code} 는 최근 결과 문자열의 한 글자. */
+    /** D-376 — 누적 전적의 최근 결과에 남기는 한 판의 결과. {@code code} 는 최근 결과 문자열의 한 글자. */
     public enum Outcome {
         WIN("W"), LOSS("L"), DRAW("D");
 
@@ -75,13 +68,13 @@ public class UserGameStatsService {
     }
 
     /**
-     * D-199 — 이번 달 랭킹 한 줄. 승·패·탈주·최근 결과는 이번 달 것이고, 계급·점수는 통합 레이팅(D-305)에서 온다.
+     * D-199·D-376 — 메인 랭킹 한 줄. 승·패·탈주·최근 결과는 리셋 없는 누적 전적이고, 계급·점수는 통합 레이팅(D-305)에서 온다.
      *
-     * @param recent 이번 달 최근 결과, 오래된 것 → 최근, 최대 5글자(W·L·D)
+     * @param recent 최근 결과, 오래된 것 → 최근, 최대 5글자(W·L·D)
      * @param rating 통합 레이팅
      * @param tier   순위까지 본 통합 계급(D-164) — 명예 계정이면 {@link HonoraryTierPolicy#HONORARY_TIER}(D-198)
      */
-    public record MonthlyRankRow(int rank, long userId, String username, int winCount, int loseCount,
+    public record RankRow(int rank, long userId, String username, int winCount, int loseCount,
                                  int desertCount, String recent, int rating, String tier) {
 
         /** 승률(%) 반올림. 승·패가 없으면(무승부만) null. */
@@ -160,8 +153,8 @@ public class UserGameStatsService {
      *
      * <p>D-305 — {@code ratingDelta} 는 {@link #ratingInput} 의 통합 레이팅으로 계산한 <b>증감</b>
      * ({@link EloCalculator#matchDeltas}·{@link EloCalculator#freeForAllDeltas})이다. 그 증감(+ 참가 점수)을 통합 행과 게임 행에
-     * 똑같이 <b>더한다</b>({@code rating = rating + 증감} 한 문장) — 통합 행의 승·패·탈주도 같이 쌓는다(이번 달 전적까지 한 곳,
-     * D-199). <b>새 레이팅(절대값)을 받지 않는다</b>: 같은 사람의 두 판(다른 방)이 거의 동시에 끝나면 둘 다 같은 입력값으로
+     * 똑같이 <b>더한다</b>({@code rating = rating + 증감} 한 문장) — 통합 행의 승·패·탈주·최근 결과도 같이 쌓는다(메인 랭킹이 읽는
+     * 곳, D-376). <b>새 레이팅(절대값)을 받지 않는다</b>: 같은 사람의 두 판(다른 방)이 거의 동시에 끝나면 둘 다 같은 입력값으로
      * 계산하므로, 절대값으로 쓰거나 기록 시점에 다시 읽어 차이를 내면 뒤 판이 앞 판의 변화를 지우거나 두 번 센다.
      *
      * <p>한 매치 안에서는 <b>userId 오름차순</b>으로 부를 것({@link #seatsInUserIdOrder}) — 두 사람이 같이 낀 두 판이 동시에
@@ -204,43 +197,27 @@ public class UserGameStatsService {
         write(userId, gameType, Outcome.DRAW, null, false, eloFactor);
     }
 
-    /** 누적 전적의 유일한 쓰기 경로: 게임 행 + 통합 행(게스트 제외) + 이번 달 전적. 레이팅은 읽지 않고 증감만 더한다. */
+    /**
+     * 누적 전적의 유일한 쓰기 경로: 게임 행 + 통합 행(게스트 제외). 레이팅은 읽지 않고 증감만 더한다. D-376 — 최근 결과도 같은
+     * 문장에서 붙인다(이번 달 전적 {@code user_monthly_stats} 에는 더 쓰지 않는다 — 표는 남김).
+     */
     private void write(long userId, String gameType, Outcome outcome, Integer ratingDelta, boolean deserted,
                        double eloFactor) {
         int win = outcome == Outcome.WIN ? 1 : 0;
         int lose = outcome == Outcome.LOSS ? 1 : 0;
         int desert = deserted ? 1 : 0;
         if (isGuest(userId)) {
-            repo.record(userId, gameType, 0, win, lose, desert);
+            repo.record(userId, gameType, 0, win, lose, desert, outcome.code());
         } else {
             int delta = EloCalculator.participationBonus(eloFactor, deserted) + (ratingDelta == null ? 0 : ratingDelta);
-            repo.record(userId, gameType, delta, win, lose, desert);
-            repo.record(userId, UserGameStats.ALL_GAMES, delta, win, lose, desert);
+            repo.record(userId, gameType, delta, win, lose, desert, outcome.code());
+            repo.record(userId, UserGameStats.ALL_GAMES, delta, win, lose, desert, outcome.code());
         }
-        recordMonthly(userId, gameType, StatsMonth.current(clock), outcome, deserted);
     }
 
     /** 게스트(D-117 — username 규약)인지. 게스트의 레이팅은 저장하지 않는다. */
     private boolean isGuest(long userId) {
         return users.findById(userId).map(u -> GuestPolicy.isGuest(u.getUsername())).orElse(false);
-    }
-
-    /**
-     * D-209 — 그 달의 전적에 한 판을 더한다: 그 게임 행과 전체({@link UserMonthlyStats#ALL_GAMES}) 행 둘. 누적 전적을 쓰는
-     * {@link #record}·{@link #recordDraw} 가 같은 트랜잭션에서 부르므로 게스트·봇·1인 판 제외 규칙이 누적 전적과 같다(기록기가
-     * 부르지 않으면 여기도 쌓이지 않는다). 달을 받는 것은 달 경계를 시험하려는 것 — 운영 경로는 {@link StatsMonth#current}.
-     *
-     * <p>D-360 — 패키지 안에서만(달 경계 테스트). 기록기는 {@link #record}·{@link #recordDraw} 만 부른다.
-     *
-     * @param month 그 달의 1일(Asia/Seoul)
-     */
-    @Transactional
-    void recordMonthly(long userId, String gameType, LocalDate month, Outcome outcome, boolean deserted) {
-        int win = outcome == Outcome.WIN ? 1 : 0;
-        int lose = outcome == Outcome.LOSS ? 1 : 0;
-        int desert = deserted ? 1 : 0;
-        monthly.record(userId, gameType, month, win, lose, desert, outcome.code());
-        monthly.record(userId, UserMonthlyStats.ALL_GAMES, month, win, lose, desert, outcome.code());
     }
 
     /** D-160 — 랭킹 탭 순서용 게임별 판수(많이 한 게임부터). */
@@ -249,39 +226,33 @@ public class UserGameStatsService {
         return repo.countPlaysByGame();
     }
 
-    /** 이번 달(Asia/Seoul)의 1일. */
-    public LocalDate currentMonth() {
-        return StatsMonth.current(clock);
-    }
-
     /**
-     * D-199 — 한 달의 랭킹. 그 달에 한 판이라도 기록된 사람만, 승수 → 승률 → 판수 순(봇·게스트 제외).
+     * D-199·D-376 — 메인 랭킹. <b>리셋 없는 누적 전적</b>(서비스 시작부터의 모든 판), 한 판이라도 한 사람만, 승수 → 승률 → 판수 순
+     * (봇·게스트 제외).
      *
-     * @param gameType 게임 id. null 이면 전체(모든 게임 합)
-     * @param month    그 달의 1일(Asia/Seoul) — 보통 {@link #currentMonth()}
+     * @param gameType 게임 id. null 이면 전체(모든 게임 합 — 통합 행)
      */
     @Transactional(readOnly = true)
-    public List<MonthlyRankRow> monthlyRanking(String gameType, LocalDate month, int limit) {
-        String key = gameType == null ? UserMonthlyStats.ALL_GAMES : gameType;
+    public List<RankRow> ranking(String gameType, int limit) {
+        String key = gameType == null ? UserGameStats.ALL_GAMES : gameType;
         // D-117 — 일회용 게스트는 랭킹에 싣지 않는다.
-        List<UserMonthlyStats> rows = monthly.findRanking(key, month, GuestPolicy.LIKE_PATTERN,
-                PageRequest.of(0, limit));
-        List<Long> ids = rows.stream().map(UserMonthlyStats::getUserId).toList();
+        List<UserGameStats> rows = repo.findRanking(key, GuestPolicy.LIKE_PATTERN, PageRequest.of(0, limit));
+        List<Long> ids = rows.stream().map(UserGameStats::getUserId).toList();
         Map<Long, User> byId = users.findAllById(ids).stream()
                 .collect(Collectors.toMap(User::getId, u -> u, (a, b) -> a));
-        // 계급은 통합 레이팅에서(D-164·D-198·D-305) — 달이 바뀌어도, 어느 게임 랭킹이어도 같다.
+        // 계급은 통합 레이팅에서(D-164·D-198·D-305) — 어느 게임 랭킹이어도 같다.
         Map<Long, Integer> unifiedRatings = ids.isEmpty() ? Map.of()
                 : repo.findByGameTypeAndUserIdIn(UserGameStats.ALL_GAMES, ids).stream()
                         .collect(Collectors.toMap(UserGameStats::getUserId, UserGameStats::getRating, (a, b) -> a));
 
-        List<MonthlyRankRow> out = new ArrayList<>(rows.size());
-        for (UserMonthlyStats row : rows) {
+        List<RankRow> out = new ArrayList<>(rows.size());
+        for (UserGameStats row : rows) {
             User user = byId.get(row.getUserId());
             if (user == null) {
                 continue;
             }
             int rating = unifiedRatings.getOrDefault(row.getUserId(), DEFAULT_RATING);
-            out.add(new MonthlyRankRow(out.size() + 1, row.getUserId(), user.getUsername(),
+            out.add(new RankRow(out.size() + 1, row.getUserId(), user.getUsername(),
                     row.getWinCount(), row.getLoseCount(), row.getDesertCount(), row.getRecent(),
                     rating, tierOf(user, rating)));
         }
