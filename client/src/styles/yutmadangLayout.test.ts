@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { responsiveCssSource, yutmadangCssSource } from './cssSources';
-import { YUT_LAND_FRACTION } from '@/features/yutmadang/YutSticks';
+import { YUT_LAND_FRACTION, YUT_TOSS_PATTERNS } from '@/features/yutmadang/YutSticks';
 
 /**
  * D-370 — 윷마당 판 위치·카드 칸 고정과 던지기 연출을 원문으로 지킨다(jsdom 은 크기를 재지 못한다).
@@ -105,6 +105,32 @@ describe('31-yutmadang-table.css — 던지기 연출(D-370)', () => {
     for (const sel of ['.ym-sticks-impact', '.ym-sticks-flare', '.ym-spark']) {
       expect(ruleBody(sel), sel).toMatch(/opacity:\s*0;/);
     }
+  });
+
+  it('던지기 패턴(D-377)마다 키프레임이 있고, transform·opacity 만 움직이며 60%·84% 에 닿고 100% 에 같은 자리에 멈춘다', () => {
+    const finalPose = /translate\(var\(--ym-dx\), var\(--ym-rise\)\) rotate\(var\(--ym-tilt\)\)/;
+    for (const pattern of YUT_TOSS_PATTERNS) {
+      const name = pattern === 'spin' ? 'ym-stick-toss' : `ym-toss-${pattern}`;
+      const body = keyframes(name);
+      const props = [...body.matchAll(/([a-z-]+)\s*:/g)].map((m) => m[1]);
+      for (const p of props) expect(['transform', 'opacity', 'animation-timing-function'], `${name}: ${p}`).toContain(p);
+      expect(body, `${name} 60%`).toMatch(new RegExp(`(^|\\s|})${Math.round(YUT_LAND_FRACTION * 100)}%\\s*\\{`));
+      expect(body, `${name} 84%`).toMatch(/(^|\s|})84%\s*\{/);
+      const last = /100%\s*\{([^}]*)\}/.exec(body);
+      expect(last, `${name} 100%`).not.toBeNull();
+      expect(last![1], `${name} 100%`).toMatch(finalPose);
+      if (pattern !== 'spin') {
+        expect(css, `${name} 연결`).toContain(`.ym-toss-${pattern}.ym-sticks-landed .ym-stick { animation-name: ${name};`);
+      }
+    }
+  });
+
+  it('던지기 버튼(D-377) 줄은 높이 고정 — 버튼은 고정 폭·높이', () => {
+    expect(ruleBody('.ym-mat.ym-mat-throw')).toMatch(/grid-template-rows:\s*auto \d+px \d+px/);
+    const btn = ruleBody('.ym-throw.ym-throw-main');
+    expect(btn).toMatch(/(^|[;\s])width:\s*min\(100%, \d+px\)/);
+    expect(btn).toMatch(/(^|[;\s])height:\s*\d+px/);
+    expect(responsiveCssSource).toContain('.ym-mat.ym-mat-throw {');
   });
 
   it('17 의 동작 줄이기 블록과 motion-off 짝이 윷가락 연출을 끈다', () => {

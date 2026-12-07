@@ -74,7 +74,8 @@ while (Date.now() < deadline) {
     continue;
   }
   const status = (await page.locator('.ym-status').textContent()) ?? '';
-  const throwBtn = page.getByRole('button', { name: '던지기', exact: true });
+  // D-377 — [던지기]는 늘 보인다(던질 수 없으면 aria-disabled). 던질 수 있는 것만 누른다.
+  const throwBtn = page.locator('.ym-throw-main:not([aria-disabled="true"])');
   if (await throwBtn.isVisible()) {
     await shot('02-my-turn');
     const usable = page.locator('.ym-hand .ym-card-usable');

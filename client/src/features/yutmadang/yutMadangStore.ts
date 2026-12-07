@@ -48,6 +48,8 @@ export interface LastThrow {
   sticks: number;
   result: YutPhaseResult;
   forced: boolean;
+  /** 그 던지기를 알린 공개 이벤트의 서버 순번(D-377 — 던지기 패턴의 시드, 모든 화면에서 같다). 순번이 없으면 0. */
+  seq: number;
 }
 
 type YutPhaseResult = YutTurnView['results'][number];
@@ -214,6 +216,7 @@ export const useYutMadangStore = create<YutMadangRoomState & YutMadangActions>((
 
   applyEvent(envelope) {
     const { type, payload } = envelope;
+    const seq = envelope.seq ?? 0;
     const st = get();
     if (st.result && type !== 'PLAYER_DISCONNECTED' && type !== 'PLAYER_RECONNECTED') return 'ignored';
     const now = Date.now();
@@ -283,7 +286,7 @@ export const useYutMadangStore = create<YutMadangRoomState & YutMadangActions>((
             afterThrowWindow: p.throwsLeft === 0 && p.results.length > 0,
           }),
           handover: p.forced ? null : st.handover,
-          lastThrow: { seat: p.seat, sticks: p.sticks, result: p.result, forced: p.forced },
+          lastThrow: { seat: p.seat, sticks: p.sticks, result: p.result, forced: p.forced, seq },
           shaking: { ...st.shaking, [p.seat]: { shaking: false, n: st.shaking[p.seat]?.n ?? 0, at: now } },
           fxSeq: st.fxSeq + 1,
           ...UI_CLEAR,
@@ -302,7 +305,7 @@ export const useYutMadangStore = create<YutMadangRoomState & YutMadangActions>((
             throwsLeft: Math.max(0, st.turn.throwsLeft - 1),
           }),
           handover: null,
-          lastThrow: { seat: p.seat, sticks: p.sticks[1], result: p.results[1], forced: false },
+          lastThrow: { seat: p.seat, sticks: p.sticks[1], result: p.results[1], forced: false, seq },
           shaking: { ...st.shaking, [p.seat]: { shaking: false, n: st.shaking[p.seat]?.n ?? 0, at: now } },
           fxSeq: st.fxSeq + 1,
           pendingAt: null,
@@ -366,7 +369,7 @@ export const useYutMadangStore = create<YutMadangRoomState & YutMadangActions>((
           lastCard: p,
           lastThrow:
             p.rethrow && p.rethrowSticks !== null
-              ? { seat: p.seat, sticks: p.rethrowSticks, result: p.rethrow, forced: false }
+              ? { seat: p.seat, sticks: p.rethrowSticks, result: p.rethrow, forced: false, seq }
               : st.lastThrow,
           fxSeq: st.fxSeq + 1,
           ...UI_CLEAR,

@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { YutMadangTable } from './YutMadangTable';
+import { SHAKE_HOLD_MS, YutMadangTable } from './YutMadangTable';
 import { useYutMadangStore } from './yutMadangStore';
 import { CARD_TIER } from './yutMadangData';
 import { useAuthStore } from '@/features/auth/authStore';
@@ -80,7 +80,7 @@ describe('YutMadangTable (S3)', () => {
   it('내 차례 — [던지기]는 THROW, 남의 손은 장수만', () => {
     seed({});
     renderTable();
-    fireEvent.click(screen.getByRole('button', { name: '던지기' }));
+    fireEvent.click(screen.getByRole('button', { name: '던지기, 1번 남음' }));
     expect(sendAction).toHaveBeenCalledWith({ '@action': 'THROW' });
     expect(screen.getAllByLabelText('카드 2장').length).toBeGreaterThan(0);
   });
@@ -133,10 +133,15 @@ describe('YutMadangTable (S3)', () => {
     expect(within(card).getByText(CARD_TIER.BUJEOK)).toHaveClass('ym-card-tier');
   });
 
-  it('남의 차례에는 던지기·도착 표시가 없다', () => {
+  it('남의 차례에는 던지기가 흐리게 눌리지 않고(D-377), 도착 표시가 없다', () => {
     seed({ turn: turn({ seat: 1 }) });
     renderTable();
-    expect(screen.queryByRole('button', { name: '던지기' })).toBeNull();
+    const btn = screen.getByRole('button', { name: '던지기, 0번 남음' });
+    expect(btn).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.pointerDown(btn);
+    fireEvent.pointerUp(btn);
+    fireEvent.click(btn);
+    expect(sendAction).not.toHaveBeenCalled();
     expect(screen.getByText('나래 차례')).toBeInTheDocument();
   });
 });
@@ -198,7 +203,7 @@ describe('YutMadangTable — 자리 고정 (D-370)', () => {
       expect(seat.slots).toBe(1);
       expect(seat.extra).toBe(0);
     }
-    expect(shots[0].mat).toEqual(['ym-sticks', 'ym-results', 'ym-actions']);
+    expect(shots[0].mat).toEqual(['ym-sticks', 'ym-results', 'ym-actions', 'ym-throw']);
     expect(shots[0].hand).toBe(2);
     for (const s of shots.slice(1)) expect(s).toEqual(shots[0]);
   });
@@ -251,7 +256,7 @@ describe('YutMadangTable — 자리 고정 (D-370)', () => {
     seed({});
     const { container } = renderTable();
     expect(container.querySelector('.ym-sticks-waiting')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '던지기' }));
+    fireEvent.click(screen.getByRole('button', { name: '던지기, 1번 남음' }));
     expect(container.querySelector('.ym-mat > .ym-sticks')).toHaveClass('ym-sticks-waiting');
     expect(container.querySelector('.ym-sticks-result')).toBeNull();
     act(() => useYutMadangStore.getState().clearPending());
@@ -261,7 +266,82 @@ describe('YutMadangTable — 자리 고정 (D-370)', () => {
   it('[던지기] 버튼의 이름은 "던지기" 그대로(안내 글은 보조기기에서 감춤), 안내 줄은 한 줄 글', () => {
     seed({});
     renderTable();
-    expect(screen.getByRole('button', { name: '던지기' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '던지기, 1번 남음' })).toBeInTheDocument();
     expect(screen.getByText('내 차례 — 윷을 던지세요')).toHaveAttribute('title', '내 차례 — 윷을 던지세요');
+  });
+});
+
+describe('YutMadangTable — 던지기 버튼 (D-377)', () => {
+  beforeEach(() => {
+    sendAction.mockClear();
+    sendPreview.mockClear();
+    useAuthStore.setState({ token: 't' } as never);
+  });
+
+  it('남은 던지기 수가 둥근 숫자와 이름에 같이 나온다', () => {
+    seed({ turn: turn({ throwsLeft: 2 }) });
+    const { container } = renderTable();
+    const btn = screen.getByRole('button', { name: '던지기, 2번 남음' });
+    expect(btn).not.toHaveAttribute('aria-disabled');
+    expect(btn.querySelector('.ym-throw-left')).toHaveTextContent('2');
+    expect(container.querySelector('.ym-mat')).toHaveClass('ym-mat-throw');
+  });
+
+  it('옮기는 동안(던질 수 없음)에도 같은 자리에 흐리게 남는다', () => {
+    seed({ turn: turn({ throwsLeft: 0, results: ['GAE'], thrown: 1 }), moves: [{ piece: 0, result: 0, value: 'GAE', to: 5, card: null }] });
+    renderTable();
+    const btn = screen.getByRole('button', { name: '던지기, 0번 남음' });
+    expect(btn).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(btn);
+    expect(sendAction).not.toHaveBeenCalled();
+  });
+
+  it('던지면 답을 기다리는 동안 "던지는 중…" + 흐리게, 답이 오면 "던지기"', () => {
+    seed({});
+    renderTable();
+    const btn = screen.getByRole('button', { name: '던지기, 1번 남음' });
+    expect(btn).toHaveTextContent('던지기');
+    fireEvent.pointerDown(btn);
+    fireEvent.pointerUp(btn);
+    fireEvent.click(btn); // 떼기가 이미 던졌다 — 뒤따르는 click 은 삼킨다
+    expect(sendAction).toHaveBeenCalledTimes(1);
+    expect(btn).toHaveTextContent('던지는 중…');
+    expect(btn).toHaveAttribute('aria-disabled', 'true');
+    expect(btn).toHaveClass('ym-throw-pending');
+    act(() => useYutMadangStore.getState().clearPending());
+    expect(btn).toHaveTextContent('던지기');
+    expect(btn).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('꾹 누르면 "흔드는 중…", 떼는 순간 한 번 던진다', () => {
+    vi.useFakeTimers();
+    try {
+      seed({});
+      renderTable();
+      const btn = screen.getByRole('button', { name: '던지기, 1번 남음' });
+      fireEvent.pointerDown(btn);
+      act(() => {
+        vi.advanceTimersByTime(SHAKE_HOLD_MS + 50);
+      });
+      expect(btn).toHaveTextContent('흔드는 중…');
+      expect(btn).toHaveClass('ym-throw-shaking');
+      expect(sendPreview).toHaveBeenCalledWith(expect.objectContaining({ '@action': 'SHAKE', shaking: true }));
+      expect(sendAction).not.toHaveBeenCalled();
+      fireEvent.pointerUp(btn);
+      fireEvent.click(btn);
+      expect(sendAction).toHaveBeenCalledTimes(1);
+      expect(sendAction).toHaveBeenCalledWith({ '@action': 'THROW' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('관전자에게는 던지기 버튼도 그 줄도 없다', () => {
+    seed({});
+    const { container } = render(
+      <YutMadangTable roomId="r1" playerIds={PLAYERS} myUserId={99} usernames={{ 10: '가람', 20: '나래' }} turnSeconds={45} spectator />,
+    );
+    expect(screen.queryByRole('button', { name: /^던지기/ })).toBeNull();
+    expect(container.querySelector('.ym-mat')).not.toHaveClass('ym-mat-throw');
   });
 });

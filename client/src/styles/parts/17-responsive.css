@@ -1790,6 +1790,15 @@
       'actions';
     padding: 18px 12px;
   }
+  /* D-377 — 던지기 버튼 줄은 맨 아래(31 의 `.ym-mat.ym-mat-throw` 와 같은 명시도라 여기서 다시 정한다) */
+  .ym-mat.ym-mat-throw {
+    grid-template-rows: auto 40px 52px 54px;
+    grid-template-areas:
+      'sticks'
+      'results'
+      'actions'
+      'throw';
+  }
   .ym-actions {
     justify-content: center;
   }

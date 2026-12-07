@@ -615,3 +615,209 @@
   font-size: 0.62rem; font-weight: 800; line-height: 1.45; letter-spacing: 0.02em;
   background: var(--ym-tier); color: var(--ym-tier-ink);
 }
+
+/* ── D-377 — 던지기 패턴 여러 개·얏추 같은 던지기 버튼 ──
+   패턴: YutSticks.tossPlan 이 던지기마다 하나를 골라 루트에 `ym-toss-<이름>` 을 붙인다(`spin` 은 위 D-370 의 ym-stick-toss 그대로).
+   모든 패턴이 60%(YUT_LAND_FRACTION)에 처음 닿고 84%(소리의 두 번째 닿음 YUT_LAND_BOUNCE)에 다시 닿고 100% 에 같은 자리(--ym-dx·--ym-rise·--ym-tilt)에 멈춘다 —
+   다른 것은 궤적·회전·흩어짐뿐이라 소리 박자는 그대로다. 움직임은 transform·opacity 만. 동작 줄이기·연출 끄기는 17 의 `.ym-table *` 규칙이 모두 끈다.
+   --ym-cx = 가운데(가락 1.5 자리)까지의 거리, --ym-side = 쏟아지는 쪽(±px, YutSticks 가 루트에 넣는다). 흔들기·기다림 중에는 패턴 클래스가 없다. */
+.ym-sticks-landed .ym-stick { --ym-cx: calc((1.5 - var(--ym-i)) * (var(--ym-stick-w) + var(--ym-stick-gap))); }
+.ym-toss-slide.ym-sticks-landed .ym-stick { animation-name: ym-toss-slide; }
+.ym-toss-clash.ym-sticks-landed .ym-stick { animation-name: ym-toss-clash; }
+.ym-toss-topple.ym-sticks-landed .ym-stick { animation-name: ym-toss-topple; transform-origin: 50% 100%; }
+.ym-toss-cascade.ym-sticks-landed .ym-stick { animation-name: ym-toss-cascade; }
+.ym-toss-pour.ym-sticks-landed .ym-stick { animation-name: ym-toss-pour; }
+.ym-toss-roll.ym-sticks-landed .ym-stick { animation-name: ym-toss-roll; }
+
+/* 낮게 흩뿌려 미끄러지기 — 가운데 쪽으로 낮게 날아 닿은 뒤 바깥으로 미끄러져 선다 */
+@keyframes ym-toss-slide {
+  0% {
+    opacity: 1; transform: translate(0, -20px) rotate(var(--ym-spin)) scale(1.02);
+    animation-timing-function: cubic-bezier(0.25, 0.6, 0.4, 1);
+  }
+  30% {
+    transform: translate(calc(var(--ym-cx) * 0.4), var(--ym-peak)) rotate(calc(var(--ym-spin) * 0.5)) scale(1);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.85, 0.45);
+  }
+  60% {
+    transform: translate(calc(var(--ym-cx) * 0.45 + var(--ym-dx) * 0.3), var(--ym-rise)) rotate(calc(var(--ym-tilt) * 3)) scale(1.08, 0.92);
+    animation-timing-function: cubic-bezier(0.15, 0.6, 0.35, 1);
+  }
+  84% {
+    transform: translate(calc(var(--ym-dx) * 1.1), var(--ym-rise)) rotate(calc(var(--ym-tilt) * 1.15)) scale(1.03, 0.97);
+    animation-timing-function: ease-out;
+  }
+  100% { opacity: 1; transform: translate(var(--ym-dx), var(--ym-rise)) rotate(var(--ym-tilt)) scale(1); }
+}
+/* 가락끼리 부딪혀 튕기기 — 공중 가운데로 모여 부딪히고 바깥으로 튕겨 떨어진 뒤 크게 한 번 튄다 */
+@keyframes ym-toss-clash {
+  0% {
+    opacity: 1; transform: translate(0, -22px) rotate(var(--ym-spin)) scale(1.04);
+    animation-timing-function: cubic-bezier(0.2, 0.6, 0.35, 1);
+  }
+  28% {
+    transform: translate(calc(var(--ym-cx) * 0.72), var(--ym-peak)) rotate(calc(var(--ym-spin) * 0.5)) scale(0.6, 1.1);
+    animation-timing-function: cubic-bezier(0.3, 0, 0.6, 1);
+  }
+  34% {
+    transform: translate(calc(var(--ym-cx) * 0.55), calc(var(--ym-peak) * 0.96)) rotate(calc(var(--ym-spin) * 0.3 + 25deg)) scale(0.9, 1.05);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  46% {
+    transform: translate(calc(var(--ym-cx) * -0.35 + var(--ym-dx)), calc(var(--ym-peak) * 0.5)) rotate(calc(var(--ym-spin) * -0.15)) scale(1);
+    animation-timing-function: cubic-bezier(0.55, 0, 1, 0.5);
+  }
+  60% {
+    transform: translate(calc(var(--ym-dx) * 1.4), var(--ym-rise)) rotate(calc(var(--ym-tilt) * 2.4)) scale(1.12, 0.88);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  72% {
+    transform: translate(calc(var(--ym-dx) * 1.25), calc(var(--ym-rise) - 30px)) rotate(calc(var(--ym-tilt) * -0.6)) scale(1);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5);
+  }
+  84% {
+    transform: translate(calc(var(--ym-dx) * 1.05), var(--ym-rise)) rotate(calc(var(--ym-tilt) * 1.4)) scale(1.06, 0.94);
+    animation-timing-function: ease-out;
+  }
+  92% { transform: translate(var(--ym-dx), calc(var(--ym-rise) - 6px)) rotate(var(--ym-tilt)) scale(1); }
+  100% { opacity: 1; transform: translate(var(--ym-dx), var(--ym-rise)) rotate(var(--ym-tilt)) scale(1); }
+}
+/* 끝으로 서서 굴러 넘어지기 — 아래 끝(transform-origin)으로 서서 닿고 뒤로 휘청했다가 앞으로 탁 넘어진다 */
+@keyframes ym-toss-topple {
+  0% {
+    opacity: 1; transform: translate(0, -22px) rotate(var(--ym-spin)) scale(1.04);
+    animation-timing-function: cubic-bezier(0.2, 0.6, 0.35, 1);
+  }
+  30% {
+    transform: translate(calc(var(--ym-dx) * 0.4), var(--ym-peak)) rotate(calc(var(--ym-spin) * 0.4)) scale(1);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.4);
+  }
+  48% {
+    transform: translate(calc(var(--ym-dx) * 0.8), calc(var(--ym-peak) * 0.35)) rotate(calc(var(--ym-spin) * 0.06)) scale(1);
+    animation-timing-function: cubic-bezier(0.55, 0, 1, 0.5);
+  }
+  60% {
+    transform: translate(var(--ym-dx), var(--ym-rise)) rotate(calc(var(--ym-tilt) * -0.3)) scale(0.94, 1.06);
+    animation-timing-function: cubic-bezier(0.3, 0.6, 0.5, 1);
+  }
+  70% {
+    transform: translate(var(--ym-dx), calc(var(--ym-rise) - 3px)) rotate(calc(var(--ym-tilt) * -0.9)) scale(1);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.4);
+  }
+  84% {
+    transform: translate(var(--ym-dx), var(--ym-rise)) rotate(calc(var(--ym-tilt) * 2.8)) scale(1.04, 0.96);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  92% { transform: translate(var(--ym-dx), var(--ym-rise)) rotate(calc(var(--ym-tilt) * 0.75)) scale(1); }
+  100% { opacity: 1; transform: translate(var(--ym-dx), var(--ym-rise)) rotate(var(--ym-tilt)) scale(1); }
+}
+/* 하나씩 차례로 떨어지기 — 손에 들린 채 달그락 흔들리다 놓이면 곧장 뚝 떨어진다(가락 사이 간격은 --ym-step-ms 그대로) */
+@keyframes ym-toss-cascade {
+  0% {
+    opacity: 1; transform: translate(0, -22px) rotate(calc(var(--ym-spin) * 0.3)) scale(1);
+    animation-timing-function: ease-out;
+  }
+  14% {
+    transform: translate(calc(var(--ym-cx) * 0.25), var(--ym-peak)) rotate(var(--ym-spin)) scale(1.04);
+    animation-timing-function: ease-in-out;
+  }
+  24% {
+    transform: translate(calc(var(--ym-cx) * 0.25 + 4px), calc(var(--ym-peak) + 6px)) rotate(calc(var(--ym-spin) * -0.6)) scale(1.04);
+    animation-timing-function: ease-in-out;
+  }
+  34% {
+    transform: translate(calc(var(--ym-cx) * 0.25 - 3px), var(--ym-peak)) rotate(calc(var(--ym-spin) * 0.5)) scale(1.04);
+    animation-timing-function: ease-in-out;
+  }
+  42% {
+    transform: translate(calc(var(--ym-cx) * 0.2), calc(var(--ym-peak) - 6px)) rotate(calc(var(--ym-spin) * 0.2)) scale(1.02);
+    animation-timing-function: cubic-bezier(0.6, 0, 1, 0.6);
+  }
+  60% {
+    transform: translate(var(--ym-dx), var(--ym-rise)) rotate(calc(var(--ym-tilt) * 1.8)) scale(1.1, 0.9);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  72% {
+    transform: translate(calc(var(--ym-dx) * 1.15), calc(var(--ym-rise) - 16px)) rotate(calc(var(--ym-tilt) * 0.5)) scale(1);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5);
+  }
+  84% {
+    transform: translate(var(--ym-dx), var(--ym-rise)) rotate(calc(var(--ym-tilt) * 1.25)) scale(1.04, 0.96);
+    animation-timing-function: ease-out;
+  }
+  92% { transform: translate(var(--ym-dx), calc(var(--ym-rise) - 3px)) rotate(var(--ym-tilt)) scale(1); }
+  100% { opacity: 1; transform: translate(var(--ym-dx), var(--ym-rise)) rotate(var(--ym-tilt)) scale(1); }
+}
+/* 한쪽으로 쏠려 쏟아지기 — 한쪽(--ym-side)에서 몰려 낮게 쏟아지고, 닿은 뒤 흘러가는 쪽으로 조금 더 밀렸다 선다 */
+@keyframes ym-toss-pour {
+  0% {
+    opacity: 0; transform: translate(calc(var(--ym-side) + var(--ym-cx) * 0.5), -34px) rotate(var(--ym-spin)) scale(1.02);
+    animation-timing-function: cubic-bezier(0.25, 0.6, 0.45, 1);
+  }
+  10% { opacity: 1; }
+  30% {
+    transform: translate(calc(var(--ym-side) * 0.55 + var(--ym-cx) * 0.3), var(--ym-peak)) rotate(calc(var(--ym-spin) * 0.5)) scale(1);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.85, 0.45);
+  }
+  60% {
+    transform: translate(calc(var(--ym-dx) + var(--ym-side) * 0.12), var(--ym-rise)) rotate(calc(var(--ym-tilt) * 2 + var(--ym-spin) * 0.06)) scale(1.1, 0.9);
+    animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1);
+  }
+  84% {
+    transform: translate(calc(var(--ym-dx) - var(--ym-side) * 0.05), var(--ym-rise)) rotate(calc(var(--ym-tilt) * 1.2)) scale(1.03, 0.97);
+    animation-timing-function: ease-out;
+  }
+  100% { opacity: 1; transform: translate(var(--ym-dx), var(--ym-rise)) rotate(var(--ym-tilt)) scale(1); }
+}
+/* 굴러 뒤집히기 — 낮게 날며 몸통을 뒤집고(가로로 납작해졌다 펴짐), 닿은 뒤 한 번 더 굴러 선다 */
+@keyframes ym-toss-roll {
+  0% {
+    opacity: 1; transform: translate(0, -22px) rotate(var(--ym-spin)) scale(1, 1);
+    animation-timing-function: cubic-bezier(0.25, 0.6, 0.4, 1);
+  }
+  22% {
+    transform: translate(calc(var(--ym-side) * 0.4), var(--ym-peak)) rotate(calc(var(--ym-spin) * 0.6)) scale(0.15, 1.04);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.85, 0.45);
+  }
+  40% {
+    transform: translate(calc(var(--ym-side) * 0.35), calc(var(--ym-peak) * 0.45)) rotate(calc(var(--ym-spin) * 0.3)) scale(-1, 1);
+    animation-timing-function: cubic-bezier(0.55, 0, 1, 0.5);
+  }
+  60% {
+    transform: translate(calc(var(--ym-dx) + var(--ym-side) * 0.3), var(--ym-rise)) rotate(calc(var(--ym-tilt) * 1.6)) scale(-1.08, 0.92);
+    animation-timing-function: cubic-bezier(0.3, 0.5, 0.6, 1);
+  }
+  70% {
+    transform: translate(calc(var(--ym-dx) + var(--ym-side) * 0.16), calc(var(--ym-rise) - 5px)) rotate(calc(var(--ym-tilt) * 1.3)) scale(0.1, 1);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.7, 1);
+  }
+  84% {
+    transform: translate(calc(var(--ym-dx) - var(--ym-side) * 0.03), var(--ym-rise)) rotate(calc(var(--ym-tilt) * 1.1)) scale(1.04, 0.96);
+    animation-timing-function: ease-out;
+  }
+  92% { transform: translate(var(--ym-dx), calc(var(--ym-rise) - 2px)) rotate(var(--ym-tilt)) scale(1); }
+  100% { opacity: 1; transform: translate(var(--ym-dx), var(--ym-rise)) rotate(var(--ym-tilt)) scale(1); }
+}
+
+/* 던지기 버튼(얏추 D-268·D-270 꼴) — 멍석 맨 아래 줄(`throw`)에 늘 같은 자리·같은 크기. 던질 수 없으면 흐리게(aria-disabled, 누름은 무시).
+   글이 "던지기 / 흔드는 중… / 던지는 중…"으로 바뀌어도 폭이 출렁이지 않게 폭을 고정한다. 관전자에게는 버튼도 이 줄도 없다(.ym-mat-throw 는 버튼이 있을 때만). */
+.ym-mat.ym-mat-throw {
+  grid-template-rows: auto 52px 54px;
+  grid-template-areas: 'sticks sticks' 'results actions' 'throw throw';
+}
+.ym-throw.ym-throw-main {
+  grid-area: throw; justify-self: center; box-sizing: border-box; width: min(100%, 232px); min-width: 0; height: 52px;
+  flex-direction: row; gap: 10px; padding: 0 14px;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+}
+.ym-throw-label { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.1; white-space: nowrap; }
+/* 남은 던지기 수 — 둥근 숫자 표 하나. 읽어 주는 이름은 버튼의 aria-label("던지기, N번 남음"). */
+.ym-throw-left {
+  display: inline-grid; flex: none; place-items: center; box-sizing: border-box; min-width: 26px; height: 26px; padding: 0 7px; border-radius: 999px;
+  background: rgb(0 0 0 / 0.28); color: #fff; font-size: 0.9rem; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 0; line-height: 1;
+}
+.ym-throw-pending { filter: brightness(0.85); box-shadow: inset 0 3px 6px rgb(0 0 0 / 0.35); }
+.ym-table .ym-throw.ym-throw-main[aria-disabled='true'] {
+  opacity: 0.45; filter: saturate(0.55); cursor: default; box-shadow: 0 2px 0 color-mix(in srgb, var(--ym-btn-deep) 50%, transparent);
+}
+.ym-table .ym-throw.ym-throw-main[aria-disabled='true']:active { transform: none; }

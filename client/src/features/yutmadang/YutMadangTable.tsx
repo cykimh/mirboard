@@ -370,6 +370,12 @@ export function YutMadangTable({
   const lastThrow = !throwWaiting && s.lastThrow && turn && s.lastThrow.seat === turn.seat ? s.lastThrow : null;
   // 떨어지는 연출은 새 던지기에만 다시 돈다(`fxSeq` 는 이동·카드에도 오른다).
   const throwId = useIdentitySeq(s.lastThrow);
+  // D-377 — 던지기 패턴의 시드는 서버 순번 + 좌석(모든 화면에서 같은 장면). 순번이 없으면 YutSticks 가 fxKey 로.
+  const throwSeed = lastThrow && lastThrow.seq > 0 ? lastThrow.seq * 8 + lastThrow.seat : undefined;
+  // D-377 — 던지기 버튼: 앉은 사람에게 늘(관전자 없음). 숫자는 내 차례의 남은 던지기 수(남의 차례엔 0).
+  const showThrow = !spectator && mySeat >= 0;
+  const throwsLeftMine = myTurn && turn ? turn.throwsLeft : 0;
+  const throwState: 'idle' | 'shaking' | 'pending' = press.current?.shaking ? 'shaking' : throwWaiting ? 'pending' : 'idle';
   const seats = Array.from({ length: seatCount }, (_, i) => i);
   const trail = s.lastMove?.path ?? [];
 
@@ -499,13 +505,14 @@ export function YutMadangTable({
           />
         </div>
 
-        <div className="ym-mat">
+        <div className={`ym-mat${showThrow ? ' ym-mat-throw' : ''}`}>
           <YutSticks
             sticks={lastThrow?.sticks ?? null}
             result={lastThrow?.result ?? null}
             shaking={shakingNow}
             waiting={throwWaiting}
             fxKey={throwId}
+            seed={throwSeed}
           />
           <div className="ym-results" aria-label="남은 결과">
             {(turn?.results ?? []).map((r, i) => (
@@ -518,23 +525,6 @@ export function YutMadangTable({
           </div>
           {/* 버튼 자리 — 높이 고정(D-370). 버튼이 없어도 자리는 남는다. */}
           <div className="ym-actions">
-            {canThrow && (
-              <button
-                type="button"
-                className={`ym-throw${press.current?.shaking ? ' ym-throw-shaking' : ''}`}
-                onPointerDown={onThrowDown}
-                onPointerUp={onThrowUp}
-                onPointerCancel={() => stopShake(false)}
-                onPointerLeave={() => press.current && stopShake(false)}
-                onClick={onThrowClick}
-                title="꾹 누르면 흔들다가 떼는 순간 던져요"
-              >
-                던지기
-                <span className="ym-throw-hint" aria-hidden="true">
-                  꾹 누르면 흔들기
-                </span>
-              </button>
-            )}
             {moving && canNewPiece && (
               <button
                 type="button"
@@ -551,6 +541,33 @@ export function YutMadangTable({
               </button>
             )}
           </div>
+          {/* D-377 — [던지기]는 멍석 맨 아래 늘 같은 자리·크기(앉은 사람만). 던질 수 없으면 흐리게 + aria-disabled(누름은 핸들러가 무시). */}
+          {showThrow && (
+            <button
+              type="button"
+              className={`ym-throw ym-throw-main${throwState === 'shaking' ? ' ym-throw-shaking' : ''}${throwState === 'pending' ? ' ym-throw-pending' : ''}`}
+              aria-disabled={!canThrow || undefined}
+              aria-busy={throwState === 'pending' || undefined}
+              aria-label={`던지기, ${throwsLeftMine}번 남음`}
+              onPointerDown={onThrowDown}
+              onPointerUp={onThrowUp}
+              onPointerCancel={() => stopShake(false)}
+              onPointerLeave={() => press.current && stopShake(false)}
+              onContextMenu={(e) => e.preventDefault()}
+              onClick={onThrowClick}
+              title="누르면 던져요 · 꾹 누르면 흔들다가 떼는 순간 던져요"
+            >
+              <span className="ym-throw-label">
+                {throwState === 'shaking' ? '흔드는 중…' : throwState === 'pending' ? '던지는 중…' : '던지기'}
+                <span className="ym-throw-hint" aria-hidden="true">
+                  {throwState === 'shaking' ? '떼면 던져요' : throwState === 'pending' ? ' ' : '꾹 누르면 흔들기'}
+                </span>
+              </span>
+              <span className="ym-throw-left" aria-hidden="true">
+                {throwsLeftMine}
+              </span>
+            </button>
+          )}
         </div>
       </div>
 
