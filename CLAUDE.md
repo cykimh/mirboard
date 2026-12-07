@@ -133,7 +133,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ```
 [로그인] → [메인(/games)] → [Room(대기실: 준비)] → [Game Table]
-            └─ 게임 소개(요약+위키 "자세히") + 방 만들기 버튼/모달(게임 선택)
+            └─ 게임 소개(요약 — 외부 위키는 게임 방법 팝업 안, D-374) + 방 만들기 버튼/모달(게임 선택)
                + 열린 방 목록/입장 + 랭킹(GET /api/users/ranking)
 ```
 
@@ -215,7 +215,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - Phase 18(D-74): 메인 입장은 `join-or-reconnect`(멱등) — 나갔다 재입장
   ALREADY_IN_ROOM 버그 제거. `room_leave.lua` 가 빈 방 destroy 시
   `room:{id}:ready` 도 정리. 방 만들기는 버튼+모달. 메인 제목
-  "미르보드카페"(**D-145 로 화면의 사이트 이름 전부 제거** — 메인 제목은 보조기기용 `sr-only` "티츄·스컬킹·원카드", 탭·미리보기도 같은 문구), 게임 카드는 요약+외부 위키 "자세히" 링크(위키 URL 클라
+  "미르보드카페"(**D-145 로 화면의 사이트 이름 전부 제거** — 메인 제목은 보조기기용 `sr-only` "티츄·스컬킹·원카드", 탭·미리보기도 같은 문구), 게임 카드는 요약+외부 위키 "자세히" 링크(*D-374 로 게임 방법 팝업의 "자세한 규칙"으로 옮김*, 위키 URL 클라
   하드코딩, 카탈로그 API 무변경).
 - Phase 19(D-75): 서버 STOMP Subscribe/Disconnect 후킹(in-memory
   `WsSessionRegistry`, 단일 인스턴스 전제). WAITING 끊김=즉시 leave(빈 방·

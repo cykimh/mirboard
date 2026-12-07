@@ -9,7 +9,6 @@ import {
 import { useNavigate } from "react-router-dom";
 import {
   Coins,
-  ExternalLink,
   Eye,
   HelpCircle,
   Loader2,
@@ -30,7 +29,6 @@ import { useAuthStore } from "@/features/auth/authStore";
 import { useIsAdmin } from "@/features/auth/useIsAdmin";
 import { TierBadge } from "@/components/TierBadge";
 import { CreateRoomModal } from "@/features/lobby/CreateRoomModal";
-import { gameWikiUrl } from "@/features/lobby/gameWiki";
 import { groupGames } from "@/features/lobby/gameGroups";
 import {
   FoldBody,
@@ -654,7 +652,6 @@ export function GameHubPage() {
                   >
                     {groupGamesList.map((game) => {
                       const available = game.status === "AVAILABLE";
-                      const wiki = gameWikiUrl(game.id);
                       const withTutorial = hasTutorial(game.id);
                       return (
                         <Card
@@ -692,20 +689,6 @@ export function GameHubPage() {
                           <div className="mt-auto flex flex-wrap items-center gap-2">
                             {!available && (
                               <Badge variant="secondary">Coming Soon</Badge>
-                            )}
-                            {wiki && (
-                              <a
-                                className="inline-flex min-h-11 items-center gap-1 px-0.5 text-sm font-bold text-foreground underline underline-offset-[3px]"
-                                href={wiki}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                              >
-                                자세히{" "}
-                                <ExternalLink
-                                  aria-hidden
-                                  className="h-3.5 w-3.5"
-                                />
-                              </a>
                             )}
                             {withTutorial && (
                               <Button
