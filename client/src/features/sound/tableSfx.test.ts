@@ -70,9 +70,9 @@ describe('tableSfx — 소리', () => {
     const sfx = await fresh();
     expect(sfx.playTableSfx(cue)).toBe(true);
     expect(audioLog.voices).toBeGreaterThan(0);
-    // 길어야 1초 남짓, 크기는 강하게 두기 "쿵"(0.55)보다 뚜렷이 아래(D-271 — 조금 키웠다. 겹침은 출구 압축기가 누른다).
+    // 길어야 1초 남짓(윷 던지기 yut.land 만 연출이 길어 1.5초 — D-370), 크기는 강하게 두기 "쿵"(0.55)보다 뚜렷이 아래(D-271 — 조금 키웠다. 겹침은 출구 압축기가 누른다).
     for (const t of audioLog.tones) {
-      expect(t.stop - 10).toBeLessThan(1.1);
+      expect(t.stop - 10).toBeLessThan(cue === 'yut.land' ? 1.5 : 1.1);
       expect(t.peak).toBeGreaterThan(0);
       expect(t.peak).toBeLessThan(0.3);
     }

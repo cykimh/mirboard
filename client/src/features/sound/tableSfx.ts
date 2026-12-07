@@ -616,15 +616,16 @@ const RECIPES: Record<TableCue, Recipe> = {
 /** 윷 결과 → `yut.land` 의 `level`. */
 export const YUT_LAND_LEVEL = { BACK_DO: 0, DO: 1, GAE: 2, GEOL: 3, YUT: 4, MO: 5 } as const;
 /**
- * `yut.land` 박자(초) — CSS `ym-stick-drop`(31 의 윷가락 구역: 길이 0.36s, 가락마다 50ms 늦게)·결과 도장 `ym-stamp`(0.3s 뒤 시작)와
- * 같은 값이다. 가락 i 는 `HIT + i·STEP` 에 멍석에 닿고(애니메이션 55%), `BOUNCE + i·STEP` 에 튀었다 다시 닿는다(100%).
- * 결과 도장은 `RESULT` 에 나타나기 시작해 `FINISH` 쯤 다 찍힌다 — 결과 마무리(장구·외침)는 튐이 가라앉은 `FINISH` 에 시작한다.
+ * `yut.land` 박자(초) — 윷마당 던지기 연출(`features/yutmadang/YutSticks` 의 `YUT_TOSS_MS`·`YUT_STICK_STEP_MS`·`YUT_LAND_MS`·
+ * `YUT_RESULT_MS`, D-370)과 같은 값이다(공용 코드라 게임 폴더를 import 하지 않는다 — `yutMadangSfx.test` 가 두 값을 대조).
+ * 가락 i 는 `HIT + i·STEP` 에 멍석에 처음 닿고(`ym-stick-toss` 60%), `BOUNCE + i·STEP` 에 튀었다 다시 닿는다(84%).
+ * 결과 도장은 `RESULT` 에 찍히기 시작해 `FINISH` 쯤 다 찍힌다 — 결과 마무리(장구·외침)는 튐이 가라앉은 `FINISH` 에 시작한다.
  */
-export const YUT_LAND_STEP_SEC = 0.05;
-export const YUT_LAND_HIT_SEC = 0.2;
-export const YUT_LAND_BOUNCE_SEC = 0.36;
-export const YUT_LAND_RESULT_SEC = 0.3;
-export const YUT_LAND_FINISH_SEC = 0.5;
+export const YUT_LAND_STEP_SEC = 0.06;
+export const YUT_LAND_HIT_SEC = 0.456;
+export const YUT_LAND_BOUNCE_SEC = 0.638;
+export const YUT_LAND_RESULT_SEC = 0.726;
+export const YUT_LAND_FINISH_SEC = 0.926;
 /** 가락 넷의 몸통 음높이(Hz) — 저마다 다르다. 던질 때마다 ±4% 흔들린다. */
 export const YUT_STICK_HZ = [1180, 1390, 1040, 1560] as const;
 /** 가락마다 박자에서 살짝 어긋나는 양(초) — 넷이 자로 잰 듯 떨어지지 않게("탁·탁 타닥"). */

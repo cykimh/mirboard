@@ -137,7 +137,7 @@ const SHOUT: Partial<Record<string, VoiceKey>> = {
  * 소리를 내는 것은 sink 의 `playVoice` 한 곳 — 여기는 무엇을 언제 외칠지만 정한다.
  */
 export function yutMadangVoice(envelope: { type: string; payload: unknown }): { key: VoiceKey; delayMs: number } | null {
-  const finish = YUT_LAND_FINISH_SEC * 1000;
+  const finish = Math.round(YUT_LAND_FINISH_SEC * 1000);
   switch (envelope.type) {
     case 'YUT_THROWN': {
       const key = SHOUT[(envelope.payload as YutThrownPayload).result];
@@ -153,7 +153,7 @@ export function yutMadangVoice(envelope: { type: string; payload: unknown }): { 
     case 'CARD_USED': {
       const rethrow = (envelope.payload as CardUsedPayload).rethrow;
       const key = rethrow ? SHOUT[rethrow] : undefined;
-      return key ? { key, delayMs: finish + RETHROW_DELAY_SEC * 1000 } : null;
+      return key ? { key, delayMs: Math.round((YUT_LAND_FINISH_SEC + RETHROW_DELAY_SEC) * 1000) } : null;
     }
     default:
       return null;
