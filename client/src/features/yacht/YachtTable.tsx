@@ -92,15 +92,16 @@ export const BONUS_CHEER_DELAY_MS = CHIP_FLIGHT_MS + 260;
 export const BEST_PICKS = 2;
 
 /**
- * D-340 — 판 아래 "최고 후보" 칩: 지금 주사위로 점수가 가장 높은 빈 칸 {@link BEST_PICKS} 개(0점 제외). 같은 점수는 점수표 순서(위
- * 칸 먼저). 휴대폰에서 점수표 아래쪽 칸(풀 하우스~요트)이 첫 화면 밖이라 주사위 옆에서 바로 적게 한다. 점수는 서버 후보 그대로.
+ * D-340 — 판 아래 "최고 후보" 칩: 지금 주사위로 점수가 가장 높은 빈 칸 {@link BEST_PICKS} 개(0점 제외). 같은 점수는 점수표 아래
+ * 칸 먼저(풀 하우스 = 초이스면 풀 하우스 — 첫 화면 밖의 칸을 꺼내 주는 칩이고, 초이스는 아무 때나 버리는 칸이다). 휴대폰에서 점수표
+ * 아래쪽 칸(풀 하우스~요트)이 첫 화면 밖이라 주사위 옆에서 바로 적게 한다. 점수는 서버 후보 그대로.
  */
 export function bestPicks(candidates: Partial<Record<Category, number>>): { category: Category; points: number }[] {
   return CATEGORIES.flatMap((category) => {
     const points = candidates[category];
     return points !== undefined && points > 0 ? [{ category, points }] : [];
   })
-    .sort((a, b) => b.points - a.points)
+    .sort((a, b) => b.points - a.points || CATEGORIES.indexOf(b.category) - CATEGORIES.indexOf(a.category))
     .slice(0, BEST_PICKS);
 }
 

@@ -160,10 +160,10 @@ describe('후보 점수는 주사위가 멈춘 뒤에 (D-340)', () => {
 });
 
 describe('최고 후보 칩 (D-340)', () => {
-  it('점수가 가장 높은 칸 둘(0점 제외), 같은 점수는 점수표 순서', () => {
+  it('점수가 가장 높은 칸 둘(0점 제외), 같은 점수는 아래 칸 먼저', () => {
     expect(bestPicks({ ONES: 3, CHOICE: 19, FULL_HOUSE: 19, YACHT: 0, SIXES: 12 })).toEqual([
-      { category: 'CHOICE', points: 19 },
       { category: 'FULL_HOUSE', points: 19 },
+      { category: 'CHOICE', points: 19 },
     ]);
     expect(bestPicks({ YACHT: 0, ONES: 0 })).toEqual([]);
     expect(BEST_PICKS).toBe(2);
@@ -180,10 +180,10 @@ describe('최고 후보 칩 (D-340)', () => {
     pass(ROLL_ANIMATION_MS);
     const picks = [...row!.querySelectorAll('button')];
     expect(picks.map((b) => b.getAttribute('aria-label'))).toEqual([
-      '최고 후보 초이스 19점 기록',
       '최고 후보 풀 하우스 19점 기록',
+      '최고 후보 초이스 19점 기록',
     ]);
-    act(() => picks[1].click());
+    act(() => picks[0].click());
     expect(useYachtStore.getState().lastSent?.action).toEqual({ '@action': 'SCORE', category: 'FULL_HOUSE' });
   });
 
