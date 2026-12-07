@@ -86,8 +86,15 @@ public sealed interface YutMadangEvent extends GameEvent
         return !isPrivate() && !(this instanceof YutShaking);
     }
 
-    /** 시작 카드를 골랐다(무엇인지는 비공개). */
-    record DraftPicked(int seat) implements YutMadangEvent {
+    /**
+     * 시작 카드를 골랐다(무엇인지는 비공개).
+     *
+     * @param handGroups 그 좌석 손의 갈래(D-379 — 이름은 비공개, 갈래 순서로 정렬)
+     */
+    record DraftPicked(int seat, List<Card.Group> handGroups) implements YutMadangEvent {
+        public DraftPicked {
+            handGroups = handGroups == null ? List.of() : List.copyOf(handGroups);
+        }
     }
 
     /**
@@ -129,10 +136,16 @@ public sealed interface YutMadangEvent extends GameEvent
      * @param captured 잡은 편 → 말 번호 쌍 목록 {@code [side, piece]}
      * @param warded   잡혔지만 액막이로 도 칸으로 간 편
      * @param bok      복 칸 카드가 제시됐다(고르는 중)
+     * @param handCount  옮긴 좌석의 손 장수(붙인 카드가 빠진 뒤, D-379)
+     * @param handGroups 옮긴 좌석 손의 갈래(D-379 — 정렬)
      */
     record PieceMoved(int seat, int side, List<Integer> pieces, YutResult result, Card card, List<Integer> path, int to,
                       List<List<Integer>> captured, List<Integer> warded, boolean bok, int throwsLeft,
-                      List<YutResult> results, BoardView board) implements YutMadangEvent {
+                      List<YutResult> results, BoardView board, int handCount, List<Card.Group> handGroups)
+            implements YutMadangEvent {
+        public PieceMoved {
+            handGroups = handGroups == null ? List.of() : List.copyOf(handGroups);
+        }
     }
 
     /** 쓸 말이 없는 결과를 버렸다(§5.5). */
@@ -147,18 +160,33 @@ public sealed interface YutMadangEvent extends GameEvent
      * @param handover   더위팔기 떠넘김
      * @param rethrow    더위팔기로 다시 던진 결과·가락
      * @param sentHome   고싸움·잡기로 대기로 간 편 → 말 {@code [side, piece]}
+     * @param seatHandGroups 좌석마다 손의 갈래({@code handCounts} 와 같은 자리, D-379 — 정렬)
      */
     record CardUsed(int seat, Card card, Integer targetSeat, Integer node, Handover handover, YutResult rethrow,
                     Integer rethrowSticks, List<List<Integer>> sentHome, List<Integer> warded, int throwsLeft,
-                    List<YutResult> results, BoardView board, List<Integer> handCounts) implements YutMadangEvent {
+                    List<YutResult> results, BoardView board, List<Integer> handCounts,
+                    List<List<Card.Group>> seatHandGroups) implements YutMadangEvent {
+        public CardUsed {
+            seatHandGroups = seatHandGroups == null ? List.of() : List.copyOf(seatHandGroups);
+        }
     }
 
-    /** 복 칸 고르기 끝 — {@code took} 이면 한 장 받았다(무엇인지는 비공개), 아니면 안 받았다. */
-    record CardGained(int seat, int handCount, boolean took) implements YutMadangEvent {
+    /**
+     * 복 칸 고르기 끝 — {@code took} 이면 한 장 받았다(이름은 비공개, 갈래는 {@code handGroups} 로 공개 — D-379), 아니면 안 받았다.
+     */
+    record CardGained(int seat, int handCount, boolean took, List<Card.Group> handGroups) implements YutMadangEvent {
+        public CardGained {
+            handGroups = handGroups == null ? List.of() : List.copyOf(handGroups);
+        }
     }
 
-    /** 카드가 버려졌다 — 공개. */
-    record CardDiscarded(int seat, Card card, Reason reason, int handCount) implements YutMadangEvent {
+    /** 카드가 버려졌다 — 공개. {@code handGroups} = 버린 뒤 그 좌석 손의 갈래(D-379 — 정렬). */
+    record CardDiscarded(int seat, Card card, Reason reason, int handCount, List<Card.Group> handGroups)
+            implements YutMadangEvent {
+
+        public CardDiscarded {
+            handGroups = handGroups == null ? List.of() : List.copyOf(handGroups);
+        }
 
         public enum Reason {
             /** 손이 차서 바꿈. */

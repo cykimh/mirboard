@@ -90,6 +90,47 @@ describe('윷마당 스토어', () => {
     expect(s.turn?.bokPending).toBe(false);
   });
 
+  it('남의 손 갈래(D-379)는 스냅샷·공개 이벤트가 실어 온 값 그대로 — 고르기·받기·버리기·붙여 쓰기·쓰기·나감', () => {
+    const st = useYutMadangStore.getState();
+    st.applySnapshot(snap());
+    const groupsOf = (seat: number) => useYutMadangStore.getState().seats.find((x) => x.seat === seat)?.handGroups;
+    const countOf = (seat: number) => useYutMadangStore.getState().seats.find((x) => x.seat === seat)?.handCount;
+    st.applyEvent({ type: 'DRAFT_PICKED', seq: 2, payload: { seat: 1, handGroups: ['BLOCK'] } });
+    expect(groupsOf(1)).toEqual(['BLOCK']);
+    expect(countOf(1)).toBe(1);
+    st.applyEvent({ type: 'CARD_GAINED', seq: 3, payload: { seat: 1, handCount: 2, took: true, handGroups: ['THROW', 'BLOCK'] } });
+    expect(groupsOf(1)).toEqual(['THROW', 'BLOCK']);
+    st.applyEvent({ type: 'CARD_DISCARDED', seq: 4, payload: { seat: 1, card: 'KKACHI', reason: 'MAGPIE', handCount: 1, handGroups: ['THROW'] } });
+    expect(groupsOf(1)).toEqual(['THROW']);
+    st.applyEvent({
+      type: 'PIECE_MOVED',
+      seq: 5,
+      payload: { seat: 1, side: 1, pieces: [0], result: 'GAE', card: 'JIREUMGIL', path: [1, 2], to: 2, captured: [], warded: [], bok: false, throwsLeft: 0, results: [], board: BOARD, handCount: 0, handGroups: [] },
+    });
+    expect(groupsOf(1)).toEqual([]);
+    expect(countOf(1)).toBe(0);
+    st.applyEvent({
+      type: 'CARD_USED',
+      seq: 6,
+      payload: { seat: 0, card: 'BUJEOK', targetSeat: null, node: null, handover: null, rethrow: null, rethrowSticks: null, sentHome: [], warded: [], throwsLeft: 1, results: [], board: BOARD, handCounts: [0, 1], seatHandGroups: [[], ['GUARD']] },
+    });
+    expect(groupsOf(1)).toEqual(['GUARD']);
+    st.applyEvent({ type: 'SEAT_OUT', seq: 7, payload: { seat: 1, board: BOARD } });
+    expect(groupsOf(1)).toEqual([]);
+  });
+
+  it('갈래가 없는 구 서버 이벤트면 장수만 바꾸고 갈래는 지운다(어긋난 갈래를 보이지 않게)', () => {
+    const st = useYutMadangStore.getState();
+    st.applySnapshot(snap({ seats: [
+      { seat: 0, side: 0, bot: false, out: false, handCount: 1, choosing: false, handGroups: ['GUARD'] },
+      { seat: 1, side: 1, bot: true, out: false, handCount: 1, choosing: false, handGroups: ['MOVE'] },
+    ] }));
+    st.applyEvent({ type: 'CARD_GAINED', seq: 2, payload: { seat: 1, handCount: 2, took: true } });
+    const seat = useYutMadangStore.getState().seats[1];
+    expect(seat.handCount).toBe(2);
+    expect(seat.handGroups).toBeUndefined();
+  });
+
   it('남의 흔들기는 낡은 번호를 버린다', () => {
     const st = useYutMadangStore.getState();
     st.applyEvent({ type: 'YUT_SHAKING', payload: { seat: 1, shaking: true, n: 5 } });

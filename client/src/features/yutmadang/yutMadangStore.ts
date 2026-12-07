@@ -2,8 +2,10 @@ import { create } from 'zustand';
 import type { ApplyEventResult, ResyncEnvelope } from '@/types/stomp';
 import type {
   CardDiscardedPayload,
+  CardGainedPayload,
   CardOptionsPayload,
   CardUsedPayload,
+  DraftPickedPayload,
   PieceMovedPayload,
   ResultDiscardedPayload,
   ThrowChosenPayload,
@@ -48,6 +50,8 @@ export interface LastThrow {
   sticks: number;
   result: YutPhaseResult;
   forced: boolean;
+  /** 그 던지기를 알린 공개 이벤트의 서버 순번(D-377 — 던지기 패턴의 시드, 모든 화면에서 같다). 순번이 없으면 0. */
+  seq: number;
 }
 
 type YutPhaseResult = YutTurnView['results'][number];
@@ -163,6 +167,11 @@ function withSeat(seats: YutSeatView[], seat: number, patch: Partial<YutSeatView
   return seats.map((s) => (s.seat === seat ? { ...s, ...patch } : s));
 }
 
+/** 손 장수 + 갈래(D-379) 패치 — 이벤트가 갈래를 실어 왔으면 그 값, 아니면(구 서버) 장수만 바꾸고 갈래는 지운다(어긋난 갈래를 보이지 않게). */
+function handPatch(count: number, groups: YutSeatView['handGroups']): Partial<YutSeatView> {
+  return { handCount: count, handGroups: groups ?? undefined };
+}
+
 function patchTurn(turn: YutTurnView | null, patch: Partial<YutTurnView>): YutTurnView | null {
   return turn ? { ...turn, ...patch } : turn;
 }
@@ -188,7 +197,7 @@ export const useYutMadangStore = create<YutMadangRoomState & YutMadangActions>((
       mode: t.mode,
       piecesPerSide: t.piecesPerSide,
       firstSeat: t.firstSeat,
-      seats: t.seats,
+      seats: t.seats.map((x) => ({ ...x, handGroups: x.handGroups ?? undefined })),
       board: t.board ?? EMPTY_BOARD,
       turn: t.turn,
       handover: t.handover,
@@ -214,6 +223,7 @@ export const useYutMadangStore = create<YutMadangRoomState & YutMadangActions>((
 
   applyEvent(envelope) {
     const { type, payload } = envelope;
+    const seq = envelope.seq ?? 0;
     const st = get();
     if (st.result && type !== 'PLAYER_DISCONNECTED' && type !== 'PLAYER_RECONNECTED') return 'ignored';
     const now = Date.now();
@@ -235,8 +245,8 @@ export const useYutMadangStore = create<YutMadangRoomState & YutMadangActions>((
         return 'applied';
       }
       case 'DRAFT_PICKED': {
-        const { seat } = payload as { seat: number };
-        set({ seats: withSeat(st.seats, seat, { choosing: false, handCount: 1 }) });
+        const p = payload as DraftPickedPayload;
+        set({ seats: withSeat(st.seats, p.seat, { choosing: false, ...handPatch(p.handGroups?.length ?? 1, p.handGroups) }) });
         return 'applied';
       }
       case 'TURN_STARTED': {
@@ -283,7 +293,7 @@ export const useYutMadangStore = create<YutMadangRoomState & YutMadangActions>((
             afterThrowWindow: p.throwsLeft === 0 && p.results.length > 0,
           }),
           handover: p.forced ? null : st.handover,
-          lastThrow: { seat: p.seat, sticks: p.sticks, result: p.result, forced: p.forced },
+          lastThrow: { seat: p.seat, sticks: p.sticks, result: p.result, forced: p.forced, seq },
           shaking: { ...st.shaking, [p.seat]: { shaking: false, n: st.shaking[p.seat]?.n ?? 0, at: now } },
           fxSeq: st.fxSeq + 1,
           ...UI_CLEAR,
@@ -302,7 +312,7 @@ export const useYutMadangStore = create<YutMadangRoomState & YutMadangActions>((
             throwsLeft: Math.max(0, st.turn.throwsLeft - 1),
           }),
           handover: null,
-          lastThrow: { seat: p.seat, sticks: p.sticks[1], result: p.results[1], forced: false },
+          lastThrow: { seat: p.seat, sticks: p.sticks[1], result: p.results[1], forced: false, seq },
           shaking: { ...st.shaking, [p.seat]: { shaking: false, n: st.shaking[p.seat]?.n ?? 0, at: now } },
           fxSeq: st.fxSeq + 1,
           pendingAt: null,
@@ -335,7 +345,12 @@ export const useYutMadangStore = create<YutMadangRoomState & YutMadangActions>((
             cardUsed: st.turn?.cardUsed || p.card !== null,
             afterThrowWindow: false,
           }),
-          seats: p.card ? withSeat(st.seats, p.seat, { handCount: Math.max(0, (st.seats.find((s) => s.seat === p.seat)?.handCount ?? 1) - 1) }) : st.seats,
+          seats:
+            typeof p.handCount === 'number'
+              ? withSeat(st.seats, p.seat, handPatch(p.handCount, p.handGroups))
+              : p.card
+                ? withSeat(st.seats, p.seat, handPatch(Math.max(0, (st.seats.find((s) => s.seat === p.seat)?.handCount ?? 1) - 1), undefined))
+                : st.seats,
           moves: [],
           lastMove: p,
           fxSeq: st.fxSeq + 1,
@@ -362,11 +377,14 @@ export const useYutMadangStore = create<YutMadangRoomState & YutMadangActions>((
             jwibul: st.turn?.jwibul || p.card === 'JWIBULNORI',
             afterThrowWindow: p.throwsLeft === 0 && p.results.length > 0 && p.card === 'DEOWIPALGI',
           }),
-          seats: st.seats.map((s) => ({ ...s, handCount: p.handCounts[s.seat] ?? s.handCount })),
+          seats: st.seats.map((s) => ({
+            ...s,
+            ...handPatch(p.handCounts[s.seat] ?? s.handCount, p.seatHandGroups ? p.seatHandGroups[s.seat] : undefined),
+          })),
           lastCard: p,
           lastThrow:
             p.rethrow && p.rethrowSticks !== null
-              ? { seat: p.seat, sticks: p.rethrowSticks, result: p.rethrow, forced: false }
+              ? { seat: p.seat, sticks: p.rethrowSticks, result: p.rethrow, forced: false, seq }
               : st.lastThrow,
           fxSeq: st.fxSeq + 1,
           ...UI_CLEAR,
@@ -375,10 +393,10 @@ export const useYutMadangStore = create<YutMadangRoomState & YutMadangActions>((
         return 'applied';
       }
       case 'CARD_GAINED': {
-        const p = payload as { seat: number; handCount: number; took: boolean };
+        const p = payload as CardGainedPayload;
         // 복 칸 제시는 차례인 사람에게만 있다 — 그 사람의 고르기가 끝났으면(내가 아니면 내 제시는 이미 비어 있다) 비운다.
         set({
-          seats: withSeat(st.seats, p.seat, { handCount: p.handCount }),
+          seats: withSeat(st.seats, p.seat, handPatch(p.handCount, p.handGroups)),
           turn: patchTurn(st.turn, { bokPending: false }),
           offer: st.turn?.seat === p.seat ? [] : st.offer,
           pendingAt: null,
@@ -387,12 +405,12 @@ export const useYutMadangStore = create<YutMadangRoomState & YutMadangActions>((
       }
       case 'CARD_DISCARDED': {
         const p = payload as CardDiscardedPayload;
-        set({ seats: withSeat(st.seats, p.seat, { handCount: p.handCount }), lastDiscard: p, fxSeq: st.fxSeq + 1 });
+        set({ seats: withSeat(st.seats, p.seat, handPatch(p.handCount, p.handGroups)), lastDiscard: p, fxSeq: st.fxSeq + 1 });
         return 'applied';
       }
       case 'SEAT_OUT': {
         const p = payload as { seat: number; board: YutBoardView };
-        set({ seats: withSeat(st.seats, p.seat, { out: true, choosing: false, handCount: 0 }), board: p.board });
+        set({ seats: withSeat(st.seats, p.seat, { out: true, choosing: false, handCount: 0, handGroups: [] }), board: p.board });
         return 'applied';
       }
       case 'TURN_OPTIONS': {
