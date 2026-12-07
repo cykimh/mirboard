@@ -1,0 +1,21 @@
+/**
+ * D-375 — 게임판 바깥의 B2 "캐주얼 팝" 꼴. app-pop.css(D-361·D-362)는 게임판이 **없을** 때만 걸리고(머리 `html:not(:has(.game-surface))`),
+ * 이 파일은 게임판이 **있을** 때만 걸린다(머리 `html:has(.game-surface)`). 팔레트(`--paper`·`--tile`·`--ink`·`--line`·`--drop` …)는
+ * app-pop.css 의 `:root`·`.dark` 것을 그대로 쓴다 — 새 값을 만들지 않는다.
+ *
+ * 판 그림(게임별 테마)은 건드리지 않는다. 여기 있는 것은 판 **바깥**뿐이다.
+ * 1. 화면 바탕 — 크림(다크 남보라) 단색. 점무늬는 게임판 뒤에서 어지러워 깔지 않는다.
+ * 2. 게임 중에 뜨는 shadcn 창(`.app-shell.ui-dialog` — 티츄 소원·용 트릭·라운드 점수, 스컬킹 점수표, 게임 방법) — body 포털이라 게임판
+ *    토큰 스코프 밖이다. 창 안의 shadcn 변수만 B2 값으로 갈아 끼우고 외곽선·떨어지는 그림자·Jua 제목·버튼 눌림을 단다.
+ *
+ * 머리 줄 배지(`.gm-badge`)·⋮ 메뉴 판은 24-game-menu.css, 결과 카드(`.game-end`)·판 밖 버튼(`.game-btn`)은 28-game-surface.css,
+ * 레이팅 카드는 30-app-fx.css, 방 채팅은 15-room-chat.css 가 맡는다(모두 게임판에서만 보이거나 어디서나 B2 라 머리가 필요 없다).
+ * 미디어 0개. 버튼 눌림(transform)은 전환 없는 즉시 이동이라 동작 줄이기 대상이 아니다(app-pop.css 와 같다).
+ */
+
+/* ── 1. 화면 바탕 ─────────────────────────────────────────────────────── */
+html:has(.game-surface) {
+  background-color: hsl(var(--paper));
+  background-image: none;
+}
+

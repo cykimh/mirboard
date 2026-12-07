@@ -30,3 +30,5 @@ export const responsiveCssSource = readCss('./parts/17-responsive.css');
 export const themeCssSource = readCss('./theme.css');
 /** D-361 — 앱 화면 "캐주얼 팝"(B2) 꼴. */
 export const appPopCssSource = readCss('./app-pop.css');
+/** D-375 — 게임판이 떠 있을 때의 B2 꼴(화면 바탕·게임 중 창). */
+export const gamePopCssSource = readCss('./game-pop.css');
