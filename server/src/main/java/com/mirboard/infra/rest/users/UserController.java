@@ -3,12 +3,10 @@ package com.mirboard.infra.rest.users;
 import com.mirboard.domain.game.core.GameRegistry;
 import com.mirboard.domain.game.scoring.BestScoreService;
 import com.mirboard.domain.game.scoring.HeadToHeadService;
-import com.mirboard.domain.game.scoring.StatsMonth;
 import com.mirboard.domain.game.scoring.UserGameStatsService;
 import com.mirboard.domain.game.scoring.UserGameStatsService.GameStats;
 import com.mirboard.domain.lobby.auth.User;
 import com.mirboard.domain.lobby.auth.UserRepository;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -93,7 +91,8 @@ public class UserController {
     }
 
     /**
-     * D-199·D-209 — <b>이번 달</b> 랭킹(봇·게스트 제외). 이번 달(Asia/Seoul)에 한 판이라도 기록된 사람만, 승수 → 승률 → 판수 순.
+     * D-199·D-376 — <b>리셋 없는 누적 전적</b> 랭킹(봇·게스트 제외). 서비스 시작부터 한 판이라도 기록된 사람만, 승수 → 승률 →
+     * 판수 순(D-209 의 "이번 달"은 D-376 으로 걷었다).
      * limit 1~100. 식별 정보는 username 만 (D-02 schema constraint).
      *
      * <p>{@code gameType} 생략 또는 {@code ALL} 이면 모든 게임 합, 게임 id 면 그 게임만. 등록되지 않은 게임이면 404. 계급은
@@ -105,8 +104,7 @@ public class UserController {
         String upper = gameType.toUpperCase(java.util.Locale.ROOT);
         String game = ALL_GAMES.equals(upper) ? null : games.require(upper).id();
         int capped = Math.max(1, Math.min(limit, 100));
-        LocalDate month = gameStats.currentMonth();
-        List<RankEntry> entries = gameStats.monthlyRanking(game, month, capped).stream()
+        List<RankEntry> entries = gameStats.ranking(game, capped).stream()
                 .map(r -> new RankEntry(
                         r.rank(),
                         r.userId(),
@@ -120,7 +118,7 @@ public class UserController {
                         r.winRate(),
                         r.recent()))
                 .toList();
-        return new RankingResponse(game == null ? ALL_GAMES : game, StatsMonth.label(month), entries);
+        return new RankingResponse(game == null ? ALL_GAMES : game, entries);
     }
 
     /**
@@ -142,9 +140,9 @@ public class UserController {
 
     /**
      * @param rating       통합 레이팅(D-305) — {@code tier} 의 근거. 어느 게임 랭킹이어도 같다
-     * @param winCount     이번 달 승(loseCount·desertCount 도 이번 달)
-     * @param winRate      이번 달 승률(%) — 승·패가 없으면 null
-     * @param recent       이번 달 최근 결과, 오래된 것 → 최근, 최대 5글자(W 승·L 패·D 무)
+     * @param winCount     누적 승(loseCount·desertCount 도 누적 — D-376 리셋 없음)
+     * @param winRate      누적 승률(%) — 승·패가 없으면 null
+     * @param recent       최근 결과, 오래된 것 → 최근, 최대 5글자(W 승·L 패·D 무)
      */
     public record RankEntry(
             int rank,
@@ -161,9 +159,9 @@ public class UserController {
 
     /**
      * @param gameType 게임 id 또는 {@code ALL}
-     * @param month    집계한 달 "YYYY-MM"(Asia/Seoul)
+     * D-376 — 기간이 없어 D-209 의 {@code month} 는 뺐다.
      */
-    public record RankingResponse(String gameType, String month, List<RankEntry> entries) {
+    public record RankingResponse(String gameType, List<RankEntry> entries) {
     }
 
     private UserStatsResponse toResponse(User u) {
