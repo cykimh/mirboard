@@ -58,7 +58,7 @@ export const YUT_MADANG_TUTORIAL_STEPS: TutorialStep[] = [
       <ul style={LIST}>
         <li>내 말이 있는 칸에 서면 <b>업혀서</b> 함께 움직여요.</li>
         <li>남의 말이 있는 칸에 서면 <b>잡아서</b> 처음으로 돌려보내고 한 번 더 던져요.</li>
-        <li>부적이 붙었거나 장승이 선 칸의 말은 잡히지 않고 같이 서요.</li>
+        <li>부적이 붙은 말은 잡히지 않고 같이 서요. <b>장승</b> 칸은 상대 말이 지나가지도 서지도 못해요.</li>
       </ul>
     ),
   },

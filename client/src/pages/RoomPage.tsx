@@ -46,6 +46,7 @@ import { useRoomMeta } from '@/ws/useRoomMeta';
 import { StartCountdown } from '@/features/lobby/StartCountdown';
 import { MatchRatingCard, useMatchRatingChange } from '@/features/stats/MatchRatingChange';
 import { playTableSfx } from '@/features/sound/tableSfx';
+import { setSfxGame } from '@/features/sound/sfxFiles';
 import type { GameSummary, Room, RoomOption, RoomSettingsUpdate, TeamPolicy } from '@/types/api';
 import {
   Card,
@@ -822,6 +823,12 @@ export function RoomPage() {
     if (!gameType) return;
     preloadGameTable(gameType);
     preloadTutorial(gameType);
+  }, [gameType]);
+
+  // D-372 — 운영자가 올린 효과음 파일은 지금 방 게임의 칸 → 공용 칸 순서로 고른다. 그 파일들도 미리 받아 둔다.
+  useEffect(() => {
+    setSfxGame(gameType ?? null);
+    return () => setSfxGame(null);
   }, [gameType]);
 
   // FR-5 — 관전 안내를 읽어 주는 상태 영역. 영역과 문구를 함께 삽입하면 일부 스크린 리더가 읽지 않으므로 아래 모든 렌더 갈래의 맨

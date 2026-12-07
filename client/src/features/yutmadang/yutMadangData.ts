@@ -122,9 +122,9 @@ export const CARD_INFO: Record<YutCard, CardInfo> = {
     name: '연날리기',
     timing: 'MOVE',
     group: '움직임',
-    text: '결과 하나 대신, 말을 앞쪽 가장 가까운 꺾이는 칸(모·뒷모·방)으로 날려요.',
+    text: '결과 하나 대신, 말을 앞쪽 가장 가까운 꺾이는 칸(모·뒷모·방)으로 날려요. 그 칸의 복 카드도 받아요.',
   },
-  NEOLTTWIGI: { name: '널뛰기', timing: 'PRE', group: '움직임', text: '판 위 내 말뭉치 둘의 자리를 바꿔요.' },
+  NEOLTTWIGI: { name: '널뛰기', timing: 'PRE', group: '움직임', text: '내 말뭉치 하나와 상대 말뭉치 하나의 자리를 바꿔요. 잡지는 않아요.' },
   GANGGANGSULLAE: {
     name: '강강술래',
     timing: 'PRE',
@@ -138,7 +138,12 @@ export const CARD_INFO: Record<YutCard, CardInfo> = {
     text: '이번 이동은 꺾이는 칸을 지나가기만 해도 지름길로 꺾어요.',
   },
   JULDARIGI: { name: '줄다리기', timing: 'PRE', group: '방해', text: '상대 말뭉치 하나를 두 칸 뒤로 당겨요(도보다 뒤로는 안 가요).' },
-  JANGSEUNG: { name: '장승', timing: 'PRE', group: '방해', text: '빈 칸에 장승을 세워요. 두 바퀴 동안 그 칸에서는 아무도 안 잡혀요.' },
+  JANGSEUNG: {
+    name: '장승',
+    timing: 'PRE',
+    group: '방해',
+    text: '빈 칸에 장승을 세워요. 두 바퀴 동안 상대 말은 그 칸을 지나가지도 서지도 못하고 바로 앞에서 멈춰요.',
+  },
   KKACHI: { name: '까치 소식', timing: 'PRE', group: '방해', text: '상대 한 사람의 카드 1장을 무작위로 버리게 해요.' },
   BUJEOK: { name: '부적', timing: 'PRE', group: '지키기', text: '내 말뭉치 하나가 내 다음 차례까지 잡히지 않아요.' },
   SUMBAKKOKJIL: {
@@ -153,7 +158,7 @@ export const CARD_INFO: Record<YutCard, CardInfo> = {
     group: '지키기',
     text: '들고 있으면, 내 말이 잡혀도 대기 대신 도 칸으로 돌아가요. 한 번 막고 버려져요.',
   },
-  BOKJUMEONI: { name: '복주머니', timing: 'PRE', group: '역전', text: '대기 말 하나를 걸 칸에 놓고 한 번 더 던져요.' },
+  BOKJUMEONI: { name: '복주머니', timing: 'PRE', group: '역전', text: '대기 말 하나를 모 칸에 놓고 한 번 더 던져요.' },
   CHAMMEOGI: {
     name: '참먹이',
     timing: 'MOVE',
@@ -166,6 +171,28 @@ export const CARD_INFO: Record<YutCard, CardInfo> = {
     group: '역전',
     text: '내 말뭉치 앞 가장 가까운 상대 말뭉치와 겨뤄요. 업힌 말이 적은 쪽이 대기로.',
   },
+};
+
+/** 카드 계급(D-373) — 봇 시뮬레이션(쓴 사람 승률 차이 + 시작 카드 실험, 룰 §17.1)으로 매긴 화면 표시. 서버에는 없다(나오는 비율 등급과 무관). */
+export type CardTier = 'SS' | 'S' | 'A' | 'B' | 'C';
+
+export const CARD_TIER: Record<YutCard, CardTier> = {
+  CHAMMEOGI: 'SS',
+  GOSSAUM: 'SS',
+  JWIBULNORI: 'S',
+  KKACHI: 'S',
+  SUMBAKKOKJIL: 'S',
+  BUJEOK: 'S',
+  GANGGANGSULLAE: 'S',
+  NEOLTTWIGI: 'S',
+  OGOKBAP: 'A',
+  DEOWIPALGI: 'A',
+  JIREUMGIL: 'A',
+  JULDARIGI: 'A',
+  YEONNALLIGI: 'A',
+  BOKJUMEONI: 'A',
+  JANGSEUNG: 'A',
+  AENGMAGI: 'B',
 };
 
 /** 편 색 이름(화면) — 색 + 모양으로 가른다(색약). */

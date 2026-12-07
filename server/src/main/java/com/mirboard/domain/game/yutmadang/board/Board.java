@@ -25,8 +25,8 @@ public final class Board {
     /** 도 칸 — 바깥길 index 1. */
     public static final Position DO = new Position(Route.OUTER, 1);
 
-    /** 걸 칸 — 바깥길 index 3. */
-    public static final Position GEOL = new Position(Route.OUTER, 3);
+    /** 모 칸 — 바깥길 index 5, 서 있으면 모 지름길(정규형). 복주머니가 대기 말을 놓는 곳(D-373). */
+    public static final Position MO_SPOT = settle(Route.OUTER, 5);
 
     private Board() {
     }

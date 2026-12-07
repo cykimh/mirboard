@@ -1,7 +1,9 @@
+import { playSfxFile } from './sfxFiles';
 import { getAudioCtx, isSfxMuted, sfxOut } from './useSfx';
 
 /**
- * D-267 — 게임판 일반 동작 효과음(게임 중립). 전부 Web Audio 합성이고 외부 파일이 없다. 소리 성격은 D-271(밝고 통통 튀는 캐주얼 게임).
+ * D-267 — 게임판 일반 동작 효과음(게임 중립). 전부 Web Audio 합성이고 외부 파일이 없다 — D-372: 운영자가 그 소리 칸
+ * (`soundSlots`)에 파일을 올렸으면 {@link playTableSfx} 가 합성 대신 그 파일을 울린다(`sfxFiles.playSfxFile`). 소리 성격은 D-271(밝고 통통 튀는 캐주얼 게임).
  *
  * <p>쓰는 법: 게임마다 순수 함수가 "공개 이벤트 + 적용 전후 상태 → {@link TableCueCall} 목록"을 정하고(`onecardSfx`·`omokSfx`),
  * 게임 sink 가 **실제 이벤트를 적용한 직후에만** {@link playCues} 를 부른다. resync 스냅샷·첫 렌더는 sink 의 다른 길이라 울리지 않는다.
@@ -613,6 +615,11 @@ const RECIPES: Record<TableCue, Recipe> = {
   },
 };
 
+/** D-372 — 이 이름이 합성 큐인지(관리 화면의 기본 소리 미리 듣기). */
+export function isTableCue(id: string): id is TableCue {
+  return Object.prototype.hasOwnProperty.call(RECIPES, id);
+}
+
 /** 윷 결과 → `yut.land` 의 `level`. */
 export const YUT_LAND_LEVEL = { BACK_DO: 0, DO: 1, GAE: 2, GEOL: 3, YUT: 4, MO: 5 } as const;
 /**
@@ -662,6 +669,13 @@ export function playTableSfx(cue: TableCue, opts: Omit<TableCueCall, 'cue'> = {}
   if (last !== undefined && now - last < TABLE_SFX_MIN_GAP_MS) return false;
   voiceEnds = voiceEnds.filter((end) => end > now);
   if (voiceEnds.length >= TABLE_SFX_MAX_VOICES && !cue.startsWith('match.') && !opts.priority) return false;
+  // D-372 — 운영자가 이 소리 칸(지금 게임 → 공용)에 파일을 올렸으면 합성 대신 그것을. 간격·동시 재생 규칙은 같다.
+  const fileDur = playSfxFile(cue, { gain: MASTER * (opts.gain ?? 1), delaySec: opts.delaySec });
+  if (fileDur !== null) {
+    lastAt.set(cue, now);
+    voiceEnds.push(now + (Math.max(0, opts.delaySec ?? 0) + fileDur) * 1000);
+    return true;
+  }
   const ctx = getAudioCtx();
   if (!ctx) return false;
   try {
