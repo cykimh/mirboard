@@ -2,6 +2,7 @@
 // @ts-ignore — 클라 tsconfig 에 @types/node 가 없다. vitest 는 Node 에서 돌아 런타임은 안전하다(errorText.test 와 같은 패턴).
 import { existsSync, readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SFX_SLOTS } from './soundSlots';
 import { VOICE_CLIPS, loadVoiceClips, playVoice, resetVoiceClipsForTest } from './voiceClips';
 
 /** D-265 — 올린 파일이 있으면 그것을, 없으면 브라우저 읽어 주기, 그것도 없으면 조용히. 음소거를 따른다. */
@@ -188,7 +189,7 @@ describe('playVoice (D-265)', () => {
 });
 
 /**
- * D-360 — 키 목록은 서버 허용 목록(`SoundClipKey.ALLOWED`)과 같아야 한다. 클라에만 있으면 관리 화면 업로드가 거절되고 게임에서는
+ * D-360 — 키 목록(음성 `VOICE_CLIPS` + D-372 효과음 칸 `SFX_SLOTS`)은 서버 허용 목록(`SoundClipKey.ALLOWED`)과 같아야 한다. 클라에만 있으면 관리 화면 업로드가 거절되고 게임에서는
  * 읽어 주기로만 나오며, 서버에만 있으면 올릴 화면이 없다. 저장소 안에서만(클라 단독 체크아웃이면 건너뜀) 원문과 대조한다.
  */
 describe('VOICE_CLIPS — 서버 SoundClipKey 와 대조 (D-360)', () => {
@@ -197,12 +198,14 @@ describe('VOICE_CLIPS — 서버 SoundClipKey 와 대조 (D-360)', () => {
   const javaFile = here('../../../../server/src/main/java/com/mirboard/domain/sound/SoundClipKey.java');
   const exists = (existsSync as unknown as (p: URL) => boolean)(javaFile);
 
-  it.skipIf(!exists)('키 집합이 ALLOWED 와 같다', () => {
+  it.skipIf(!exists)('키 집합(음성 + D-372 효과음 칸)이 ALLOWED 와 같다', () => {
     const source = (readFileSync as unknown as (p: URL, enc: string) => string)(javaFile, 'utf-8');
     const body = /ALLOWED\s*=\s*Set\.of\(([^;]*)\);/.exec(source)?.[1];
     expect(body, 'SoundClipKey.ALLOWED = Set.of(...) 를 찾지 못했다').toBeDefined();
     const serverKeys = [...body!.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
     expect(serverKeys.length).toBeGreaterThan(0);
-    expect(VOICE_CLIPS.map((c) => c.key).sort()).toEqual([...serverKeys].sort());
+    const clientKeys = [...VOICE_CLIPS.map((c) => c.key), ...SFX_SLOTS.map((c) => c.key)];
+    expect(new Set(clientKeys).size, '클라 키가 겹친다').toBe(clientKeys.length);
+    expect(clientKeys.sort()).toEqual([...serverKeys].sort());
   });
 });
