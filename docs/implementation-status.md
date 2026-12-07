@@ -276,13 +276,13 @@
   `RatedMatchPolicy.eloFactor`, 봇은 1000 으로 계산만), 게스트가 낀 매치도 적용(게스트 본인 것은 저장 안 함). D-300 — 일괄 +40(V23, 한 번).
   D-305 — **계급은 통합 레이팅 하나**(`user_game_stats` 의 `game_type='*'` 행, 시작값 V24 = 게임별 레이팅의 판 수 가중 평균). 아홉 기록기가
   `UserGameStatsService.ratingInput` 으로 ELO 를 계산하고 `record`·`recordDraw` 가 통합 행·게임 행에 같은 증감을 쌓는다. 왕관은 통합 순위.
-  D-303 — 프로필 촘촘한 배치(아바타만 눌러 이미지 바꾸기·머리에 레이팅 숫자). D-304 — 비밀번호 변경에 현재 비밀번호를 묻지 않는다. D-306 — 랭킹 설명 "이번 달 전적".
+  D-303 — 프로필 촘촘한 배치(아바타만 눌러 이미지 바꾸기·머리에 레이팅 숫자). D-304 — 비밀번호 변경에 현재 비밀번호를 묻지 않는다. D-306 — 랭킹 설명 한 마디(D-376 — "누적 전적").
   D-301 — 참가 점수: 레이팅이 적용되는 판을 끝까지 마치면 사람끼리 +6·봇 판 +2(탈주·게스트 본인 0, 무승부 포함 —
   `EloCalculator.participationBonus`, `UserGameStatsService.record` 가 더한다).
 - 스컬킹 매치는 `skullking_match_results/participants` 에 남는다(`SkullKingMatchRecorder`).
 - **tier** 는 컬럼이 아니라 rating 구간에서 계산(BRONZE→…→MASTER, derived).
 - 엔드포인트: `GET /api/users/{id}/stats`(`games[]`), `GET /api/users/ranking?gameType=`
-  (이번 달 — 기본 전체 `ALL`, 게임 id 면 그 게임), `GET /api/me`(승패 = 전 게임 합). 클라는 랭킹 게임 선택 상자·프로필
+  (리셋 없는 누적 — 기본 전체 `ALL`, 게임 id 면 그 게임, D-376), `GET /api/me`(승패 = 전 게임 합). 클라는 랭킹 게임 선택 상자·프로필
   게임별 전적·헤더 대표 티어(가장 많이 한 게임).
 - ✅ **게임 음성 클립**(D-265): 얏추 내 굴림이 족보로 멈춘 순간(`yacht.made.*` 5종, 알림음 0.3초 뒤)·원카드 경쟁이 누름으로 닫힌
   순간(`onecard.call`·`onecard.catch`, 모두가 듣는다)에 음성. 운영자가 `/admin/sounds`(메인 위쪽 설정 버튼 — 관리자만)에서 올린
@@ -291,14 +291,14 @@
   `features/sound/voiceClips.playVoice`·`pages/AdminSoundsPage`·`features/auth/useIsAdmin`(`GET /api/me` 의 `admin`).
   테스트: `SoundClipControllerIT`(5 — 권한·키·크기·형식·왕복·ETag, V20 기동 검증)·`SoundClipSniffTest`(2), 클라 `voiceClips.test`(9)·
   `AdminSoundsPage.test`(6)·`useIsAdmin.test`(3) + 얏추·원카드 게임판 테스트에 호출 검증.
-- **이번 달 전적·랭킹**(D-199·D-209): `user_monthly_stats`(V19, `user_id+game_type+stat_month`, 전체 행 `game_type='*'`,
-  `recent` 최근 5결과)에 `UserGameStatsService.record`·`recordDraw` 가 누적 전적과 같은 트랜잭션에서 쌓는다. 달 경계는
-  Asia/Seoul 1일 0시(`StatsMonth`, 주입 `Clock`). 랭킹 순서는 이번 달 승수 → 승률 → 판수, 계급은 누적 레이팅 그대로.
+- **메인 랭킹 = 리셋 없는 누적 전적**(D-199·D-376, D-209 의 이번 달은 걷음): `user_game_stats`(전체 = 통합 행 `'*'`)를 그대로 읽는다
+  (`UserGameStatsService.ranking`). 최근 5결과는 V28 의 `user_game_stats.recent`(월간 행으로 채움)에 `record`·`recordDraw` 의 upsert 가
+  같은 문장에서 쌓는다. 랭킹 순서는 누적 승수 → 승률 → 판수, 계급은 통합 레이팅. `user_monthly_stats`(V19)는 읽기·쓰기 멈춤(표만 남김).
   메인 랭킹 카드는 전체·게임 선택 상자 + 등수·유저(계급 아이콘)·전적·승률·최근 5경기, 메인 목록 카드(랭킹·대기 중인 방)는
   높이 고정 + 안쪽 스크롤(`features/lobby/hubScroll`).
 - **계급표**(D-266): 메인 랭킹 카드 머리 줄·프로필 계급 옆 [계급표] → 16단계 표(아이콘·이름·필요 점수·왕관 순위, 내 계급 강조). 숫자는 `features/stats/tierTable.ts`(테스트가 서버 `Tier.java` 원문과 대조).
 
-관련 테스트: `EloCalculatorTest`, `StatsMonthTest`(달 경계·같이 쌓기), `UserGameStatsServiceIT`(이번 달 누적·정렬·최근 5·봇/게스트 제외), `V11UserGameStatsMigrationIT`,
+관련 테스트: `EloCalculatorTest`, `UserGameStatsRecordTest`(게임·통합 행에 최근 결과 같이 쌓기), `UserGameStatsServiceIT`(누적 랭킹·정렬·최근 5·봇/게스트 제외), `V28GameStatsRecentMigrationIT`(최근 결과 채우기), `V11UserGameStatsMigrationIT`,
 `SkullKingMatchRecorderIT`, `UserStatsIntegrationTest`, 클라 `RankingCard`·`GameRecords`.
 
 ---

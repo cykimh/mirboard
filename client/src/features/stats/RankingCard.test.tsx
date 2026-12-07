@@ -35,7 +35,7 @@ const CATALOG = [game('SKULL_KING', '스컬킹'), game('ONE_CARD', '원카드'),
 
 const select = () => screen.getByRole('combobox', { name: '랭킹 게임' }) as HTMLSelectElement;
 
-describe('RankingCard (D-199 — 이번 달 랭킹, 전체·게임별)', () => {
+describe('RankingCard (D-199·D-376 — 누적 랭킹, 전체·게임별)', () => {
   beforeEach(() => {
     rankingGames.mockReset();
     rankingGames.mockResolvedValue({ games: [] });
@@ -43,7 +43,6 @@ describe('RankingCard (D-199 — 이번 달 랭킹, 전체·게임별)', () => {
     ranking.mockImplementation((_t: string, _l: number, gameType: string) =>
       Promise.resolve({
         gameType,
-        month: '2026-11',
         entries:
           gameType === 'ALL'
             ? [entry(1, 'all_top', { winCount: 5, loseCount: 3, winRate: 63, recent: 'WLWWL' })]
@@ -60,8 +59,9 @@ describe('RankingCard (D-199 — 이번 달 랭킹, 전체·게임별)', () => {
     expect(ranking).toHaveBeenCalledTimes(1);
     expect(ranking).toHaveBeenCalledWith('tok', 20, 'ALL');
     expect(screen.queryByRole('tab')).toBeNull();
-    // D-306 — 설명은 "이번 달 전적" 한 마디.
-    expect(screen.getByText('이번 달 전적')).toBeTruthy();
+    // D-306·D-376 — 설명은 "누적 전적" 한 마디(기간 문구 없음).
+    expect(screen.getByText('누적 전적')).toBeTruthy();
+    expect(screen.queryByText(/이번 달|올해/)).toBeNull();
     expect(screen.queryByText(/초기화/)).toBeNull();
   });
 
@@ -144,7 +144,7 @@ describe('RankingCard (D-199 — 이번 달 랭킹, 전체·게임별)', () => {
     ranking.mockResolvedValue({ gameType: 'ALL', entries: [] });
     render(<RankingCard token="tok" games={CATALOG} />);
 
-    expect(await screen.findByText('이번 달 아직 기록이 없어요')).toBeTruthy();
+    expect(await screen.findByText('아직 기록이 없어요')).toBeTruthy();
   });
 
   it('받는 중·빈 목록·목록 모두 같은 고정 높이 스크롤 상자 안이다 — 카드 높이가 바뀌지 않는다', async () => {

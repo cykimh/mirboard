@@ -392,7 +392,7 @@ export function GameHubPage() {
             style={{ top: side.top }}
             className="flex min-w-0 flex-col gap-[18px] lg:sticky lg:gap-5"
           >
-            {/* 랭킹 — D-199 이번 달, 전체·게임별. 카탈로그를 받기 전에도 자리를 잡아 둔다(나중에 끼어들어 아래 카드를 밀지 않게). */}
+            {/* 랭킹 — D-199·D-376 리셋 없는 누적, 전체·게임별. 카탈로그를 받기 전에도 자리를 잡아 둔다(나중에 끼어들어 아래 카드를 밀지 않게). */}
             {token && (
               <RankingCard
                 token={token}

@@ -88,10 +88,10 @@ class UserStatsIntegrationTest {
     }
 
     @Test
-    void ranking_defaults_to_all_games_this_month_and_excludes_bots() throws Exception {
+    void ranking_defaults_to_all_games_cumulative_and_excludes_bots() throws Exception {
         long me = registerAndGetId("rkuser", "validpass1");
         String token = login("rkuser", "validpass1");
-        // D-199·D-209 — 랭킹은 이번 달에 한 판이라도 기록된 사람만 싣는다. gameType 을 안 주면 전체(모든 게임 합).
+        // D-199·D-376 — 랭킹은 리셋 없는 누적 전적, 한 판이라도 기록된 사람만 싣는다. gameType 을 안 주면 전체(모든 게임 합).
         gameStats.record(me, "TICHU", true, 20, false, RatedMatchPolicy.UNRATED);
         gameStats.record(me, "ONE_CARD", false, null, false, RatedMatchPolicy.UNRATED);
         gameStats.record(me, "TICHU", true, 20, false, RatedMatchPolicy.UNRATED);
@@ -100,8 +100,7 @@ class UserStatsIntegrationTest {
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.gameType").value("ALL"))
-                .andExpect(jsonPath("$.month").value(
-                        java.time.YearMonth.now(java.time.ZoneId.of("Asia/Seoul")).toString()))
+                .andExpect(jsonPath("$.month").doesNotExist())   // D-376 — 기간이 없다
                 // 두 게임의 합 + 승률 + 최근 결과(오래된 것 → 최근).
                 .andExpect(jsonPath("$.entries[?(@.username == 'rkuser')].winCount").value(2))
                 .andExpect(jsonPath("$.entries[?(@.username == 'rkuser')].loseCount").value(1))

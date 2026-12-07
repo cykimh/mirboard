@@ -53,7 +53,7 @@ export interface UserStats {
 /** D-199 — 랭킹 "전체"(모든 게임 합)를 가리키는 `gameType` 값. */
 export const RANKING_ALL = 'ALL';
 
-/** D-199·D-209 — 이번 달 랭킹 한 줄. 승·패·탈주·승률·최근 결과는 이번 달 것, 계급·점수는 통합 레이팅 것(D-305). */
+/** D-199·D-376 — 랭킹 한 줄. 승·패·탈주·승률·최근 결과는 리셋 없는 누적 전적, 계급·점수는 통합 레이팅 것(D-305). */
 export interface RankEntry {
   rank: number;
   userId: number;
@@ -64,17 +64,15 @@ export interface RankEntry {
   winCount: number;
   loseCount: number;
   desertCount: number;
-  /** 이번 달 승률(%). 승·패가 없으면 null. */
+  /** 누적 승률(%). 승·패가 없으면 null. */
   winRate: number | null;
-  /** 이번 달 최근 결과, 오래된 것 → 최근, 최대 5글자(W 승 · L 패 · D 무). */
+  /** 최근 결과, 오래된 것 → 최근, 최대 5글자(W 승 · L 패 · D 무). */
   recent: string;
 }
 
 export interface RankingResponse {
   /** 게임 id 또는 `ALL`. */
   gameType: string;
-  /** 집계한 달 "YYYY-MM"(Asia/Seoul). */
-  month?: string;
   entries: RankEntry[];
 }
 
@@ -110,7 +108,7 @@ export const usersApi = {
   stats(token: string, userId: number): Promise<UserStats> {
     return apiRequest(`/api/users/${userId}/stats`, { token });
   },
-  /** D-199 — 이번 달 랭킹. `gameType` 은 게임 id 또는 `RANKING_ALL`(전체). 이번 달에 한 판이라도 기록된 사람만. */
+  /** D-199·D-376 — 랭킹(리셋 없는 누적 전적). `gameType` 은 게임 id 또는 `RANKING_ALL`(전체). 한 판이라도 기록된 사람만. */
   ranking(token: string, limit: number, gameType: string): Promise<RankingResponse> {
     return apiRequest(
       `/api/users/ranking?limit=${limit}&gameType=${encodeURIComponent(gameType)}`,
