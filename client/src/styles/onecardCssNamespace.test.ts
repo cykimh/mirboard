@@ -431,9 +431,12 @@ describe('19-onecard-table.css — 네온 파티 테마 (D-260)', () => {
     expect(declared('.oc-felt-myturn', 'border-color')).toBe('var(--oc-accent)');
   });
 
-  it('판 끝 결과 카드만은 네온 테두리를 입는다 (D-340 — D-261 의 판 종료 칸을 바꿈)', () => {
+  it('판 끝 결과 카드는 네온 바탕·강조색만 정하고 틀은 공용 MatchEndCard (D-340 → D-375)', () => {
     expect(groups).toContain('.oc-theme-neon .oc-match-end');
-    expect(declared('.oc-theme-neon .oc-match-end', 'border-radius')).toBe('20px');
+    expect(declared('.oc-theme-neon .oc-match-end', '--game-end-accent')).toBe('var(--oc-neon-pink)');
+    // 틀(테두리·모서리·그림자)은 28 의 `.game-end` 한 곳이다.
+    expect(declared('.oc-theme-neon .oc-match-end', 'border-radius')).toBeUndefined();
+    expect(declared('.oc-theme-neon .oc-match-end', 'border')).toBeUndefined();
   });
 
   it('탈락 좌석은 흑백이다', () => {

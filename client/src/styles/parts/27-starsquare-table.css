@@ -220,14 +220,6 @@ button.sq-badge {
   outline-offset: 2px;
 }
 
-.sq-badge-title {
-  font-weight: 700;
-  border-color: transparent;
-  background: transparent;
-  padding: 0 2px;
-  letter-spacing: 0.01em;
-}
-
 .sq-badge-warn {
   color: var(--sq-over);
   border-color: var(--sq-over);
@@ -1473,15 +1465,13 @@ button.sq-badge {
 }
 
 /* ── 매치 끝 ── */
+/* D-375 — 틀(2px 선·떨어지는 그림자·Jua 제목)·버튼은 공용 MatchEndCard(28 `.game-end`). 여기는 바탕·글자색·자리만. */
 .sq-end {
-  display: flex;
-  flex-direction: column;
+  --game-end-bg: var(--sq-panel);
+  --game-end-fg: var(--sq-ink);
+  --game-end-muted: var(--sq-muted);
   align-items: center;
   width: 100%;
-  padding: 16px 14px;
-  border-radius: 14px;
-  border: 1px solid var(--sq-line);
-  background: var(--sq-panel);
   text-align: center;
 }
 
@@ -1489,24 +1479,8 @@ button.sq-badge {
   animation: sq-relight 0.6s ease both;
 }
 
-.sq-end-won {
-  border-color: var(--sq-star);
-  box-shadow: 0 0 0 1px var(--sq-star), 0 0 26px var(--sq-pad-star);
-}
-
 .sq-end-crown {
   margin-bottom: 4px;
-}
-
-.sq-end-title {
-  margin: 0 0 6px;
-  font-size: 24px;
-  font-weight: 900;
-}
-
-.sq-end-reason {
-  margin: 0 0 8px;
-  color: var(--sq-muted);
 }
 
 .sq-end-rows {
@@ -1543,12 +1517,6 @@ button.sq-badge {
 .sq-end-me {
   font-weight: 700;
   background: var(--sq-accent-soft);
-}
-
-.sq-end-actions {
-  display: flex;
-  justify-content: center;
-  gap: 8px;
 }
 
 .sq-primary,

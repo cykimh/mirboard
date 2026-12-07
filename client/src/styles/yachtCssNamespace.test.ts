@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { indexCssSource, responsiveCssSource, yachtCssSource } from './cssSources';
+import { indexCssSource, responsiveCssSource, themeCssSource, yachtCssSource } from './cssSources';
 import { ROLL_ANIMATION_MS, ROLL_DIE_MS, ROLL_STAGGER_MS } from '@/features/yacht/DiceTray';
 // @ts-ignore — 테스트에서만 쓰는 Node 모듈(cssSources 와 같은 이유).
 import { readFileSync } from 'node:fs';
@@ -192,5 +192,23 @@ describe('20-yacht-table.css — 네임스페이스 격리', () => {
     expect(rule).toContain('transform:');
     // 약한 선택자(0,3,0)로 같은 모습을 정하는 규칙은 남아 있지 않다.
     expect(cssCode).not.toMatch(/\.yt-theme-salon \.yt-roll\.yt-roll-(shaking|pending)[\s,{]/);
+  });
+});
+
+/**
+ * D-375 — 얏추 CSS 가 없는 토큰(`--color-bg-elevated`·`--color-bg`)을 읽어 판 끝 카드·안내 바탕이 투명하게 빠졌다. 기본값 없이 읽는
+ * 앱 토큰(`--color-*`)은 모두 theme.css(라이트)·tokens.css(다크)에 있어야 한다.
+ */
+describe('20-yacht-table.css — 앱 토큰(D-375)', () => {
+  it('기본값 없이 읽는 --color-* 토큰은 모두 정의돼 있다', () => {
+    const source = (relative: string) =>
+      (readFileSync as unknown as (p: URL, enc: string) => string)(new URL(relative, import.meta.url), 'utf-8');
+    const defined = new Set(
+      [...`${themeCssSource}\n${source('./tokens.css')}`.matchAll(/(--color-[\w-]+)\s*:/g)].map((m) => m[1]),
+    );
+    const used = [...yachtCssSource.matchAll(/var\((--color-[\w-]+)\)/g)].map((m) => m[1]);
+    expect(used.length).toBeGreaterThan(0);
+    expect([...new Set(used)].filter((name) => !defined.has(name))).toEqual([]);
+    expect(yachtCssSource).not.toMatch(/--color-bg-elevated|var\(--color-bg[,)]/);
   });
 });

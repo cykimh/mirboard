@@ -1,5 +1,6 @@
-import { GameIcon } from '@/components/GameIcon';
 import type { Tier } from '@/api/users';
+import { GameEndedNote } from '@/components/game/MatchEndCard';
+import { GameHeaderTitle, SpectatingBadge } from '@/components/game/GameHeaderBadges';
 import { useEffect, useRef, useState } from 'react';
 import { useAuthStore } from '@/features/auth/authStore';
 import { useCardAnimStore } from '@/features/theme/cardAnimStore';
@@ -366,17 +367,16 @@ export function OneCardTable({
     <div ref={tableRef} className={`oc-table${oneCardThemeClass}`} style={{ ['--oc-seat-min' as string]: seatMinWidth(seatCount) }}>
       <header className="oc-header gm-header">
         <div className="oc-header-badges gm-header-info">
-          <GameIcon gameId="ONE_CARD" size={22} />
-          <span className="oc-badge oc-badge-title">원카드</span>
-          {spectator && <span className="oc-badge">관전 모드</span>}
+          <GameHeaderTitle gameId="ONE_CARD" name="원카드" />
+          {spectator && <SpectatingBadge />}
         </div>
         <div className="oc-header-badges gm-header-actions">
-          <button type="button" className="oc-badge" onClick={() => setChatOpen((v) => !v)}>
+          <button type="button" className="gm-badge" onClick={() => setChatOpen((v) => !v)}>
             채팅{chatUnread > 0 ? ` (${chatUnread})` : ''}
           </button>
           {/* D-186 — 방 정보·설정·규칙·반응·게임 종료·나가기는 ⋮ 메뉴로(머리 줄 한 줄 고정). */}
           <GameMenu
-            triggerClassName="oc-badge"
+            triggerClassName="gm-badge"
             info={[
               `${seatCount}인`,
               practice && '봇과 연습',
@@ -509,14 +509,7 @@ export function OneCardTable({
 
       {/* D-120 — 방은 끝났는데 결과가 없다: 강제 종료이거나 MATCH_ENDED 직전의 찰나다. */}
       {roomFinished && !s.result && (
-        <section className="oc-finished-note" aria-label="게임 종료">
-          <p>게임이 종료되었습니다.</p>
-          {onExit && (
-            <button type="button" className="oc-play" onClick={exit}>
-              나가기
-            </button>
-          )}
-        </section>
+        <GameEndedNote className="oc-match-end oc-finished-note" onExit={onExit ? exit : undefined} />
       )}
 
       {s.race && canPress && (

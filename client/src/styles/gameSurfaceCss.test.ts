@@ -102,3 +102,65 @@ describe('01-base.css — 전역 button hover 는 클래스 바탕을 덮지 않
     expect(base).toMatch(/(^|})\s*button:disabled\s*\{[^}]*opacity: 0\.5;/);
   });
 });
+
+/**
+ * D-375 — 판 끝 결과 카드(`.game-end`)·판 밖 공용 버튼(`.game-btn`)은 28 한 곳. B2 꼴(2px 선·떨어지는 그림자·Jua)이고 게임은 색만
+ * `--game-end-*`·`--game-btn-*` 변수로 바꾼다. 내려앉는 눌림은 위쪽 빈자리를 투명 층으로 메우고, 동작 줄이기·연출 끄기면 내려앉지 않는다.
+ */
+describe('28-game-surface.css — 결과 카드·공용 버튼(D-375)', () => {
+  it('.game-end 는 2px 선·떨어지는 그림자·B2 바탕, 색은 변수로', () => {
+    const card = bodyOf('.game-end');
+    expect(card).toContain('border: 2px solid var(--game-end-line, hsl(var(--line)))');
+    expect(card).toContain('box-shadow: 0 5px 0 var(--game-end-drop, hsl(var(--drop)))');
+    expect(card).toContain('background: var(--game-end-bg, hsl(var(--tile)))');
+    expect(card).toContain('color: var(--game-end-fg, hsl(var(--ink)))');
+    expect(card).toContain('box-sizing: border-box');
+  });
+
+  it('.game-end-title 은 Jua(게임이 바꾸면 그 글꼴 — 오목 명조)', () => {
+    expect(bodyOf('.game-end-title')).toContain('font-family: var(--game-end-title-font, var(--font-display))');
+  });
+
+  it('.game-btn 은 Jua·2px 선·떨어지는 그림자, 주 버튼은 진한 바탕', () => {
+    const btn = bodyOf('.game-btn');
+    expect(btn).toContain('font-family: var(--font-display)');
+    expect(btn).toContain('border: 2px solid var(--game-btn-line, hsl(var(--line)))');
+    expect(btn).toContain('box-shadow: 0 4px 0 var(--game-btn-drop, hsl(var(--drop)))');
+    expect(btn).toContain('position: relative');
+    expect(btn).toContain('min-height: 44px');
+    expect(bodyOf('.game-btn.game-btn-primary')).toContain('background: var(--game-btn-primary-bg, hsl(var(--solid)))');
+  });
+
+  it('눌림은 4px 내려앉고 위쪽 빈자리는 ::before 투명 층이 메운다', () => {
+    expect(bodyOf('.game-btn:active:not(:disabled)')).toContain('transform: translateY(4px)');
+    const fill = bodyOf('.game-btn:active:not(:disabled)::before');
+    expect(fill).toContain("content: ''");
+    expect(fill).toContain('position: absolute');
+  });
+
+  it('동작 줄이기·연출 끄기면 공용 버튼·배지 단추가 내려앉지 않는다(17 의 D-375 블록 + motion-off 짝)', () => {
+    const responsive = responsiveCssSource.replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(responsive).toMatch(
+      /@media \(prefers-reduced-motion: reduce\) \{\s*:root:not\(\.motion-forced\) \.game-btn:active:not\(:disabled\),\s*:root:not\(\.motion-forced\) button\.gm-badge:active:not\(:disabled\) \{\s*transform: none;/,
+    );
+    expect(responsive).toMatch(
+      /:root\.motion-off \.game-btn:active:not\(:disabled\),\s*:root\.motion-off button\.gm-badge:active:not\(:disabled\) \{\s*transform: none;/,
+    );
+  });
+});
+
+/** D-375 — 판 밖 패널 버튼(방 채팅 전송·스컬킹 라운드 결과·티츄 라운드 끝)은 공용 `.game-btn` — shadcn·게임별 버튼 꼴을 쓰지 않는다. */
+describe('판 밖 패널 버튼은 공용 .game-btn(D-375)', () => {
+  it.each([
+    ['../features/chat/RoomChat.tsx', /<button type="submit" className="game-btn game-btn-primary game-btn-sm">\s*전송/],
+    ['../features/skullking/SkullScorePanels.tsx', /className="game-btn"[^>]*>\s*점수표 전체/],
+    ['../features/skullking/SkullScorePanels.tsx', /className="game-btn game-btn-primary" onClick=\{onDismiss\}>\s*닫기/],
+    ['../features/tichu/GameTable.tsx', /className="game-btn game-btn-primary game-btn-sm" onClick=\{\(\) => m\.setRoundEnded\(null\)\}/],
+  ])('%s', (path, pattern) => {
+    expect(source(path)).toMatch(pattern);
+  });
+
+  it('게임별 라운드 결과 버튼 꼴(.sk-round-result-btn)은 남아 있지 않다', () => {
+    expect(source('./parts/18-skullking-table.css')).not.toContain('sk-round-result-btn');
+  });
+});

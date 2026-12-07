@@ -97,10 +97,6 @@ button.cr-badge {
   min-height: 32px;
 }
 
-.cr-badge-title {
-  font-weight: 700;
-}
-
 .cr-error-close {
   min-width: 32px;
   min-height: 32px;
@@ -1042,15 +1038,9 @@ button.cr-kick {
 }
 
 /* ── 결과 ─────────────────────────────────────────────────────────── */
+/* D-375 — 틀(2px 선·떨어지는 그림자·Jua 제목)·버튼은 공용 MatchEndCard(28 `.game-end`). 여기는 글자색만. */
 .cr-match-end {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.cr-match-reason {
-  margin: 0;
-  color: var(--color-text-secondary);
+  --game-end-muted: var(--color-text-secondary);
 }
 
 .cr-standings {
@@ -1090,11 +1080,6 @@ button.cr-kick {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.cr-finished-note {
-  padding: 12px;
-  text-align: center;
 }
 
 .cr-sr-only {
@@ -1264,14 +1249,6 @@ html.dark .cr-table.cr-storybook {
   color: var(--cr-ink);
   font-weight: 700;
   font-family: inherit;
-}
-
-.cr-storybook .cr-badge.cr-badge-title {
-  padding: 4px 14px;
-  background: var(--cr-accent);
-  box-shadow: 0 3px 0 var(--cr-accent-d);
-  color: var(--cr-accent-ink);
-  font-size: 15px;
 }
 
 .cr-storybook .cr-badge.cr-badge-off {
@@ -1936,17 +1913,10 @@ html.dark .cr-table.cr-storybook {
 
 /* ── 결과 ── */
 .cr-storybook .cr-match-end {
-  padding: 16px;
-  border-radius: 24px;
-  background: var(--cr-paper);
-  box-shadow: 0 5px 0 var(--cr-edge);
-  color: var(--cr-ink);
+  --game-end-bg: var(--cr-paper);
+  --game-end-fg: var(--cr-ink);
+  --game-end-muted: var(--cr-muted);
   text-align: center;
-}
-
-.cr-storybook .cr-match-end h3 {
-  margin: 0;
-  font-size: 26px;
 }
 
 .cr-storybook .cr-match-kicker {
@@ -1956,8 +1926,7 @@ html.dark .cr-table.cr-storybook {
   font-weight: 700;
 }
 
-.cr-storybook .cr-match-reason {
-  color: var(--cr-muted);
+.cr-storybook .cr-match-end .game-end-reason {
   word-break: keep-all;
 }
 
@@ -1998,12 +1967,6 @@ html.dark .cr-table.cr-storybook {
   color: var(--cr-gold);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-}
-
-.cr-storybook .cr-finished-note {
-  border-radius: 20px;
-  background: var(--cr-paper);
-  box-shadow: 0 3px 0 var(--cr-edge);
 }
 
 /* ══ 움직임 (움직임 줄이기가 아닐 때만 `.cr-motion`) ══════════════════ */

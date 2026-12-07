@@ -523,19 +523,12 @@ html:not(.dark) .tc-theme-lacquer {
 }
 
 /* 매치 끝 패널 — 붉은 옻칠 현판. */
+/* D-375 — 틀(2px 선·떨어지는 그림자·Jua 제목)·버튼은 공용 MatchEndCard — 여기는 옻칠 바탕·금빛 제목만. */
 .tc-theme-lacquer .match-ended {
-  border-color: var(--tc-gold);
-  background:
+  --game-end-bg:
       radial-gradient(ellipse 80% 90% at 50% -25%, rgba(255, 186, 110, 0.2), transparent 62%),
       linear-gradient(135deg, #4d1613, #210b0a 72%);
-  box-shadow:
-      inset 0 0 0 3px var(--tc-black),
-      inset 0 0 0 4px rgba(217, 178, 90, 0.32),
-      0 8px 24px rgba(0, 0, 0, 0.3);
-}
-.tc-theme-lacquer .match-ended h3 {
-  color: var(--tc-gold-pale);
-  letter-spacing: 0.02em;
+  --game-end-accent: var(--tc-gold-pale);
 }
 
 /* ── 경기장 연출 층 ──────────────────────────────────────────────────────── */

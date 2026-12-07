@@ -81,10 +81,6 @@ html:not(.dark) .sk-table {
   white-space: nowrap;
 }
 
-.sk-badge-round {
-  font-weight: 700;
-}
-
 /* ── 테이블 (D-132) — 내 기준 왼쪽 옆줄 → 윗줄 → 오른쪽 옆줄, 시계 방향. 폭 미디어 없이 2~8인 ─────── */
 /* 자리 계산은 `tableLayout`(components/seatOrder.ts), 배치는 여기. 옆줄은 최대 2명씩이라 5인 이상은 윗줄이 늘어 위쪽 반원이
    된다. 옆줄 열은 좌석이 없으면 auto 로 접힌다. 가운데 칸은 재생순 트릭 레일(D-103 — 원형 배치는 8인에서 카드↔낸 사람이
@@ -629,11 +625,6 @@ button.sk-card {
   opacity: 0.8;
 }
 
-.sk-match-winners {
-  margin: 4px 0;
-  font-weight: 700;
-}
-
 .sk-final-scores {
   display: flex;
   flex-direction: column;
@@ -741,11 +732,6 @@ html:not(.dark) .sk-table {
   gap: 8px;
 }
 
-.sk-round-result-btn {
-  min-height: 44px;
-  font-weight: 600;
-}
-
 /* 라운드×좌석 점수표 — 8인이면 9열이라 가로 스크롤, 라운드 열은 고정. 그리드 항목(모달
  * DialogContent 는 grid)이 내용 폭으로 늘어나지 않게 min-width 를 0 으로 푼다. */
 .sk-history-scroll {
@@ -850,21 +836,6 @@ html:not(.dark) .sk-table {
 }
 
 /* 방은 끝났는데 매치 결과가 없다 — 호스트 강제 종료, 또는 MATCH_ENDED 직전의 찰나. */
-.sk-finished-note {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 12px;
-  border-radius: 10px;
-  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
-}
-
-.sk-finished-note p {
-  margin: 0;
-  font-weight: 700;
-}
-
 /* D-121 */
 /* ── 포털 토큰 — 튜토리얼 다이얼로그 ─────────────────────────────── */
 /* 다이얼로그는 body 포털이라 .sk-table **밖**이다. .sk-card* 규칙은 원래 전역이라 그대로
@@ -882,17 +853,16 @@ html:not(.dark) .sk-table {
 
 /* D-153 — 매치 종료 화면: 친구 방이 대기실로 돌아오면 안내 한 줄 + [대기실로]·[나가기]. */
 .sk-match-next {
-  margin: 8px 0 0;
+  margin: 4px 0 0;
   font-size: 13px;
+  text-align: center;
   color: var(--color-text-muted);
 }
 
-.sk-match-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 8px;
+/* D-375 — 매치 종료 틀(2px 선·떨어지는 그림자·Jua 제목)·버튼은 공용 MatchEndCard(28 `.game-end`). 여기는 바탕·글자색만. */
+.sk-match-end {
+  --game-end-bg: var(--color-bg-surface);
+  --game-end-fg: var(--color-text-primary);
 }
 
 /* D-156 — 음성 대화: 좌석 이름 옆 🎧(참여 중), 연결 실패면 흐리게 ✕. 마이크 오류 문구. */
@@ -987,10 +957,6 @@ html:not(.dark) .sk-table.sk-theme-cabin {
 
 .sk-theme-cabin .sk-badge {
   border-color: color-mix(in srgb, var(--sk-brass) 70%, transparent);
-}
-
-.sk-theme-cabin .sk-header .sk-badge {
-  color: inherit;
 }
 
 /* ── 갑판 — 널빤지 이음매 + 나뭇결 + 촛불 빛(가운데)·어둑한 가장자리 ── */
@@ -1604,9 +1570,7 @@ html:not(.dark) .sk-table.sk-theme-cabin {
 }
 
 .sk-theme-cabin .sk-bid,
-.sk-theme-cabin .sk-round-result,
-.sk-theme-cabin .sk-match-end,
-.sk-theme-cabin .sk-finished-note {
+.sk-theme-cabin .sk-round-result {
   --sk-hit: #1f7a3a;
   --sk-miss: #b3261e;
   --sk-history-bg: var(--sk-parch-2);
@@ -1636,13 +1600,6 @@ html:not(.dark) .sk-table.sk-theme-cabin {
 .sk-theme-cabin .sk-score-table th,
 .sk-theme-cabin .sk-score-table td {
   border-bottom-color: rgba(90, 55, 20, 0.25);
-}
-
-.sk-theme-cabin .sk-round-result-btn {
-  border: 1px solid rgba(90, 55, 20, 0.5);
-  border-radius: 8px;
-  background: rgba(90, 55, 20, 0.1);
-  color: var(--sk-ink);
 }
 
 /* ── 라운드 정산 — 적중은 금화가 튀어 앉고, 실패는 물방울이 떨어져 물결이 번진다 ── */
@@ -1727,22 +1684,17 @@ html:not(.dark) .sk-table.sk-theme-cabin {
 }
 
 /* ── 매치 종료 — 보물 상자가 솟고 금화 비가 내린다(이긴 사람에게는 세 번) ── */
+/* 매치 종료 — 양피지 바탕(틀은 공용 MatchEndCard). 금화 비가 카드 안에서만 내리게 넘침을 자른다. */
 .sk-theme-cabin .sk-match-end {
+  --sk-hit: #1f7a3a;
+  --sk-miss: #b3261e;
+  --sk-history-bg: var(--sk-parch-2);
+  --game-end-bg:
+    radial-gradient(120% 90% at 0% 0%, rgba(255, 255, 255, 0.3), transparent 60%),
+    linear-gradient(170deg, var(--sk-parch), var(--sk-parch-2));
+  --game-end-fg: var(--sk-ink);
   position: relative;
   overflow: hidden;
-  padding: 14px;
-  border: 2px solid var(--sk-brass);
-  border-radius: 12px;
-}
-
-.sk-theme-cabin .sk-match-end h3 {
-  margin: 0;
-  text-align: center;
-  font-size: 20px;
-}
-
-.sk-theme-cabin .sk-match-winners {
-  text-align: center;
 }
 
 .sk-theme-cabin .sk-final-scores li {

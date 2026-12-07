@@ -88,10 +88,6 @@ button.oc-badge {
   cursor: pointer;
 }
 
-.oc-badge-title {
-  font-weight: 700;
-}
-
 .oc-badge-turn {
   border-color: var(--oc-accent);
   font-weight: 700;
@@ -1085,11 +1081,6 @@ button.oc-card {
 }
 
 /* ── 종료 ─────────────────────────────────────────────────────────── */
-.oc-match-reason {
-  margin: 4px 0;
-  font-size: 13px;
-}
-
 .oc-standings {
   display: flex;
   flex-direction: column;
@@ -1137,21 +1128,6 @@ button.oc-card {
 .oc-standing-status {
   font-size: 12px;
   opacity: 0.8;
-}
-
-.oc-finished-note {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 12px;
-  border-radius: 10px;
-  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
-}
-
-.oc-finished-note p {
-  margin: 0;
-  font-weight: 700;
 }
 
 /* 화면에는 숨기고 보조기기에만 읽힌다(경쟁 알림). */
@@ -1231,17 +1207,10 @@ button.oc-pile-draw {
 
 /* D-153 — 판 종료 화면: 친구 방이 대기실로 돌아오면 안내 한 줄 + [대기실로]·[나가기]. */
 .oc-match-next {
-  margin: 8px 0 0;
+  margin: 4px 0 0;
   font-size: 13px;
+  text-align: center;
   color: var(--color-text-muted);
-}
-
-.oc-match-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 8px;
 }
 
 /* D-154 — 이모지 반응: 머리 줄의 😀 → 팔레트, 받은 반응은 보낸 좌석(내 줄) 위에 잠깐 떠오른다. */
@@ -2250,40 +2219,24 @@ html:not(.dark) .oc-theme-neon {
   box-shadow: 0 0 12px -2px var(--oc-neon-amber);
 }
 
-/* D-340 — 판 끝 결과 카드도 네온 파티: 무지개 네온 테두리 + 빛나는 제목, 아래에서 살짝 떠오르며 나온다(움직임 줄이기면 17 이 멈춘다).
-   공용 표의 제목·버튼(D-336)은 그대로 — 모양만. */
+/* D-340 — 판 끝 결과 카드도 네온 파티: 바탕·빛나는 제목, 아래에서 살짝 떠오르며 나온다(움직임 줄이기면 17 이 멈춘다).
+   D-375 — 틀(2px 선·떨어지는 그림자·Jua 제목)·버튼은 공용 `MatchEndCard`(28 `.game-end`) — 여기는 바탕·강조색 변수와 빛만. */
 .oc-theme-neon .oc-match-end {
   --oc-end-bg: #17123a;
+  --game-end-bg: var(--oc-end-bg);
+  --game-end-fg: #f4f1ff;
+  --game-end-accent: var(--oc-neon-pink);
   margin-top: 12px;
-  padding: 16px 14px 14px;
-  border: 2px solid transparent;
-  border-radius: 20px;
-  background:
-    linear-gradient(var(--oc-end-bg), var(--oc-end-bg)) padding-box,
-    linear-gradient(135deg, var(--oc-neon-pink), var(--oc-neon-amber) 35%, var(--oc-neon-lime) 65%, var(--oc-neon-sky)) border-box;
-  box-shadow:
-    0 0 18px -4px var(--oc-neon-pink),
-    0 0 26px -8px var(--oc-neon-sky);
   animation: oc-end-in 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
 }
 
 html:not(.dark) .oc-theme-neon .oc-match-end {
   --oc-end-bg: #ffffff;
+  --game-end-fg: #1f1640;
 }
 
 .oc-theme-neon .oc-match-title {
-  margin: 0;
-  text-align: center;
-  font-size: 30px;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  color: var(--oc-neon-pink);
   text-shadow: 0 0 14px color-mix(in srgb, var(--oc-neon-pink) 55%, transparent);
-}
-
-.oc-theme-neon .oc-match-end .oc-match-reason,
-.oc-theme-neon .oc-match-end .oc-match-next {
-  text-align: center;
 }
 
 @keyframes oc-end-in {

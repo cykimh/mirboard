@@ -1,4 +1,5 @@
-import { MATCH_END_BACK, MATCH_END_EXIT, matchEndTitle, matchOutcomeCue, type MatchEndView } from '@/components/game/matchEnd';
+import { MatchEndCard } from '@/components/game/MatchEndCard';
+import { matchEndTitle, matchOutcomeCue, type MatchEndView } from '@/components/game/matchEnd';
 import type { MatchResult, TurnSummary } from '@/types/wordtemp';
 import { ThermometerArt } from './wordTempArt';
 import { tempBand } from './wordTempMath';
@@ -48,10 +49,17 @@ export function WordTempMatchEnd({ result, history, mySeat, nameOf, fresh = fals
   // 줄마다의 수은주 — 1위 점수를 가득으로 본 비율(장식. 점수는 숫자가 말한다)
   const best = Math.max(1, ...result.standings.filter((p) => !p.out).map((p) => p.total));
   return (
-    <section className={`wt-end${won ? ' wt-end-won' : ''}${fresh ? ' wt-end-fresh' : ''}`} role="status" aria-label="판 결과">
-      {won && <ThermometerArt className="wt-end-art" size={56} level={1} />}
-      <h2 className="wt-end-title">{title}</h2>
-      {REASON_TEXT[result.endReason] && <p className="wt-end-reason">{REASON_TEXT[result.endReason]}</p>}
+    <MatchEndCard
+      className={`wt-end${won ? ' wt-end-won' : ''}${fresh ? ' wt-end-fresh' : ''}`}
+      titleClassName="wt-end-title"
+      role="status"
+      art={won && <ThermometerArt className="wt-end-art" size={56} level={1} />}
+      title={title}
+      reason={REASON_TEXT[result.endReason] || undefined}
+      onBackToRoom={onBackToRoom}
+      onExit={onExit}
+      after={history.length > 0 && <WordTempHistory history={history} nameOf={nameOf} />}
+    >
       <ol className="wt-end-rows">
         {rows.map((p, i) => (
           <li
@@ -74,53 +82,45 @@ export function WordTempMatchEnd({ result, history, mySeat, nameOf, fresh = fals
           </li>
         ))}
       </ol>
-      {/* 버튼은 순위 바로 아래(D-337) — 낱말 돌아보기가 길어 휴대폰 첫 화면 밖이었다 */}
-      <div className="wt-end-actions">
-        {onBackToRoom && (
-          <button type="button" className="wt-primary" onClick={onBackToRoom}>
-            {MATCH_END_BACK}
-          </button>
-        )}
-        {onExit && (
-          <button type="button" className="wt-secondary" onClick={onExit}>
-            {MATCH_END_EXIT}
-          </button>
-        )}
-      </div>
-      {history.length > 0 && (
-        <details className="wt-end-history" open={history.length <= 4}>
-          <summary>낱말 돌아보기 ({history.length})</summary>
-          <ol className="wt-end-turns">
-            {history.map((h) => (
-              <li key={h.turnNo} className="wt-end-turn">
-                <span className="wt-end-turn-head">
-                  <span className="wt-end-turn-round">{h.round}R</span>
-                  <span className="wt-end-turn-setter">{nameOf(h.setterSeat)}</span>
-                  <strong className="wt-end-turn-answer">{h.answer}</strong>
-                </span>
-                <span className="wt-end-turn-hints">
-                  {h.revealed.filter((r) => r.text !== null).length === 0
-                    ? '힌트 없음'
-                    : h.revealed
-                        .filter((r) => r.text !== null)
-                        .map((r) => (
-                          <span key={r.attempt} className={`wt-band-chip wt-band-${tempBand(r.temp)}`}>
-                            {r.attempt}차 {r.text} {r.temp}°
-                          </span>
-                        ))}
-                </span>
-                <span className="wt-end-turn-solvers">
-                  {h.solvers.length > 0
-                    ? `맞힘: ${h.solvers.map(nameOf).join(' · ')}`
-                    : h.setterGain > 0
-                      ? `못 맞힘 · 출제자 +${h.setterGain}`
-                      : '못 맞힘'}
-                </span>
-              </li>
-            ))}
-          </ol>
-        </details>
-      )}
-    </section>
+      {/* 버튼은 순위 바로 아래(D-337) — 낱말 돌아보기가 길어 휴대폰 첫 화면 밖이었다. 돌아보기는 버튼 줄 아래(`after`). */}
+    </MatchEndCard>
+  );
+}
+
+/** 판 끝 — 출제 차례마다의 정답·차수별 가장 높은 힌트·맞힌 사람(버튼 줄 아래). */
+function WordTempHistory({ history, nameOf }: { history: Props['history']; nameOf: (seat: number) => string }) {
+  return (
+    <details className="wt-end-history" open={history.length <= 4}>
+      <summary>낱말 돌아보기 ({history.length})</summary>
+      <ol className="wt-end-turns">
+        {history.map((h) => (
+          <li key={h.turnNo} className="wt-end-turn">
+            <span className="wt-end-turn-head">
+              <span className="wt-end-turn-round">{h.round}R</span>
+              <span className="wt-end-turn-setter">{nameOf(h.setterSeat)}</span>
+              <strong className="wt-end-turn-answer">{h.answer}</strong>
+            </span>
+            <span className="wt-end-turn-hints">
+              {h.revealed.filter((r) => r.text !== null).length === 0
+                ? '힌트 없음'
+                : h.revealed
+                    .filter((r) => r.text !== null)
+                    .map((r) => (
+                      <span key={r.attempt} className={`wt-band-chip wt-band-${tempBand(r.temp)}`}>
+                        {r.attempt}차 {r.text} {r.temp}°
+                      </span>
+                    ))}
+            </span>
+            <span className="wt-end-turn-solvers">
+              {h.solvers.length > 0
+                ? `맞힘: ${h.solvers.map(nameOf).join(' · ')}`
+                : h.setterGain > 0
+                  ? `못 맞힘 · 출제자 +${h.setterGain}`
+                  : '못 맞힘'}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </details>
   );
 }

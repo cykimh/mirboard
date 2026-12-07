@@ -204,8 +204,8 @@ describe('D-340 — 판 끝 현판', () => {
     renderTable({ onBackToRoom: back, onExit: exit });
     const backBtn = screen.getByRole('button', { name: '대기실로' });
     const exitBtn = screen.getByRole('button', { name: '나가기' });
-    expect(backBtn.className).toContain('om-primary');
-    expect(exitBtn.className).not.toContain('om-primary');
+    expect(backBtn.className).toContain('game-btn-primary');
+    expect(exitBtn.className).not.toContain('game-btn-primary');
     fireEvent.click(exitBtn);
     expect(exit).toHaveBeenCalledTimes(1);
     fireEvent.click(backBtn);
@@ -216,7 +216,7 @@ describe('D-340 — 판 끝 현판', () => {
     seed({ result: FIVE, turnSeat: -1 });
     renderTable({ roomFinished: true });
     expect(screen.queryByRole('button', { name: '대기실로' })).toBeNull();
-    expect(screen.getByRole('button', { name: '나가기' }).className).toContain('om-primary');
+    expect(screen.getByRole('button', { name: '나가기' }).className).toContain('game-btn-primary');
   });
 
   it('관전자 "판이 끝났어요", 비김 "비겼어요", 2:2 는 우리 팀이 이기면 "이겼어요!"', () => {

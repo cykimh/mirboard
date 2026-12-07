@@ -178,8 +178,8 @@ describe('D-338 담바둑 손맛', () => {
       const end = screen.getByRole('status', { name: '판 결과' });
       expect(within(end).getByText('2위')).toBeInTheDocument();
       expect(played).toHaveBeenCalledWith('match.draw', { gain: 1 });
-      expect(within(end).getByRole('button', { name: '대기실로' })).toHaveClass('db-primary');
-      expect(within(end).getByRole('button', { name: '나가기' })).toHaveClass('db-secondary');
+      expect(within(end).getByRole('button', { name: '대기실로' })).toHaveClass('game-btn-primary');
+      expect(within(end).getByRole('button', { name: '나가기' })).not.toHaveClass('game-btn-primary');
     });
 
     it('스냅샷으로 받은 결과는 붙잡지 않고 현판만 — 배너·승패음 없음', () => {

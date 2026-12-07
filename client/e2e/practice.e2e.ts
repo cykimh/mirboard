@@ -87,12 +87,12 @@ for (const game of GAMES) {
     await expect(page.getByRole('menuitem', { name: '나가기' })).toBeVisible();
     await expect(page.getByRole('menuitem', { name: '게임 종료' })).toHaveCount(0);
 
-    // D-240 — 티츄도 끝난 판의 게임판을 유지한다. 결과 없이 끝났으니(강제 종료) 게임판 위 안내 + [메인으로].
+    // D-240 — 티츄도 끝난 판의 게임판을 유지한다. 결과 없이 끝났으니(강제 종료) 게임판 위 안내 + [나가기](D-375 공용 `GameEndedNote`).
     if (game.name === '티츄') {
       await page.keyboard.press('Escape');
       await expect(page.locator(game.board)).toBeVisible();
       await expect(page.getByText('게임이 종료되었습니다.')).toBeVisible();
-      await page.getByRole('button', { name: '메인으로' }).click();
+      await page.locator('.game-end-note').getByRole('button', { name: '나가기' }).click();
     } else {
       await page.getByRole('menuitem', { name: '나가기' }).click();
     }

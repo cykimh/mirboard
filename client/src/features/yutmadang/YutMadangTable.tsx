@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { GameIcon } from '@/components/GameIcon';
+import { GameEndedNote } from '@/components/game/MatchEndCard';
+import { GameHeaderTitle, SpectatingBadge } from '@/components/game/GameHeaderBadges';
 import type { Tier } from '@/api/users';
 import { TierBadge } from '@/components/TierBadge';
 import { useAuthStore } from '@/features/auth/authStore';
@@ -376,17 +377,16 @@ export function YutMadangTable({
     <div className={`ym-table ${YUT_MADANG_TOKENS_CLASS}${animate ? '' : ' ym-still'}`}>
       <header className="ym-header gm-header">
         <div className="ym-header-badges gm-header-info">
-          <GameIcon gameId="YUT_MADANG" size={22} />
-          <span className="ym-badge ym-badge-title">윷마당</span>
-          <span className="ym-badge">{s.phase === 'DRAFT' ? '카드 고르기' : turn ? `${turn.no}번째 차례` : '끝'}</span>
-          {spectator && <span className="ym-badge">👀 관전 중</span>}
+          <GameHeaderTitle gameId="YUT_MADANG" name="윷마당" />
+          <span className="gm-badge">{s.phase === 'DRAFT' ? '카드 고르기' : turn ? `${turn.no}번째 차례` : '끝'}</span>
+          {spectator && <SpectatingBadge />}
         </div>
         <div className="ym-header-actions gm-header-actions">
-          <button type="button" className="ym-badge" onClick={() => setChatOpen((v) => !v)} aria-pressed={chatOpen}>
+          <button type="button" className="gm-badge" onClick={() => setChatOpen((v) => !v)} aria-pressed={chatOpen}>
             채팅{chatUnread > 0 ? ` (${chatUnread})` : ''}
           </button>
           <GameMenu
-            triggerClassName="ym-badge"
+            triggerClassName="gm-badge"
             info={[
               s.mode === 'TEAMS_2V2' ? '2:2 팀전' : `${seatCount}인`,
               practice && '봇과 연습',
@@ -618,14 +618,7 @@ export function YutMadangTable({
       )}
 
       {roomFinished && !s.result && (
-        <section className="ym-end" aria-label="게임 종료">
-          <p>게임이 종료되었습니다.</p>
-          {onExit && (
-            <button type="button" className="ym-primary" onClick={onExit}>
-              메인으로
-            </button>
-          )}
-        </section>
+        <GameEndedNote className="ym-end" onExit={onExit} />
       )}
 
       {chatOpen && (

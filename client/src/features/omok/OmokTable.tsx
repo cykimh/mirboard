@@ -1,5 +1,5 @@
-import { GameIcon } from '@/components/GameIcon';
 import type { Tier } from '@/api/users';
+import { GameHeaderTitle, SpectatingBadge } from '@/components/game/GameHeaderBadges';
 import { TierBadge } from '@/components/TierBadge';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useAuthStore } from '@/features/auth/authStore';
@@ -7,7 +7,7 @@ import { useStompRoom } from '@/ws/useStompRoom';
 import { ReconnectBanner } from '@/components/ReconnectBanner';
 import { ErrorNotice } from '@/components/notice/FloatingNotice';
 import { TimeoutNotice } from '@/components/game/TimeoutNotice';
-import { MATCH_END_BACK, MATCH_END_EXIT } from '@/components/game/matchEnd';
+import { MatchEndCard } from '@/components/game/MatchEndCard';
 import { useCardAnimStore } from '@/features/theme/cardAnimStore';
 import { GameMenu } from '@/components/GameMenu';
 import { RoomChat } from '@/features/chat/RoomChat';
@@ -362,18 +362,17 @@ export function OmokTable({
     <div className={`om-table ${OMOK_TOKENS_CLASS}`}>
       <header className="om-header gm-header">
         <div className="om-header-badges gm-header-info">
-          <GameIcon gameId="OMOK" size={22} />
-          <span className="om-badge om-badge-title">오목</span>
-          {s.rule && <span className="om-badge">{RULE_LABEL[s.rule]}</span>}
-          {spectator && <span className="om-badge">👀 관전 중</span>}
+          <GameHeaderTitle gameId="OMOK" name="오목" />
+          {s.rule && <span className="gm-badge">{RULE_LABEL[s.rule]}</span>}
+          {spectator && <SpectatingBadge />}
         </div>
         <div className="om-header-actions gm-header-actions">
-          <button type="button" className="om-badge" onClick={() => setChatOpen((v) => !v)} aria-pressed={chatOpen}>
+          <button type="button" className="gm-badge" onClick={() => setChatOpen((v) => !v)} aria-pressed={chatOpen}>
             채팅{chatUnread > 0 ? ` (${chatUnread})` : ''}
           </button>
           {/* D-186 — 방 정보·설정·규칙·기권·게임 종료·나가기는 ⋮ 메뉴로(머리 줄 한 줄 고정). */}
           <GameMenu
-            triggerClassName="om-badge"
+            triggerClassName="gm-badge"
             info={[
               s.mode && (s.mode === 'TEAMS_2V2' ? '2:2 팀전' : '1:1'),
               practice && '봇과 연습',
@@ -597,21 +596,15 @@ export function OmokTable({
       )}
 
       {roomFinished && !s.result && (
-        <section className="om-end" aria-label="게임 종료">
-          <p className="om-end-title">판이 끝났어요</p>
-          <div className="om-end-actions">
-            {onBackToRoom && (
-              <button type="button" className="om-primary" onClick={onBackToRoom}>
-                {MATCH_END_BACK}
-              </button>
-            )}
-            {onExit && (
-              <button type="button" className={onBackToRoom ? 'om-badge om-end-secondary' : 'om-primary'} onClick={exit}>
-                {MATCH_END_EXIT}
-              </button>
-            )}
-          </div>
-        </section>
+        // D-375 — 결과가 없는 강제 종료도 결과 카드와 같은 공용 틀·버튼.
+        <MatchEndCard
+          className="om-end"
+          titleClassName="om-end-title"
+          ariaLabel="게임 종료"
+          title="판이 끝났어요"
+          onBackToRoom={onBackToRoom}
+          onExit={onExit ? exit : undefined}
+        />
       )}
 
       {chatOpen && (

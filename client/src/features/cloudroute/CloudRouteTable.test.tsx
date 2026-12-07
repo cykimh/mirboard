@@ -148,7 +148,7 @@ describe('CloudRouteTable — 결정 패널 (D-213)', () => {
     seed(tableOf());
     renderTable({ spectator: true, myUserId: 99 });
     expect(screen.queryByRole('button', { name: /굴리기/ })).toBeNull();
-    expect(screen.getByText('관전 모드')).toBeInTheDocument();
+    expect(screen.getByText('관전 중')).toBeInTheDocument();
   });
 
   it('끊긴 동안은 결정 버튼을 잠근다', () => {

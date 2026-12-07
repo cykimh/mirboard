@@ -183,7 +183,7 @@ describe('ArtilleryTable', () => {
       },
     });
     renderTable({ onBackToRoom: vi.fn() });
-    expect(screen.getByRole('heading', { name: '🌻 이겼어요!' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '이겼어요!' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '대기실로' })).toBeInTheDocument();
   });
 
@@ -261,14 +261,15 @@ describe('ArtilleryTable', () => {
     const won = render(
       <ArtilleryMatchEnd result={{ reason: 'LAST_STANDING', placements, teams: true, winnerTeam: 0 }} mySeat={2} nameOf={nameOf} />,
     );
-    expect(screen.getByText('🌻 우리 팀이 이겼어요!')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '이겼어요!' })).toBeInTheDocument();
     expect(screen.getAllByText('승')).toHaveLength(2);
     expect(screen.getAllByText('패')).toHaveLength(2);
     won.unmount();
     const lost = render(
       <ArtilleryMatchEnd result={{ reason: 'LAST_STANDING', placements, teams: true, winnerTeam: 0 }} mySeat={1} nameOf={nameOf} />,
     );
-    expect(screen.getByText('A팀 승리')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '졌어요' })).toBeInTheDocument();
+    expect(screen.getByText(/^A팀 승리 · /)).toBeInTheDocument();
     lost.unmount();
     render(
       <ArtilleryMatchEnd
@@ -277,7 +278,7 @@ describe('ArtilleryTable', () => {
         nameOf={nameOf}
       />,
     );
-    expect(screen.getByText('무승부')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '비겼어요' })).toBeInTheDocument();
     expect(screen.getAllByText('무')).toHaveLength(4);
   });
 

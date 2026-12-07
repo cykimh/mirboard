@@ -9,23 +9,23 @@
   flex-direction: column;
   gap: 8px;
   padding: 12px;
-  border-radius: 12px;
-  background: rgba(18, 20, 26, 0.92);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  box-sizing: border-box;
+  /* D-375 — B2 떠 있는 층(app-pop.css 팔레트): 카드 색·2px 남색 선·떨어지는 그림자. 라이트·다크 모두 글자 4.5:1 이상. */
+  border-radius: 16px;
+  background: hsl(var(--tile));
+  border: 2px solid hsl(var(--line));
+  box-shadow: 0 5px 0 hsl(var(--drop));
   z-index: 100;
-  color: #eef2f7;
+  color: hsl(var(--ink));
 }
 
 .room-chat-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 13px;
-  font-weight: 600;
-  opacity: 0.9;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-synthesis: none;
 }
 
 .room-chat-close {
@@ -34,14 +34,12 @@
   color: inherit;
   cursor: pointer;
   font-size: 14px;
-  opacity: 0.7;
   padding: 2px 8px;
-  border-radius: 6px;
+  border-radius: 999px;
 }
 
 .room-chat-close:hover {
-  background: rgba(255, 255, 255, 0.1);
-  opacity: 1;
+  background: hsl(var(--hover));
 }
 
 .room-chat-list {
@@ -81,8 +79,21 @@
 
 .room-chat-report-state {
   font-size: 10px;
-  opacity: 0.6;
+  color: hsl(var(--ink-soft));
   white-space: nowrap;
+}
+
+/* 보낸 사람 이름·빈 목록 안내 — 흐린 글자도 카드 위 6.7:1 이상(--ink-soft). */
+.room-chat-name {
+  margin-right: 4px;
+  font-size: 11px;
+  color: hsl(var(--ink-soft));
+}
+
+.room-chat-empty {
+  margin: 0;
+  font-style: italic;
+  color: hsl(var(--ink-soft));
 }
 
 @media (pointer: coarse) {
@@ -100,8 +111,18 @@
 
 .room-chat-form input {
   flex: 1;
-  padding: 4px 8px;
+  min-width: 0;
+  padding: 4px 10px;
+  border: 2px solid hsl(var(--ctl-line));
+  border-radius: 12px;
+  background: hsl(var(--row));
+  color: hsl(var(--ink));
   font-size: 13px;
+}
+
+.room-chat-form input::placeholder {
+  color: hsl(var(--ink-soft));
+  opacity: 1;
 }
 
 @media (max-width: 768px) {

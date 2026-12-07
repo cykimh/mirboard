@@ -537,7 +537,7 @@ describe('roomFinished — 종료 전이 후에도 유지된 게임판 (D-120)',
     const note = container.querySelector('.sk-finished-note')!;
     expect(note.textContent).toContain('게임이 종료되었습니다');
     expect(container.querySelector('.sk-bid')).toBeNull();
-    fireEvent.click(within(note as HTMLElement).getByRole('button', { name: '메인으로' }));
+    fireEvent.click(within(note as HTMLElement).getByRole('button', { name: '나가기' }));
     expect(onExit).toHaveBeenCalledOnce();
   });
 

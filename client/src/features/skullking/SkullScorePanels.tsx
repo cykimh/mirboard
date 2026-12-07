@@ -1,4 +1,6 @@
 import type { CompletedRoundView, MatchEndedPayload } from '@/types/skullking';
+import { MatchEndCard } from '@/components/game/MatchEndCard';
+import { matchEndTitle } from '@/components/game/matchEnd';
 import { SkullRoundHistoryTable } from './SkullRoundHistoryTable';
 import { TreasureChestArt } from './SkullCardArt';
 import { cabinTheme } from './skullKingTheme';
@@ -89,15 +91,11 @@ export function SkullRoundResultPanel({
       </div>
       <p className="sk-round-note">예측을 맞히지 못하면 보너스는 전부 소멸합니다.</p>
       <div className="sk-round-result-actions">
-        <button
-          type="button"
-          className="sk-round-result-btn"
-          aria-haspopup="dialog"
-          onClick={onOpenHistory}
-        >
+        {/* D-375 — 판 밖 공용 버튼(.game-btn) */}
+        <button type="button" className="game-btn" aria-haspopup="dialog" onClick={onOpenHistory}>
           점수표 전체
         </button>
-        <button type="button" className="sk-round-result-btn" onClick={onDismiss}>
+        <button type="button" className="game-btn game-btn-primary" onClick={onDismiss}>
           닫기
         </button>
       </div>
@@ -135,34 +133,50 @@ export function SkullMatchEndPanel({
   const iWon = match.winners.includes(mySeat);
   const tableSeats =
     seats.length > 0 ? seats : Object.keys(match.finalScores).map(Number).sort((a, b) => a - b);
+  // D-375 — 제목은 공용 표(D-336): 2인 1:1 "이겼어요!"/"졌어요", 3인 이상 "1위!"/"N위"(공동 승리도 "1위!"), 모두 승자면 "비겼어요".
+  // 순위 = 나보다 점수가 높은 사람 수 + 1(탈주 좌석은 순위 밖).
+  const seated = mySeat >= 0 && match.finalScores[mySeat] !== undefined;
+  const myRank =
+    !seated || desertedSeats.includes(mySeat)
+      ? null
+      : iWon
+        ? 1
+        : Math.max(2, 1 + ranked.filter((seat) => match.finalScores[seat] > match.finalScores[mySeat]).length);
+  const title = matchEndTitle({
+    spectator: !seated,
+    draw: ranked.length > 1 && match.winners.length === ranked.length,
+    ranked: ranked.length >= 3,
+    won: iWon,
+    rank: myRank,
+  });
 
   return (
-    <section className={`match-end sk-match-end${iWon ? ' sk-match-won' : ''}`} aria-label="매치 종료">
-      {/* D-231 — 매치 승리 축하: 보물 상자와 금화 비(꾸밈). */}
-      {cabinTheme && match.winners.length > 0 && (
-        <div className="sk-fx-treasure" aria-hidden>
-          <span className="sk-fx-rain">
-            {Array.from({ length: 12 }, (_, i) => (
-              <i key={i} style={{ ['--sk-i' as string]: i }} />
-            ))}
-          </span>
-          <TreasureChestArt />
-        </div>
-      )}
-      <h3>
-        {match.winners.length === 0
-          ? '매치 종료'
-          : match.winners.length > 1
-            ? '공동 승리'
-            : '승리'}
-        {iWon && ' 🎉'}
-      </h3>
-      <p className="sk-match-winners">
-        {match.winners.length === 0
+    <MatchEndCard
+      className={`sk-match-end${iWon ? ' sk-match-won' : ''}`}
+      ariaLabel="매치 종료"
+      art={
+        /* D-231 — 매치 승리 축하: 보물 상자와 금화 비(꾸밈). */
+        cabinTheme &&
+        match.winners.length > 0 && (
+          <div className="sk-fx-treasure" aria-hidden>
+            <span className="sk-fx-rain">
+              {Array.from({ length: 12 }, (_, i) => (
+                <i key={i} style={{ ['--sk-i' as string]: i }} />
+              ))}
+            </span>
+            <TreasureChestArt />
+          </div>
+        )
+      }
+      title={title}
+      reason={
+        match.winners.length === 0
           ? '승자 없음'
-          : `${match.winners.map(nameOf).join(', ')} — ${match.roundsPlayed}라운드`}
-      </p>
-
+          : `${match.winners.map(nameOf).join(', ')} — ${match.roundsPlayed}라운드`
+      }
+      onBackToRoom={onBackToRoom}
+      onExit={onExit}
+    >
       <ol className="sk-final-scores">
         {ranked.map((seat) => (
           <li key={seat} className={match.winners.includes(seat) ? 'sk-winner' : ''}>
@@ -193,18 +207,6 @@ export function SkullMatchEndPanel({
       )}
 
       {onBackToRoom && <p className="sk-match-next">대기실에서 방장이 시작하면 다음 판이에요.</p>}
-      <div className="sk-match-actions">
-        {onBackToRoom && (
-          <button type="button" className="sk-play" onClick={onBackToRoom}>
-            대기실로
-          </button>
-        )}
-        {onExit && (
-          <button type="button" className="sk-play" onClick={onExit}>
-            {onBackToRoom ? '나가기' : '메인으로'}
-          </button>
-        )}
-      </div>
-    </section>
+    </MatchEndCard>
   );
 }

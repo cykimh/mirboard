@@ -1,4 +1,5 @@
-import { MATCH_END_BACK, MATCH_END_EXIT, type MatchEndView } from '@/components/game/matchEnd';
+import { MatchEndCard } from '@/components/game/MatchEndCard';
+import type { MatchEndView } from '@/components/game/matchEnd';
 import type { EndReason, OneCardMatchResult, StandingStatus } from '@/types/onecard';
 
 const REASON_TEXT: Record<EndReason, string> = {
@@ -51,9 +52,15 @@ export function OneCardMatchEnd({ result, mySeat, nameOf, title, onExit, onBackT
   const standings = [...result.standings].sort((a, b) => a.rank - b.rank || a.seat - b.seat);
 
   return (
-    <section className="match-end oc-match-end" aria-label="판 종료">
-      <h3 className="oc-match-title">{title}</h3>
-      <p className="oc-match-reason">{REASON_TEXT[result.reason]}</p>
+    <MatchEndCard
+      className="oc-match-end"
+      titleClassName="oc-match-title"
+      ariaLabel="판 종료"
+      title={title}
+      reason={REASON_TEXT[result.reason]}
+      onBackToRoom={onBackToRoom}
+      onExit={onExit}
+    >
       <ol className="oc-standings">
         {standings.map((s) => (
           <li
@@ -78,18 +85,6 @@ export function OneCardMatchEnd({ result, mySeat, nameOf, title, onExit, onBackT
         ))}
       </ol>
       {onBackToRoom && <p className="oc-match-next">대기실에서 방장이 시작하면 다음 판이에요.</p>}
-      <div className="oc-match-actions">
-        {onBackToRoom && (
-          <button type="button" className="oc-play" onClick={onBackToRoom}>
-            {MATCH_END_BACK}
-          </button>
-        )}
-        {onExit && (
-          <button type="button" className={onBackToRoom ? 'oc-draw' : 'oc-play'} onClick={onExit}>
-            {MATCH_END_EXIT}
-          </button>
-        )}
-      </div>
-    </section>
+    </MatchEndCard>
   );
 }

@@ -20,6 +20,8 @@
 @import './theme.css';
 /* D-361 — 앱 화면 "캐주얼 팝" 팔레트·토큰·공용 부품 꼴. 게임판이 떠 있지 않은 화면의 `.app-shell` 에만(파일 머리 주석). */
 @import './app-pop.css';
+/* D-375 — 게임판이 떠 있을 때의 B2 꼴(화면 바탕·게임 중 shadcn 창). 머리 `html:has(.game-surface)` — app-pop.css 와 반대 조건. */
+@import './game-pop.css';
 
 /* 전역 리셋·토큰·기본 엘리먼트(button/input/a)·.room-page */
 @import './parts/01-base.css';

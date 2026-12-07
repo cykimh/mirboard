@@ -1,5 +1,7 @@
 import { motionReduced, useCardAnimStore } from '@/features/theme/cardAnimStore';
-import { GameIcon } from '@/components/GameIcon';
+import { GameEndedNote, MatchEndCard } from '@/components/game/MatchEndCard';
+import { matchEndTitle } from '@/components/game/matchEnd';
+import { GameHeaderTitle, SpectatingBadge } from '@/components/game/GameHeaderBadges';
 import type { Tier } from '@/api/users';
 import { TierBadge } from '@/components/TierBadge';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
@@ -318,22 +320,21 @@ export function CloudRouteTable({
       </div>
       <header className="cr-header gm-header">
         <div className="cr-header-badges gm-header-info">
-          <GameIcon gameId="CLOUD_ROUTE" size={22} />
-          <span className="cr-badge cr-badge-title">구름항로</span>
+          <GameHeaderTitle gameId="CLOUD_ROUTE" name="구름항로" />
           {s.roundLimit > 0 && (
-            <span className="cr-badge">
+            <span className="gm-badge">
               라운드 {shownRound}/{s.roundLimit}
             </span>
           )}
-          {spectator && <span className="cr-badge">관전 모드</span>}
+          {spectator && <SpectatingBadge />}
         </div>
         <div className="cr-header-badges gm-header-actions">
-          <button type="button" className="cr-badge" onClick={() => setChatOpen((v) => !v)}>
+          <button type="button" className="gm-badge" onClick={() => setChatOpen((v) => !v)}>
             채팅{chatUnread > 0 ? ` (${chatUnread})` : ''}
           </button>
           {/* D-186 — 방 정보·설정·규칙·게임 종료·나가기는 ⋮ 메뉴로(머리 줄 한 줄 고정). */}
           <GameMenu
-            triggerClassName="cr-badge"
+            triggerClassName="gm-badge"
             info={[
               `${seatCount}인`,
               practice && '봇과 연습',
@@ -472,14 +473,7 @@ export function CloudRouteTable({
             <MatchEnd result={result} mySeat={mySeat} nameOf={nameOf} onExit={onExit} onBackToRoom={onBackToRoom} />
           )}
           {roomFinished && !s.result && (
-            <section className="cr-finished-note" aria-label="게임 종료">
-              <p>게임이 종료되었습니다.</p>
-              {onExit && (
-                <button type="button" className="cr-btn" onClick={exit}>
-                  메인으로
-                </button>
-              )}
-            </section>
+            <GameEndedNote className="cr-match-end cr-finished-note" onExit={onExit ? exit : undefined} />
           )}
 
           {!s.result && !roomFinished && (
@@ -1277,21 +1271,34 @@ function MatchEnd({
 }) {
   const standings = [...result.standings].sort((a, b) => a.rank - b.rank || a.seat - b.seat);
   const mine = standings.find((x) => x.seat === mySeat);
-  const winners = standings.filter((x) => x.rank === 1).length;
-  const title = mine?.rank === 1 ? (winners > 1 ? '공동 1위!' : '승리!') : '판 종료';
+  // D-375 — 제목은 공용 표(D-336 — 2인 1:1 "이겼어요!"/"졌어요", 3인 이상 "1위!"/"N위", 모두 1위면 "비겼어요"), 틀·버튼은 MatchEndCard.
+  const title = matchEndTitle({
+    spectator: mine === undefined,
+    draw: standings.length > 0 && standings.every((x) => x.rank === 1),
+    ranked: standings.length >= 3,
+    won: mine?.rank === 1,
+    rank: mine?.rank ?? null,
+  });
   return (
-    <section className="match-end cr-match-end" aria-label="판 종료">
-      {/* 우승 무지개(D-219) — 결과 상자 위로 한 줄씩 그려진다. 장식. */}
-      <svg className="cr-win-rainbow" viewBox="0 0 200 100" aria-hidden="true">
-        {WIN_RAINBOW.map((color, i) => (
-          <path key={color} d={`M${14 + i * 8} 100a${86 - i * 8} ${86 - i * 8} 0 0 1 ${172 - i * 16} 0`} pathLength={100} stroke={color} />
-        ))}
-      </svg>
-      <p className="cr-match-kicker">오늘의 하늘 산책 끝!</p>
-      <h3>{title}</h3>
-      <p className="cr-match-reason">
-        {REASON_TEXT[result.reason]} ({result.rounds}라운드)
-      </p>
+    <MatchEndCard
+      className="cr-match-end"
+      ariaLabel="판 종료"
+      art={
+        <>
+          {/* 우승 무지개(D-219) — 결과 상자 위로 한 줄씩 그려진다. 장식. */}
+          <svg className="cr-win-rainbow" viewBox="0 0 200 100" aria-hidden="true">
+            {WIN_RAINBOW.map((color, i) => (
+              <path key={color} d={`M${14 + i * 8} 100a${86 - i * 8} ${86 - i * 8} 0 0 1 ${172 - i * 16} 0`} pathLength={100} stroke={color} />
+            ))}
+          </svg>
+          <p className="cr-match-kicker">오늘의 하늘 산책 끝!</p>
+        </>
+      }
+      title={title}
+      reason={`${REASON_TEXT[result.reason]} (${result.rounds}라운드)`}
+      onBackToRoom={onBackToRoom}
+      onExit={onExit}
+    >
       <ol className="cr-standings">
         {standings.map((x) => (
           <li
@@ -1311,19 +1318,7 @@ function MatchEnd({
           </li>
         ))}
       </ol>
-      <div className="cr-panel-actions">
-        {onBackToRoom && (
-          <button type="button" className="cr-btn cr-btn-main" onClick={onBackToRoom}>
-            대기실로
-          </button>
-        )}
-        {onExit && (
-          <button type="button" className="cr-btn" onClick={onExit}>
-            메인으로
-          </button>
-        )}
-      </div>
-    </section>
+    </MatchEndCard>
   );
 }
 
