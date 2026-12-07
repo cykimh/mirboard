@@ -282,10 +282,10 @@ export function YutMadangTable({
   if (targeting) {
     const t = targeting;
     if (t.card === 'NEOLTTWIGI') {
+      // D-373 — 내 말뭉치 하나를 고르고, 자리를 바꿀 상대 말뭉치 하나를 고른다(대상은 서버가 거른 것만).
       pickable = t.first === null
-        ? t.uses.map((u) => ({ side: mySide, piece: u.piece! }))
-        : t.uses.filter((u) => u.piece === t.first || u.piece2 === t.first)
-            .map((u) => ({ side: mySide, piece: u.piece === t.first ? u.piece2! : u.piece! }));
+        ? [...new Set(t.uses.map((u) => u.piece!))].map((piece) => ({ side: mySide, piece }))
+        : t.uses.filter((u) => u.piece === t.first).map((u) => ({ side: u.targetSide!, piece: u.targetPiece! }));
     } else if (t.card === 'JULDARIGI') {
       pickable = t.uses.map((u) => ({ side: u.targetSide!, piece: u.targetPiece! }));
     } else if (t.card === 'JANGSEUNG') {
@@ -311,11 +311,11 @@ export function YutMadangTable({
       const t = targeting;
       if (t.card === 'NEOLTTWIGI') {
         if (t.first === null) {
-          s.startTargeting({ ...t, first: ref.piece });
+          if (ref.side === mySide) s.startTargeting({ ...t, first: ref.piece });
           return;
         }
         const u = t.uses.find(
-          (x) => (x.piece === t.first && x.piece2 === ref.piece) || (x.piece === ref.piece && x.piece2 === t.first),
+          (x) => x.piece === t.first && x.targetSide === ref.side && x.targetPiece === ref.piece,
         );
         if (u) send(cardAction(u));
         return;
@@ -350,6 +350,8 @@ export function YutMadangTable({
   else if (s.phase === 'DRAFT') status = drafting ? '시작 카드를 한 장 고르세요' : '모두 시작 카드를 고르는 중…';
   else if (!turn) status = '다음 차례를 기다리는 중…';
   else if (myTurn && s.pendingAt !== null) status = '보내는 중…';
+  else if (targeting?.card === 'NEOLTTWIGI')
+    status = targeting.first === null ? '널뛰기 — 내 말뭉치를 고르세요' : '널뛰기 — 자리를 바꿀 상대 말뭉치를 고르세요';
   else if (targeting) status = `${CARD_INFO[targeting.card].name} — 대상을 고르세요`;
   else if (choosingThrow) status = '오곡밥 — 두 결과 중 하나를 고르세요';
   else if (choosingBok) status = '복 칸! 카드 한 장을 고르세요';

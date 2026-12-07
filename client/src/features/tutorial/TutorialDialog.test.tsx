@@ -60,4 +60,17 @@ describe('TutorialDialog', () => {
     expect(body).toHaveClass('sk-tokens');
     expect(body).toHaveClass('overflow-y-auto');
   });
+
+  it('D-374 — moreUrl 이 있으면 "자세한 규칙" 새 창 링크, 없으면 없다', () => {
+    const { unmount } = render(
+      <TutorialDialog tutorial={TUTORIAL} open onClose={() => {}} moreUrl="https://example.org/rules" />,
+    );
+    const link = screen.getByRole('link', { name: /자세한 규칙/ });
+    expect(link).toHaveAttribute('href', 'https://example.org/rules');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    unmount();
+    render(<TutorialDialog tutorial={TUTORIAL} open onClose={() => {}} />);
+    expect(screen.queryByRole('link', { name: /자세한 규칙/ })).toBeNull();
+  });
 });

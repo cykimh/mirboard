@@ -5,6 +5,7 @@ import com.mirboard.domain.game.yutmadang.action.YutMadangAction;
 import com.mirboard.domain.game.yutmadang.board.Board;
 import com.mirboard.domain.game.yutmadang.board.Position;
 import com.mirboard.domain.game.yutmadang.card.Card;
+import com.mirboard.domain.game.yutmadang.rules.Table;
 import com.mirboard.domain.game.yutmadang.state.Phase;
 import com.mirboard.domain.game.yutmadang.state.Piece;
 import com.mirboard.domain.game.yutmadang.state.SeatState;
@@ -36,6 +37,13 @@ public final class YutMadangBotPolicy {
     private static final double THROW_VALUE = 3.0;
     private static final double CARD_COST = 1.0;
     private static final int HARD_BUDGET = 2_500;
+    /** 복 칸 카드 고르기가 열리는 이동의 덤(카드 한 장 ≈ 몇 걸음). 연날리기 도착도 받는다(D-373). */
+    private static final double BOK_VALUE = 2.0;
+    /** 장승이 서 있는 동안 상대가 막히는 차례 수(어림 — 시작 카드 실험으로 맞춤). */
+    private static final double BLOCK_TURNS = 3.0;
+    /** 널뛰기·장승을 지금 쓰려면 넘어야 하는 값 — 낮으면 판 초반에 헛되이 쓴다(시작 카드 실험, D-373). */
+    private static final double NEOL_THRESHOLD = 8.0;
+    private static final double JANG_THRESHOLD = 10.0;
 
     private final YutMadangEngine engine;
     private final BotLevel level;
@@ -114,9 +122,10 @@ public final class YutMadangBotPolicy {
             }
             return null;
         }
+        boolean full = me.hand().size() >= SeatState.HAND_LIMIT;
         double base = score(state, side);
         YutMadangAction best = null;
-        double bestScore = Double.NEGATIVE_INFINITY;
+        double bestMargin = Double.NEGATIVE_INFINITY;
         for (YutMadangAction a : engine.legalActions(state, seat)) {
             if (!(a instanceof YutMadangAction.UseCard u)) {
                 continue;
@@ -124,49 +133,131 @@ public final class YutMadangBotPolicy {
             double score = switch (u.card()) {
                 case OGOKBAP -> 1.4;
                 case JWIBULNORI -> 0.8;
-                case JANGSEUNG -> totemValue(state, side, u.node());
                 case KKACHI -> u.targetSeat() != null && state.seat(u.targetSeat()).hand().size() >= 2 ? 1.2 : 0.6;
                 default -> {
                     YutMadangState after = engine.apply(state, seat, a, YutRandom.scripted(), 0).newState();
                     double extra = after.turn() != null && after.turn().seat() == seat
                             ? (after.turn().throwsLeft() - 1) * THROW_VALUE : 0;
                     double hideCost = u.card() == Card.SUMBAKKOKJIL ? 1.0 : 0;
-                    yield score(after, side) - base + extra - hideCost;
+                    double block = u.card() == Card.JANGSEUNG ? BLOCK_TURNS * blockGain(state, after, side) : 0;
+                    yield score(after, side) - base + extra - hideCost + block;
                 }
             };
-            if (score > bestScore) {
-                bestScore = score;
+            // 카드마다 아껴 둘 값이 다르다 — 널뛰기·장승은 판이 크게 흔들릴 때까지 아낀다(D-373).
+            double margin = score - threshold(u.card(), full);
+            if (margin > bestMargin) {
+                bestMargin = margin;
                 best = a;
             }
         }
-        double threshold = me.hand().size() >= SeatState.HAND_LIMIT ? 0.5 : 1.5;
-        return bestScore >= threshold ? best : null;
+        return bestMargin >= 0 ? best : null;
     }
 
-    /** 장승 값 — 이번 차례 내 말뭉치가 그 칸에 멈출 확률 × 그 칸에서 잡힐 위험 × 말뭉치 값. */
-    private static double totemValue(YutMadangState s, int side, Integer node) {
-        if (node == null) {
-            return 0;
-        }
-        double danger = 0;
-        for (int t = 0; t < s.sides().size(); t++) {
-            if (t != side && active(s, t)) {
-                danger += hitChance(s, t, node);
-            }
-        }
-        double v = 0;
-        for (Piece p : s.side(side)) {
-            if (!p.visible()) {
+    /** 이 카드를 지금 쓰려면 넘어야 하는 값(평가 단위 = 걸음). 손이 찼으면 낮춘다(다음 복 칸 카드를 받을 자리). */
+    private static double threshold(Card c, boolean full) {
+        double t = switch (c) {
+            case NEOLTTWIGI -> NEOL_THRESHOLD;
+            case JANGSEUNG -> JANG_THRESHOLD;
+            default -> 1.5;
+        };
+        return full ? t / 3 : t;
+    }
+
+    /**
+     * 장승 값 — 상대 편들이 다음 차례에 한 결과로 낼 수 있는 가장 좋은 진행(잡기 포함)의 기대값이 장승으로 얼마나 줄었나.
+     * 상대 편 평균·최대를 반씩({@link #evaluate} 와 같은 섞기). 내 말이 잡힐 위험 감소는 {@link #risk} 가 이미 센다.
+     */
+    private static double blockGain(YutMadangState before, YutMadangState after, int side) {
+        double max = 0;
+        double sum = 0;
+        int n = 0;
+        for (int t = 0; t < before.sides().size(); t++) {
+            if (t == side || !active(before, t)) {
                 continue;
             }
-            for (YutResult r : YutResult.values()) {
-                if (!r.forward()) {
+            double loss = reach(before, t) - reach(after, t);
+            max = Math.max(max, loss);
+            sum += loss;
+            n++;
+        }
+        return n == 0 ? 0 : 0.5 * max + 0.5 * sum / n;
+    }
+
+    /** 편 t 가 결과 하나로 얻는 가장 좋은 진행의 기대값 — 걸음 × 말 수, 잡으면 잡힌 말뭉치 값을 더한다. 장승에 막힌 걸음은 못 간다. */
+    static double reach(YutMadangState s, int t) {
+        List<Position> sources = new ArrayList<>();
+        List<Integer> sizes = new ArrayList<>();
+        boolean home = false;
+        for (Piece p : s.side(t)) {
+            if (p.visible()) {
+                int i = indexOfNode(sources, p.node());
+                if (i < 0) {
+                    sources.add(p.position());
+                    sizes.add(1);
+                } else {
+                    sizes.set(i, sizes.get(i) + 1);
+                }
+            }
+            home |= p.home();
+        }
+        if (home) {
+            sources.add(null);
+            sizes.add(1);
+        }
+        double total = 0;
+        for (YutResult r : YutResult.values()) {
+            if (!r.forward()) {
+                continue;
+            }
+            double best = 0;
+            for (int i = 0; i < sources.size(); i++) {
+                Position from = sources.get(i);
+                Board.Walk w = Table.walk(s.mode(), s.totems(), t, from, r.steps(), false);
+                if (w == null) {
                     continue;
                 }
-                Board.Walk w = Board.forward(p.position(), r.steps(), false);
-                if (!w.finished() && w.end().node() == node) {
-                    v += P.get(r) * Math.min(1, danger) * (Board.HOME_STEPS - p.position().stepsToFinish() + 2);
+                int before = Board.stepsToFinish(from);
+                int after = w.finished() ? 0 : w.end().stepsToFinish();
+                double v = (before - after) * sizes.get(i);
+                if (!w.finished()) {
+                    v += captureValue(s, t, w.end().node());
                 }
+                best = Math.max(best, v);
+            }
+            total += P.get(r) * best;
+        }
+        return total;
+    }
+
+    private static int indexOfNode(List<Position> ps, int node) {
+        for (int i = 0; i < ps.size(); i++) {
+            if (ps.get(i).node() == node) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** 편 t 가 그 칸에 멈추면 잡는 남의 말 값(부적·장승 칸 제외). */
+    private static double captureValue(YutMadangState s, int t, int node) {
+        if (s.totems().stream().anyMatch(x -> x.node() == node)) {
+            return 0;
+        }
+        double v = 0;
+        for (int o = 0; o < s.sides().size(); o++) {
+            if (o == t) {
+                continue;
+            }
+            double stack = 0;
+            boolean charmed = false;
+            for (Piece q : s.side(o)) {
+                if (q.visible() && q.node() == node) {
+                    stack += Board.HOME_STEPS - q.position().stepsToFinish() + 2;
+                    charmed |= q.charmed();
+                }
+            }
+            if (!charmed) {
+                v += stack;
             }
         }
         return v;
@@ -205,6 +296,9 @@ public final class YutMadangBotPolicy {
         if (gainedThrow(state, after, seat)) {
             s += THROW_VALUE;
         }
+        if (level != BotLevel.EASY && gainedBok(state, after, seat)) {
+            s += BOK_VALUE;
+        }
         return s - (m.card() != null ? CARD_COST : 0);
     }
 
@@ -221,7 +315,8 @@ public final class YutMadangBotPolicy {
         boolean myMovePhase = s.phase() == Phase.PLAYING && t != null && t.seat() == seat && t.throwsLeft() == 0
                 && !t.pending() && !t.results().isEmpty();
         if (!myMovePhase || budget[0] <= 0) {
-            return score(s, side) + (gainedThrow(before, s, seat) ? THROW_VALUE : 0);
+            return score(s, side) + (gainedThrow(before, s, seat) ? THROW_VALUE : 0)
+                    + (gainedBok(before, s, seat) ? BOK_VALUE : 0);
         }
         double bestScore = Double.NEGATIVE_INFINITY;
         for (YutMadangAction a : engine.legalActions(s, seat)) {
@@ -231,6 +326,13 @@ public final class YutMadangBotPolicy {
             }
         }
         return bestScore == Double.NEGATIVE_INFINITY ? score(s, side) : bestScore;
+    }
+
+    /** 이 수로 복 칸 카드 고르기가 열렸다. */
+    private static boolean gainedBok(YutMadangState before, YutMadangState after, int seat) {
+        TurnState t = after.turn();
+        return t != null && t.seat() == seat && t.bokPending() && before.turn() != null && !before.turn().bokTaken()
+                && t.no() == before.turn().no();
     }
 
     private static boolean gainedThrow(YutMadangState before, YutMadangState after, int seat) {
@@ -349,9 +451,13 @@ public final class YutMadangBotPolicy {
                         continue;
                     }
                     to = Board.back(from).node();
+                    if (Table.blockedBy(s.mode(), s.totems(), t, to)) {
+                        continue;
+                    }
                 } else {
-                    Board.Walk w = Board.forward(from, r.steps(), false);
-                    if (w.finished()) {
+                    // 장승은 넘지 못한다 — 막히면 그 앞에 멈춘다(D-373).
+                    Board.Walk w = Table.walk(s.mode(), s.totems(), t, from, r.steps(), false);
+                    if (w == null || w.finished()) {
                         continue;
                     }
                     to = w.end().node();
