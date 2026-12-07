@@ -34,6 +34,8 @@ export interface LastScore {
   points: number;
   auto: boolean;
   nonce: number;
+  /** D-340 — 받은 시각(ms). 판 끝 붙잡기가 마지막 기록 연출이 끝날 때까지만 기다리게(결과가 온 순간에 한 번 잰다). */
+  at: number;
 }
 
 export interface YachtRoomState {
@@ -50,6 +52,11 @@ export interface YachtRoomState {
   rollNonce: number;
   lastScore: LastScore | null;
   result: MatchResult | null;
+  /**
+   * D-340 — `result` 를 이 세션이 이벤트(`MATCH_ENDED`)로 받았다. 스냅샷(resync·늦게 들어옴)으로 받은 결과는 false — 판 끝 붙잡기·
+   * 승패음은 이벤트로 받은 결과에만 건다(D-336 `useEndHold` 의 `fromEvent`).
+   */
+  resultFresh: boolean;
   turnClock: TurnClock | null;
   disconnectedSeats: Set<number>;
   errorMessage: string | null;
@@ -154,6 +161,7 @@ const INITIAL: Omit<YachtRoomState, 'disconnectedSeats'> = {
   rollNonce: 0,
   lastScore: null,
   result: null,
+  resultFresh: false,
   turnClock: null,
   errorMessage: null,
   errorSeq: 0,
@@ -228,6 +236,7 @@ export const useYachtStore = create<YachtRoomState & YachtActions>((set, get) =>
       rolls: t.rolls,
       candidates: t.candidates ?? {},
       result: t.result,
+      resultFresh: false,
       lastScore: null,
       disconnectedSeats: new Set(snap.disconnectedSeats ?? []),
       errorMessage: null,
@@ -416,6 +425,7 @@ export const useYachtStore = create<YachtRoomState & YachtActions>((set, get) =>
             points: p.points,
             auto: p.auto,
             nonce: (state.lastScore?.nonce ?? 0) + 1,
+            at: Date.now(),
           },
         });
         return 'applied';
@@ -439,7 +449,7 @@ export const useYachtStore = create<YachtRoomState & YachtActions>((set, get) =>
 
       case 'MATCH_ENDED': {
         const p = payload as MatchEndedPayload;
-        set({ phase: 'ENDED', result: p, turnSeat: -1, ...freshTurn(), rollInFlight: false, rollFlight: null, turnClock: null, seatTurns: {}, shaking: {} });
+        set({ phase: 'ENDED', result: p, resultFresh: true, turnSeat: -1, ...freshTurn(), rollInFlight: false, rollFlight: null, turnClock: null, seatTurns: {}, shaking: {} });
         return 'applied';
       }
 

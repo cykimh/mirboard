@@ -34,6 +34,14 @@ export interface OmokRoomState {
   result: OmokMatchResult | null;
   /** D-193 — 이 세션에서 받은 강하게 둔 수의 번호(1부터). 연출만 본다 — resync 로 받은 판은 다시 내리치지 않는다. */
   slamMoves: ReadonlySet<number>;
+  /** D-340 — 결과를 이 세션이 `MATCH_ENDED` 이벤트로 받았나(스냅샷이면 false). 종료 배너·현판 지연은 이벤트로 받은 결과에만. */
+  resultFresh: boolean;
+  /**
+   * D-340 — 시간 초과 자동 착수 안내. `STONE_PLACED.timedOut` **이벤트**를 받은 순간에만 선다(스냅샷은 세우지 않는다). 내 자리인지는
+   * 게임판이 가린다(스토어는 내 좌석을 모른다). `serial` 은 자동 착수마다 오르는 번호 — 안내를 다시 띄우는 기준. 닫으면 null.
+   */
+  timeoutNotice: { seat: number; serial: number } | null;
+  timeoutSerial: number;
 
   // ── UI 로컬 ──
   /** 두 단계 확정의 미리보기 자리(D-180). 내 차례에만 둔다. */
@@ -67,6 +75,8 @@ export interface OmokActions {
   markPending: (p: OmokPoint, slam?: boolean) => void;
   /** 서버가 거절했다 — 흐린 돌을 지운다. */
   clearPending: () => void;
+  /** 시간 초과 안내를 닫는다(6초 뒤 또는 [×]). */
+  clearTimeoutNotice: () => void;
   requestTurnResync: (turnEpoch: number) => void;
 }
 
@@ -80,6 +90,9 @@ const INITIAL: OmokRoomState = {
   forbidden: [],
   result: null,
   slamMoves: new Set(),
+  resultFresh: false,
+  timeoutNotice: null,
+  timeoutSerial: 0,
   preview: null,
   pending: null,
   pendingSlam: false,
@@ -120,6 +133,8 @@ export const useOmokStore = create<OmokRoomState & OmokActions>((set, get) => ({
       turnSeat: t.result ? -1 : t.turnSeat,
       forbidden: t.forbidden,
       result: t.result,
+      // 같은 결과를 다시 받은 스냅샷이면 출처(이벤트)를 지킨다 — 결과가 바뀌었거나 처음이면 스냅샷 출처.
+      resultFresh: t.result !== null && state.result !== null && state.resultFresh,
       // 판이 바뀌었을 수 있다 — 미리보기는 비우고, 보낸 자리는 아직 놓이지 않았으면 지킨다.
       preview: null,
       pending: t.result ? null : stillPending,
@@ -154,7 +169,10 @@ export const useOmokStore = create<OmokRoomState & OmokActions>((set, get) => ({
         if (p.moveNumber !== state.moves.length + 1) return 'unhandled'; // 빈 수 — 권위 스냅샷으로
         const placedPending = state.pending !== null && state.pending.x === p.x && state.pending.y === p.y;
         const slamMoves = p.slam ? new Set(state.slamMoves).add(p.moveNumber) : state.slamMoves;
+        const timeoutSerial = p.timedOut ? state.timeoutSerial + 1 : state.timeoutSerial;
         set({
+          timeoutSerial,
+          timeoutNotice: p.timedOut ? { seat: p.seat, serial: timeoutSerial } : state.timeoutNotice,
           moves: [...state.moves, { seat: p.seat, x: p.x, y: p.y, timedOut: p.timedOut }],
           slamMoves,
           // 다음 차례는 TURN_CHANGED 가 정한다 — 그 사이 '내 차례'·카운트다운을 세우지 않는다.
@@ -190,6 +208,7 @@ export const useOmokStore = create<OmokRoomState & OmokActions>((set, get) => ({
             causeSeat: p.causeSeat,
             winLine: p.winLine,
           },
+          resultFresh: true,
           turnSeat: -1,
           turnClock: null,
           forbidden: [],
@@ -219,6 +238,10 @@ export const useOmokStore = create<OmokRoomState & OmokActions>((set, get) => ({
 
   clearPending() {
     set({ pending: null, pendingSlam: false });
+  },
+
+  clearTimeoutNotice() {
+    set({ timeoutNotice: null });
   },
 
   requestTurnResync(turnEpoch) {

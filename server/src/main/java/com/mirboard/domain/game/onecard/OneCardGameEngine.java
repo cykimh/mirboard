@@ -150,7 +150,7 @@ public final class OneCardGameEngine implements GameEngine {
 
     /**
      * 정책 호출 + 안전망. 둘 수 없으면(남의 차례·경쟁 창·끝난 판) null. 정책이 예외를 던지거나 null·합법수 밖
-     * 액션을 내면 ERROR 로그 후 먹기({@code timeoutAction})로 떨어진다 — 턴 제한이 꺼진 방에서 정책 버그 하나로
+     * 액션을 내면 ERROR 로그 후 먹기({@link OneCardAction.Draw} — 시간 초과 표시 없는 보통 먹기)로 떨어진다 — 턴 제한이 꺼진 방에서 정책 버그 하나로
      * 방이 멈추지 않게(스컬킹 D-119 와 같은 안전망).
      */
     GameAction chooseBotAction(OneCardState state, int seat,
@@ -169,7 +169,7 @@ public final class OneCardGameEngine implements GameEngine {
         } catch (RuntimeException e) {
             log.error("OneCard bot policy failed, falling back: room={} seat={}", context.roomId(), seat, e);
         }
-        return rules.timeoutAction(state, seat);
+        return new OneCardAction.Draw();
     }
 
     @Override

@@ -140,4 +140,40 @@ describe('omokStore — 강하게 두기 (D-193·D-195)', () => {
     expect(useOmokStore.getState().pending).toBeNull();
     expect(useOmokStore.getState().pendingSlam).toBe(false);
   });
+
+  it('D-340 — 시간 초과 수(이벤트)는 안내 번호를 올리고, 스냅샷·보통 수는 세우지 않으며, 닫으면 비운다', () => {
+    useOmokStore.getState().applySnapshot(
+      snap(view({ moves: [{ seat: 0, x: 9, y: 9, timedOut: true }], turnSeat: 1, timeouts: [1, 0] })),
+    );
+    expect(useOmokStore.getState().timeoutNotice).toBeNull();
+    useOmokStore.getState().applyEvent({
+      type: 'STONE_PLACED',
+      seq: 2,
+      payload: { seat: 1, color: 'WHITE', x: 9, y: 10, moveNumber: 2, timedOut: true },
+    });
+    expect(useOmokStore.getState().timeoutNotice).toEqual({ seat: 1, serial: 1 });
+    useOmokStore.getState().applyEvent(placed(0, 3, 3, 3));
+    expect(useOmokStore.getState().timeoutNotice).toEqual({ seat: 1, serial: 1 });
+    useOmokStore.getState().applyEvent({
+      type: 'STONE_PLACED',
+      seq: 4,
+      payload: { seat: 1, color: 'WHITE', x: 4, y: 4, moveNumber: 4, timedOut: true },
+    });
+    expect(useOmokStore.getState().timeoutNotice).toEqual({ seat: 1, serial: 2 });
+    useOmokStore.getState().clearTimeoutNotice();
+    expect(useOmokStore.getState().timeoutNotice).toBeNull();
+  });
+
+  it('D-340 — 결과의 출처: MATCH_ENDED 이벤트면 fresh, 스냅샷이면 아니다(같은 결과의 resync 는 출처를 지킨다)', () => {
+    const result = { winnerColor: 'BLACK' as const, winnerSeats: [0], reason: 'RESIGN' as const, causeSeat: 1, winLine: [] };
+    useOmokStore.getState().applySnapshot(snap(view({ result, turnSeat: -1 })));
+    expect(useOmokStore.getState().resultFresh).toBe(false);
+
+    useOmokStore.getState().reset('r1');
+    useOmokStore.getState().applySnapshot(snap(view()));
+    useOmokStore.getState().applyEvent({ type: 'MATCH_ENDED', seq: 2, payload: { ...result, totalMoves: 0 } });
+    expect(useOmokStore.getState().resultFresh).toBe(true);
+    useOmokStore.getState().applySnapshot(snap(view({ result, turnSeat: -1 })));
+    expect(useOmokStore.getState().resultFresh).toBe(true);
+  });
 });

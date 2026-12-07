@@ -118,6 +118,18 @@ button.oc-badge {
   border-radius: 24px;
   border: 2px solid var(--oc-felt-edge);
   background: var(--oc-felt-bg);
+  /* D-340 — 마지막 3초 큰 숫자(.oc-final-count)가 가운데 칸(grid-area)을 기준으로 겹친다. */
+  position: relative;
+}
+
+/* D-340 — 내 차례 마지막 3초(공용 `.game-final-count`, 28). 가운데 칸 위에 겹치고 눌림은 통과한다 — 변수만 덮어쓴다.
+   밝은 천(라이트)·어두운 천(다크) 모두에서 보이게 네온 분홍, 1 은 잡기 빨강. */
+.oc-felt > .oc-final-count {
+  grid-area: center;
+  --game-final-color: var(--oc-neon-pink, #e11d8f);
+  --game-final-last-color: var(--oc-race-catch);
+  --game-final-size: clamp(88px, 28vw, 170px);
+  --game-final-z: 7;
 }
 
 /* D-173 — 내 차례면 경기장 테두리가 내 색으로 맥박친다(D-160 의 손패 칸·나 줄 빛을 옮겼다). 움직임 줄이기면 멈춘 빛(17 끝). */
@@ -436,13 +448,16 @@ button.oc-badge {
 }
 
 .oc-seat-one {
-  margin-left: auto;
-  padding: 0 6px;
+  /* D-340 — 이름 줄(아바타 옆)의 작은 알약. 좁은 옆줄 좌석(≈65px)에서도 아바타와 한 줄 — 줄바꿈 없이. */
+  flex: none;
+  padding: 1px 5px;
   border-radius: 999px;
   background: var(--oc-race-catch);
   color: #ffffff;
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
 }
 
 .oc-seat-tag {
@@ -672,7 +687,8 @@ button.oc-badge {
   flex-direction: column;
   align-items: center;
   max-width: 100%;
-  min-height: 18px;
+  /* D-340 — 잡기 결과는 두 줄(잡은 사람 / 잡힌 사람 +1장) — 자리를 미리 둬 판이 출렁이지 않게. */
+  min-height: 34px;
 }
 
 .oc-race-line > p {
@@ -695,6 +711,12 @@ button.oc-badge {
 }
 
 .oc-race-late {
+  color: var(--oc-race-catch);
+}
+
+.oc-race-result-sub {
+  font-size: 12px;
+  font-weight: 700;
   color: var(--oc-race-catch);
 }
 
@@ -2225,6 +2247,53 @@ html:not(.dark) .oc-theme-neon {
 .oc-theme-neon .oc-standings li.oc-standing-win {
   background: color-mix(in srgb, var(--oc-neon-amber) 28%, transparent);
   box-shadow: 0 0 12px -2px var(--oc-neon-amber);
+}
+
+/* D-340 — 판 끝 결과 카드도 네온 파티: 무지개 네온 테두리 + 빛나는 제목, 아래에서 살짝 떠오르며 나온다(움직임 줄이기면 17 이 멈춘다).
+   공용 표의 제목·버튼(D-336)은 그대로 — 모양만. */
+.oc-theme-neon .oc-match-end {
+  --oc-end-bg: #17123a;
+  margin-top: 12px;
+  padding: 16px 14px 14px;
+  border: 2px solid transparent;
+  border-radius: 20px;
+  background:
+    linear-gradient(var(--oc-end-bg), var(--oc-end-bg)) padding-box,
+    linear-gradient(135deg, var(--oc-neon-pink), var(--oc-neon-amber) 35%, var(--oc-neon-lime) 65%, var(--oc-neon-sky)) border-box;
+  box-shadow:
+    0 0 18px -4px var(--oc-neon-pink),
+    0 0 26px -8px var(--oc-neon-sky);
+  animation: oc-end-in 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+html:not(.dark) .oc-theme-neon .oc-match-end {
+  --oc-end-bg: #ffffff;
+}
+
+.oc-theme-neon .oc-match-title {
+  margin: 0;
+  text-align: center;
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--oc-neon-pink);
+  text-shadow: 0 0 14px color-mix(in srgb, var(--oc-neon-pink) 55%, transparent);
+}
+
+.oc-theme-neon .oc-match-end .oc-match-reason,
+.oc-theme-neon .oc-match-end .oc-match-next {
+  text-align: center;
+}
+
+@keyframes oc-end-in {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .oc-party {

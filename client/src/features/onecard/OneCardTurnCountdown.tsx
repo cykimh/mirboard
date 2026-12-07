@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { FinalCount } from '@/components/game/FinalCount';
 import { useOneCardStore } from './onecardStore';
 
 /** 이 초 이하로 남으면 강조한다. */
@@ -12,7 +13,7 @@ export const TURN_URGENT_SECONDS = 5;
  * <p>턴 제한이 꺼진 방·경쟁 창이 열린 동안(다음 차례가 멈춰 있다)·끝난 판에는 보이지 않는다. 매초 낭독하지 않는다
  * (`aria-live="off"` — 시간 초과가 가까운 것은 강조 색으로만). 다음 정수 초가 바뀌는 순간에만 다시 그린다.
  */
-export function OneCardTurnCountdown({ turnSeconds }: { turnSeconds: number }) {
+export function useOneCardSecondsLeft(turnSeconds: number): number | null {
   const clock = useOneCardStore((s) => s.turnClock);
   // 서버 값도 한 턴(방의 턴 제한)을 넘지 않게 자른다 — 무장한 인스턴스와 resync 를 읽은 인스턴스의 시계 차이 등으로 넘으면
   // '31초'가 보였다.
@@ -40,7 +41,13 @@ export function OneCardTurnCountdown({ turnSeconds }: { turnSeconds: number }) {
 
   if (deadline === null) return null;
   const now = tick.deadline === deadline ? tick.now : Date.now();
-  const seconds = Math.ceil(Math.max(0, deadline - now) / 1000);
+  return Math.ceil(Math.max(0, deadline - now) / 1000);
+}
+
+/** 상태 줄 왼쪽 위 남은 시간 배지. D-340 — 남은 초는 마지막 3초 큰 숫자({@link OneCardFinalCount})와 같은 훅에서 읽는다. */
+export function OneCardTurnCountdown({ turnSeconds }: { turnSeconds: number }) {
+  const seconds = useOneCardSecondsLeft(turnSeconds);
+  if (seconds === null) return null;
   const urgent = seconds <= TURN_URGENT_SECONDS;
   return (
     <span
@@ -53,5 +60,36 @@ export function OneCardTurnCountdown({ turnSeconds }: { turnSeconds: number }) {
       <span aria-hidden>⏱ </span>
       <span className="oc-countdown-num">{seconds}</span>초
     </span>
+  );
+}
+
+interface FinalCountProps {
+  turnSeconds: number;
+  /** 내 차례이고 판이 진행 중(경쟁 창 아님)일 때만 true — 아니면 숫자도 소리도 없다. */
+  active: boolean;
+  /** 차례 하나를 가리키는 값(방·좌석·턴 번호). 같은 값의 같은 숫자는 한 번만 울린다. */
+  turnKey: string;
+  /** 판이 끝났다(결과·방 종료) — 울린 기록을 비운다. */
+  ended: boolean;
+  /** 연출 설정 — 꺼져 있으면 큰 숫자가 움직임 없이 바뀌기만 한다(소리는 음소거만 따른다). */
+  animate: boolean;
+}
+
+/**
+ * D-340 — 내 차례 마지막 3초: 경기장 가운데 칸 위 큰 3·2·1 + 초마다 "똑"(공용 `FinalCount`, D-336). 남은 초는 시계 배지와 같은
+ * {@link useOneCardSecondsLeft}. 턴 제한 10초 미만 방(5초)은 공용 부품이 세지 않는다. 눌림 통과 — 가운데 더미를 그대로 누른다.
+ */
+export function OneCardFinalCount({ turnSeconds, active, turnKey, ended, animate }: FinalCountProps) {
+  const seconds = useOneCardSecondsLeft(turnSeconds);
+  return (
+    <FinalCount
+      seconds={seconds}
+      turnSeconds={turnSeconds}
+      active={active}
+      turnKey={turnKey}
+      ended={ended}
+      animate={animate}
+      className="oc-final-count"
+    />
   );
 }

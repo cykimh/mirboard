@@ -151,19 +151,13 @@ describe('원카드 효과음 — 이벤트마다 맞는 소리', () => {
     ]);
   });
 
-  it('판 종료 — 내가 1등이면 승리음, 아니면 패배음', () => {
+  it('판 종료 — 승패음은 소리 표가 아니라 게임판이 붙잡기 뒤에 낸다(D-340)', () => {
     const standings = [
       { seat: 1, rank: 1, cardsLeft: 0, status: 'FINISHED' },
       { seat: 0, rank: 2, cardsLeft: 3, status: 'ALIVE' },
     ];
     send('MATCH_ENDED', { reason: 'FINISHED', standings });
-    expect(played).toEqual([{ cue: 'match.win' }]);
-
-    played.length = 0;
-    onecardRoomSink.reset('r-1');
-    onecardRoomSink.applySnapshot(snapshot({ privateHand: { ...PRIVATE, seat: 0 } }));
-    send('MATCH_ENDED', { reason: 'FINISHED', standings });
-    expect(played).toEqual([{ cue: 'match.lose' }]);
+    expect(played).toEqual([]);
   });
 });
 
@@ -227,8 +221,8 @@ describe('원카드 효과음 — 관전자', () => {
     ]);
   });
 
-  it('관전자는 판이 끝나면 작은 승리음 — 패배음은 없다', () => {
+  it('관전자도 판 끝 소리는 소리 표에서 내지 않는다(게임판 몫, D-340)', () => {
     send('MATCH_ENDED', { reason: 'FINISHED', standings: [{ seat: 1, rank: 1, cardsLeft: 0, status: 'FINISHED' }] });
-    expect(played).toEqual([{ cue: 'match.win', gain: OTHERS_GAIN }]);
+    expect(played).toEqual([]);
   });
 });

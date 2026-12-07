@@ -1,7 +1,7 @@
 import { GameIcon } from '@/components/GameIcon';
 import type { Tier } from '@/api/users';
 import { TierBadge } from '@/components/TierBadge';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 import { useAuthStore } from '@/features/auth/authStore';
 import { useCardAnimStore } from '@/features/theme/cardAnimStore';
 import { useStompRoom } from '@/ws/useStompRoom';
@@ -18,13 +18,16 @@ import { useSfx } from '@/features/sound/useSfx';
 import { playVoice, type VoiceKey } from '@/features/sound/voiceClips';
 import { playTableSfx } from '@/features/sound/tableSfx';
 import { useVoiceChat, voiceStatusOf } from '@/features/voice/useVoiceChat';
-import { MAX_ROLLS, NO_HOLD, type Category, type Held } from '@/types/yacht';
+import { TimeoutNotice } from '@/components/game/TimeoutNotice';
+import { MATCH_END_EXIT } from '@/components/game/matchEnd';
+import { END_HOLD_MAX_MS, useEndHold } from '@/components/game/useEndHold';
+import { CATEGORIES, MAX_ROLLS, NO_HOLD, type Category, type Held } from '@/types/yacht';
 import { yachtRoomSink } from './yachtRoomSink';
 import { ROLL_GUARD_MS, SHAKE_KEEPALIVE_MS, SHAKE_STALE_MS, useYachtStore } from './yachtStore';
 import { DiceCup, DiceTray, ROLL_ANIMATION_MS } from './DiceTray';
 import { YachtScorecard } from './YachtScorecard';
 import { YachtFinalCount, YachtTurnCountdown } from './YachtTurnCountdown';
-import { YachtMatchEnd } from './YachtMatchEnd';
+import { YachtMatchEnd, bestLine, yachtOutcomeCue } from './YachtMatchEnd';
 import {
   BIG_CATEGORIES,
   CATEGORY_LABEL,
@@ -82,6 +85,24 @@ export const WATCH_RETURN_BEFORE_MS = 10_000;
 export const CHIP_FLIGHT_MS = 480;
 /** 숫자 뒤를 따르는 잔상 수. */
 const CHIP_GHOSTS = 3;
+/** D-340 — 상단 보너스 축하음·금가루가 터지는 때: 숫자가 보너스 칸 위 칸에 닿은 뒤 조금(보너스 칸 도장이 찍히는 박자). */
+export const BONUS_CHEER_DELAY_MS = CHIP_FLIGHT_MS + 260;
+/** D-340 — 휴대폰에서 판 아래 "최고 후보" 칩 수(점수가 가장 높은 칸부터, 0점 칸은 없다). */
+export const BEST_PICKS = 2;
+
+/**
+ * D-340 — 판 아래 "최고 후보" 칩: 지금 주사위로 점수가 가장 높은 빈 칸 {@link BEST_PICKS} 개(0점 제외). 같은 점수는 점수표 순서(위
+ * 칸 먼저). 휴대폰에서 점수표 아래쪽 칸(풀 하우스~요트)이 첫 화면 밖이라 주사위 옆에서 바로 적게 한다. 점수는 서버 후보 그대로.
+ */
+export function bestPicks(candidates: Partial<Record<Category, number>>): { category: Category; points: number }[] {
+  return CATEGORIES.flatMap((category) => {
+    const points = candidates[category];
+    return points !== undefined && points > 0 ? [{ category, points }] : [];
+  })
+    .sort((a, b) => b.points - a.points)
+    .slice(0, BEST_PICKS);
+}
+
 /** D-268 — 남의 기록에 울리는 점수 딸깍의 크기(내 것 대비). 남의 요트는 작은 두 음(D-207)이 대신한다. */
 export const OTHER_SCORE_SFX_GAIN = 0.4;
 /** D-204 — 샴페인 기포·금 띠 조각 수(요트 축하, CSS transform 만). */
@@ -249,6 +270,11 @@ export function YachtTable({
   const canRoll =
     myTurn && watching === null && connected && !s.rollInFlight && s.rolls < MAX_ROLLS && !(s.rolls > 0 && s.held.every(Boolean));
   const canScore = myTurn && watching === null && connected && s.rolls >= 1;
+  // D-340 — 주사위가 다 멈춘 굴림(굴림 신호 값). 후보 점수는 이 굴림이 지금 굴림일 때만 점수표에 뜬다 — 주사위가 공중에 있는 동안
+  // 숫자가 먼저 떠 눈보다 점수를 먼저 읽게 되던 것을 막는다. 처음 값은 마운트 때의 신호(스냅샷·다시 받기는 신호를 올리지 않으니 바로
+  // 보인다). 아래 굴림 효과가 연출이 끝나는 때(`ROLL_ANIMATION_MS`)에 올린다. 연출을 끈 화면은 기다리지 않는다.
+  const [landedNonce, setLandedNonce] = useState(s.rollNonce);
+  const candidatesLanded = !animate || landedNonce >= s.rollNonce;
   // D-201 — 판 시작 때의 내 최고 점수(종료 화면이 "새 최고 기록!"을 가른다). 관전자·게스트는 묻지 않는다.
   const guest = isGuestName(usernames[myUserId]);
   const previousBest = useYachtBest(token, myUserId, !spectator && !guest);
@@ -425,6 +451,8 @@ export function YachtTable({
   const feltRef = useRef<HTMLDivElement>(null);
   const [party, setParty] = useState<Party | null>(null);
   const [seatParty, setSeatParty] = useState<{ seat: number; nonce: number; points: number } | null>(null);
+  // D-340 — 내 자동 기록 안내(6초 뒤·[×] 로 닫힘 — `TimeoutNotice` 가 잰다).
+  const [timeoutNote, setTimeoutNote] = useState<{ seq: number; category: Category } | null>(null);
   // D-208 — 내 굴림이 족보로 멈춘 순간의 알림(고리·꼬리표·짧은 소리). 굴림 하나에 한 번.
   const [made, setMade] = useState<(MadeHand & { nonce: number; x: number; y: number }) | null>(null);
   const madeTimer = useRef(0);
@@ -460,6 +488,7 @@ export function YachtTable({
     setMade(null);
     madeStopTimer.current = window.setTimeout(
       () => {
+        setLandedNonce(rollNonce);
         const st = useYachtStore.getState();
         const gate = madeGate.current;
         if (st.rollNonce !== rollNonce || st.result !== null || !st.dice || st.rolls < 1) return;
@@ -495,6 +524,9 @@ export function YachtTable({
       window.clearTimeout(madeTimer.current);
       setMade(null);
     }
+    // D-340 — 내 차례가 시간 초과로 자동 기록됐으면 화면 위에 한 번 알린다(D-336 `TimeoutNotice` — 얏추는 벌칙이 없다: 규칙 §6).
+    // 이벤트로 받은 기록만 여기 온다(스냅샷은 `lastScore` 를 비우고, 마운트 때의 값은 위에서 걸렀다). 남의 자동 기록은 알리지 않는다.
+    if (last.seat === mySeat && last.auto) setTimeoutNote({ seq: last.nonce, category: last.category });
     // D-268 — 점수 딸깍. 내가 고른 기록은 누르는 순간에 이미 울렸다(`score`) — 여기서는 시간 초과로 대신 적힌 내 기록과
     // 남의 기록(작게)만. 남의 요트는 아래 두 음이 대신한다.
     if (last.seat === mySeat ? last.auto : last.category !== 'YACHT' || last.points <= 0) {
@@ -519,6 +551,9 @@ export function YachtTable({
           : bonusNew
             ? 'bonus'
             : null;
+    // D-340 — 상단 보너스 +35 가 처음 붙은 내 기록이면 짧은 축하음(보너스 칸 도장·금가루와 같은 박자). 위 칸 기록이라 요트·족보
+    // 축하와 겹치지 않는다. 결과의 주인공 소리라 우선권(D-336). 남의 보너스는 축하하지 않는다(D-206). 연출 설정과 무관하게 음소거만 따른다.
+    if (bonusNew) playTableSfx('score.bonus', { priority: true, delaySec: BONUS_CHEER_DELAY_MS / 1000 });
     if (!kind) return;
     // D-207 — 내 요트는 팡파르. 움직임을 끈 화면에서도 소리는 난다(음소거만 따른다).
     if (kind === 'yacht') playYacht(true);
@@ -651,8 +686,8 @@ export function YachtTable({
   };
 
   const score = (category: Category) => {
-    // D-270 — 굴림 결과를 기다리는 동안에는 기록하지 않는다(아직 보지 못한 눈으로 적히지 않게).
-    if (!canScore || useYachtStore.getState().rollInFlight) return;
+    // D-270 — 굴림 결과를 기다리는 동안에는 기록하지 않는다(아직 보지 못한 눈으로 적히지 않게). D-340 — 주사위가 멈추기 전에도.
+    if (!canScore || !candidatesLanded || useYachtStore.getState().rollInFlight) return;
     cancelHoldSend();
     const points = s.candidates[category];
     if (points === 0 && !window.confirm(`${CATEGORY_LABEL[category]} 칸에 0점으로 버릴까요?`)) return;
@@ -674,6 +709,30 @@ export function YachtTable({
     }
     onExit();
   };
+
+  // D-340 — 판 끝 붙잡기(D-336): 이벤트로 받은 결과면 마지막 기록의 숫자 비행·칸 금박(`SCORE_FLASH_MS`)이 끝날 때까지 판을 그대로
+  // 두고 그 뒤에 결과 카드(최대 2초). 결과가 온 순간에 한 번 잰다 — 마지막 기록이 오래전이면(탈주로 끝남) 기다리지 않는다.
+  const endHoldMs = useMemo(() => {
+    const last = useYachtStore.getState().lastScore;
+    if (!last || last === staleScore.current) return 0;
+    return Math.min(END_HOLD_MAX_MS, Math.max(0, last.at + SCORE_FLASH_MS - Date.now()));
+  }, [s.result]);
+  const endShown = useEndHold(s.result !== null, endHoldMs, s.resultFresh);
+  // D-340 — 결과 카드가 뜨는 박자에 승패음 하나(이벤트로 받은 결과만 — 다시 받기·늦게 들어옴은 조용하다). 마운트 때의 결과는 지난 것.
+  const cuedResult = useRef(s.result);
+  useEffect(() => {
+    const r = s.result;
+    if (!endShown || !r || !s.resultFresh || cuedResult.current === r) return;
+    cuedResult.current = r;
+    playTableSfx(yachtOutcomeCue(r, mySeat, bestLine(r, mySeat, previousBest, guest)?.record === true));
+    // 결과 하나에 한 번 — 최고 기록 조회가 늦게 와도 다시 울리지 않는다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [endShown, s.result, s.resultFresh]);
+
+  // D-340 — 판 아래 "최고 후보"(휴대폰 — 점수표 아래쪽 칸이 첫 화면 밖). 자리는 앉아 있는 판 내내 비워 두어(높이 고정) 칩이 붙었다
+  // 사라져도 주사위·[굴리기]가 움직이지 않는다. 칩은 내가 지금 적을 수 있고 주사위가 멈춘 뒤에만.
+  const bestRow = !spectator && mySeat >= 0 && !iAmOut && s.result === null && !roomFinished;
+  const picks = canScore && candidatesLanded && !rollPending ? bestPicks(s.candidates) : [];
 
   const bonusParty = party?.kind === 'bonus' ? party : null;
   // D-208 — 그 굴림이 아직 내 판에 떠 있을 때만(다음 굴림·기록·남의 판 구경이면 걷힌다).
@@ -840,6 +899,12 @@ export function YachtTable({
 
       <ReconnectBanner connected={connected} />
       <ErrorNotice message={s.errorMessage} seq={s.errorSeq} sticky={s.errorSticky} onClose={() => s.setError(null)} />
+      <TimeoutNotice
+        seq={timeoutNote?.seq ?? null}
+        did={timeoutNote ? `${CATEGORY_LABEL[timeoutNote.category]} 칸에 기록했어요` : ''}
+        lastChance={null}
+        onClose={() => setTimeoutNote(null)}
+      />
 
       {/* 좌석 띠 — 점수표 열과 같은 좌석 순서. 차례인 좌석은 테두리.
           D-205 — 명패 높이는 늘 같다: 이름·점수 한 줄(+ 모두 같이면 주사위 줄 한 칸)뿐이고, "차례"·"끊김"·"탈주"·내보내기·채팅 한 줄은
@@ -1049,6 +1114,23 @@ export function YachtTable({
                 : null
             }
           />
+          {bestRow && (
+            <div className="yt-best" role="group" aria-label="최고 후보">
+              {picks.map((p) => (
+                <button
+                  key={p.category}
+                  type="button"
+                  className="yt-best-pick"
+                  data-yt-quiet=""
+                  onClick={() => score(p.category)}
+                  aria-label={`최고 후보 ${CATEGORY_LABEL[p.category]} ${p.points}점 기록`}
+                >
+                  <span className="yt-best-cat">{CATEGORY_LABEL[p.category]}</span>
+                  <b className="yt-best-pts">{p.points}</b>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         {myTurn && watching === null && <span className="yt-felt-glow" aria-hidden="true" />}
       </div>
@@ -1058,19 +1140,21 @@ export function YachtTable({
         turnSeat={watching !== null ? watching : simultaneous ? (myTurn ? mySeat : -1) : turnSeat}
         mySeat={mySeat}
         // D-295 — 후보 점수는 내 차례의 내 열에만(점수표가 가른다). 남의 판을 구경하는 동안에는 넘기지 않는다.
-        candidates={watching !== null ? {} : s.candidates}
+        // D-340 — 굴린 주사위가 멈추기 전에도 넘기지 않는다(후보 없는 칸은 누를 수 없다).
+        candidates={watching !== null || !candidatesLanded ? {} : s.candidates}
         nameOf={nameOf}
         onScore={canScore ? score : undefined}
         lastScore={flash}
         bonusSeat={bonusParty ? bonusParty.seat : null}
       />
 
-      {s.result && (
+      {s.result && endShown && (
         <YachtMatchEnd
           result={s.result}
           mySeat={mySeat}
           nameOf={nameOf}
-          onExit={onExit}
+          // D-340 — 다음 판으로 넘어갔을 수 있는 화면이라 [나가기]는 게임판의 나가기 경로(`exit`)를 탄다.
+          onExit={onExit ? exit : undefined}
           onBackToRoom={onBackToRoom}
           previousBest={previousBest}
           guest={guest}
@@ -1082,7 +1166,7 @@ export function YachtTable({
           <p>게임이 종료되었습니다.</p>
           {onExit && (
             <button type="button" className="yt-roll" onClick={exit}>
-              메인으로
+              {MATCH_END_EXIT}
             </button>
           )}
         </section>
@@ -1130,7 +1214,7 @@ export function YachtTable({
       {/* 현수막 글자를 가리지 않게 조금 아래에서. */}
       {fx && fx.kind === 'mid' && <GoldBurst key={`m:${fx.nonce}`} x={fx.x} y={fx.y + 48} count={56} power={0.6} delayMs={120} />}
       {fx && fx.kind === 'bonus' && fx.cellX > 0 && (
-        <GoldBurst key={`b:${fx.nonce}`} x={fx.cellX} y={fx.cellY} count={36} power={0.5} delayMs={CHIP_FLIGHT_MS + 260} />
+        <GoldBurst key={`b:${fx.nonce}`} x={fx.cellX} y={fx.cellY} count={36} power={0.5} delayMs={BONUS_CHEER_DELAY_MS} />
       )}
 
       <div className="yt-sr-only" aria-live="polite" aria-atomic="true">

@@ -1,3 +1,4 @@
+import { MATCH_END_BACK, MATCH_END_EXIT, type MatchEndView } from '@/components/game/matchEnd';
 import type { EndReason, OneCardMatchResult, StandingStatus } from '@/types/onecard';
 
 const REASON_TEXT: Record<EndReason, string> = {
@@ -14,10 +15,29 @@ const STATUS_TEXT: Record<StandingStatus, string> = {
   DESERTED: '탈주',
 };
 
+/**
+ * D-340 — 공용 판 끝 표(D-336)의 입력. 2인은 1:1 승패(둘 다 1위면 비김), 3인 이상은 순위전(공동 1위는 "1위!", 모두 1위면 비김).
+ * 순위는 탈락한 사람에게도 있다(파산·탈주도 "N위").
+ */
+export function oneCardEndView(result: OneCardMatchResult, mySeat: number): MatchEndView {
+  const mine = mySeat >= 0 ? result.standings.find((s) => s.seat === mySeat) : undefined;
+  const draw = result.standings.length > 0 && result.standings.every((s) => s.rank === 1);
+  return {
+    spectator: mine === undefined,
+    draw,
+    ranked: result.standings.length >= 3,
+    won: mine?.rank === 1,
+    rank: mine?.rank ?? null,
+  };
+}
+
 interface Props {
   result: OneCardMatchResult;
   mySeat: number;
   nameOf: (seat: number) => string;
+  /** D-340 — 공용 표의 제목(`matchEndTitle`). */
+  title: string;
+  /** [나가기] — 게임판의 나가기 경로(진행 중이면 확인 창). */
   onExit?: () => void;
   /** D-153 — 판이 끝나 방이 대기실로 돌아왔다(이 세션이 전이를 봐 결과 화면을 유지하는 중). [대기실로]가 부른다. */
   onBackToRoom?: () => void;
@@ -27,16 +47,12 @@ interface Props {
  * 판 종료 — 순위(1, 1, 3 식)와 남은 장수·상태. 원카드는 한 판이 한 매치다. 친구 방은 대기실로 돌아가 [대기실로]로 다음 판을
  * 기다리고(D-153), 봇과 연습 방은 이 화면에서 끝난다(방은 FINISHED — 게임판은 D-120 처럼 유지된다).
  */
-export function OneCardMatchEnd({ result, mySeat, nameOf, onExit, onBackToRoom }: Props) {
+export function OneCardMatchEnd({ result, mySeat, nameOf, title, onExit, onBackToRoom }: Props) {
   const standings = [...result.standings].sort((a, b) => a.rank - b.rank || a.seat - b.seat);
-  const mine = standings.find((s) => s.seat === mySeat);
-  const winners = standings.filter((s) => s.rank === 1).length;
-  const title =
-    mine?.rank === 1 ? (winners > 1 ? '공동 1위 🎉' : '승리 🎉') : '판 종료';
 
   return (
     <section className="match-end oc-match-end" aria-label="판 종료">
-      <h3>{title}</h3>
+      <h3 className="oc-match-title">{title}</h3>
       <p className="oc-match-reason">{REASON_TEXT[result.reason]}</p>
       <ol className="oc-standings">
         {standings.map((s) => (
@@ -65,12 +81,12 @@ export function OneCardMatchEnd({ result, mySeat, nameOf, onExit, onBackToRoom }
       <div className="oc-match-actions">
         {onBackToRoom && (
           <button type="button" className="oc-play" onClick={onBackToRoom}>
-            대기실로
+            {MATCH_END_BACK}
           </button>
         )}
         {onExit && (
           <button type="button" className={onBackToRoom ? 'oc-draw' : 'oc-play'} onClick={onExit}>
-            {onBackToRoom ? '나가기' : '메인으로'}
+            {MATCH_END_EXIT}
           </button>
         )}
       </div>

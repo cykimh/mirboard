@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { MATCH_END_BACK, MATCH_END_EXIT, matchEndTitle } from '@/components/game/matchEnd';
 import type { OmokMatchResult, OmokMode } from '@/types/omok';
 import { OmokDefs, StoneBody, artId } from './OmokArt';
 
@@ -19,19 +20,28 @@ interface Props {
   afterWinLine?: boolean;
   mode: OmokMode | null;
   mySeat: number;
+  /** 이 판에 앉지 않은 사람(관전자) — 제목이 "판이 끝났어요". */
+  spectator?: boolean;
   nameOf: (seat: number) => string;
   showNumbers: boolean;
   onToggleNumbers: () => void;
+  /** [나가기] — 게임판의 나가기 경로(확인 창 포함)를 그대로 받는다. */
   onExit?: () => void;
+  /** [대기실로] — 대기실 복귀가 있는 판(D-153)만. 없으면 [나가기]가 주 버튼이다. */
   onBackToRoom?: () => void;
 }
 
-/** 판 결과 (룰 §10). 판은 그대로 보이고(승리 줄·수 번호) 이 카드가 아래에 붙는다. D-192 — 놋쇠 테를 두른 나무 현판. */
+/**
+ * 판 결과 (룰 §10). 판은 그대로 보이고(승리 줄·수 번호) 이 카드가 아래에 붙는다. D-192 — 놋쇠 테를 두른 나무 현판.
+ * D-340 — 제목·버튼 이름은 공용 표(D-336 `matchEndTitle`·`MATCH_END_*`): 1:1·2:2 팀전 모두 순위전이 아니고 won = 내 편 승리.
+ * 상세 줄은 한 줄로 — 5목이면 "흑 5목 — 이긴 사람", 그 밖은 "흑 승 — 이긴 사람" + 사유(누가 기권 등).
+ */
 export function OmokMatchEnd({
   result,
   afterWinLine = false,
   mode,
   mySeat,
+  spectator = false,
   nameOf,
   showNumbers,
   onToggleNumbers,
@@ -40,15 +50,20 @@ export function OmokMatchEnd({
 }: Props) {
   const id = artId(useId());
   const draw = result.winnerColor === null;
-  const iWon = !draw && mySeat >= 0 && result.winnerSeats.includes(mySeat);
-  const iLost = !draw && mySeat >= 0 && !iWon;
+  const seated = !spectator && mySeat >= 0;
+  const iWon = !draw && seated && result.winnerSeats.includes(mySeat);
+  const iLost = !draw && seated && !iWon;
   const colorName = result.winnerColor === 'BLACK' ? '흑' : '백';
-  const headline = draw ? '무승부' : iWon ? '이겼어요!' : iLost ? '졌어요' : `${colorName} 승리`;
+  const headline = matchEndTitle({ spectator: !seated, draw, ranked: false, won: iWon, rank: null });
   const winners = result.winnerSeats.map(nameOf).join(' · ');
-  const cause =
-    result.causeSeat >= 0 && (result.reason === 'RESIGN' || result.reason === 'TIMEOUT' || result.reason === 'DESERTED')
+  const team = mode === 'TEAMS_2V2' ? ' 팀' : '';
+  const five = !draw && result.reason === 'FIVE';
+  const detail = five ? `${colorName}${team} 5목 — ${winners}` : draw ? null : `${colorName}${team} 승 — ${winners}`;
+  const cause = five
+    ? null
+    : result.causeSeat >= 0 && (result.reason === 'RESIGN' || result.reason === 'TIMEOUT' || result.reason === 'DESERTED')
       ? `${nameOf(result.causeSeat)} — ${REASON_TEXT[result.reason]}`
-      : REASON_TEXT[result.reason];
+      : REASON_TEXT[result.reason]; // 비김은 제목이 "비겼어요"라 사유(판이 가득 참 등)만 한 줄
 
   return (
     <section
@@ -91,27 +106,23 @@ export function OmokMatchEnd({
         </svg>
       )}
       <p className="om-end-title">{headline}</p>
-      {!draw && (
-        <p className="om-end-line">
-          {colorName}
-          {mode === 'TEAMS_2V2' ? ' 팀' : ''} 승 — {winners}
-        </p>
-      )}
-      <p className="om-end-line om-end-muted">{cause}</p>
+      {detail && <p className="om-end-line">{detail}</p>}
+      {cause && <p className="om-end-line om-end-muted">{cause}</p>}
+      {/* 주 버튼이 앞(대기실로, 없으면 나가기), 보조(나가기)·수 번호 보기는 뒤 — 휴대폰에서 줄이 넘쳐도 주 버튼이 첫 줄에 선다. */}
       <div className="om-end-actions">
+        {onBackToRoom && (
+          <button type="button" className="om-primary" onClick={onBackToRoom}>
+            {MATCH_END_BACK}
+          </button>
+        )}
+        {onExit && (
+          <button type="button" className={onBackToRoom ? 'om-badge om-end-secondary' : 'om-primary'} onClick={onExit}>
+            {MATCH_END_EXIT}
+          </button>
+        )}
         <button type="button" className="om-badge" onClick={onToggleNumbers} aria-pressed={showNumbers}>
           {showNumbers ? '수 번호 숨기기' : '수 번호 보기'}
         </button>
-        {onBackToRoom && (
-          <button type="button" className="om-primary" onClick={onBackToRoom}>
-            대기실로
-          </button>
-        )}
-        {!onBackToRoom && onExit && (
-          <button type="button" className="om-primary" onClick={onExit}>
-            나가기
-          </button>
-        )}
       </div>
     </section>
   );

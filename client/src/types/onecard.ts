@@ -99,6 +99,8 @@ export interface CardsDrawnPayload {
   reason: DrawReason;
   handCount: number;
   drawPileCount: number;
+  /** D-340 — 턴 제한이 지나 서버가 대신 먹었다. 구 서버는 싣지 않는다(없으면 false). */
+  timedOut?: boolean;
 }
 
 export interface PileReshuffledPayload {

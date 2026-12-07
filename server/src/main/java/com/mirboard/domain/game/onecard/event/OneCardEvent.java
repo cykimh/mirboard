@@ -146,9 +146,14 @@ public sealed interface OneCardEvent extends GameEvent
      * @param count         실제로 먹은 장수(더미가 모자라면 요구보다 적다)
      * @param handCount     먹은 뒤 그 좌석의 손패 장수
      * @param drawPileCount 먹은 뒤 뽑을 더미 장수
+     * @param timedOut      턴 제한이 지나 서버가 대신 먹었는지(D-340 — 구 JSON·구 클라는 false)
      */
-    record CardsDrawn(int seat, int count, DrawReason reason, int handCount, int drawPileCount)
+    record CardsDrawn(int seat, int count, DrawReason reason, int handCount, int drawPileCount, boolean timedOut)
             implements OneCardEvent {
+
+        public CardsDrawn(int seat, int count, DrawReason reason, int handCount, int drawPileCount) {
+            this(seat, count, reason, handCount, drawPileCount, false);
+        }
     }
 
     /** 공개 — 버린 더미를 섞어 뽑을 더미를 다시 채웠다(§7.1). */

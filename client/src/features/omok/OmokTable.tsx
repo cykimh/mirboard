@@ -6,6 +6,9 @@ import { useAuthStore } from '@/features/auth/authStore';
 import { useStompRoom } from '@/ws/useStompRoom';
 import { ReconnectBanner } from '@/components/ReconnectBanner';
 import { ErrorNotice } from '@/components/notice/FloatingNotice';
+import { TimeoutNotice } from '@/components/game/TimeoutNotice';
+import { MATCH_END_BACK, MATCH_END_EXIT } from '@/components/game/matchEnd';
+import { useCardAnimStore } from '@/features/theme/cardAnimStore';
 import { GameMenu } from '@/components/GameMenu';
 import { RoomChat } from '@/features/chat/RoomChat';
 import { useRoomChatStore } from '@/features/chat/roomChatStore';
@@ -22,7 +25,7 @@ import { FORBIDDEN_LABEL, coordName, forbiddenAt, key, stonesOf } from './omokRu
 import { OmokBoard } from './OmokBoard';
 import { OmokMatchEnd } from './OmokMatchEnd';
 import { OmokPlaceButton } from './OmokPlaceButton';
-import { OmokTurnCountdown } from './OmokTurnCountdown';
+import { OmokFinalCount, OmokTurnCountdown } from './OmokTurnCountdown';
 import { OMOK_TUTORIAL } from './tutorial/omokTutorial';
 import { OMOK_FX, OMOK_TOKENS_CLASS } from './omokTheme';
 
@@ -181,6 +184,7 @@ export function OmokTable({
   const chatLines = useSeatChatLines(playerIds);
   const chatUnread = useRoomChatStore((st) => st.unreadCount);
   const rules = useTutorialGate(OMOK_TUTORIAL.seenKey, false);
+  const animate = useCardAnimStore((st) => st.enabled);
 
   const s = useOmokStore();
   const seatCount = s.seatColors.length || playerIds.length;
@@ -231,7 +235,7 @@ export function OmokTable({
   const hadResult = useRef(result !== null);
   const [endBanner, setEndBanner] = useState<{ delayMs: number; ms: number } | null>(null);
   useEffect(() => {
-    if (result && !hadResult.current && OMOK_FX === 'rich') {
+    if (result && !hadResult.current && useOmokStore.getState().resultFresh && OMOK_FX === 'rich') {
       const five = result.reason === 'FIVE' && result.winLine.length >= 2;
       if (five) {
         const st = useOmokStore.getState();
@@ -334,11 +338,12 @@ export function OmokTable({
   };
 
   const last = s.moves.length > 0 ? s.moves[s.moves.length - 1] : null;
+  const timeoutNotice = spectator ? null : s.timeoutNotice;
   const winLine = s.result?.winLine ?? [];
 
+  // D-340 — 판이 끝나면 상태 줄은 비운다(결과 현판이 같은 말을 한다 — 두 번 말하지 않게).
   let status: string;
-  if (s.result) status = '판이 끝났어요.';
-  else if (roomFinished) status = '게임이 종료되었습니다.';
+  if (s.result || roomFinished) status = '';
   else if (turnSeat < 0) status = '다음 차례를 기다리는 중…';
   else if (myTurn && s.pending) status = '두는 중…';
   else if (myTurn && previewForbidden) status = FORBIDDEN_LABEL[previewForbidden.kind];
@@ -442,6 +447,13 @@ export function OmokTable({
         {/* D-269 — 끊김·거절 안내는 화면 위에 뜬다(FloatingNotice — 흐름에 끼우면 판이 밀려 내려간다, D-193). */}
         <ReconnectBanner connected={connected} />
         <ErrorNotice message={s.errorMessage} seq={s.errorSeq} sticky={s.errorSticky} onClose={() => s.setError(null)} />
+        {/* D-340 — 내 자리가 시간 초과로 자동 착수된 순간(이벤트로만). 같은 사람 연속 두 번째 초과는 그 편 패(룰 §8-4). */}
+        <TimeoutNotice
+          seq={timeoutNotice && timeoutNotice.seat === mySeat && mySeat >= 0 ? timeoutNotice.serial : null}
+          did="뒀어요"
+          lastChance={s.result || roomFinished ? null : 'lose'}
+          onClose={s.clearTimeoutNotice}
+        />
         <div className={`om-board-wrap${myTurn ? ' om-board-myturn' : ''}`}>
           <div className="om-ruler om-ruler-y" aria-hidden="true">
             {RULER_Y.map((n) => (
@@ -455,6 +467,14 @@ export function OmokTable({
           </div>
           {/* 등불 — 판 위에 얹는 빛 한 겹(불투명도만 흔들린다). */}
           <span className="om-lamp" aria-hidden="true" />
+          {/* D-340 — 내 차례 마지막 3초의 큰 3·2·1 + "똑"(공용 FinalCount). 눌림 통과라 교차점을 그대로 누른다. */}
+          <OmokFinalCount
+            turnSeconds={turnSeconds}
+            active={myTurn}
+            turnKey={`${roomId}:${mySeat}:${s.moves.length}`}
+            ended={s.result !== null || roomFinished}
+            animate={animate}
+          />
           <OmokBoard
             moves={s.moves}
             forbidden={turnColor === 'BLACK' && !s.result ? s.forbidden : []}
@@ -561,25 +581,33 @@ export function OmokTable({
       {s.result && (
         <OmokMatchEnd
           result={s.result}
-          afterWinLine={winLine.length >= 2}
+          afterWinLine={winLine.length >= 2 && s.resultFresh}
           mode={s.mode}
           mySeat={mySeat}
+          spectator={spectator}
           nameOf={nameOf}
           showNumbers={showNumbers}
           onToggleNumbers={() => setShowNumbers((v) => !v)}
-          onExit={onExit}
+          onExit={onExit ? exit : undefined}
           onBackToRoom={onBackToRoom}
         />
       )}
 
       {roomFinished && !s.result && (
         <section className="om-end" aria-label="게임 종료">
-          <p>게임이 종료되었습니다.</p>
-          {onExit && (
-            <button type="button" className="om-primary" onClick={onExit}>
-              메인으로
-            </button>
-          )}
+          <p className="om-end-title">판이 끝났어요</p>
+          <div className="om-end-actions">
+            {onBackToRoom && (
+              <button type="button" className="om-primary" onClick={onBackToRoom}>
+                {MATCH_END_BACK}
+              </button>
+            )}
+            {onExit && (
+              <button type="button" className={onBackToRoom ? 'om-badge om-end-secondary' : 'om-primary'} onClick={exit}>
+                {MATCH_END_EXIT}
+              </button>
+            )}
+          </div>
         </section>
       )}
 

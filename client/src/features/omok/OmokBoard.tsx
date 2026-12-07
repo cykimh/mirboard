@@ -619,6 +619,8 @@ export function OmokBoard({
             <g className="om-preview-stone">
               <StoneBody id={id} color={myColor} />
             </g>
+            {/* D-340 — 흰 돌 미리보기의 먹 테두리(밝은 판 위 대비). 검은 돌은 CSS 가 숨긴다. */}
+            <circle className="om-preview-edge" r={0.44} data-testid="om-preview-edge" />
             <circle className="om-art om-preview-ring" r={0.58} />
           </g>
         </g>

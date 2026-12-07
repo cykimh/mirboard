@@ -424,12 +424,16 @@ describe('19-onecard-table.css — 네온 파티 테마 (D-260)', () => {
       '.oc-theme-neon .oc-seat',
       '.oc-theme-neon .oc-me',
       '.oc-theme-neon .oc-hand',
-      '.oc-theme-neon .oc-match-end',
     ]) {
       expect(groups, sel).not.toContain(sel);
     }
     // 내 차례 빛(D-173)은 기본 규칙의 경기장 테두리 맥박 그대로.
     expect(declared('.oc-felt-myturn', 'border-color')).toBe('var(--oc-accent)');
+  });
+
+  it('판 끝 결과 카드만은 네온 테두리를 입는다 (D-340 — D-261 의 판 종료 칸을 바꿈)', () => {
+    expect(groups).toContain('.oc-theme-neon .oc-match-end');
+    expect(declared('.oc-theme-neon .oc-match-end', 'border-radius')).toBe('20px');
   });
 
   it('탈락 좌석은 흑백이다', () => {

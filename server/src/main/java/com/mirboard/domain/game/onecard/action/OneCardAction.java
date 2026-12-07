@@ -11,6 +11,9 @@ import com.mirboard.domain.game.onecard.card.Suit;
  *
  * <p>"창 닫기" 같은 시스템 전이는 여기 없다. 클라 JSON 으로 역직렬화되는 계층에 넣으면 클라가 위조해 보낼
  * 수 있으므로, 시간에 따른 전이는 엔진의 {@code onTimer} 가 따로 맡는다(설계서 §4.5).
+ *
+ * <p><b>{@link TimeoutDraw} 는 Jackson 하위 타입에 등록하지 않는다</b> — 클라 JSON 으로는 만들 수 없고 서버의
+ * {@code timeoutAction} 만 만든다(D-340, 오목 {@code TimeoutPlace} 와 같은 방식).
  */
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "@action")
 @JsonSubTypes({
@@ -20,7 +23,8 @@ import com.mirboard.domain.game.onecard.card.Suit;
         @JsonSubTypes.Type(value = OneCardAction.Catch.class, name = "CATCH")
 })
 public sealed interface OneCardAction extends GameAction
-        permits OneCardAction.PlayCard, OneCardAction.Draw, OneCardAction.CallOneCard, OneCardAction.Catch {
+        permits OneCardAction.PlayCard, OneCardAction.Draw, OneCardAction.CallOneCard, OneCardAction.Catch,
+        OneCardAction.TimeoutDraw {
 
     /**
      * 카드 한 장 내기 (§5).
@@ -36,6 +40,10 @@ public sealed interface OneCardAction extends GameAction
 
     /** 먹기 (§7) — 공격받는 중이면 누적 장수, 아니면 1장. */
     record Draw() implements OneCardAction {
+    }
+
+    /** 시간 초과 자동 먹기 (D-340) — 서버 내부 전용. {@link Draw} 와 같고 {@code CARDS_DRAWN.timedOut} 만 true. */
+    record TimeoutDraw() implements OneCardAction {
     }
 
     /** "원카드!" — 창 주인만 (§9). */

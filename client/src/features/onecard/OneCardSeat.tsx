@@ -131,6 +131,8 @@ export function OneCardSeat({
           ) : null}
           <span className="oc-seat-glyph">{glyph}</span>
         </span>
+        {/* D-340 — "1장!"은 이름 줄(아바타 바로 옆)에. 손패 줄에 두면 좁은 좌석에서 "×1" 을 덮고 두 줄로 깨졌다. */}
+        {last && <span className="oc-seat-one">1장!</span>}
         {tier && <TierBadge tier={tier} size={16} />}
         <span className="oc-seat-name" title={name}>
           {name}
@@ -165,7 +167,6 @@ export function OneCardSeat({
             </span>
           </span>
         )}
-        {last && <span className="oc-seat-one">1장!</span>}
       </div>
 
       {(out || isDisconnected) && (
