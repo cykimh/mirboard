@@ -214,7 +214,7 @@ describe('OneCardTable — 좌석', () => {
 
     expect(container.querySelectorAll('.oc-seat')).toHaveLength(4);
     expect(screen.queryByRole('region', { name: '내 손패' })).toBeNull();
-    expect(screen.getByText('관전 모드')).toBeInTheDocument();
+    expect(screen.getByText('관전 중')).toBeInTheDocument();
   });
 });
 

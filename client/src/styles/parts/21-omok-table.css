@@ -93,10 +93,6 @@ button.om-badge {
   min-height: 32px;
 }
 
-.om-badge-title {
-  font-weight: 700;
-}
-
 .om-badge-warn {
   border-color: var(--om-warn-text);
   color: var(--om-warn-text);
@@ -714,12 +710,6 @@ button.om-badge {
     radial-gradient(70% 50% at 50% 40%, color-mix(in srgb, var(--om-brass) 24%, transparent), transparent 74%),
     var(--om-room);
   pointer-events: none;
-}
-
-.om-theme-grain .om-badge-title {
-  font-family: var(--om-font-display);
-  font-size: 14px;
-  letter-spacing: 0.08em;
 }
 
 .om-theme-grain button.om-badge {

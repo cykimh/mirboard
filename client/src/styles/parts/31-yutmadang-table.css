@@ -111,8 +111,6 @@
   display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 2px 10px; border-radius: 999px;
   border: 1px solid var(--ym-line-soft); background: var(--ym-surface); color: var(--ym-ink); font-size: 0.85rem;
 }
-.ym-header-actions .ym-badge { min-height: 40px; min-width: 40px; justify-content: center; border-color: var(--ym-line); }
-.ym-badge-title { font-weight: 800; border-color: var(--ym-line); letter-spacing: 0.02em; }
 .ym-badge-warn { border-color: var(--ym-red); color: var(--ym-red); font-weight: 700; }
 .ym-badge-soft { border-style: dashed; color: var(--ym-muted); min-height: 22px; padding: 0 8px; font-size: 0.75rem; }
 .ym-countdown { font-variant-numeric: tabular-nums; margin-left: auto; min-height: 24px; }

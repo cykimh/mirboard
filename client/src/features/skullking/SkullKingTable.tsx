@@ -1,5 +1,5 @@
-import { GameIcon } from '@/components/GameIcon';
 import type { Tier } from '@/api/users';
+import { GameHeaderTitle, SpectatingBadge } from '@/components/game/GameHeaderBadges';
 import { TierBadge } from '@/components/TierBadge';
 import { useState } from 'react';
 import { useAuthStore } from '@/features/auth/authStore';
@@ -234,23 +234,23 @@ export function SkullKingTable({
     >
       <header className="sk-header gm-header">
         <div className="sk-header-badges gm-header-info">
-          <GameIcon gameId="SKULL_KING" size={22} />
-          <span className="sk-badge sk-badge-round">
+          <GameHeaderTitle gameId="SKULL_KING" name="스컬킹" />
+          <span className="gm-badge">
             라운드 {s.roundNumber} / 10
           </span>
-          {spectator && <span className="sk-badge">관전 모드</span>}
+          {spectator && <SpectatingBadge />}
         </div>
         <div className="sk-header-badges gm-header-actions">
           <button
             type="button"
-            className="sk-badge"
+            className="gm-badge"
             onClick={() => setChatOpen((v) => !v)}
           >
             채팅{chatUnread > 0 ? ` (${chatUnread})` : ''}
           </button>
           {/* D-186 — 방 정보·규칙·점수표·게임 종료·나가기는 ⋮ 메뉴로(머리 줄 한 줄 고정). */}
           <GameMenu
-            triggerClassName="sk-badge"
+            triggerClassName="gm-badge"
             info={[
               `${seatCount}인`,
               `손패 ${s.handSize}장`,

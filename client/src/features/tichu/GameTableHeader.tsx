@@ -1,7 +1,6 @@
-import { GameIcon } from '@/components/GameIcon';
 import { t } from '@/i18n/messages';
-import { Button, buttonVariants } from '@/components/ui/button';
 import { GameMenu } from '@/components/GameMenu';
+import { GameHeaderTitle, SpectatingBadge } from '@/components/game/GameHeaderBadges';
 import type { useVoiceChat } from '@/features/voice/useVoiceChat';
 
 interface GameTableHeaderProps {
@@ -66,35 +65,27 @@ export function GameTableHeader({
   return (
     <header className="game-table-header gm-header">
       <div className="header-status gm-header-info">
-        <GameIcon gameId="TICHU" size={22} />
-        <span>
+        <GameHeaderTitle gameId="TICHU" name="티츄" />
+        <span className="gm-badge">
           {t('game.header.round')} {roundNumber}
         </span>
-        <span className="header-phase">{phaseLabel}</span>
+        <span className="gm-badge header-phase">{phaseLabel}</span>
         {activeWishRank !== null && (
-          <span>
+          <span className="gm-badge">
             {t('game.header.activeWish')}: {activeWishRank}
           </span>
         )}
+        {spectator && <SpectatingBadge />}
       </div>
       <div className="header-controls gm-header-actions">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="relative"
-          onClick={onToggleChat}
-          aria-label="채팅 토글"
-        >
-          💬 채팅
+        <button type="button" className="gm-badge" onClick={onToggleChat} aria-label="채팅 토글">
+          채팅
           {unreadCount > 0 && !chatOpen && (
-            <span className="absolute -right-1.5 -top-1.5 min-w-[18px] rounded-full bg-destructive px-1.5 py-0.5 text-[10px] leading-none text-destructive-foreground">
-              {unreadCount > 99 ? '99+' : unreadCount}
-            </span>
+            <span className="gm-badge-count">{unreadCount > 99 ? '99+' : unreadCount}</span>
           )}
-        </Button>
+        </button>
         <GameMenu
-          triggerClassName={buttonVariants({ variant: 'outline', size: 'sm' })}
+          triggerClassName="gm-badge"
           info={[
             fillWithBots && `봇과 연습 (봇 ${botSeats.length}명)`,
             turnSeconds > 0 && `턴 제한 ${turnSeconds}초`,

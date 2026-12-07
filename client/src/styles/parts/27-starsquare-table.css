@@ -220,14 +220,6 @@ button.sq-badge {
   outline-offset: 2px;
 }
 
-.sq-badge-title {
-  font-weight: 700;
-  border-color: transparent;
-  background: transparent;
-  padding: 0 2px;
-  letter-spacing: 0.01em;
-}
-
 .sq-badge-warn {
   color: var(--sq-over);
   border-color: var(--sq-over);

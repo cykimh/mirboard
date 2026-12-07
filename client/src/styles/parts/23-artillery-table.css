@@ -76,10 +76,6 @@ button.ar-badge {
   cursor: pointer;
 }
 
-.ar-badge-title {
-  font-weight: 700;
-}
-
 .ar-badge-turn {
   border-color: var(--ar-fire);
   color: var(--ar-fire);
@@ -1035,15 +1031,9 @@ html.dark .ar-layout-portrait .ar-field-clay {
   pointer-events: auto;
 }
 
-/* 머리말의 글 배지(제목·인원·연결)는 접는다 — 단추만 남긴다. */
-.ar-layout-landscape .ar-header span.ar-badge {
+/* 머리말의 글 배지(제목·인원·관전)는 접는다 — 단추만 남긴다(D-375 — 공용 배지 `.gm-badge`). */
+.ar-layout-landscape .ar-header span.gm-badge {
   display: none;
-}
-
-.ar-layout-landscape .ar-header .ar-badge {
-  border-color: transparent;
-  background: var(--ar-hud-bg);
-  color: var(--ar-hud-text);
 }
 
 .ar-layout-landscape .ar-seats {

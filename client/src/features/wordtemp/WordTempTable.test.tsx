@@ -143,7 +143,7 @@ describe('WordTempTable (S3)', () => {
   it('관전자 — 힌트와 온도는 보고, 입력 칸·후보·정답은 없다', () => {
     seedStore({ hintCount: 2, hints: HINTS }, null, -1);
     const { container } = renderTable({ spectator: true, myUserId: 99 });
-    expect(screen.getByText('👀 관전 중')).toBeInTheDocument();
+    expect(screen.getByText('관전 중')).toBeInTheDocument();
     expect(screen.getByText(/관전 중 — 공개된 것만/)).toBeInTheDocument();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(container.querySelector('.wt-setter, .wt-guess, .wt-picker')).toBeNull();

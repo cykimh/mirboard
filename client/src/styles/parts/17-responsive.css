@@ -155,7 +155,7 @@
    (min-height 가 height 를 이긴다). 터치 기기 또는 좁은 폭에서만 — 데스크톱
    마우스+넓은 폭은 무영향. */
 @media (pointer: coarse), (max-width: 768px) {
-  .game-table-header .header-controls button {
+  .game-table-header .header-controls button:not(.gm-badge) {
     min-width: 44px;
     min-height: 44px;
   }
@@ -168,31 +168,25 @@
   }
 }
 
-/* D-120 — 스컬킹 헤더 버튼(점수표·채팅·나가기)도 44px 하한. 점수표 버튼이 생기며 탭 대상이
-   셋이 됐는데 .sk-badge 알약은 ~22px 다. 버튼 사이 간격이 6px 뿐이라 ::after 히트 영역을
-   넓히면 이웃 버튼 위로 겹친다 — 그래서 알약 자체를 키운다(티츄 헤더 컨트롤과 같은 방식).
-   비대화형 배지(span)는 대상이 아니다. 터치 기기에서만 — 데스크톱 마우스 무영향. */
-@media (pointer: coarse) {
-  .sk-header button.sk-badge {
-    min-width: 44px;
-    min-height: 44px;
-  }
-}
-
-/* D-129 — 원카드 헤더 버튼(채팅·규칙·나가기)도 44px 하한. 스컬킹 블록과 같은 이유다(알약 ~22px, 버튼 사이 6px).
+/* D-186·D-375 — 머리 줄 채팅·⋮ 단추도 44px 하한(D-120 스컬킹·D-129 원카드 블록을 합침). 배지 꼴(`.gm-badge` 높이 32px)은 그대로 두고
+   폭은 min-width 로, 높이는 위아래로만 넓힌 투명 층(::after)으로 채운다 — 단추 사이 6px 라 옆으로 넓히면 이웃 위로 겹친다.
    터치 기기에서만 — 데스크톱 마우스 무영향. */
-@media (pointer: coarse) {
-  .oc-header button.oc-badge {
-    min-width: 44px;
-    min-height: 44px;
-  }
-}
-
-/* D-186 — 머리 줄 채팅·⋮ 버튼도 44px 하한(요트·오목·구름항로·씨앗포 알약은 ~26px). 터치 기기에서만. */
 @media (pointer: coarse) {
   .gm-header .gm-header-actions > button {
     min-width: 44px;
-    min-height: 44px;
+  }
+  .gm-header .gm-header-actions > button.gm-badge::after {
+    content: '';
+    position: absolute;
+    inset: -8px 0;
+  }
+}
+
+/* D-375 — 휴대폰 폭에서는 공용 머리 줄 배지의 옆 여백·글자를 한 단계 줄인다(높이 32px 는 그대로 — 머리 줄 한 줄 고정). */
+@media (max-width: 480px) {
+  .gm-badge {
+    padding: 0 9px;
+    font-size: 13px;
   }
 }
 
@@ -696,11 +690,6 @@
     font-size: 11px;
   }
 
-  .cr-storybook .cr-badge.cr-badge-title {
-    padding: 3px 10px;
-    font-size: 13px;
-  }
-
   .cr-storybook .cr-log li:first-child:nth-last-child(3) {
     display: none;
   }
@@ -1125,7 +1114,7 @@
     --sq-out-w: 24px;
   }
   /* 머리 줄 — 아이콘·퍼즐 번호·시계·채팅·메뉴만 */
-  .sq-badge-title,
+  .sq-header .gm-badge-title,
   .sq-clock:not(.sq-clock-closing) .sq-clock-label {
     display: none;
   }
@@ -1423,7 +1412,7 @@
     margin: 0 -8px;
     padding: 6px 8px 5px;
   }
-  .wt-badge-title {
+  .wt-header .gm-badge-title {
     display: none;
   }
   .wt-strip {
@@ -1553,9 +1542,6 @@
     grid-column: 2;
   }
   /* 글자 한 단계 */
-  .wt-badge {
-    font-size: 15px;
-  }
   .wt-seat {
     padding: 8px 12px;
     font-size: 15px;
@@ -1679,7 +1665,6 @@
   .wt-cand:not(:disabled):not([aria-disabled='true']):hover {
     border-color: var(--wt-accent);
   }
-  button.wt-badge:hover,
   .wt-secondary:not(:disabled):hover {
     border-color: var(--wt-ink);
   }

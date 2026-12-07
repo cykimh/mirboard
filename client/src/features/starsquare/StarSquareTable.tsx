@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { GameHeaderTitle, SpectatingBadge } from '@/components/game/GameHeaderBadges';
 import type { Tier } from '@/api/users';
-import { GameIcon } from '@/components/GameIcon';
 import { GameMenu } from '@/components/GameMenu';
 import { ReconnectBanner } from '@/components/ReconnectBanner';
 import { ErrorNotice } from '@/components/notice/FloatingNotice';
@@ -328,14 +328,13 @@ export function StarSquareTable({
     >
       <header className="sq-header gm-header">
         <div className="sq-header-info gm-header-info">
-          <GameIcon gameId="STAR_SQUARE" size={22} />
-          <span className="sq-badge sq-badge-title">별자리 수판</span>
+          <GameHeaderTitle gameId="STAR_SQUARE" name="별자리 수판" />
           {s.puzzleCount > 0 && (
-            <span className="sq-badge" aria-label={`퍼즐 ${Math.min(s.puzzleIndex + 1, s.puzzleCount)} / ${s.puzzleCount}`}>
+            <span className="gm-badge" aria-label={`퍼즐 ${Math.min(s.puzzleIndex + 1, s.puzzleCount)} / ${s.puzzleCount}`}>
               퍼즐 {Math.min(s.puzzleIndex + 1, s.puzzleCount)}/{s.puzzleCount}
             </span>
           )}
-          {spectator && <span className="sq-badge">👀 관전 중</span>}
+          {spectator && <SpectatingBadge />}
         </div>
         {/* D-294 — 시계는 머리 줄에(판 위 한 줄을 판에 준다) */}
         {remaining !== null && s.phase !== 'ENDED' && s.phase !== 'RESULT' && !s.result && (
@@ -358,11 +357,11 @@ export function StarSquareTable({
           </div>
         )}
         <div className="sq-header-actions gm-header-actions">
-          <button type="button" className="sq-badge" onClick={() => setChatOpen((v) => !v)} aria-pressed={chatOpen}>
+          <button type="button" className="gm-badge" onClick={() => setChatOpen((v) => !v)} aria-pressed={chatOpen}>
             채팅{chatUnread > 0 ? ` (${chatUnread})` : ''}
           </button>
           <GameMenu
-            triggerClassName="sq-badge"
+            triggerClassName="gm-badge"
             info={[
               n > 0 && `${n}×${n} · 합 ${s.magicSum || magicSumOf(n)}`,
               practice && '봇과 연습',

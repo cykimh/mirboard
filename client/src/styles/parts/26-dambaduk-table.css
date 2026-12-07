@@ -108,9 +108,6 @@
   line-height: 1.2;
   white-space: nowrap;
 }
-.db-badge-title {
-  font-weight: 700;
-}
 .db-badge-warn {
   border-color: var(--db-accent-ink);
   color: var(--db-accent-ink);

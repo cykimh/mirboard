@@ -1,5 +1,5 @@
-import { GameIcon } from '@/components/GameIcon';
 import type { Tier } from '@/api/users';
+import { GameHeaderTitle, SpectatingBadge } from '@/components/game/GameHeaderBadges';
 import { TierBadge } from '@/components/TierBadge';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuthStore } from '@/features/auth/authStore';
@@ -385,17 +385,16 @@ export function DambadukTable({
     <div className={`db-table ${DAMBADUK_TOKENS_CLASS}`}>
       <header className="db-header gm-header">
         <div className="db-header-badges gm-header-info">
-          <GameIcon gameId="DAMBADUK" size={22} />
-          <span className="db-badge db-badge-title">담바둑</span>
-          <span className="db-badge">{placing ? '돌 놓기' : s.phase === 'PLAYING' ? `${s.moveCount}수` : '끝'}</span>
-          {spectator && <span className="db-badge">👀 관전 중</span>}
+          <GameHeaderTitle gameId="DAMBADUK" name="담바둑" />
+          <span className="gm-badge">{placing ? '돌 놓기' : s.phase === 'PLAYING' ? `${s.moveCount}수` : '끝'}</span>
+          {spectator && <SpectatingBadge />}
         </div>
         <div className="db-header-actions gm-header-actions">
-          <button type="button" className="db-badge" onClick={() => setChatOpen((v) => !v)} aria-pressed={chatOpen}>
+          <button type="button" className="gm-badge" onClick={() => setChatOpen((v) => !v)} aria-pressed={chatOpen}>
             채팅{chatUnread > 0 ? ` (${chatUnread})` : ''}
           </button>
           <GameMenu
-            triggerClassName="db-badge"
+            triggerClassName="gm-badge"
             info={[`${seatCount}인`, practice && '봇과 연습', spectatorCount > 0 && `관전 ${spectatorCount}명`]}
             sound={{ muted, onToggle: toggleMute }}
             onRules={rules.show}

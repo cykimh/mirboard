@@ -1,5 +1,5 @@
 import { motionReduced, useCardAnimStore } from '@/features/theme/cardAnimStore';
-import { GameIcon } from '@/components/GameIcon';
+import { GameHeaderTitle, SpectatingBadge } from '@/components/game/GameHeaderBadges';
 import type { Tier } from '@/api/users';
 import { TierBadge } from '@/components/TierBadge';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
@@ -318,22 +318,21 @@ export function CloudRouteTable({
       </div>
       <header className="cr-header gm-header">
         <div className="cr-header-badges gm-header-info">
-          <GameIcon gameId="CLOUD_ROUTE" size={22} />
-          <span className="cr-badge cr-badge-title">구름항로</span>
+          <GameHeaderTitle gameId="CLOUD_ROUTE" name="구름항로" />
           {s.roundLimit > 0 && (
-            <span className="cr-badge">
+            <span className="gm-badge">
               라운드 {shownRound}/{s.roundLimit}
             </span>
           )}
-          {spectator && <span className="cr-badge">관전 모드</span>}
+          {spectator && <SpectatingBadge />}
         </div>
         <div className="cr-header-badges gm-header-actions">
-          <button type="button" className="cr-badge" onClick={() => setChatOpen((v) => !v)}>
+          <button type="button" className="gm-badge" onClick={() => setChatOpen((v) => !v)}>
             채팅{chatUnread > 0 ? ` (${chatUnread})` : ''}
           </button>
           {/* D-186 — 방 정보·설정·규칙·게임 종료·나가기는 ⋮ 메뉴로(머리 줄 한 줄 고정). */}
           <GameMenu
-            triggerClassName="cr-badge"
+            triggerClassName="gm-badge"
             info={[
               `${seatCount}인`,
               practice && '봇과 연습',

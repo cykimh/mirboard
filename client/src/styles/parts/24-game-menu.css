@@ -194,3 +194,80 @@
   background: transparent;
   color: inherit;
 }
+
+/* ── D-375 — 공용 머리 줄 배지 `.gm-badge`(components/game/GameHeaderBadges) ───────────────────────────────────────────────
+ * 열한 게임판 머리 줄의 배지(게임 이름·라운드·단계·관전)와 [채팅]·⋮ 단추가 이 한 꼴이다 — B2 스티커: 2px 선·높이 32px·Jua.
+ * 색은 `--gm-badge-bg`·`--gm-badge-fg`·`--gm-badge-line`(제목은 `--gm-badge-title-bg`·`--gm-badge-title-fg`)로 게임이 덮을 수 있고,
+ * 기본은 B2 팔레트(app-pop.css 의 `:root`/`.dark` — 카드 색·남색 글자, 제목은 강조 노랑) — 배지가 제 바탕을 칠하므로 판 테마가 무엇이든
+ * 글자 명암비는 라이트 11:1·다크 9:1 이상이다. 단추는 떨어지는 그림자 3px + 누르면 그만큼 내려앉고, 그동안 위 빈자리를 `::before`
+ * 투명 층으로 메워 위 끝을 누른 click 이 사라지지 않게 한다(app-pop.css 의 `.ui-btn` 과 같은 꼴). 터치 44px 하한은 17 의 D-375 블록. */
+.gm-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 32px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 12px;
+  border: 2px solid var(--gm-badge-line, hsl(var(--line)));
+  border-radius: 999px;
+  background: var(--gm-badge-bg, hsl(var(--tile)));
+  color: var(--gm-badge-fg, hsl(var(--ink)));
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 400;
+  font-synthesis: none;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  text-shadow: none;
+}
+
+.gm-badge.gm-badge-title {
+  background: var(--gm-badge-title-bg, hsl(var(--pop)));
+  color: var(--gm-badge-title-fg, hsl(var(--pop-foreground)));
+}
+
+button.gm-badge {
+  position: relative;
+  box-shadow: 0 3px 0 var(--gm-badge-drop, hsl(var(--drop)));
+  cursor: pointer;
+}
+
+button.gm-badge:hover:not(:disabled) {
+  background: var(--gm-badge-hover, hsl(var(--hover)));
+  color: var(--gm-badge-fg, hsl(var(--ink)));
+}
+
+button.gm-badge:active:not(:disabled) {
+  box-shadow: none;
+  transform: translateY(3px);
+}
+
+button.gm-badge:active:not(:disabled)::before {
+  content: '';
+  position: absolute;
+  inset: -5px -2px -2px;
+}
+
+button.gm-badge:focus-visible {
+  outline: 2px solid hsl(var(--focus));
+  outline-offset: 2px;
+}
+
+/* 안 읽은 채팅 수 — 단추 오른쪽 위 작은 동그라미(위험 색). */
+.gm-badge .gm-badge-count {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  min-width: 18px;
+  padding: 2px 5px;
+  box-sizing: border-box;
+  border: 2px solid hsl(var(--line));
+  border-radius: 999px;
+  background: hsl(var(--danger));
+  color: hsl(var(--danger-foreground));
+  font-size: 10px;
+  line-height: 1;
+}

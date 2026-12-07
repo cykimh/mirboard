@@ -97,10 +97,6 @@ button.cr-badge {
   min-height: 32px;
 }
 
-.cr-badge-title {
-  font-weight: 700;
-}
-
 .cr-error-close {
   min-width: 32px;
   min-height: 32px;
@@ -1264,14 +1260,6 @@ html.dark .cr-table.cr-storybook {
   color: var(--cr-ink);
   font-weight: 700;
   font-family: inherit;
-}
-
-.cr-storybook .cr-badge.cr-badge-title {
-  padding: 4px 14px;
-  background: var(--cr-accent);
-  box-shadow: 0 3px 0 var(--cr-accent-d);
-  color: var(--cr-accent-ink);
-  font-size: 15px;
 }
 
 .cr-storybook .cr-badge.cr-badge-off {

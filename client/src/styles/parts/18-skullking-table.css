@@ -81,10 +81,6 @@ html:not(.dark) .sk-table {
   white-space: nowrap;
 }
 
-.sk-badge-round {
-  font-weight: 700;
-}
-
 /* ── 테이블 (D-132) — 내 기준 왼쪽 옆줄 → 윗줄 → 오른쪽 옆줄, 시계 방향. 폭 미디어 없이 2~8인 ─────── */
 /* 자리 계산은 `tableLayout`(components/seatOrder.ts), 배치는 여기. 옆줄은 최대 2명씩이라 5인 이상은 윗줄이 늘어 위쪽 반원이
    된다. 옆줄 열은 좌석이 없으면 auto 로 접힌다. 가운데 칸은 재생순 트릭 레일(D-103 — 원형 배치는 8인에서 카드↔낸 사람이
@@ -987,10 +983,6 @@ html:not(.dark) .sk-table.sk-theme-cabin {
 
 .sk-theme-cabin .sk-badge {
   border-color: color-mix(in srgb, var(--sk-brass) 70%, transparent);
-}
-
-.sk-theme-cabin .sk-header .sk-badge {
-  color: inherit;
 }
 
 /* ── 갑판 — 널빤지 이음매 + 나뭇결 + 촛불 빛(가운데)·어둑한 가장자리 ── */

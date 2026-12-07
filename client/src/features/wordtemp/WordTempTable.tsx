@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { GameHeaderTitle, SpectatingBadge } from '@/components/game/GameHeaderBadges';
 import type { Tier } from '@/api/users';
-import { GameIcon } from '@/components/GameIcon';
 import { GameMenu } from '@/components/GameMenu';
 import { ReconnectBanner } from '@/components/ReconnectBanner';
 import { ErrorNotice } from '@/components/notice/FloatingNotice';
@@ -365,11 +365,10 @@ export function WordTempTable({
     >
       <header className="wt-header gm-header">
         <div className="wt-header-info gm-header-info">
-          <GameIcon gameId="WORD_TEMP" size={22} />
-          <span className="wt-badge wt-badge-title">낱말 온도</span>
+          <GameHeaderTitle gameId="WORD_TEMP" name="낱말 온도" />
           {s.phase !== null && (
             <span
-              className="wt-badge"
+              className="gm-badge"
               aria-label={`${s.round}라운드, 모두 ${s.rounds}라운드${s.round > 1 ? `, 점수 ${s.round}배` : ''}`}
             >
               {s.round}/{s.rounds} 라운드
@@ -380,7 +379,7 @@ export function WordTempTable({
               )}
             </span>
           )}
-          {spectator && <span className="wt-badge">👀 관전 중</span>}
+          {spectator && <SpectatingBadge />}
         </div>
         {showClock && (
           <div
@@ -397,11 +396,11 @@ export function WordTempTable({
           </div>
         )}
         <div className="wt-header-actions gm-header-actions">
-          <button type="button" className="wt-badge" onClick={() => setChatOpen((v) => !v)} aria-pressed={chatOpen}>
+          <button type="button" className="gm-badge" onClick={() => setChatOpen((v) => !v)} aria-pressed={chatOpen}>
             채팅{chatUnread > 0 ? ` (${chatUnread})` : ''}
           </button>
           <GameMenu
-            triggerClassName="wt-badge"
+            triggerClassName="gm-badge"
             info={[practice && '봇과 연습', spectatorCount > 0 && `관전 ${spectatorCount}명`]}
             sound={{ muted, onToggle: toggleMute }}
             onRules={rules.show}

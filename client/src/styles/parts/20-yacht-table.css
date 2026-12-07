@@ -79,10 +79,6 @@ button.yt-badge {
   cursor: pointer;
 }
 
-.yt-badge-title {
-  font-weight: 700;
-}
-
 .yt-badge-turn {
   border-color: var(--yt-accent);
   font-weight: 700;
@@ -1140,17 +1136,6 @@ html.dark .yt-theme-salon {
 .yt-theme-salon .yt-badge {
   border-color: var(--yt-s-line);
   line-height: 1.5;
-}
-
-.yt-theme-salon .yt-header .yt-badge {
-  background: color-mix(in srgb, var(--yt-s-plaque) 70%, transparent);
-}
-
-.yt-theme-salon .yt-badge-title {
-  padding-left: 14px;
-  border-color: var(--yt-s-brass);
-  color: var(--yt-s-brass-ink);
-  letter-spacing: 0.32em;
 }
 
 .yt-theme-salon .yt-reaction-palette {

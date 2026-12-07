@@ -88,10 +88,6 @@ button.oc-badge {
   cursor: pointer;
 }
 
-.oc-badge-title {
-  font-weight: 700;
-}
-
 .oc-badge-turn {
   border-color: var(--oc-accent);
   font-weight: 700;

@@ -1,5 +1,5 @@
-import { GameIcon } from '@/components/GameIcon';
 import type { Tier } from '@/api/users';
+import { GameHeaderTitle, SpectatingBadge } from '@/components/game/GameHeaderBadges';
 import { TierBadge } from '@/components/TierBadge';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuthStore } from '@/features/auth/authStore';
@@ -328,18 +328,17 @@ export function ArtilleryTable({
     <div className={`ar-table ar-layout-${layout}`}>
       <header className="ar-header gm-header">
         <div className="ar-header-badges gm-header-info">
-          <GameIcon gameId="ARTILLERY" size={22} />
-          <span className="ar-badge ar-badge-title">씨앗포</span>
-          <span className="ar-badge">{s.teams ? '2:2 팀전' : `${playerIds.length}인`}</span>
-          {spectator && <span className="ar-badge">관전 모드</span>}
+          <GameHeaderTitle gameId="ARTILLERY" name="씨앗포" />
+          <span className="gm-badge">{s.teams ? '2:2 팀전' : `${playerIds.length}인`}</span>
+          {spectator && <SpectatingBadge />}
         </div>
         <div className="ar-header-badges gm-header-actions">
-          <button type="button" className="ar-badge" onClick={() => setChatOpen((v) => !v)}>
+          <button type="button" className="gm-badge" onClick={() => setChatOpen((v) => !v)}>
             채팅{chatUnread > 0 ? ` (${chatUnread})` : ''}
           </button>
           {/* D-186 — 방 정보·설정·규칙·반응·게임 종료·나가기는 ⋮ 메뉴로(머리 줄 한 줄 고정). */}
           <GameMenu
-            triggerClassName="ar-badge"
+            triggerClassName="gm-badge"
             info={[
               practice && '봇과 연습',
               spectatorCount > 0 && `관전 ${spectatorCount}명`,
