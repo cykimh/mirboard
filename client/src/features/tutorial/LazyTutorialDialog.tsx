@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { gameWikiUrl } from '@/features/lobby/gameWiki';
 import { loadWithReload } from '@/lib/lazyWithReload';
 import { hasTutorial, loadTutorial, loadedTutorial } from './gameTutorials';
 import { TutorialDialog } from './TutorialDialog';
@@ -65,6 +66,7 @@ export function LazyTutorialDialog({ gameId, open, onClose }: LazyTutorialDialog
       <TutorialDialog
         tutorial={tutorial}
         open={open}
+        moreUrl={gameWikiUrl(id)}
         onClose={() => {
           markTutorialSeen(tutorial.seenKey);
           onClose();
