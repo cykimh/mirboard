@@ -1169,7 +1169,8 @@ button.om-badge {
   box-shadow: none;
 }
 
-/* 결과 — 놋쇠 테 두른 나무 현판. 아래에서 올라와 자리 잡고 빛이 한 번 쓸고 간다. */
+/* 결과 — 놋쇠 테 두른 나무 현판. 빛이 한 번 쓸고 간다. D-384 — 자리·등장은 공용 아래 시트, 5목이면 줄이 다 그어진 뒤에 올라오도록
+   늦춤만 `--game-end-delay` 로 넘긴다. */
 .om-theme-grain .om-end {
   --om-end-delay: 0s;
   --game-end-bg:
@@ -1179,10 +1180,7 @@ button.om-badge {
   --game-end-accent: var(--om-gold);
   --game-btn-primary-bg: var(--om-gold);
   --game-btn-primary-fg: #2c1b0c;
-  position: relative;
-  overflow: hidden;
-  margin: 4px;
-  animation: om-plaque 0.55s var(--om-end-delay) cubic-bezier(0.2, 1.2, 0.4, 1) backwards;
+  --game-end-delay: var(--om-end-delay);
 }
 
 /* 5목이면 줄이 다 그어진 뒤에 뜬다. */
@@ -1515,14 +1513,6 @@ button.om-badge {
   100% {
     transform: translate(calc(var(--om-dx) * 1px), calc(var(--om-dy) * 1px + 0.6px)) scale(0.3);
     opacity: 0;
-  }
-}
-
-@keyframes om-plaque {
-  from {
-    transform: translateY(18px) scale(0.95);
-    opacity: 0;
-    visibility: hidden;
   }
 }
 

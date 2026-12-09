@@ -79,20 +79,132 @@
 }
 
 /* ── D-375 — 판 끝 결과 카드 틀 `.game-end`(components/game/MatchEndCard) ───────────────────────────────────────────────────
- * B2 틀 — 2px 선·떨어지는 그림자·둥근 모서리·Jua 제목. 바탕·글자·선·강조색은 게임 클래스가 변수로 정한다(기본은 B2 팔레트 — app-pop.css 의
+ * B2 틀 — 2px 선·둥근 모서리·Jua 제목. 바탕·글자·선·강조색은 게임 클래스가 변수로 정한다(기본은 B2 팔레트 — app-pop.css 의
  * `:root`/`.dark`). 안쪽 순위·점수 줄은 게임 CSS 몫이고, 게임 CSS 는 이 틀의 테두리·모서리·그림자·제목 글꼴을 다시 정하지 않는다.
- * 게임판은 `.app-shell` 밖이라 border-box 를 명시한다. */
+ * 게임판은 `.app-shell` 밖이라 border-box 를 명시한다.
+ *
+ * D-384 — 화면 아래 고정 시트. 휴대폰은 가로 꽉(위 모서리만 둥글게, 아래는 안전 영역 여백), 넓은 화면은 가운데 최대 560px. 높이가 60dvh 를
+ * 넘으면 시트 안에서 스크롤한다(가로 넘침은 자른다 — 게임 장식이 시트 밖으로 삐져나와도 가로 스크롤이 생기지 않게). 층은 게임판 위·
+ * 다이얼로그(shadcn z-50)·토스트·떠 있는 안내(#floating-notices) 아래. 게임 CSS 는 자리(position·margin·width)·등장(animation·
+ * transform)·넘침을 정하지 않는다(gameSurfaceCss.test) — 등장을 늦출 땐 `--game-end-delay`. 높이는 `--game-end-sheet-h`(matchEndSheet)
+ * 로 `<html>` 에 알려 레이팅 카드(30 `.fx-rating-layer`)가 바로 위에 쌓인다. 등장 끝값은 `transform: none` 이고 채움은 backwards 라
+ * 다 올라온 뒤에는 시트가 고정 요소(얏추 금가루 등)의 기준 상자가 되지 않는다. 동작 줄이기·연출 끄기면 바로(17 의 D-384 블록). */
 .game-end {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: var(--game-end-z, 48);
   display: flex;
   flex-direction: column;
   gap: 8px;
   box-sizing: border-box;
-  padding: var(--game-end-pad, 16px 16px 18px);
+  width: min(100%, 560px);
+  max-height: 60vh;
+  max-height: 60dvh;
+  margin: 0 auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 16px calc(env(safe-area-inset-bottom, 0px) + 16px);
   border: 2px solid var(--game-end-line, hsl(var(--line)));
-  border-radius: 22px;
+  border-bottom-width: 0;
+  border-radius: 22px 22px 0 0;
   background: var(--game-end-bg, hsl(var(--tile)));
   color: var(--game-end-fg, hsl(var(--ink)));
-  box-shadow: 0 5px 0 var(--game-end-drop, hsl(var(--drop)));
+  box-shadow:
+    0 -4px 0 var(--game-end-drop, hsl(var(--drop))),
+    0 -10px 30px rgb(0 0 0 / 0.22);
+  animation: game-end-sheet-in 0.38s var(--game-end-delay, 0s) cubic-bezier(0.2, 0.9, 0.3, 1.05) backwards;
+}
+
+@keyframes game-end-sheet-in {
+  0% {
+    opacity: 0;
+    transform: translateY(100%);
+    visibility: hidden;
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 시트가 떠 있는 동안 게임판 아래에 시트 높이만큼 빈 자리 — 판 맨 아래 줄도 스크롤해 시트 위로 올려 볼 수 있다(`.room-page` 는 세로 flex). */
+.game-surface:has(.game-end)::after {
+  content: '';
+  flex: none;
+  height: var(--game-end-sheet-h, 0px);
+}
+
+/* 결과 없이 끝난 방의 안내 — 한 줄뿐이라 손잡이가 없다. */
+.game-end.game-end-note {
+  padding-top: 16px;
+}
+
+/* 접기 손잡이 — 시트 맨 위 가로 띠 전체가 누를 곳(높이 28px), 가운데 짧은 막대. 시트 안 스크롤에도 위에 붙어 있고, 밑으로 지나가는 줄이
+   비치지 않게 시트 바탕을 깐다. */
+.game-end-grip {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(100% + 32px);
+  height: 28px;
+  margin: 0 -16px -4px;
+  padding: 0;
+  border: 0;
+  border-radius: 20px 20px 0 0;
+  background: var(--game-end-grip-bg, var(--game-end-bg, hsl(var(--tile))));
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.game-end-grip-bar {
+  display: block;
+  width: 44px;
+  height: 5px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.35;
+}
+
+.game-end-grip:hover .game-end-grip-bar {
+  opacity: 0.6;
+}
+
+.game-end-grip:focus-visible {
+  outline: 3px solid hsl(var(--focus));
+  outline-offset: -3px;
+}
+
+/* 접힘 — 제목과 버튼 한 줄(좁으면 버튼이 다음 줄로). 손잡이는 맨 위 한 줄을 다 쓴다. */
+.game-end.game-end-folded {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 4px;
+}
+
+.game-end-folded > .game-end-grip {
+  flex-basis: calc(100% + 32px);
+}
+
+.game-end-folded > .game-end-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 20px;
+  text-align: left;
+}
+
+.game-end-folded > .game-end-actions {
+  flex: none;
+  margin-top: 0;
 }
 
 .game-end-title {

@@ -88,8 +88,7 @@
 .db-header,
 .db-strip,
 .db-status,
-.db-controls,
-.db-end {
+.db-controls {
   width: 100%;
 }
 
@@ -1629,19 +1628,6 @@
   to {
     opacity: 1;
     transform: translate(-50%, -50%);
-  }
-}
-.db-fx-rich .db-end {
-  animation: db-end-in 0.4s ease-out 0.15s both;
-}
-@keyframes db-end-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
   }
 }
 

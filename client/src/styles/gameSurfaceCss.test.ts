@@ -1,5 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { gameSurfaceCssSource, indexCssSource, responsiveCssSource } from './cssSources';
+import {
+  appFxCssSource,
+  artilleryCssSource,
+  cloudrouteCssSource,
+  dambadukCssSource,
+  gameSurfaceCssSource,
+  indexCssSource,
+  omokCssSource,
+  onecardCssSource,
+  responsiveCssSource,
+  skullkingCssSource,
+  starsquareCssSource,
+  tichuLacquerCssSource,
+  wordtempCssSource,
+  yachtCssSource,
+  yutmadangCssSource,
+} from './cssSources';
 // @ts-ignore — 테스트에서만 쓰는 Node 모듈(cssSources 와 같은 이유).
 import { readFileSync } from 'node:fs';
 
@@ -111,7 +127,8 @@ describe('28-game-surface.css — 결과 카드·공용 버튼(D-375)', () => {
   it('.game-end 는 2px 선·떨어지는 그림자·B2 바탕, 색은 변수로', () => {
     const card = bodyOf('.game-end');
     expect(card).toContain('border: 2px solid var(--game-end-line, hsl(var(--line)))');
-    expect(card).toContain('box-shadow: 0 5px 0 var(--game-end-drop, hsl(var(--drop)))');
+    // D-384 — 아래 시트라 그림자는 위로.
+    expect(card).toContain('0 -4px 0 var(--game-end-drop, hsl(var(--drop)))');
     expect(card).toContain('background: var(--game-end-bg, hsl(var(--tile)))');
     expect(card).toContain('color: var(--game-end-fg, hsl(var(--ink)))');
     expect(card).toContain('box-sizing: border-box');
@@ -162,5 +179,95 @@ describe('판 밖 패널 버튼은 공용 .game-btn(D-375)', () => {
 
   it('게임별 라운드 결과 버튼 꼴(.sk-round-result-btn)은 남아 있지 않다', () => {
     expect(source('./parts/18-skullking-table.css')).not.toContain('sk-round-result-btn');
+  });
+});
+
+/**
+ * D-384 — 판 끝 결과 카드는 화면 아래 고정 시트(28 `.game-end`). 게임 CSS 는 색 변수와 안쪽 줄만 정하고 자리·등장·넘침을 다시 정하지
+ * 않는다 — 다시 정하면(명시도가 높거나 28 뒤의 part) 시트가 흐름 속 카드로 되돌아가거나 가운데 겹침이 된다.
+ */
+describe('28-game-surface.css — 결과 아래 시트(D-384)', () => {
+  it('화면 아래 고정·가운데 최대 폭·최대 높이 60dvh·안쪽 스크롤·안전 영역 여백', () => {
+    const sheet = bodyOf('.game-end');
+    for (const decl of [
+      'position: fixed',
+      'bottom: 0',
+      'width: min(100%, 560px)',
+      'margin: 0 auto',
+      'max-height: 60dvh',
+      'overflow-y: auto',
+      'overflow-x: hidden',
+      'env(safe-area-inset-bottom, 0px)',
+    ]) {
+      expect(sheet, decl).toContain(decl);
+    }
+  });
+
+  it('층은 게임판 위·다이얼로그(z-50) 아래', () => {
+    const z = Number(/z-index: var\(--game-end-z, (\d+)\)/.exec(bodyOf('.game-end'))?.[1]);
+    expect(z).toBeGreaterThan(40);
+    expect(z).toBeLessThan(50);
+  });
+
+  it('아래에서 올라오고(늦춤은 --game-end-delay), 다 올라온 뒤에는 transform 이 남지 않는다', () => {
+    expect(bodyOf('.game-end')).toMatch(/animation: game-end-sheet-in [\d.]+s var\(--game-end-delay, 0s\) [^;]* backwards/);
+    const frames = /@keyframes game-end-sheet-in \{([\s\S]*?)\n\}/.exec(cssCode)?.[1] ?? '';
+    expect(frames).toContain('transform: translateY(100%)');
+    expect(frames).toMatch(/100% \{[^}]*transform: none/);
+  });
+
+  it('동작 줄이기·연출 끄기면 바로 놓인다(17 의 D-384 블록 + motion-off 짝)', () => {
+    const responsive = responsiveCssSource.replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(responsive).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*:root:not\(\.motion-forced\) \.game-end \{\s*animation: none;/);
+    expect(responsive).toMatch(/:root\.motion-off \.game-end \{\s*animation: none;/);
+  });
+
+  it('접으면 제목과 버튼 한 줄 — 손잡이는 위에 붙어 있다', () => {
+    expect(bodyOf('.game-end.game-end-folded')).toContain('flex-direction: row');
+    expect(bodyOf('.game-end-folded > .game-end-actions')).toContain('margin-top: 0');
+    const grip = bodyOf('.game-end-grip');
+    expect(grip).toContain('position: sticky');
+    expect(grip).toContain('top: 0');
+  });
+
+  it('레이팅 카드는 시트가 있으면 시트 높이(--game-end-sheet-h) 위에 쌓인다(30-app-fx)', () => {
+    const fx = appFxCssSource.replace(/\/\*[\s\S]*?\*\//g, '');
+    const m = /:root:has\(\.game-end\) \.fx-rating-layer \{([^}]*)\}/.exec(fx);
+    expect(m).not.toBeNull();
+    expect(m![1]).toContain('top: auto');
+    expect(m![1]).toContain('bottom: calc(var(--game-end-sheet-h, 0px) + 10px)');
+    // 시트가 없으면 예전 자리(위쪽).
+    expect(fx).toMatch(/(^|})\s*\.fx-rating-layer \{[^}]*top: 64px/);
+  });
+
+  /** 게임별 결과 카드 클래스 — MatchEndCard·GameEndedNote 에 넘기는 것. */
+  const GAME_END: [string, string, string][] = [
+    ['티츄(25)', tichuLacquerCssSource, 'match-ended'],
+    ['스컬킹(18)', skullkingCssSource, 'sk-match-end'],
+    ['원카드(19)', onecardCssSource, 'oc-match-end'],
+    ['얏추(20)', yachtCssSource, 'yt-end'],
+    ['오목(21)', omokCssSource, 'om-end'],
+    ['구름항로(22)', cloudrouteCssSource, 'cr-match-end'],
+    ['씨앗포(23)', artilleryCssSource, 'ar-end'],
+    ['담바둑(26)', dambadukCssSource, 'db-end'],
+    ['별자리 수판(27)', starsquareCssSource, 'sq-end'],
+    ['낱말 온도(29)', wordtempCssSource, 'wt-end'],
+    ['윷마당(31)', yutmadangCssSource, 'ym-end'],
+    ['반응형(17)', responsiveCssSource, '(?:match-ended|sk-match-end|oc-match-end|yt-end|om-end|cr-match-end|ar-end|db-end|sq-end|wt-end|ym-end)'],
+  ];
+  /** 시트 자리·등장·넘침을 정하는 속성. 색·글자·간격(gap·align-items·text-align)은 게임 몫이다. */
+  const PLACEMENT = /(^|;)\s*(position|top|right|bottom|left|inset|margin(-[a-z]+)?|width|max-width|max-height|transform|animation(-[a-z]+)?|overflow(-[xy])?|scroll-margin|z-index|grid-(row|column)|align-self)\s*:/;
+
+  it.each(GAME_END)('%s — 결과 카드 클래스는 자리·등장을 정하지 않는다', (_name, css, cls) => {
+    const code = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    // 선택자의 마지막 덩어리(주어)가 결과 카드 클래스 자신인 규칙 — `::before`·`::after` 장식과 자손은 뺀다.
+    const subject = new RegExp(`\\.${cls}(?:[.:][\\w-]+(?:\\([^)]*\\))?)*$`);
+    const bad: string[] = [];
+    for (const m of code.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const selectors = m[1].split(',').map((x) => x.trim());
+      if (!selectors.some((sel) => subject.test(sel) && !/::?(before|after)$/.test(sel))) continue;
+      if (PLACEMENT.test(m[2])) bad.push(m[1].trim());
+    }
+    expect(bad).toEqual([]);
   });
 });

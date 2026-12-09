@@ -524,16 +524,17 @@
 }
 
 /* ── 판 끝 결과 ── */
-/* D-375 — 틀(2px 선·떨어지는 그림자·Jua 제목)·버튼은 공용 MatchEndCard(28 `.game-end`) — 여기는 바탕·글자색·달 장식·등장만. */
+/* D-375 — 틀(2px 선·떨어지는 그림자·Jua 제목)·버튼은 공용 MatchEndCard(28 `.game-end`) — 여기는 바탕·글자색·달 장식만.
+   D-384 — 자리·등장·넘침은 공용 아래 시트가 맡는다(달은 시트 오른쪽 위 구석에 걸린다 — 접기 손잡이 띠가 달을 가리지 않게 투명). */
 .ym-end {
-  --game-end-bg: var(--ym-paper); --game-end-fg: var(--ym-ink); --game-end-muted: var(--ym-muted);
-  position: relative; overflow: hidden; animation: ym-sheet-in 0.3s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  --game-end-bg: var(--ym-paper); --game-end-fg: var(--ym-ink); --game-end-muted: var(--ym-muted); --game-end-grip-bg: transparent;
 }
 .ym-end::before {
   content: ''; position: absolute; top: -34px; right: -22px; width: 110px; height: 110px; border-radius: 50%; pointer-events: none;
   background: radial-gradient(circle, var(--ym-moon) 0 54%, color-mix(in srgb, var(--ym-moon) 40%, transparent) 55% 66%, transparent 70%); opacity: 0.85;
 }
-.ym-end > * { position: relative; }
+/* 안쪽 줄이 달 위에 그려지게 — 접기 손잡이(공용 sticky)는 빼고. */
+.ym-end > :not(.game-end-grip) { position: relative; }
 .ym-end > p { margin: 0; text-align: center; }
 .ym-end-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; }
 .ym-end-row {

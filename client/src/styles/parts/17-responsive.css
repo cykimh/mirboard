@@ -212,8 +212,7 @@
   :root:not(.motion-forced) .oc-theme-neon .oc-top[data-attack] > .oc-card::after,
   :root:not(.motion-forced) .oc-theme-neon .oc-race-vis-normal .oc-race-btn,
   :root:not(.motion-forced) .oc-theme-neon .oc-direction-arrow,
-  :root:not(.motion-forced) .oc-fly-fan-card,
-  :root:not(.motion-forced) .oc-theme-neon .oc-match-end {
+  :root:not(.motion-forced) .oc-fly-fan-card {
     animation: none;
   }
 
@@ -229,8 +228,7 @@
 :root.motion-off .oc-theme-neon .oc-top[data-attack] > .oc-card::after,
 :root.motion-off .oc-theme-neon .oc-race-vis-normal .oc-race-btn,
 :root.motion-off .oc-theme-neon .oc-direction-arrow,
-:root.motion-off .oc-fly-fan-card,
-:root.motion-off .oc-theme-neon .oc-match-end {
+:root.motion-off .oc-fly-fan-card {
   animation: none;
 }
 
@@ -268,6 +266,19 @@
 :root.motion-off .game-btn:active:not(:disabled),
 :root.motion-off button.gm-badge:active:not(:disabled) {
   transform: none;
+}
+/* motion-off:end */
+
+/* D-384 — 판 끝 결과 시트(28 `.game-end`): 동작 줄이기면 아래에서 올라오지 않고 바로 놓인다(오목의 `--game-end-delay` 늦춤도 없다). */
+@media (prefers-reduced-motion: reduce) {
+  :root:not(.motion-forced) .game-end {
+    animation: none;
+  }
+}
+
+/* motion-off:begin — 위 동작 줄이기 블록의 짝(D-291). 메뉴에서 연출을 끄면 OS 설정과 무관하게 같은 규칙이 적용된다. 손으로 고치지 말고 위 블록을 고친 뒤 똑같이 맞출 것(motionForced.test 가 대조). */
+:root.motion-off .game-end {
+  animation: none;
 }
 /* motion-off:end */
 
@@ -423,7 +434,6 @@
   :root:not(.motion-forced) .yt-theme-salon .yt-seat-total-bump,
   :root:not(.motion-forced) .yt-theme-salon .yt-cell-flash,
   :root:not(.motion-forced) .yt-theme-salon .yt-cell-flash .yt-num,
-  :root:not(.motion-forced) .yt-theme-salon .yt-end,
   :root:not(.motion-forced) .yt-theme-salon .yt-felt-cheer,
   :root:not(.motion-forced) .yt-theme-salon .yt-mini-die-rolling,
   :root:not(.motion-forced) .yt-theme-salon .yt-cell-bonus-new,
@@ -478,7 +488,6 @@
 :root.motion-off .yt-theme-salon .yt-seat-total-bump,
 :root.motion-off .yt-theme-salon .yt-cell-flash,
 :root.motion-off .yt-theme-salon .yt-cell-flash .yt-num,
-:root.motion-off .yt-theme-salon .yt-end,
 :root.motion-off .yt-theme-salon .yt-felt-cheer,
 :root.motion-off .yt-theme-salon .yt-mini-die-rolling,
 :root.motion-off .yt-theme-salon .yt-cell-bonus-new,
@@ -870,12 +879,6 @@
   .yt-table .yt-felt {
     min-height: clamp(320px, 48vh, 480px);
     justify-content: center;
-  }
-
-  .yt-table > .yt-end {
-    grid-column: 1;
-    grid-row: 4;
-    align-self: start;
   }
 
   .yt-table > .yt-card-wrap {
@@ -1630,16 +1633,9 @@
   .wt-latest {
     font-size: 16px;
   }
-  /* 판 끝 카드는 가운데 한 칸 — 1440px 로 퍼지면 순위 줄의 이름과 점수가 너무 멀다 */
-  .wt-table > .wt-end {
-    width: 100%;
-    max-width: 880px;
-    margin-left: auto;
-    margin-right: auto;
-  }
 }
 
-/* PC 에서 판이 진행 중이면 화면 높이에 맞춘다 — 힌트 판 칸이 남은 높이를 채우고 안에서 스크롤. 판 끝(.wt-end)은 평소처럼 길게 흐른다.
+/* PC 에서 판이 진행 중이면 화면 높이에 맞춘다 — 힌트 판 칸이 남은 높이를 채우고 안에서 스크롤. 판 끝(.wt-end — D-384 아래 시트)이 뜨면 판은 평소처럼 길게 흐른다.
    높이가 낮은 창(600px 미만)은 예전처럼 페이지가 스크롤한다. */
 @media (min-width: 1024px) and (min-height: 600px) {
   .wt-table:not(:has(> .wt-end)) {
