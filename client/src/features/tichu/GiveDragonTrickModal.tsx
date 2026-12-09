@@ -7,10 +7,14 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { VIEW_POS_LABEL, viewPosOf } from './seatView';
 
 interface GiveDragonTrickModalProps {
   open: boolean;
   opponentSeats: number[];
+  /** D-387 — 좌석 번호 대신 화면 방향 + 이름으로 고른다. 없으면 예전처럼 좌석 번호. */
+  mySeat?: number;
+  nameOf?: (seat: number) => string;
   onConfirm: (toSeat: number) => void;
 }
 
@@ -18,8 +22,15 @@ interface GiveDragonTrickModalProps {
 export function GiveDragonTrickModal({
   open,
   opponentSeats,
+  mySeat,
+  nameOf,
   onConfirm,
 }: GiveDragonTrickModalProps) {
+  // 화면 자리 순서(왼쪽 먼저)로 놓는다 — 버튼 위치가 좌석 위치와 같다.
+  const seats =
+    mySeat === undefined
+      ? opponentSeats
+      : [...opponentSeats].sort((a, b) => ((a - mySeat + 4) % 4) - ((b - mySeat + 4) % 4));
   return (
     <Dialog open={open}>
       <DialogContent
@@ -32,16 +43,27 @@ export function GiveDragonTrickModal({
           <DialogDescription className="text-xs">{t('dragon.body')}</DialogDescription>
         </DialogHeader>
         <div className="flex justify-center gap-2">
-          {opponentSeats.map((seat) => (
-            <Button
-              key={seat}
-              type="button"
-              size="sm"
-              onClick={() => onConfirm(seat)}
-            >
-              {t('dragon.giveTo')} {seat}
-            </Button>
-          ))}
+          {seats.map((seat) => {
+            const pos = mySeat === undefined ? null : VIEW_POS_LABEL[viewPosOf(seat, mySeat)];
+            return (
+              <Button
+                key={seat}
+                type="button"
+                size="sm"
+                onClick={() => onConfirm(seat)}
+              >
+                {pos && nameOf ? (
+                  <>
+                    {pos.label === '왼쪽' ? `${pos.arrow} ` : ''}
+                    {pos.label} · {nameOf(seat)}
+                    {pos.label === '오른쪽' ? ` ${pos.arrow}` : ''}
+                  </>
+                ) : (
+                  `${t('dragon.giveTo')} ${seat}`
+                )}
+              </Button>
+            );
+          })}
         </div>
       </DialogContent>
     </Dialog>

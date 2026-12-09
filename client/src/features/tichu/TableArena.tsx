@@ -18,6 +18,8 @@ import type { FlyState } from './useGameTableEffects';
 import { ArenaFxLayer, wishLabel } from './ArenaFxLayer';
 import { useEffectStore } from './effectStore';
 import { lacquerTheme } from './tichuTheme';
+import { LastTrickNote, SeatTrickTag, TrickTrail } from './TrickHistory';
+import { seatTrickMarks, type LastTrick, type TrickPlay } from './trickLog';
 
 interface TableArenaProps {
   tableView: TableView;
@@ -52,6 +54,9 @@ interface TableArenaProps {
   onPlay: () => void;
   /** D-108 — 점수 칩 클릭 → 라운드별 점수 내역. */
   onOpenRoundHistory: () => void;
+  /** D-387 — 이번 트릭 이력(공개 이벤트로 모은 것)과 직전 트릭 요약. */
+  trickPlays?: readonly TrickPlay[];
+  lastTrick?: LastTrick | null;
 }
 
 /**
@@ -88,6 +93,8 @@ export function TableArena({
   onPass,
   onPlay,
   onOpenRoundHistory,
+  trickPlays = [],
+  lastTrick = null,
 }: TableArenaProps) {
   // D-241 — 폭탄이 터지면 경기장이 잠깐 흔들린다(옻칠 테마). 연달아 터져도 다시 흔들리게 연출 id 로 키프레임 이름을 번갈아 쓴다.
   const bombId = useEffectStore((s) =>
@@ -96,8 +103,12 @@ export function TableArena({
   const shake = lacquerTheme && bombId !== null ? ` tc-shake-${bombId % 2 === 0 ? 'a' : 'b'}` : '';
   const myScore = tableView.matchScores[myTeam] ?? 0;
   const theirScore = tableView.matchScores[myTeam === 'A' ? 'B' : 'A'] ?? 0;
+  // D-387 — 이번 트릭 이력은 옻칠 테마의 플레이 단계에서만 그린다(꾸밈 규칙이 `.tc-` 층에 있다).
+  const showTrickLog = lacquerTheme && isInPlaying;
+  const trickMarks = showTrickLog ? seatTrickMarks(trickPlays) : {};
+  const nameOf = (seat: number) => (seat === mySeat ? '나' : usernames[playerIds[seat]] ?? `#${playerIds[seat] ?? seat}`);
   return (
-    <div className={`table-arena ${arenaTint}${shake}`} ref={arenaRef}>
+    <div className={`table-arena ${arenaTint}${shake}${lacquerTheme && (isInDealing || isInPassing) ? ' tc-arena-setup' : ''}`} ref={arenaRef}>
       {playerIds.map((uid, seat) => {
         const ready = isInDealing && tableView.readySeats.includes(seat);
         const submitted =
@@ -165,6 +176,7 @@ export function TableArena({
                   : '티츄!'}
               </div>
             )}
+            {showTrickLog && <SeatTrickTag mark={trickMarks[seat]} />}
             {ready && <div className="status-tag">{t('seat.ready')}</div>}
             {submitted && <div className="status-tag">{t('seat.submitted')}</div>}
             {disconnected && (
@@ -189,7 +201,7 @@ export function TableArena({
                 </span>
                 <span className="hand-type">{comboLabel(tableView.currentTop.cards)}</span>
                 {tableView.currentTop.phoenixSingle && (
-                  <Badge variant="secondary" title={t('phoenix.singleTooltip')}>
+                  <Badge variant="secondary" className="tc-chip" title={t('phoenix.singleTooltip')}>
                     {t('phoenix.singleBadge')}
                   </Badge>
                 )}
@@ -200,7 +212,14 @@ export function TableArena({
                 key={`${tableView.currentTopSeat}:${tableView.currentTop.cards
                   .map(cardKey)
                   .join(',')}`}
-                className={`hand-cards${cardAnimEnabled ? ' play-enter' : ''}`}
+                className={`hand-cards${cardAnimEnabled ? ' play-enter' : ''}${
+                  // D-387 — 여섯 장부터는 늘 겹쳐 놓고, 세~다섯 장은 휴대폰 폭에서만 겹친다(17 의 `.tc-` 블록).
+                  tableView.currentTop.cards.length >= 6
+                    ? ' tc-trick-tight'
+                    : tableView.currentTop.cards.length >= 3
+                      ? ' tc-trick-snug'
+                      : ''
+                }`}
                 style={fly ? { visibility: 'hidden' } : undefined}
               >
                 {tableView.currentTop.cards.map((c) => (
@@ -219,6 +238,7 @@ export function TableArena({
           ) : (
             <p className="trick-empty">{t('trick.leadWaiting')}</p>
           )}
+          {showTrickLog && <TrickTrail plays={trickPlays} mySeat={mySeat} nameOf={nameOf} />}
         </div>
       )}
       {fly && (
@@ -275,6 +295,7 @@ export function TableArena({
           <b>{wishLabel(tableView.activeWishRank)}</b>
         </div>
       )}
+      {showTrickLog && <LastTrickNote last={lastTrick} mySeat={mySeat} nameOf={nameOf} top={turnSeconds <= 0} />}
       {lacquerTheme && (
         <ArenaFxLayer
           mySeat={mySeat}

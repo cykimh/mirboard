@@ -53,6 +53,7 @@ export function MakeWishModal({ open, onConfirm, onSkipWish, onCancel }: MakeWis
               type="button"
               variant={selected === r ? 'default' : 'outline'}
               size="sm"
+              aria-pressed={selected === r}
               onClick={() => setSelected(r)}
             >
               {rankGlyph(r)}

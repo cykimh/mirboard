@@ -953,6 +953,83 @@
   .tc-fx-wish-tile {
     width: 62px;
   }
+  /* D-387 — 가운데 쟁반이 좁다(좌우 좌석 사이 ≈150px): 긴 조합은 더 작은 카드로 촘촘히, 이력 줄·직전 트릭은 한 단계 작게. */
+  .tc-theme-lacquer .table-center-trick .hand-cards.tc-trick-tight .card-chip.tc-card {
+    width: 38px;
+    height: 54px;
+  }
+  .tc-theme-lacquer .table-center-trick .hand-cards.tc-trick-tight {
+    /* 16px 씩 보인다 — 38px 카드의 모서리 표기 폭(37cqw ≈ 14px)이 들어가고, 아홉 장까지 한 줄(≈166px). */
+    --tc-trick-step: -22px;
+  }
+  .tc-trail-item,
+  .tc-trail-more {
+    font-size: 0.64rem;
+    padding: 0 6px;
+  }
+  /* 이력 줄이 쟁반을 넓히지 않게(넓어지면 좌우 좌석의 카드 더미를 덮는다) — 폭은 카드가 정하고 줄은 그 안에서 접힌다. 이름은 접고 팀 색 점만. */
+  .tc-trail {
+    width: 0;
+    min-width: 100%;
+  }
+  .tc-trail-who {
+    display: none;
+  }
+  /* 딜·패 넘기기 단계는 가운데가 비어 있다 — 판을 낮춰 손패와 넘기기 칸이 한 화면에 들어오게. */
+  .tc-theme-lacquer .table-arena.tc-arena-setup {
+    min-height: 300px;
+  }
+  .tc-last-trick {
+    right: 8px;
+    top: 42px;
+    font-size: 0.64rem;
+  }
+  .tc-last-trick.tc-last-trick-top {
+    top: 10px;
+  }
+  .tc-seat-play {
+    max-width: 84px;
+    padding: 0 6px;
+    font-size: 0.64rem;
+  }
+  /* 세 장~다섯 장 조합도 한 줄에 — 48px 카드 다섯 장이 22px 씩 보이면 136px(쟁반 안쪽 ≈140px). */
+  .tc-theme-lacquer .table-center-trick .hand-cards.tc-trick-snug {
+    flex-wrap: nowrap;
+    gap: 0;
+    padding-left: 26px;
+  }
+  .tc-theme-lacquer .table-center-trick .hand-cards.tc-trick-snug > * {
+    margin-left: -26px;
+  }
+  .tc-pass-well,
+  .tc-pass-well .card-chip.tc-card {
+    width: 44px;
+    height: 62px;
+  }
+  .tc-pass-head {
+    font-size: 0.68rem;
+  }
+}
+
+/* D-387 — ①-2 중간 폭 이하: 가운데 카드는 손패와 같은 48px(넓은 화면만 56px). 아주 좁은 폭은 좌석 앞 표·이력 줄 자리만큼 판을 키운다. */
+@media (max-width: 768px) {
+  .tc-theme-lacquer .table-center-trick .card-chip.tc-card,
+  .tc-theme-lacquer .trick-fly .card-chip.tc-card {
+    width: 48px;
+    height: 68px;
+  }
+}
+@media (max-width: 440px) {
+  .tc-theme-lacquer .table-arena:not(.tc-arena-setup) {
+    min-height: 420px;
+  }
+}
+
+/* D-387 — ①-3 마우스가 있는 기기에서만 손패 카드가 떠오른다(손가락 화면은 눌린 채 남는 :hover 가 "선택한 카드"처럼 보였다). */
+@media (hover: hover) {
+  .tc-theme-lacquer .my-hand .card-chip.tc-card:not(.selected):hover {
+    transform: translateY(-5px);
+  }
 }
 
 /* ② 동작 줄이기: 움직임을 끄고 결과만 남긴다(인장·현판·소원 패는 제자리에 떴다 사라진다). 파편·금가루·등불·고리는 그리지 않는다. */
@@ -991,6 +1068,9 @@
   :root:not(.motion-forced) .tc-fx-points {
     transform: translate(calc(-50% + var(--tc-tx) * 0.78), calc(-50% + var(--tc-ty) * 0.78));
   }
+  :root:not(.motion-forced) .tc-theme-lacquer .my-hand .card-chip.tc-card {
+    transition: none;
+  }
 }
 
 /* motion-off:begin — 위 동작 줄이기 블록의 짝(D-291). 메뉴에서 연출을 끄면 OS 설정과 무관하게 같은 규칙이 적용된다. 손으로 고치지 말고 위 블록을 고친 뒤 똑같이 맞출 것(motionForced.test 가 대조). */
@@ -1027,6 +1107,9 @@
 }
 :root.motion-off .tc-fx-points {
   transform: translate(calc(-50% + var(--tc-tx) * 0.78), calc(-50% + var(--tc-ty) * 0.78));
+}
+:root.motion-off .tc-theme-lacquer .my-hand .card-chip.tc-card {
+  transition: none;
 }
 /* motion-off:end */
 
