@@ -94,7 +94,7 @@ class GamePreviewControllerTest {
 
     private static Room room(RoomStatus status) {
         return new Room("r1", "방", "ANY", 20L, status, 2, 2, PLAYERS, Set.of(),
-                TeamPolicy.SEQUENTIAL, 0L, false, List.of(), 1000, 0, 0, Set.of());
+                TeamPolicy.SEQUENTIAL, 0L, false, List.of(), 1000, 0, Set.of());
     }
 
     private void inGameWith(Optional<GameEvent> result) {

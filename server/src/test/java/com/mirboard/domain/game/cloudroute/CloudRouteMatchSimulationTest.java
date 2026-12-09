@@ -191,7 +191,7 @@ class CloudRouteMatchSimulationTest {
                                 Economy.MatchLength length) {
         Random rng = new Random(seed);
         List<Long> ids = LongStream.range(0, seats).map(i -> 100 + i).boxed().toList();
-        CloudRouteEngine engine = new CloudRouteEngine(new GameContext("sim", ids, 0, 0, new ArrayList<>(bots),
+        CloudRouteEngine engine = new CloudRouteEngine(new GameContext("sim", ids, 0, new ArrayList<>(bots),
                 java.util.Map.of(com.mirboard.domain.game.core.RoomOption.MATCH_LENGTH, length.name())),
                 new Random(seed * 31 + 7));
         EventMirror mirror = new EventMirror(seats);

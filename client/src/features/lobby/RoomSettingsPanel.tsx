@@ -17,8 +17,6 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 const DEFAULT_TURN_CHOICES = [0, 30, 60, 90];
 /** 목표 점수 선택지(티츄) — 예전 방 만들기 모달과 같다. */
 const TARGET_SCORE_CHOICES = [300, 500, 700, 1000];
-/** 판돈 선택지 — 서버 허용 집합 `RoomService.ALLOWED_STAKES`. 0 = 내기 없음. */
-const STAKE_CHOICES = [0, 10, 50, 100, 500];
 const RACE_SIZE_LABEL: Record<RaceButtonSize, string> = { SMALL: '작게', MEDIUM: '보통', LARGE: '크게' };
 const RACE_VISIBILITY_LABEL: Record<RaceButtonVisibility, string> = {
   NORMAL: '보통',
@@ -74,10 +72,9 @@ const ROW_LABEL = 'text-sm font-bold leading-tight text-foreground';
 
 /** D-286 — 0 의 이름은 게임이 정한다(기본 "끔"). 2분 이상 분 단위로 떨어지면 "N분"(별자리 수판 퍼즐 제한). */
 const turnLabel = (v: number, zero = '끔') => (v === 0 ? zero : v >= 120 && v % 60 === 0 ? `${v / 60}분` : `${v}초`);
-const stakeLabel = (v: number) => (v === 0 ? '없음' : `${v}칩`);
 
 /**
- * D-161 — 대기실 게임 설정. 방 만들기에서 고르던 턴 제한·목표 점수·판돈과 원카드! 버튼 크기(D-165 — 찾기 난이도도)를 방장이 여기서 바꾼다. 게임이 선언한
+ * D-161 — 대기실 게임 설정. 방 만들기에서 고르던 턴 제한·목표 점수와 원카드! 버튼 크기(D-165 — 찾기 난이도도)를 방장이 여기서 바꾼다. 게임이 선언한
  * 설정만 보인다(D-106 — 서버도 같은 집합으로 검증). 다른 사람 화면은 방 메타 갱신으로 바로 바뀐다. D-290 — 맨 위 줄은 "최대 인원"
  * −/＋(방이 준 범위 안에서, 지금 인원 아래로는 못 줄인다). D-362 — 좌석 순서(`seatPolicy`)를 받으면 그 줄이 맨 위, 최대 인원은 그 아래.
  */
@@ -100,14 +97,6 @@ export function RoomSettingsPanel({ room, game, canEdit, onChange, pending = fal
       value: String(room.targetScore),
       choices: TARGET_SCORE_CHOICES.map((v) => ({ value: String(v), text: String(v) })),
       send: (v) => ({ targetScore: Number(v) }),
-    });
-  }
-  if (options.includes('BETTING')) {
-    rows.push({
-      label: '💰 판돈',
-      value: String(room.stake ?? 0),
-      choices: STAKE_CHOICES.map((v) => ({ value: String(v), text: stakeLabel(v) })),
-      send: (v) => ({ stake: Number(v) }),
     });
   }
   if (options.includes('RACE_BUTTON_SIZE')) {

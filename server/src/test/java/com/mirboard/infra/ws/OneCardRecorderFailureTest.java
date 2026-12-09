@@ -76,7 +76,7 @@ class OneCardRecorderFailureTest {
     void the_last_card_reaches_everyone_and_the_room_goes_back_to_waiting_even_if_recording_fails() {
         List<Long> players = List.of(10L, 30L);
         when(roomService.getRoom(ROOM)).thenReturn(new Room(ROOM, "방", "ONE_CARD", 10L, RoomStatus.IN_GAME, 2, 2,
-                players, Set.of(), TeamPolicy.SEQUENTIAL, 0L, false, List.of(), 1000, 0, 0, Set.of()));
+                players, Set.of(), TeamPolicy.SEQUENTIAL, 0L, false, List.of(), 1000, 0, Set.of()));
         when(engines.forRoom(any())).thenAnswer(i -> new OneCardGameEngine(new GameContext(ROOM, players), store,
                 Clock.systemUTC(), new Random(7), RaceSettings.DEFAULT, event -> {
                     throw new DataAccessResourceFailureException("simulated DB outage in OneCardMatchRecorder");

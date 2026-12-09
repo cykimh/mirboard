@@ -19,7 +19,7 @@ class RoomOptionTest {
         assertThat(RoomOption.OMOK_RULE.defaultValue()).isEqualTo("RENJU");
         assertThat(RoomOption.BOT_LEVEL.choices()).containsExactly("EASY", "NORMAL", "HARD");
         assertThat(RoomOption.BOT_LEVEL.defaultValue()).isEqualTo("NORMAL");
-        for (RoomOption legacy : EnumSet.of(RoomOption.TARGET_SCORE, RoomOption.TEAMS, RoomOption.BETTING,
+        for (RoomOption legacy : EnumSet.of(RoomOption.TARGET_SCORE, RoomOption.TEAMS,
                 RoomOption.RACE_BUTTON_SIZE, RoomOption.RACE_BUTTON_VISIBILITY)) {
             assertThat(legacy.valued()).as(legacy.name()).isFalse();
             assertThat(legacy.accepts("anything")).isFalse();
@@ -45,7 +45,7 @@ class RoomOptionTest {
     @Test
     @DisplayName("resolve — 맵 옵션을 선언하지 않은 게임(세 게임)은 빈 맵")
     void resolve_empty_for_games_without_valued_options() {
-        assertThat(RoomOption.resolve(EnumSet.of(RoomOption.TARGET_SCORE, RoomOption.TEAMS, RoomOption.BETTING),
+        assertThat(RoomOption.resolve(EnumSet.of(RoomOption.TARGET_SCORE, RoomOption.TEAMS),
                 Map.of(RoomOption.TEAM_MODE, "TEAMS_2V2"))).isEmpty();
         assertThat(RoomOption.resolve(EnumSet.noneOf(RoomOption.class), null)).isEmpty();
     }
@@ -71,9 +71,9 @@ class RoomOptionTest {
     @Test
     @DisplayName("GameContext — 예전 생성자는 빈 옵션, option() 은 없는 옵션에 null")
     void context_options() {
-        var legacy = new GameContext("r", java.util.List.of(1L, 2L), 0, 0, java.util.List.of());
+        var legacy = new GameContext("r", java.util.List.of(1L, 2L), 0, java.util.List.of());
         assertThat(legacy.options()).isEmpty();
-        var withOptions = new GameContext("r", java.util.List.of(1L, 2L), 0, 0, java.util.List.of(),
+        var withOptions = new GameContext("r", java.util.List.of(1L, 2L), 0, java.util.List.of(),
                 Map.of(RoomOption.TEAM_MODE, "TEAMS_2V2"));
         assertThat(withOptions.option(RoomOption.TEAM_MODE)).isEqualTo("TEAMS_2V2");
         assertThat(withOptions.option(RoomOption.BOT_LEVEL)).isNull();

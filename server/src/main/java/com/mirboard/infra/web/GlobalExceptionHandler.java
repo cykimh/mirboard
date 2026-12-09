@@ -20,11 +20,9 @@ import com.mirboard.domain.lobby.room.GameNotInProgressException;
 import com.mirboard.domain.lobby.room.HumanPlayersPresentException;
 import com.mirboard.domain.lobby.room.NotEnoughPlayersException;
 import com.mirboard.domain.lobby.room.InvalidCapacityException;
-import com.mirboard.domain.lobby.room.InvalidStakeException;
 import com.mirboard.domain.lobby.room.UnsupportedRoomOptionException;
 import com.mirboard.domain.lobby.room.NotHostException;
 import com.mirboard.domain.lobby.room.NotInRoomException;
-import com.mirboard.domain.lobby.room.StakedRoomNoBotsException;
 import com.mirboard.domain.lobby.room.ResyncNotAvailableException;
 import com.mirboard.domain.lobby.room.RoomFullException;
 import com.mirboard.domain.lobby.room.RoomNotFoundException;
@@ -266,18 +264,6 @@ public class GlobalExceptionHandler {
                 .body(ApiErrorEnvelope.of("INVALID_AVATAR", e.getMessage()));
     }
 
-    @ExceptionHandler(InvalidStakeException.class)
-    public ResponseEntity<ApiErrorEnvelope> handleInvalidStake(InvalidStakeException e) {
-        return ResponseEntity.badRequest()
-                .body(ApiErrorEnvelope.of("INVALID_STAKE", "허용되지 않은 판돈입니다",
-                        Map.of("stake", e.stake())));
-    }
-
-    /**
-     * D-106 — 게임이 쓰지 않는 방 설정에 기본값 아닌 값이 왔다. 클라가 안 보내게 고쳐도
-     * 서버는 검증한다 — 예전엔 통과시킨 뒤 `RoomChipService` 가 조용히 return 해서
-     * 칩 없이 봇만 금지된 스컬킹 방이 만들어졌다.
-     */
     /** D-161 — 대기실 설정 값이 범위 밖. */
     @ExceptionHandler(com.mirboard.domain.lobby.room.InvalidRoomSettingException.class)
     public ResponseEntity<ApiErrorEnvelope> handleInvalidRoomSetting(
@@ -287,6 +273,7 @@ public class GlobalExceptionHandler {
                         Map.of("setting", e.setting())));
     }
 
+    /** D-106 — 게임이 쓰지 않는 방 설정에 기본값 아닌 값이 왔다. 클라가 안 보내게 고쳐도 서버는 검증한다. */
     @ExceptionHandler(UnsupportedRoomOptionException.class)
     public ResponseEntity<ApiErrorEnvelope> handleUnsupportedRoomOption(
             UnsupportedRoomOptionException e) {
@@ -304,13 +291,6 @@ public class GlobalExceptionHandler {
                         Map.of("capacity", e.capacity(),
                                 "minPlayers", e.minPlayers(),
                                 "maxPlayers", e.maxPlayers())));
-    }
-
-    @ExceptionHandler(StakedRoomNoBotsException.class)
-    public ResponseEntity<ApiErrorEnvelope> handleStakedRoomNoBots(StakedRoomNoBotsException e) {
-        return ResponseEntity.badRequest()
-                .body(ApiErrorEnvelope.of("STAKED_ROOM_NO_BOTS",
-                        "판돈 방은 봇으로 채울 수 없습니다"));
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)

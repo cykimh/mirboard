@@ -65,7 +65,7 @@ class GameStompControllerGuardTest {
 
     private static Room room(RoomStatus status) {
         return new Room("r1", "방", "ANY", 10L, status, 2, 2, List.of(10L, 20L), Set.of(),
-                TeamPolicy.SEQUENTIAL, 0L, false, List.of(), 1000, 0, 0, Set.of());
+                TeamPolicy.SEQUENTIAL, 0L, false, List.of(), 1000, 0, Set.of());
     }
 
     private void engineAcceptsAnything() {

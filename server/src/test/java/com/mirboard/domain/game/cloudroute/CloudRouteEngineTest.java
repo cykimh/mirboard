@@ -79,7 +79,7 @@ class CloudRouteEngineTest {
         void the_match_length_option_sets_the_round_limit() {
             for (var entry : java.util.Map.of("SHORT", 14, "NORMAL", 20, "LONG", 28).entrySet()) {
                 CloudRouteEngine e = new CloudRouteEngine(new com.mirboard.domain.game.core.GameContext("t",
-                        List.of(1L, 2L, 3L, 4L), 0, 0, List.of(),
+                        List.of(1L, 2L, 3L, 4L), 0, List.of(),
                         java.util.Map.of(com.mirboard.domain.game.core.RoomOption.MATCH_LENGTH, entry.getKey())), new Random(3));
                 CloudRouteState s = e.startMatch().newState();
                 assertThat(s.roundLimit()).as(entry.getKey()).isEqualTo(entry.getValue());

@@ -102,7 +102,6 @@ function seed(opts: {
         ? { seat: opts.mySeat, hand: opts.hand ?? [], myBid: null }
         : null,
     disconnectedSeats: opts.disconnectedSeats ?? [],
-    chips: null,
   });
 }
 
@@ -313,15 +312,6 @@ describe('액션 payload', () => {
     expect(container.querySelectorAll('.sk-card-selected')).toHaveLength(1);
     expect(pirates[1]).toHaveAttribute('aria-pressed', 'true');
     expect(pirates[0]).toHaveAttribute('aria-pressed', 'false');
-  });
-});
-
-describe('칩/판돈은 스컬킹에 없다', () => {
-  it('칩 배지가 DOM 에 없다', () => {
-    seed({ seatCount: 4, mySeat: 0, phase: 'PLAYING' });
-    const { container } = renderTable();
-
-    expect(container.textContent).not.toMatch(/칩|판돈/);
   });
 });
 

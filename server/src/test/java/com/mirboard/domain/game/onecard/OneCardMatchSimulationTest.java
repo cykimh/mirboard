@@ -60,7 +60,7 @@ class OneCardMatchSimulationTest {
         Random rng = new Random(seed);
         List<Long> ids = LongStream.range(0, seats).map(i -> 100 + i).boxed().toList();
         OneCardEngine engine = new OneCardEngine(
-                new GameContext("sim", ids, 0, 0, new ArrayList<>(bots)), new Random(seed * 31 + 7));
+                new GameContext("sim", ids, 0, new ArrayList<>(bots)), new Random(seed * 31 + 7));
         EventMirror mirror = new EventMirror(seats);
         int step = 0;
         String transition = "startMatch";

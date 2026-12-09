@@ -50,7 +50,7 @@ class YachtGameEngineTest {
 
     private YachtGameEngine adapter(int turnSeconds, long nowMillis, ApplicationEventPublisher pub) {
         Clock clock = Clock.fixed(Instant.ofEpochMilli(nowMillis), ZoneOffset.UTC);
-        return new YachtGameEngine(new GameContext("r1", PLAYERS, 0, 0, List.of(1), Map.of(), turnSeconds), store, clock,
+        return new YachtGameEngine(new GameContext("r1", PLAYERS, 0, List.of(1), Map.of(), turnSeconds), store, clock,
                 new Random(5), pub);
     }
 
@@ -195,7 +195,7 @@ class YachtGameEngineTest {
     @Test
     void in_simultaneous_play_a_bot_hold_is_carried_into_the_roll() {
         Clock clock = Clock.fixed(Instant.ofEpochMilli(T0), ZoneOffset.UTC);
-        YachtGameEngine simultaneous = new YachtGameEngine(new GameContext("r1", PLAYERS, 0, 0, List.of(1),
+        YachtGameEngine simultaneous = new YachtGameEngine(new GameContext("r1", PLAYERS, 0, List.of(1),
                 Map.of(com.mirboard.domain.game.core.RoomOption.TURN_MODE, "SIMULTANEOUS"), 45), store, clock,
                 new Random(5), publisher);
         YachtEngine rules = YachtFixtures.simultaneousEngine(2, 45, 1);

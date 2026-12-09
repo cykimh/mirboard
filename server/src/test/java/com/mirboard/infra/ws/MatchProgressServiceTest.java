@@ -44,7 +44,7 @@ class MatchProgressServiceTest {
     private static Room room(RoomStatus status, List<Long> players, List<Integer> botSeats, boolean practice) {
         return new Room("r1", "방", "ONE_CARD", 1L, status, 4, players.size(),
                 players, Set.of(), TeamPolicy.SEQUENTIAL, 0L,
-                practice, botSeats, 1000, 0, 0, Set.of());
+                practice, botSeats, 1000, 0, Set.of());
     }
 
     private void matchEnds() {

@@ -45,7 +45,7 @@ class RoomServiceStartNowTest {
     private static Room room(RoomStatus status, int capacity, Long... players) {
         List<Long> ids = List.of(players);
         return new Room(ROOM_ID, "방", "ONE_CARD", HOST, status, capacity, ids.size(), ids, Set.of(),
-                TeamPolicy.SEQUENTIAL, 0L, false, List.of(), 1000, 0, 0, Set.of());
+                TeamPolicy.SEQUENTIAL, 0L, false, List.of(), 1000, 0, Set.of());
     }
 
     @BeforeEach
@@ -185,7 +185,7 @@ class RoomServiceStartNowTest {
     }
 
     @Test
-    @DisplayName("D-364 — 판 상태를 저장한 뒤 뒷단(봇 예약·턴 재무장·칩 방송)이 던지면 판을 살린다 — FINISHED 로 돌리지 않고 IN_GAME 으로 알린다")
+    @DisplayName("D-364 — 판 상태를 저장한 뒤 뒷단(봇 예약·턴 재무장)이 던지면 판을 살린다 — FINISHED 로 돌리지 않고 IN_GAME 으로 알린다")
     void failure_after_state_saved_keeps_the_match() {
         when(repository.findById(ROOM_ID)).thenReturn(
                 Optional.of(room(RoomStatus.WAITING, 4, HOST, 10L)),

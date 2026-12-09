@@ -42,7 +42,7 @@ public class RedisConfig {
         return scriptOf("lua/room_update_settings.lua");
     }
 
-    /** D-290 — 대기실에서 방장이 봇 앉히기(방장·WAITING·판돈·정원 확인 + 앉히기 한 번에). */
+    /** D-290 — 대기실에서 방장이 봇 앉히기(방장·WAITING·정원 확인 + 앉히기 한 번에). */
     @Bean
     public RedisScript<Long> roomBotAddScript() {
         return scriptOf("lua/room_bot_add.lua");

@@ -63,7 +63,7 @@ class YachtBotPolicyTest {
 
     @Test
     void the_policy_is_deterministic_and_always_legal_through_whole_matches() {
-        YachtEngine engine = new YachtEngine(new GameContext("p", List.of(1L, 2L), 0, 0, List.of(0, 1), Map.of(), 0));
+        YachtEngine engine = new YachtEngine(new GameContext("p", List.of(1L, 2L), 0, List.of(0, 1), Map.of(), 0));
         for (long seed = 0; seed < 40; seed++) {
             DiceRoller roller = DiceRoller.from(new Random(seed));
             YachtState s = engine.start(0).newState();

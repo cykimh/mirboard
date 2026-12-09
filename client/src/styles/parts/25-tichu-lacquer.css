@@ -26,6 +26,22 @@
   --tc-lamp: rgba(255, 186, 110, 0.2);
   --tc-plate-text: #f3e6c8;
   --tc-frame: 5px;
+  /* D-387 — 꼴 토큰 한 벌. 좌석 명패·상태 표·쟁반·점수판·액션 바·패 넘기기 칸·창·버튼이 모두 이것을 쓴다. */
+  --tc-r-panel: 14px;
+  --tc-r-chip: 8px;
+  --tc-r-card: 7px;
+  --tc-r-pill: 999px;
+  --tc-line: 1px solid var(--tc-gold-line);
+  --tc-panel-bg: linear-gradient(180deg, var(--tc-black-hi), var(--tc-black-lo));
+  --tc-panel-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.07),
+      0 3px 10px rgba(0, 0, 0, 0.36);
+  --tc-well: rgba(0, 0, 0, 0.32);
+  --tc-ink: var(--tc-plate-text);
+  --tc-ink-dim: rgba(243, 230, 200, 0.68);
+  --tc-us: #8fe3b8;
+  --tc-them: #ffa9a1;
+  --tc-gap: 8px;
 }
 
 /* 라이트 — 낮의 찻집: 펠트와 옻칠이 한 톤 밝고 등불 대신 창빛이 든다. */
@@ -45,10 +61,11 @@ html:not(.dark) .tc-theme-lacquer {
 /* ── 카드 ────────────────────────────────────────────────────────────────── */
 /* 카드는 게임판 밖(튜토리얼·받은 카드 창)에서도 그려지므로 토큰을 스스로 든다. 글자·그림 크기는 카드 폭을 따른다(cqw). */
 .tc-card {
-  --tc-jade: #12805a;
-  --tc-sword: #2450b0;
-  --tc-pagoda: #c2650a;
-  --tc-star: #c21f3a;
+  /* D-387 — 상아 바탕 위 명암비 4.5 이상으로(옥·탑을 한 단계 어둡게). */
+  --tc-jade: #0d7350;
+  --tc-sword: #2148a8;
+  --tc-pagoda: #a34e06;
+  --tc-star: #b81a34;
   container-type: inline-size;
 }
 
@@ -56,7 +73,7 @@ html:not(.dark) .tc-theme-lacquer {
   padding: 0;
   gap: 0;
   border: 1px solid #b3944e;
-  border-radius: 7px;
+  border-radius: var(--tc-r-card, 7px);
   background: linear-gradient(158deg, #fffbf1 0%, #f7efdc 46%, #eadcbb 100%);
   box-shadow:
       0 1px 2px rgba(20, 8, 6, 0.5),
@@ -112,12 +129,13 @@ html:not(.dark) .tc-theme-lacquer {
   --tc-wash: rgba(194, 31, 58, 0.15);
 }
 
-/* 왼쪽 위 모서리 표기 — 숫자 위·무늬 아래. 겹친 손패에서 왼쪽 21px 띠만 보여도 읽힌다(카드 48px 기준 오른쪽 끝 ≈18px). */
+/* 왼쪽 위 모서리 표기 — 숫자 위·무늬 아래. 겹친 손패에서 왼쪽 21px 띠만 보여도 읽힌다(카드 48px 기준 오른쪽 끝 ≈20px).
+   D-387 — 숫자 34→40cqw·무늬 23→27cqw 로 키웠다(48px 카드에서 숫자 ≈19px). */
 .tc-card .tc-index {
   position: absolute;
-  left: 5cqw;
-  top: 5cqw;
-  width: 31cqw;
+  left: 4cqw;
+  top: 4cqw;
+  width: 37cqw;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -125,7 +143,7 @@ html:not(.dark) .tc-theme-lacquer {
 }
 
 .tc-card .tc-rank {
-  font-size: 34cqw;
+  font-size: 40cqw;
   font-weight: 900;
   line-height: 0.95;
   letter-spacing: -0.03em;
@@ -134,25 +152,25 @@ html:not(.dark) .tc-theme-lacquer {
 
 /* 두 글자("10") — 폭을 맞추려고 조금 작게·촘촘하게. */
 .tc-card .tc-rank-wide {
-  font-size: 28cqw;
+  font-size: 32cqw;
   letter-spacing: -0.1em;
   margin-left: -0.08em;
   line-height: 1.14;
 }
 
 .tc-card .tc-pip {
-  width: 23cqw;
-  height: 23cqw;
-  margin-top: 4cqw;
+  width: 27cqw;
+  height: 27cqw;
+  margin-top: 3cqw;
   display: block;
 }
 
 .tc-card .tc-emblem {
   position: absolute;
-  right: 7cqw;
-  bottom: 7cqw;
-  width: 54cqw;
-  height: 54cqw;
+  right: 6cqw;
+  bottom: 6cqw;
+  width: 50cqw;
+  height: 50cqw;
   display: block;
   filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.7));
 }
@@ -179,7 +197,7 @@ html:not(.dark) .tc-theme-lacquer {
 .tc-card .tc-face-special .tc-index {
   left: 0;
   top: 0;
-  width: 33cqw;
+  width: 38cqw;
   padding: 6cqw 0 5cqw;
   border-radius: 6px 0 8cqw 0;
   background: rgba(14, 8, 8, 0.82);
@@ -187,7 +205,7 @@ html:not(.dark) .tc-theme-lacquer {
 }
 
 .tc-card .tc-face-special .tc-rank {
-  font-size: 27cqw;
+  font-size: 30cqw;
   letter-spacing: 0;
 }
 
@@ -264,17 +282,16 @@ html:not(.dark) .tc-theme-lacquer {
 /* 좌석 명패 — 검은 칠기 + 금박 선. 팀 색은 글자로 남긴다. */
 .tc-theme-lacquer .seat-team {
   padding: 1px 9px;
-  border: 1px solid var(--tc-gold-line);
-  background: linear-gradient(180deg, var(--tc-black-hi), var(--tc-black-lo));
-  box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.08),
-      0 2px 5px rgba(0, 0, 0, 0.4);
+  border: var(--tc-line);
+  border-radius: var(--tc-r-pill);
+  background: var(--tc-panel-bg);
+  box-shadow: var(--tc-panel-shadow);
 }
 .tc-theme-lacquer .seat-team.us {
-  color: #8fe3b8;
+  color: var(--tc-us);
 }
 .tc-theme-lacquer .seat-team.them {
-  color: #ffa9a1;
+  color: var(--tc-them);
 }
 
 .tc-theme-lacquer .seat-avatar {
@@ -326,6 +343,8 @@ html:not(.dark) .tc-theme-lacquer {
 .tc-theme-lacquer .table-center-trick {
   background: linear-gradient(180deg, rgba(34, 20, 18, 0.74), rgba(14, 8, 8, 0.8));
   border-color: rgba(217, 178, 90, 0.5);
+  border-radius: var(--tc-r-panel);
+  color: var(--tc-ink);
   box-shadow:
       inset 0 0 0 1px rgba(0, 0, 0, 0.5),
       inset 0 0 22px rgba(0, 0, 0, 0.4),
@@ -359,8 +378,8 @@ html:not(.dark) .tc-theme-lacquer {
 /* 점수판·남은 시간 — 칠기 알약. 점수 칸은 값이 바뀌면 다시 마운트되어 한 번 튀어 오른다. */
 .tc-theme-lacquer .scoreboard,
 .tc-theme-lacquer .turn-countdown:not(.urgent) {
-  color: var(--tc-plate-text);
-  background: linear-gradient(180deg, var(--tc-black-hi), var(--tc-black-lo));
+  color: var(--tc-ink);
+  background: var(--tc-panel-bg);
   box-shadow:
       0 0 0 1px var(--tc-gold-line),
       0 2px 6px rgba(0, 0, 0, 0.4);
@@ -378,7 +397,7 @@ html:not(.dark) .tc-theme-lacquer {
   100% { transform: scale(1); }
 }
 
-/* 걸려 있는 소원 — 점수판 아래 작은 마작 패. */
+/* 걸려 있는 소원 — 가운데 쟁반 머리 줄의 작은 마작 패(D-387: 판 위에 따로 띄우면 카드·좌석과 겹쳤다). */
 .tc-wish-tile,
 .tc-fx-wish-tile {
   display: flex;
@@ -402,20 +421,22 @@ html:not(.dark) .tc-theme-lacquer {
   font-weight: 900;
 }
 .tc-wish-tile {
-  position: absolute;
-  left: 14px;
-  top: 52px;
-  z-index: 14;
-  min-width: 34px;
-  padding: 4px 4px 5px;
-  gap: 2px;
+  flex: none;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 4px;
+  padding: 3px 7px 4px;
+  border-radius: 5px;
+  box-shadow:
+      0 2px 0 #1f7d5d,
+      0 3px 6px rgba(0, 0, 0, 0.4);
   animation: tc-wish-in 420ms cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
 }
 .tc-wish-tile small {
-  font-size: 0.58rem;
+  font-size: 0.62rem;
 }
 .tc-wish-tile b {
-  font-size: 1.1rem;
+  font-size: 0.9rem;
 }
 @keyframes tc-wish-in {
   0%   { opacity: 0; transform: scale(0.3) rotate(-14deg); }
@@ -424,6 +445,9 @@ html:not(.dark) .tc-theme-lacquer {
 
 /* 내 손패 쟁반 — 검은 칠기 + 금박 선 + 위에서 드는 등불 빛. */
 .tc-theme-lacquer .my-hand {
+  /* D-387 — 선택한 카드가 14px 들리므로 위 여백을 넉넉히. */
+  padding: 18px 12px 12px;
+  border-radius: var(--tc-r-panel);
   border-color: rgba(217, 178, 90, 0.7);
   background:
       radial-gradient(ellipse 90% 140% at 50% 0%, rgba(255, 186, 110, 0.11), transparent 60%),
@@ -479,17 +503,9 @@ html:not(.dark) .tc-theme-lacquer {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 }
 
-/* 패스 슬롯 — 빈 칸만 칠기 바탕으로(고르는 중·채워짐 강조는 기본 규칙 그대로). */
-.tc-theme-lacquer .pass-slot:not(.droppable):not(.filled) {
-  border-color: rgba(217, 178, 90, 0.5);
-  background: linear-gradient(180deg, var(--tc-black-hi), var(--tc-black-lo));
-}
-.tc-theme-lacquer .pass-slot {
-  color: var(--tc-plate-text);
-}
-
 /* 라운드 끝 — 칠기 현판이 내려오고 점수가 튀어 오른다. */
 .tc-theme-lacquer .round-ended {
+  border-radius: var(--tc-r-panel);
   border-color: rgba(217, 178, 90, 0.75);
   color: var(--tc-plate-text);
   background:
@@ -753,11 +769,12 @@ html:not(.dark) .tc-theme-lacquer {
   100% { opacity: 0; transform: scale(2.4); }
 }
 
-/* 소원 — 가운데에 마작 패가 튀어나왔다 사라진다(걸려 있는 동안은 `.tc-wish-tile` 이 남는다). */
+/* 소원 — 가운데 쟁반 위쪽에 마작 패가 튀어나왔다 쟁반 머리 줄로 내려앉으며 사라진다(걸려 있는 동안은 `.tc-wish-tile` 이 남는다).
+   한가운데에 띄우면 방금 낸 카드를 덮는다(D-387). */
 .tc-fx-wish {
   position: absolute;
   left: 50%;
-  top: 50%;
+  top: 27%;
   animation: tc-wish-pop 1750ms ease-out both;
 }
 .tc-fx-wish-tile {
@@ -777,7 +794,7 @@ html:not(.dark) .tc-theme-lacquer {
   14%  { opacity: 1; transform: translate(-50%, -50%) scale(1.15) rotate(4deg); }
   22%  { transform: translate(-50%, -50%) scale(1) rotate(0deg); }
   78%  { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(0deg); }
-  100% { opacity: 0; transform: translate(calc(-50% - 30cqw), calc(-50% - 30cqh)) scale(0.4) rotate(0deg); }
+  100% { opacity: 0; transform: translate(-50%, calc(-50% + 12cqh)) scale(0.4) rotate(0deg); }
 }
 
 /* 폭탄 — 경기장이 흔들린다. 연달아 터져도 다시 흔들리게 이름 둘을 번갈아 쓴다(내용은 같다). */
@@ -1041,7 +1058,11 @@ html:not(.dark) .tc-theme-lacquer {
   100% { opacity: 0; transform: scale(1.04); }
 }
 
-/* 내 차례 — 작은 칠기 알약(매 차례라 가볍게). */
+/* 내 차례 — 작은 칠기 알약(매 차례라 가볍게). 화면 위쪽에 뜬다 — 한가운데는 휴대폰에서 내 명패 자리다(D-387). */
+.tc-fx-screen.tc-fx-myturn {
+  align-items: flex-start;
+  padding-top: 14px;
+}
 .tc-fx-myturn-pill {
   padding: 8px 24px;
   border-radius: 999px;
@@ -1061,4 +1082,596 @@ html:not(.dark) .tc-theme-lacquer {
   34%  { transform: scale(1); }
   72%  { opacity: 1; transform: scale(1); }
   100% { opacity: 0; transform: scale(1.06) translateY(-6px); }
+}
+
+/* ══ D-387 — 한 벌의 꼴 ═══════════════════════════════════════════════════════
+ * 좌석·패널·버튼·패 넘기기 칸이 맨 위 토큰(`--tc-r-*`·`--tc-line`·`--tc-panel-*`·`--tc-ink`·`--tc-us`/`--tc-them`)만 쓴다.
+ * 재질은 둘뿐이다 — ① 검은 칠기 판(`--tc-panel-bg` + 금박 선): 명패·표·쟁반·액션 바·창, ② 우묵한 칸(`--tc-well`): 카드가 놓일 자리·
+ * 이력 줄. 팀 색은 글자로만(우리 = 옥빛, 상대 = 연주홍). 검토 표: docs/plans/tichu-table-polish.md
+ */
+
+/* 팀 색 글자 — 명패·점수판·이력·패 넘기기·라운드 끝이 같은 두 색. */
+.tc-theme-lacquer .tc-us {
+  color: var(--tc-us);
+}
+.tc-theme-lacquer .tc-them {
+  color: var(--tc-them);
+}
+.tc-theme-lacquer .scoreboard-team.us {
+  color: var(--tc-us);
+}
+.tc-theme-lacquer .scoreboard-team.them {
+  color: var(--tc-them);
+}
+
+/* ── 좌석 ── */
+/* 아바타 테 — 절대 팀(A 파랑·B 빨강, 인라인 스타일) 대신 명패와 같은 본인 시점 색. 인라인 값을 이기려면 !important 가 필요하다. */
+.tc-theme-lacquer .seat-s,
+.tc-theme-lacquer .seat-n {
+  --tc-seat-ring: var(--tc-us);
+}
+.tc-theme-lacquer .seat-e,
+.tc-theme-lacquer .seat-w {
+  --tc-seat-ring: var(--tc-them);
+}
+.tc-theme-lacquer .seat .seat-avatar {
+  border-color: var(--tc-seat-ring, var(--tc-gold)) !important;
+}
+
+/* 준비·제출 — 좌석 둘레 초록/파랑 사각 테 대신 표 하나로만 알린다(차례 고리와 겹치지 않게). */
+.tc-theme-lacquer .seat.ready,
+.tc-theme-lacquer .seat.submitted,
+.tc-theme-lacquer .seat.disconnected {
+  border-color: transparent;
+}
+
+/* 상태 표(준비·제출·끊김·내보내기)와 이번 트릭 표 — 명패와 같은 알약 판. */
+.tc-theme-lacquer .seat .status-tag,
+.tc-seat-play {
+  display: block;
+  width: fit-content;
+  max-width: 96px;
+  margin: 4px auto 0;
+  padding: 1px 8px;
+  box-sizing: border-box;
+  border: var(--tc-line);
+  border-radius: var(--tc-r-pill);
+  background: var(--tc-panel-bg);
+  color: var(--tc-ink);
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1.6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tc-theme-lacquer .seat.ready .status-tag {
+  color: var(--tc-us);
+}
+.tc-theme-lacquer .seat.submitted .status-tag {
+  color: var(--tc-gold-pale);
+  background: var(--tc-panel-bg);
+}
+.tc-theme-lacquer .seat .status-tag.disconnected-tag {
+  color: #2a1608;
+  border-color: rgba(0, 0, 0, 0.3);
+  background: linear-gradient(180deg, #ffc46b, #e8922a);
+}
+.tc-theme-lacquer .seat .status-tag.kick-btn {
+  color: #fff3dc;
+  border-color: rgba(240, 194, 74, 0.9);
+  background: linear-gradient(180deg, var(--tc-lacquer-hi), var(--tc-lacquer));
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1.6;
+  cursor: pointer;
+}
+
+/* 이번 트릭 표 — 맨 위 조합은 금빛, 눌린 조합·패스는 우묵한 칸. */
+.tc-seat-play.tc-seat-play-top {
+  color: #2a1608;
+  border-color: rgba(0, 0, 0, 0.25);
+  background: linear-gradient(180deg, var(--tc-gold-pale), var(--tc-gold));
+}
+.tc-seat-play.tc-seat-play-beaten {
+  color: var(--tc-ink-dim);
+  border-color: rgba(217, 178, 90, 0.3);
+  background: var(--tc-well);
+}
+.tc-seat-play.tc-seat-play-pass {
+  color: var(--tc-ink-dim);
+  border: 1px dashed rgba(243, 230, 200, 0.42);
+  background: var(--tc-well);
+}
+/* 위 좌석(파트너)의 표는 카드 더미 줄 오른쪽에 띄운다 — 아래로 늘어나면 가운데 쟁반에 가린다. */
+.tc-theme-lacquer .seat-n > .tc-seat-play {
+  position: absolute;
+  left: 100%;
+  bottom: 8px;
+  margin: 0 0 0 -4px;
+}
+/* 좌·우 좌석의 표는 좌석 상자 안, 명패(휴대폰은 장수 줄) 바로 아래 가운데 — 좌석 밖에 띄우면 판 가장자리에 걸친다. 폭 상한(96px·휴대폰 78px)이
+   좌석을 넓히지 않게 한다. */
+/* 내 좌석의 표는 아바타 위(판 안쪽) — 아래로 늘어나면 좌석이 판 밑으로 밀린다. */
+.tc-theme-lacquer .seat-s > .tc-seat-play {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  margin: 0 0 1px;
+  transform: translateX(-50%);
+}
+
+/* 남은 장수 — 맨 글자 대신 작은 칸(펠트 무늬 위에서도 읽힌다). */
+.tc-theme-lacquer .seat-cardstack-count {
+  min-width: 20px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border: 1px solid rgba(217, 178, 90, 0.36);
+  border-radius: var(--tc-r-pill);
+  background: var(--tc-well);
+  color: var(--tc-ink);
+  font-size: 0.78rem;
+  line-height: 1.5;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 가운데 쟁반 ── */
+/* 폭은 좌·우 좌석(명패 + 아바타 옆 카드 더미·장수)을 덮지 않는 데까지만 — 쟁반이 좌석보다 위 층이라 넓어지면 장수를 가린다. 좁은 폭 값은 17. */
+.tc-theme-lacquer .table-center-trick {
+  max-width: min(74%, calc(100% - 420px));
+}
+.tc-theme-lacquer .table-center-trick .trick-player {
+  font-weight: 800;
+}
+.tc-theme-lacquer .table-center-trick .trick-empty {
+  color: var(--tc-ink-dim);
+  opacity: 1;
+}
+/* 봉황 싱글 표 — 앱 배지 대신 금박 선 알약. */
+.tc-theme-lacquer .tc-chip,
+.tc-theme-lacquer .tc-chip:hover {
+  padding: 1px 8px;
+  border: var(--tc-line);
+  border-radius: var(--tc-r-pill);
+  background: transparent;
+  color: var(--tc-ink);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+/* 가운데 카드 — 넓은 화면은 56px(17 이 중간 폭부터 48px). 누르는 카드가 아니므로 손가락 커서·떠오름 없음. 날아오는 카드도 같은 크기. */
+.tc-theme-lacquer .table-center-trick .card-chip.tc-card,
+.tc-theme-lacquer .trick-fly .card-chip.tc-card {
+  width: 56px;
+  height: 80px;
+}
+.tc-theme-lacquer .table-center-trick .card-chip.tc-card,
+.tc-theme-lacquer .table-center-trick .card-chip.tc-card:hover {
+  cursor: default;
+  transform: none;
+}
+.tc-theme-lacquer .table-center-trick .hand-cards {
+  justify-content: center;
+}
+/* 여섯 장부터는 겹쳐 놓는다 — 모서리 표기(왼쪽 띠)만 보여도 읽히므로 긴 스트레이트가 여러 줄로 쪼개지지 않는다. */
+.tc-theme-lacquer .table-center-trick .hand-cards.tc-trick-tight {
+  --tc-trick-step: -26px;
+  gap: 4px 0;
+  padding-left: calc(var(--tc-trick-step) * -1);
+}
+.tc-theme-lacquer .table-center-trick .hand-cards.tc-trick-tight > * {
+  margin-left: var(--tc-trick-step);
+}
+
+/* 앞서 나온 조합 줄 — 맨 위 조합 아래, 나온 순서대로(왼쪽이 먼저). */
+.tc-trail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  margin: 0;
+  padding: 6px 0 0;
+  box-sizing: border-box;
+  border-top: 1px solid rgba(217, 178, 90, 0.28);
+  list-style: none;
+}
+.tc-trail::before {
+  content: '앞서';
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: var(--tc-ink-dim);
+}
+.tc-trail-item,
+.tc-trail-more {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: var(--tc-r-pill);
+  background: var(--tc-well);
+  color: var(--tc-ink-dim);
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.tc-trail-who {
+  max-width: 5em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 800;
+}
+.tc-trail-item.tc-us .tc-trail-who {
+  color: var(--tc-us);
+}
+.tc-trail-item.tc-them .tc-trail-who {
+  color: var(--tc-them);
+}
+.tc-trail-combo {
+  color: var(--tc-ink);
+}
+/* 조합 앞의 작은 점 — 낸 팀 색(휴대폰에서는 이름을 접고 이 점만 남는다. 누가 냈는지는 좌석 앞 표가 보여 준다). */
+.tc-trail-item::before {
+  content: '';
+  align-self: center;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.tc-trail-item.tc-us::before {
+  background: var(--tc-us);
+}
+.tc-trail-item.tc-them::before {
+  background: var(--tc-them);
+}
+
+/* 직전 트릭 한 줄 — 남은 시간 아래(시간 제한이 없으면 그 자리). 점수판·남은 시간과 같은 알약 판. */
+.tc-last-trick {
+  position: absolute;
+  right: 12px;
+  top: 46px;
+  z-index: 14;
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  max-width: 46%;
+  padding: 2px 10px;
+  box-sizing: border-box;
+  border-radius: var(--tc-r-pill);
+  background: var(--tc-panel-bg);
+  box-shadow:
+      0 0 0 1px var(--tc-gold-line),
+      0 2px 6px rgba(0, 0, 0, 0.4);
+  color: var(--tc-ink);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.6;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.tc-last-trick.tc-last-trick-top {
+  top: 12px;
+}
+.tc-last-trick small {
+  font-size: 0.86em;
+  color: var(--tc-ink-dim);
+}
+.tc-last-trick b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 800;
+}
+.tc-last-points {
+  color: var(--tc-gold-pale);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 손패 ── */
+/* 선택 — 14px 들리고 금 테가 붙으며, 고르지 않은 카드는 살짝 가라앉는다. 떠오르는 hover 는 17 에서 마우스 기기에만. */
+.tc-theme-lacquer .my-hand .card-chip.tc-card {
+  transition:
+      transform 140ms cubic-bezier(0.2, 0.9, 0.3, 1.3),
+      filter 140ms ease;
+}
+.tc-theme-lacquer .my-hand .card-chip.tc-card:hover {
+  transform: none;
+}
+.tc-theme-lacquer .my-hand .card-chip.tc-card.selected,
+.tc-theme-lacquer .my-hand .card-chip.tc-card.selected:hover {
+  transform: translateY(-14px);
+}
+.tc-theme-lacquer .my-hand .hand-cards:has(.selected) .card-chip.tc-card:not(.selected) {
+  filter: brightness(0.8) saturate(0.88);
+}
+
+/* ── 액션 바 — 앱 표면색(라이트에서 밝은 회색) 대신 손패 쟁반과 같은 칠기 판 ── */
+.tc-theme-lacquer .action-bar {
+  gap: var(--tc-gap);
+  border: var(--tc-line);
+  border-radius: var(--tc-r-panel);
+  background: var(--tc-panel-bg);
+  box-shadow: var(--tc-panel-shadow);
+  color: var(--tc-ink);
+}
+.tc-theme-lacquer .action-bar .hint,
+.tc-theme-lacquer .action-bar .pass-hint {
+  margin: 0;
+  color: var(--tc-ink-dim);
+  font-size: 0.82rem;
+  opacity: 1;
+}
+.tc-theme-lacquer .combo-hint {
+  margin-right: 0;
+  padding: 2px 10px;
+  border: 1px solid rgba(217, 178, 90, 0.42);
+  border-radius: var(--tc-r-pill);
+  background: rgba(217, 178, 90, 0.14);
+  color: var(--tc-gold-pale);
+}
+.tc-theme-lacquer .combo-illegal {
+  color: #ffb199;
+}
+/* 고른 카드가 없을 때의 안내 — 칸 없이 글자만(내 차례면 금빛). */
+.tc-theme-lacquer .combo-hint.tc-hint-idle {
+  border-color: transparent;
+  background: transparent;
+  color: var(--tc-ink-dim);
+}
+.tc-theme-lacquer .tc-bar-myturn .combo-hint.tc-hint-idle {
+  color: var(--tc-gold-pale);
+}
+
+/* ── 플레이 단계 막대 — 안내 한 줄 + [패스]·[티츄 선언]·[내기] 한 줄. 버튼 자리는 여기 한 곳(휴대폰은 화면 아래에 붙는다) ── */
+.action-bar.tc-bar-play {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+.tc-play-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 440px;
+  box-sizing: border-box;
+}
+.tc-play-actions .seat-action-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 50px;
+  box-sizing: border-box;
+}
+.tc-play-actions .tc-btn {
+  flex: none;
+}
+/* 내 차례 — 막대 테두리가 금빛으로 밝아진다(움직임 없음). */
+.tc-theme-lacquer .action-bar.tc-bar-myturn {
+  border-color: rgba(240, 194, 74, 0.95);
+  box-shadow:
+      0 0 0 1px rgba(240, 194, 74, 0.55),
+      0 0 18px rgba(240, 194, 74, 0.28),
+      var(--tc-panel-shadow);
+}
+
+/* ── 버튼 한 벌 — 보조(검은 칠기)·주(붉은 옻칠 + 금 테)·다음으로(금빛)·선언(인장 빨강). 내기·패스 큰 버튼과 같은 재질.
+   소원·용 넘기기 창은 body 포털의 공용 창(D-375 — 모든 게임이 같은 B2 꼴)이라 여기서 덧칠하지 않는다 ── */
+.tc-theme-lacquer .tc-btn {
+  /* 높이는 안쪽 여백으로만 정한다 — min-height 를 두면 17 의 손가락 화면 44px 하한(`.action-bar button`)을 이겨 버린다. */
+  height: auto;
+  padding: 8px 14px;
+  box-sizing: border-box;
+  border: var(--tc-line);
+  border-radius: var(--tc-r-chip);
+  background: linear-gradient(180deg, #3d2c28, #1d1413);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  color: var(--tc-ink);
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 800;
+  line-height: 1.3;
+  cursor: pointer;
+}
+.tc-theme-lacquer .tc-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #4b3631, #271a18);
+  color: var(--tc-ink);
+}
+.tc-theme-lacquer .tc-btn.tc-btn-primary,
+.tc-theme-lacquer .tc-btn.tc-btn-primary:hover:not(:disabled) {
+  border-color: rgba(240, 194, 74, 0.9);
+  background: linear-gradient(180deg, var(--tc-lacquer-hi), var(--tc-lacquer));
+  color: #fff3dc;
+}
+/* 다음으로 넘어가는 버튼(준비·확인) — 금빛 판. 바로 옆의 붉은 선언 버튼과 헷갈리지 않게. */
+.tc-theme-lacquer .tc-btn.tc-btn-gold,
+.tc-theme-lacquer .tc-btn.tc-btn-gold:hover:not(:disabled) {
+  border-color: rgba(0, 0, 0, 0.3);
+  background: linear-gradient(180deg, var(--tc-gold-pale), var(--tc-gold));
+  color: #2a1608;
+}
+.tc-theme-lacquer .tc-btn.tc-btn-seal,
+.tc-theme-lacquer .tc-btn.tc-btn-seal:hover:not(:disabled) {
+  border-color: rgba(255, 241, 214, 0.7);
+  background: #b3221b;
+  color: #fff1d6;
+  letter-spacing: 0.02em;
+}
+.tc-theme-lacquer .tc-btn:focus-visible {
+  outline: 2px solid var(--tc-gold-pale);
+  outline-offset: 2px;
+}
+.tc-theme-lacquer .tc-btn:disabled {
+  cursor: not-allowed;
+}
+.tc-theme-lacquer .seat-action-btn {
+  border-radius: var(--tc-r-panel);
+}
+/* 못 누를 때도 글자는 읽히게(전역 0.5 는 어두운 칠기 위에서 너무 흐리다). */
+.tc-theme-lacquer .seat-action-btn:disabled {
+  opacity: 0.66;
+}
+
+/* ── 패 넘기기 — 칸 순서(왼쪽·파트너·오른쪽)가 좌석 자리와 같고, 카드가 놓일 자리는 카드와 같은 꼴 ── */
+.tc-theme-lacquer .arena-pass {
+  gap: var(--tc-gap);
+  max-width: 420px;
+}
+.tc-theme-lacquer .pass-slots {
+  gap: var(--tc-gap);
+  align-items: end;
+}
+.tc-theme-lacquer .pass-slot {
+  min-width: 0;
+  padding: 6px 4px 8px;
+  gap: 6px;
+  box-sizing: border-box;
+  border: 1px dashed rgba(217, 178, 90, 0.5);
+  border-radius: var(--tc-r-chip);
+  background: var(--tc-well);
+  color: var(--tc-ink);
+}
+/* 파트너 칸은 한 칸 위로 — 파트너가 맞은편(위)에 앉는다. */
+.tc-theme-lacquer .pass-slot.tc-pass-partner {
+  margin-bottom: 10px;
+}
+/* 카드를 고르기 전의 빈 칸(disabled)이 꺼진 것처럼 보이지 않게 — 기본 0.45 는 너무 흐리다. */
+.tc-theme-lacquer .pass-slot:disabled {
+  opacity: 0.82;
+}
+.tc-theme-lacquer .pass-slot.droppable {
+  border: 1px solid var(--tc-gold-pale);
+  background: rgba(240, 194, 74, 0.12);
+  box-shadow: 0 0 0 2px rgba(240, 194, 74, 0.35);
+}
+.tc-theme-lacquer .pass-slot.filled {
+  border: var(--tc-line);
+  background: var(--tc-panel-bg);
+}
+.tc-pass-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 0.74rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+.tc-theme-lacquer .pass-slot .tc-pass-head {
+  opacity: 1;
+}
+.tc-pass-arrow {
+  color: var(--tc-gold, #d9b25a);
+}
+.tc-pass-dir {
+  color: var(--tc-ink-dim, rgba(243, 230, 200, 0.68));
+  font-weight: 700;
+  white-space: nowrap;
+}
+.tc-pass-who {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tc-us > .tc-pass-who {
+  color: var(--tc-us, #8fe3b8);
+}
+.tc-them > .tc-pass-who {
+  color: var(--tc-them, #ffa9a1);
+}
+.tc-pass-well {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 68px;
+  box-sizing: border-box;
+  border: 1px dashed rgba(243, 230, 200, 0.34);
+  border-radius: var(--tc-r-card, 7px);
+  background: rgba(0, 0, 0, 0.22);
+}
+.tc-theme-lacquer .pass-slot.droppable .tc-pass-well {
+  border-color: var(--tc-gold-pale);
+}
+.tc-theme-lacquer .pass-slot.filled .tc-pass-well {
+  border-color: transparent;
+  background: none;
+}
+.tc-pass-well .card-chip.tc-card,
+.tc-pass-well .card-chip.tc-card:hover {
+  width: 48px;
+  height: 68px;
+  cursor: default;
+  transform: none;
+}
+.tc-theme-lacquer .pass-slot .slot-empty {
+  color: var(--tc-ink-dim);
+  font-size: 0.68rem;
+  font-style: normal;
+  opacity: 1;
+}
+.tc-theme-lacquer .pass-slot .slot-done {
+  position: absolute;
+  right: -7px;
+  top: -7px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, var(--tc-gold-pale), var(--tc-gold));
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  color: #2a1608;
+  font-size: 0.7rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+/* 받은 카드 창 — 같은 칠기 판, 준 사람의 방향 말 + 이름(팀 색). */
+.tc-theme-lacquer .pass-received-modal {
+  border: var(--tc-line);
+  border-radius: var(--tc-r-panel);
+  background:
+      radial-gradient(ellipse 90% 120% at 50% 0%, rgba(255, 186, 110, 0.12), transparent 60%),
+      var(--tc-panel-bg);
+  box-shadow:
+      inset 0 0 0 3px var(--tc-black),
+      inset 0 0 0 4px rgba(217, 178, 90, 0.26),
+      0 12px 40px rgba(0, 0, 0, 0.6);
+  color: var(--tc-ink);
+}
+.tc-theme-lacquer .pass-received-modal h3 {
+  color: var(--tc-gold-pale);
+  font-size: 1.05rem;
+}
+.tc-theme-lacquer .pass-received-list {
+  gap: 14px;
+}
+.tc-theme-lacquer .pass-received-from {
+  max-width: 7em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 800;
+  opacity: 1;
+}
+.tc-theme-lacquer .pass-received-item.tc-us .pass-received-from {
+  color: var(--tc-us);
+}
+.tc-theme-lacquer .pass-received-item.tc-them .pass-received-from {
+  color: var(--tc-them);
+}
+.tc-theme-lacquer .pass-received-item .card-chip.tc-card,
+.tc-theme-lacquer .pass-received-item .card-chip.tc-card:hover {
+  cursor: default;
+  transform: none;
 }

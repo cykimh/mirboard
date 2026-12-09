@@ -42,7 +42,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### 개인정보 최소화 (Schema-Level)
 - `users` 테이블에 **추가 절대 금지** 컬럼: `email`, `phone`, `real_name`, `birth_date`, `address`, 기타 식별/연락 정보.
-- 현재 허용 컬럼: `id`, `username`, `password_hash`, `win_count`, `lose_count`, `rating`(V2, D-02), `is_bot`(V3), `desert_count`(V4), `created_at`. `rating`/`is_bot`/`desert_count` 는 게임 성적·행동 집계용 derived 값이라 화이트리스트 추가 허용(`tier` 는 컬럼 아님 — rating 구간에서 계산). **내기 칩은 계정에 두지 않는다(D-82)** — 방 단위 테이블 칩(`room:{id}:chips`, Redis)으로만 존재. (`chip_balance` 컬럼은 D-81 에서 추가했다가 V7 에서 DROP.) **D-115**: 승패·레이팅·탈주는 게임별 별도 테이블 `user_game_stats`(V11, PK `user_id+game_type` — D-305 의 통합 레이팅도 이 표의 `'*'` 행)로 옮겼다 — `users` 의 `win_count`/`lose_count`/`rating`/`desert_count` 는 이관 후 **읽지도 쓰지도 않으며** 운영 확인 뒤 별도 마이그레이션으로 DROP 예정(다시 쓰는 코드를 만들지 말 것).
+- 현재 허용 컬럼: `id`, `username`, `password_hash`, `win_count`, `lose_count`, `rating`(V2, D-02), `is_bot`(V3), `desert_count`(V4), `created_at`. `rating`/`is_bot`/`desert_count` 는 게임 성적·행동 집계용 derived 값이라 화이트리스트 추가 허용(`tier` 는 컬럼 아님 — rating 구간에서 계산). **게임 재화(칩)는 계정에 두지 않는다** — `chip_balance` 컬럼은 D-81 에서 추가했다가 V7 에서 DROP, 방 단위 테이블 칩(D-82)도 판돈과 함께 D-386 에서 걷었다. **D-115**: 승패·레이팅·탈주는 게임별 별도 테이블 `user_game_stats`(V11, PK `user_id+game_type` — D-305 의 통합 레이팅도 이 표의 `'*'` 행)로 옮겼다 — `users` 의 `win_count`/`lose_count`/`rating`/`desert_count` 는 이관 후 **읽지도 쓰지도 않으며** 운영 확인 뒤 별도 마이그레이션으로 DROP 예정(다시 쓰는 코드를 만들지 말 것).
 - 로그인/회원가입 엔드포인트도 헤더/쿠키 식별자를 기록하지 않는다 (IP는 인프라 레벨만).
 - 선택적 코스메틱 아바타는 `users` 가 아니라 **별도 테이블 `user_avatars`**(V5, BYTEA 128px PNG)에 저장(D-80). `users` 화이트리스트는 불변. 조회는 공개 `GET /avatars/{userId}`, 업로드/삭제는 `POST`/`DELETE /api/me/avatar`(본인).
 - **가입 이름은 별명(D-149)** — `UsernamePolicy` 한글·영문·숫자 2~10자, NFC 로 저장·조회(컬럼·API 필드는 `username` 그대로). 회원 초기화는 운영자가 `docs/deploy.md` "회원 초기화"로(배포로 자동 실행 금지).
@@ -60,10 +60,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   포트 계약 정본은 `docs/game-port.md`. 게임별 구현은 **2계층** — 순수 룰 엔진(`TichuEngine`,
   저장소 없음)을 포트 어댑터(`TichuGameEngine`)가 감싼다. 룰 단위 테스트가 Redis 를 끌고
   오지 않게 하려는 분리이므로 새 게임도 이 형태를 따를 것.
-  유일한 예외: `RoomChipService` 는 칩 정산이 팀 승패에 묶여 있어 티츄를 직접 참조한다
-  (칩은 포트 밖 — `docs/game-port.md` §2. 판돈 = 티츄 기동 검사도 여기, D-360).
+  예외는 없다 — 티츄를 직접 참조하던 칩 정산 `RoomChipService` 는 판돈과 함께 걷었다(D-386).
 - **도메인 이벤트는 로컬 발행만 (D-116)**: `ApplicationEventPublisher` 로 발행하고 다른
-  인스턴스로 재발행하지 않는다. 리스너 부수효과(매치 기록·ELO·칩 정산·라운드 딜링)는 공유
+  인스턴스로 재발행하지 않는다. 리스너 부수효과(매치 기록·ELO·라운드 딜링)는 공유
   저장소에 쓰이고 클라 프레임은 `StompPublisher` 가 이미 모든 인스턴스로 fan-out 하므로,
   다른 인스턴스에서 또 돌면 중복 기록이 된다(구 `DomainEventBus` 의 결함).
 - **실시간 미리보기는 포트 ⑧ `preview` (D-229)**: 상태를 바꾸지 않는 표시(씨앗포 포신 각도·탄, 얏추 컵 흔들기 D-268)는 `/app/room/{id}/preview` →
@@ -71,8 +70,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   **공개·순번 없음**이어야 한다(어기면 WARN 후 버림), 받을 수 없는 프레임은 ERROR 없이 버린다. 상태를 바꾸는 것은 미리보기가 아니라 액션이다
   (씨앗포 걷기 `MOVE` — 한 차례가 여러 액션이 되면 차례 전체 마감은 D-183 처럼 엔진 타이머로).
 - **방 옵션도 게임이 선언한다 (D-106)**: `GameDefinition.supportedRoomOptions()` →
-  `Set<RoomOption>`(`TARGET_SCORE`·`TEAMS`·`BETTING`). **기본은 빈 집합(옵트인)**이라 새 게임은
-  아무것도 안 써야 맞다 — 안 쓰는 설정이 방 만들기·대기실에 뜨지 않는다. 티츄만 셋 다 선언.
+  `Set<RoomOption>`(`TARGET_SCORE`·`TEAMS`·원카드 버튼·맵 옵션 — 판돈 `BETTING` 은 D-386 에서 걷었다). **기본은 빈 집합(옵트인)**이라 새 게임은
+  아무것도 안 써야 맞다 — 안 쓰는 설정이 방 만들기·대기실에 뜨지 않는다. 티츄는 `TARGET_SCORE`·`TEAMS`.
   서버도 같은 집합으로 검증한다(미지원 옵션에 기본값 아닌 값 → `UNSUPPORTED_ROOM_OPTION`).
   모든 게임에 통하는 설정(인원·턴 제한·봇 채우기·**좌석 순서 정책**)은 여기 넣지 말 것 —
   `TEAMS` 는 예외적으로 게이트가 아니라 **라벨 결정자**다(팀전 "팀 배정" / 개인전
@@ -142,7 +141,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - Phase 16(#2): 게임 시작 = 정원 4 + **전원 준비**(`POST /api/rooms/{id}/ready`,
   봇은 join 시 서버가 자동 ready). capacity 자동시작 폐기. **D-143 으로 친구와 하기는 방장 시작만** — D-161 로 [준비]가 돌아왔지만 표시만(전원 준비 자동 시작은 `fillWithBots` 방만, `room_ready.lua`).
 - D-136(*D-174 로 변경 — 방 종류 없음*): 방 만들기 = **친구와 하기**(기본, 게스트 포함 — 사람만, 봇 없음) / **봇과 연습**(`fillWithBots=true` — 방장 + 봇, 만들자마자
-  IN_GAME, `rooms:open` 에 안 오름, 초대 없음). D-143 — 친구와 하기는 인원을 고르지 않는다(정원 = 게임 최대 인원). D-161 — 친구와 하기 모달은 방 종류·게임·이름만, 턴 제한·목표 점수·판돈·원카드! 버튼 크기(`RoomOption.RACE_BUTTON_SIZE`)는 대기실 `RoomSettingsPanel` → `PUT /api/rooms/{id}/settings`(방장, WAITING).
+  IN_GAME, `rooms:open` 에 안 오름, 초대 없음). D-143 — 친구와 하기는 인원을 고르지 않는다(정원 = 게임 최대 인원). D-161 — 친구와 하기 모달은 방 종류·게임·이름만, 턴 제한·목표 점수·원카드! 버튼 크기(`RoomOption.RACE_BUTTON_SIZE`)는 대기실 `RoomSettingsPanel` → `PUT /api/rooms/{id}/settings`(방장, WAITING).
   사람이 최소 인원 이상이면 방장이 **"N명으로 시작"**(`POST /api/rooms/{id}/start`, `room_start_now.lua` — 정원을 현재 인원으로 줄이고 시작,
   정원이 다 차도 자동 시작 없음, 티츄도 같다). 봇과 연습만 봇 수를 정하려고 인원을 고른다.
 - D-160: 원카드 차례 강조(좌석 "차례" 표시·맥박, 내 차례면 진동 1회 — 빛은 D-173 로 경기장 테두리), 원카드 손패 **최대 2줄**(`OneCardHand.handRows` — 8장까지 한 줄, 넘치면 겹침), 랭킹 탭은 **전체에서 많이 한 게임부터**(`GET /api/users/ranking/games` — *D-199 로 탭은 선택 상자가 됐다. 순서는 그대로, 맨 앞은 "전체"*). 후속 묶음 B·C 계획은 `docs/plans/table-lobby-polish.md`.
@@ -181,6 +180,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - D-271: **효과음은 캐주얼 게임 톤** — `tableSfx` 소리는 둥근 사인 "뽁"·마림바풍 "통"·미끄럼 휘파람만(흰 잡음·sawtooth·square 금지 — `tableSfx.test`), 합성음은 전부 `useSfx.sfxOut(ctx)`(압축기 출구, 약 +3dB)로 내보낸다 — `ctx.destination` 에 직접 잇지 말 것. 박자 상수(`ROLL_SFX_*`·`YACHT_SFX_*`·오목 `WIN_*`)와 이벤트→소리 표는 그대로.
 - D-199·D-376: **메인 랭킹 = 리셋 없는 누적 전적**(D-209 의 "이번 달"은 걷었다) — 오른쪽 위 선택 상자(기본 "전체" = 모든 게임 합, 그다음 많이 한 게임부터), 순서는 누적 승수 → 승률 → 판수, 칸은 등수·유저(계급 아이콘이 별명 왼쪽 — 계급은 통합 레이팅 D-305)·전적·승률·최근 5경기, 설명 문구 "누적 전적"(기간 말 금지). `GET /api/users/ranking?gameType=`(생략·`ALL` = 전체, 응답에 기간 없음). 랭킹은 `user_game_stats`("전체" = 통합 행 `'*'`)를 그대로 읽고(`UserGameStatsService.ranking`), 최근 5경기는 그 표의 `recent`(V28)를 `record`·`recordDraw` 의 upsert 가 **같은 문장에서** 쌓는다(따로 쓰는 경로를 만들지 말 것). `user_monthly_stats`(V19)는 읽기·쓰기를 멈췄고 표만 남았다(DROP 은 운영 확인 뒤 별도). 메인 목록 카드(랭킹 표·대기 중인 방)는 **높이 고정 + 안쪽 스크롤**(`features/lobby/hubScroll.HUB_SCROLL`) — 목록 길이로 아래 카드를 밀지 말 것.
 - D-241: 티츄 **"옻칠 찻집" 테마 층** — `features/tichu/tichuTheme.TICHU_THEME`(되돌리기 `'classic'` 한 줄), 꾸밈은 `25-tichu-lacquer.css`(`.tc-` 접두·미디어 0개, 폭·동작 줄이기는 17 의 `.tc-` 블록 — 스컬킹 맨 끝 두 블록 앞). 카드·특수 카드 그림은 인라인 SVG(`tichuArt.tsx`, id 금지), 경기장 연출은 `effectStore.arenaFx` 줄 → `ArenaFxLayer`(화면만, 좌석 방향은 `viewPosOf` + 컨테이너 단위).
+- D-387: 티츄 **꼴 토큰 한 벌·이번 트릭 이력** — 좌석 명패·상태 표·쟁반·액션 바·패 넘기기 칸·버튼(`tc-btn`)은 `.tc-theme-lacquer` 의 `--tc-r-*`·`--tc-line`·`--tc-panel-*`·`--tc-well`·`--tc-us`/`--tc-them` 만 쓴다(판 위에 앱 표면색·새 색을 들이지 말 것, 팀 색은 글자·점으로만). 소원·용 창은 공용 B2 창(D-375) 그대로. 트릭 이력은 서버 무변경 — 공개 `PLAYED`·`PASSED`·`TRICK_TAKEN` 을 순수 함수 `trickLog` 가 모으고 스냅샷은 `reconcileTrickLog`(맨 위 조합이 같으면 유지), 표시는 `TrickHistory`(가운데 "앞서" 줄·좌석 앞 표·직전 트릭 한 줄). 패 넘기기 칸의 방향·받는 사람은 `seatView.passTargetSeat`("좌" = +1 = 화면 왼쪽) 한 곳. 손패 hover 들림은 17 의 `(hover: hover)` 에만. **자리 규칙** — 플레이 버튼([패스]·[티츄 선언]·[내기])은 손패 아래 막대(`MyHandPanel` 의 `.tc-play-actions`) 한 곳뿐이고 경기장 안에 버튼을 두지 말 것, 걸린 소원은 쟁반 머리 줄(`.tc-wish-tile`), 좌석 앞 표는 좌석 상자 안, 쟁반 `max-width` 는 좌·우 좌석을 덮지 않는 값(좌·우 더미·장수는 768px 이하에서 명패 아래 줄) — 겹침은 `tichuShots.mjs` 가 잰다. 검토 표 `docs/plans/tichu-table-polish.md`, 스크린샷 `client/e2e/tichuShots.mjs`.
 - D-290: **대기실 방장 기능** — 봇은 **한 명씩**([＋ 봇 추가] = `POST /api/rooms/{id}/bots?count=1`, 봇 카드 [✕] = `DELETE …/bots/{userId}` — 화면의 일괄 버튼은 없다), **대기실 강퇴**(사람 카드 [✕] → 게임 중과 같은 `POST …/kick` 이 방 상태로 갈린다. `room:{id}:kicked:{userId}` 60초 동안 앉기·관전 `KICKED_FROM_ROOM`, 메타 토픽 `ROOM_MEMBER_KICKED` → 내보내진 화면은 토스트 + 메인), **정원 조절**(설정 "최대 인원 −/＋" = `PUT …/settings` 의 `capacity`, 범위는 방 응답 `minCapacity`~`maxCapacity` — 화면이 게임 규칙으로 범위를 셈하지 말 것, [N명으로 시작]의 최소 인원도 `minCapacity` D-363). 대기실에서 좌석을 바꾸는 것은 Lua 한 번으로(`room_bot_add.lua`·`room_remove_member.lua` — 방장·WAITING 확인 + 좌석 변경. `room_leave.lua` 를 방장 기능에 쓰지 말 것, 시작된 판의 좌석을 당긴다). 대기실 복귀(D-153)는 **방장이 정한 정원**(`lobbyCapacity`)으로 돌아가고 **기다리던 관전자가 한 명이라도 앉게 되면 봇을 모두 뺀다**(`room_return_waiting.lua` — 앉을 관전자가 없으면 봇은 같이 돌아온다. 대기실 입장에서는 봇이 비켜 주지 않는다, D-133 그대로). 방 화면의 재동기화 입장은 `join-or-reconnect?auto=true`(자동) — 강퇴 기록(`room:{id}:kicked_log`)이 있으면 60초 뒤에도 거절한다. 사용자가 누르지 않은 입장 경로를 새로 만들면 `auto` 를 붙일 것. 옵션이 정원 범위를 바꾸면 정원도 범위 안으로 맞춘다(`putOptionFields`).
 - D-174: **방 종류 없음** — 방 만들기는 게임·이름만, 봇은 대기실에서 방장이 **[빈자리 봇으로 채우기]**(`POST /api/rooms/{id}/bots`, 정원까지·준비 없음)·**[봇 빼기]**(`DELETE …/bots`). 봇이 낀 판도 정상 종료면 **봇과 함께 대기실로**(`MatchProgressService` — `fillWithBots` 방만 FINISHED, 봇에겐 끊김 유예 없음). 봇만 남으면 방 소멸·방장은 사람에게(`RoomService.settleBotsAfterHumanChange`). 대기실 시작 줄은 문구 왼쪽·버튼 오른쪽, 참가자 카드 계급은 이름 왼쪽, 원카드! 버튼은 원형.
 - D-262: 원카드 **판은 내용 높이**(늘어나는 행·휴대폰 최소 높이 없음), **내 자리는 판 안 아래 칸의 좌석 이름표**(`OneCardSeat me` — 표식 `.oc-me` 는 카드 비행·연출 기준점이라 유지), **손패도 판 안 맨 아래 행**(`--oc-hand-bg`). 공격 누적은 가운데 "공격 +N" 만, 내 차례는 테두리 빛 + 가운데 "내 차례" 만(내 자리에 차례·공격 배지 금지).
@@ -205,12 +205,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   `.app-shell` 에만 입힌다(`:root` shadcn 변수·게임판 불변), 제목·버튼은 `font-display`(Jua), 메인 게임 묶음은 `features/lobby/gameGroups` 표(없으면 "새로 나온 게임", 맨 끝은 "미출시" `UNRELEASED` + 공개 안 된 게임 — D-366). D-366 — 휴대폰 메인은 "열린 방"·묶음 제목 줄을 눌러 접는다(`features/lobby/HubFold`, 넓은 화면은 접지 않음, 말림 `.hub-fold` 는 17 의 동작 줄이기·motion-off 짝).
   Jua 는 첫 화면 CSS(`styles/index.css`)에 싣지 않는다 — `styles/fonts.ts` 를 `main.tsx` 가 그린 뒤 불러오고, 글꼴은 CSS 에 끼워 넣지 않으며(`vite.config` `assetsInlineLimit`) woff 는 걷는다(`fontsourceWoff2Only`).
   내려앉는 버튼(`.ui-btn:active` translate)은 누르는 동안 위쪽 빈자리를 투명 층(`::before`)으로 메운다 — 위 끝을 누른 click 이 사라지지 않게(`appPopCss.test`·e2e `practice`).
-  **D-362** — 대기실도 B2: 참가자 스티커(`ParticipantCard tone` → `.room-sticker[data-tone]`)·목록 끝 빈자리 칸 하나(그 안에 [＋ 봇 추가] — 자리 없음·판돈 방만 머리 줄)·좌석 순서는 `RoomSettingsPanel` 의 `seatPolicy`·시작 칸은 휴대폰 sticky. 토스트·떠 있는 안내는
+  **D-362** — 대기실도 B2: 참가자 스티커(`ParticipantCard tone` → `.room-sticker[data-tone]`)·목록 끝 빈자리 칸 하나(그 안에 [＋ 봇 추가] — 자리 없을 때만 머리 줄)·좌석 순서는 `RoomSettingsPanel` 의 `seatPolicy`·시작 칸은 휴대폰 sticky. 토스트·떠 있는 안내는
   표식 `ui-toast`·`ui-notice` 로 게임판이 없을 때만 B2 — app-pop.css 의 꼴 규칙은 전부 `html:not(:has(.game-surface))` 머리로 시작한다(`appPopCss.test` 원문 검사).
 - D-153: **다음 판** — 친구 방은 판이 끝나면 대기실로 돌아가고, 판 도중 링크로 들어와 관전하던 사람은 그때 자동으로 앉는다
   (`spectators_since` 순서, 게임 최대 인원까지). 클라는 이 세션이 IN_GAME→WAITING 을 보면 결과 화면을 유지하고 [대기실로](`onBackToRoom`)로
   넘어간다(세 게임 공통). 그 사이 방이 다시 IN_GAME 이 되면(방장이 다음 판 시작) 유지를 풀고 게임판을 **새로 붙인다**(D-327 — `RoomPage` 의 `boardGen` 이 `<Suspense key>`, 같은 게임판을 그대로 두면 reset·resync 가 돌지 않아 지난 결과에 멈춘다). 진행 중 방의 관전 안내는 "이 판이 끝나면 다음 판에 함께해요".
-- D-272(*일부 변경 → D-362*): **대기실은 촘촘하게** — 휴대폰 참가자 카드는 가로 배치 2열(`ParticipantCard` — 아바타 왼쪽, 계급·이름 줄 + 봇/준비·전적 줄 — D-362: lg 만 세로 카드 4열), **방장 표시는 방장 카드 맨 위 띠**(`host-strip` — 이름 아래 배지 금지), "참가자 N/정원" 은 한 줄(D-362 — [＋ 봇 추가]는 목록 끝 빈자리 칸 안, 자리가 없거나 판돈 방일 때만 이 줄 오른쪽에 잠김), 좌석 정책·게임 설정은 "이름 왼쪽·선택지 오른쪽" 한 줄씩(손님은 값만 한 줄 요약), 준비 수는 시작 줄 안. 대기실에서 누르는 것은 높이 40px(`h-10`) 이상 — 휴대폰 폭을 `Separator`·세로 쌓기로 되돌리지 말 것.
+- D-272(*일부 변경 → D-362*): **대기실은 촘촘하게** — 휴대폰 참가자 카드는 가로 배치 2열(`ParticipantCard` — 아바타 왼쪽, 계급·이름 줄 + 봇/준비·전적 줄 — D-362: lg 만 세로 카드 4열), **방장 표시는 방장 카드 맨 위 띠**(`host-strip` — 이름 아래 배지 금지), "참가자 N/정원" 은 한 줄(D-362 — [＋ 봇 추가]는 목록 끝 빈자리 칸 안, 자리가 없을 때만 이 줄 오른쪽에 잠김), 좌석 정책·게임 설정은 "이름 왼쪽·선택지 오른쪽" 한 줄씩(손님은 값만 한 줄 요약), 준비 수는 시작 줄 안. 대기실에서 누르는 것은 높이 40px(`h-10`) 이상 — 휴대폰 폭을 `Separator`·세로 쌓기로 되돌리지 말 것.
 - D-146: 로비(메인) 채팅·색약 모드·메인 헤더 전적 합계 제거. 기본 테마 light. 대기실 참가자는 카드(이 방 게임의 계급·전적 —
   `GET /api/users/{id}/stats` 를 사람마다), 초대 링크는 위쪽 버튼 줄의 버튼 하나. 채팅은 방 안 채팅(`/topic/room/{id}/chat`)만.
 - Phase 18(D-74): 메인 입장은 `join-or-reconnect`(멱등) — 나갔다 재입장
@@ -225,14 +225,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   매치 종료 + 탈주자 `desert_count`+1·lose+1·ELO−(봇 매치는 1/4 만 — D-299,
   예전 D-71 은 제외). 탈주는 합성 `TichuMatchCompleted` 로 기존 `MatchResultRecorder`
   재사용. 패스 카드 선택 UI 는 `arena-actions` 로 통합(로직 불변).
-- D-82(D-81 보정): **방 단위 테이블 칩 내기 모드**(계정 지갑 아님 — 칩을 계정에 안 둠).
-  방 게임 시작 시 전원 동일 칩(`STARTING_STACK` 1000), 매치 종료마다 판돈
-  `{0,10,50,100,500}`(0=없음)이 승팀↔패팀으로 이동(제로섬, 패자 보유분 한도 올인, 봇 매치
-  제외). 다음 판(D-153 대기실 복귀 → 방장 시작)에도 칩 누적, 판돈 미만 보유 시
-  무료 재바이인, 방 나가면 칩 소멸. **stake>0 방은 봇 금지**. 칩은 `room:{id}:chips`
-  (Redis HASH) + `CHIPS_SETTLED` 공개 이벤트(테이블 공개 정보), 정산은 신규 `RoomChipService`.
-  매치 정상 종료는 FINISHED 대신 WAITING 복귀(D-153), 탈주는 FINISHED 유지. 판돈은 Redis
-  room 해시 고정 → `TichuMatchCompleted.stake` 로 정산 전달.
+- D-386(D-81·D-82 폐기): **티츄 판돈(방 단위 테이블 칩 내기) 없음** — 사용자 판단("무의미"). `RoomOption.BETTING`·`RoomChipService`·
+  `room:{id}:chips`·`CHIPS_SETTLED`·`GameContext`/`Room`/`TichuMatchCompleted` 의 `stake`·`INVALID_STAKE`·`STAKED_ROOM_NO_BOTS` 를
+  모두 걷었다. 옛 클라가 보내는 `stake` 는 모르는 필드라 무시하고, Redis 에 남은 방 해시 `stake`·`:chips` 는 읽지 않는다(방 소멸·TTL).
+  다시 만들지 말 것 — 내기를 다시 열려면 새 결정부터.
 - D-133: **초대 링크 = 방 주소 그대로**(`/rooms/{id}`). 대기실 "초대 링크"가 공유창 → 복사 → 선택된 입력란, 서버 `GET /rooms/{id}`(공개 HTML,
   `infra.web.RoomPagePreviewController`)가 빌드된 `index.html` 의 `<!--og:start-->`…`<!--og:end-->` 를 그 방의 미리보기로 바꾼다(표식을 지우지 말 것).
   로그인 안 된 친구는 보호 경로가 실은 `state.from` 으로 로그인·게스트·가입 뒤 그 방으로(`safeReturnPath` — 사이트 안 경로만).

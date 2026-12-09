@@ -150,7 +150,7 @@ class WordTempBotMatchSimulationIT {
     void an_idle_human_with_bots_is_carried_to_the_end_by_the_engine_timer() {
         long human = newUser("wt_idle_");
         Room room = roomService.createRoom(human, "wt-idle", WordTempGameDefinition.ID, TeamPolicy.SEQUENTIAL, true,
-                RoomService.DEFAULT_TARGET_SCORE, /*힌트 제한*/ 1, RoomService.DEFAULT_STAKE, 3);
+                RoomService.DEFAULT_TARGET_SCORE, /*힌트 제한*/ 1, 3);
         assertThat(room.status()).isEqualTo(RoomStatus.IN_GAME);
 
         WordTempState ended = awaitEnded(room, 90);
@@ -185,7 +185,7 @@ class WordTempBotMatchSimulationIT {
         long b = newUser("wt_b_");
         long c = newUser("wt_c_");
         Room created = roomService.createRoom(a, "wt-live", WordTempGameDefinition.ID, TeamPolicy.SEQUENTIAL, false,
-                RoomService.DEFAULT_TARGET_SCORE, /*힌트 제한*/ 120, RoomService.DEFAULT_STAKE, null);
+                RoomService.DEFAULT_TARGET_SCORE, /*힌트 제한*/ 120, null);
         roomService.joinRoom(created.roomId(), b);
         roomService.joinRoom(created.roomId(), c);
         Room room = roomService.startNow(created.roomId(), a);
@@ -339,7 +339,7 @@ class WordTempBotMatchSimulationIT {
     private void runAllBotMatch(int capacity) {
         long hostBotId = bots.getBotIds().get(0);
         Room room = roomService.createRoom(hostBotId, "wt-bot-sim-" + capacity, WordTempGameDefinition.ID,
-                TeamPolicy.SEQUENTIAL, true, RoomService.DEFAULT_TARGET_SCORE, 90, RoomService.DEFAULT_STAKE, capacity);
+                TeamPolicy.SEQUENTIAL, true, RoomService.DEFAULT_TARGET_SCORE, 90, capacity);
         assertThat(room.status()).isEqualTo(RoomStatus.IN_GAME);
         assertThat(room.playerIds()).hasSize(capacity);
         WordTempState ended = awaitEnded(room, 120);
@@ -366,7 +366,7 @@ class WordTempBotMatchSimulationIT {
                 botSeats.add(seat);
             }
         }
-        return new GameContext(room.roomId(), room.playerIds(), 0, 0, botSeats,
+        return new GameContext(room.roomId(), room.playerIds(), 0, botSeats,
                 Map.of(RoomOption.MATCH_LENGTH, "NORMAL", RoomOption.BOT_LEVEL, "NORMAL"), room.turnSeconds());
     }
 

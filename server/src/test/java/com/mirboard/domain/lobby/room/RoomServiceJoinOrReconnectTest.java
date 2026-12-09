@@ -54,7 +54,7 @@ class RoomServiceJoinOrReconnectTest {
             }
         }
         return new Room(ROOM_ID, "방", "ONE_CARD", HOST, status, 4, ids.size(), ids, Set.of(), TeamPolicy.SEQUENTIAL,
-                0L, !botSeats.isEmpty(), List.copyOf(botSeats), 1000, 0, 0, Set.of());
+                0L, !botSeats.isEmpty(), List.copyOf(botSeats), 1000, 0, Set.of());
     }
 
     private void stored(Room... states) {

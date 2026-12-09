@@ -63,7 +63,6 @@ const SNAP = {
   tableView: { hi: 1 },
   privateHand: { seat: 0 },
   disconnectedSeats: [2],
-  chips: { 1: 500 },
 };
 
 function makeSink(applyResult: ApplyEventResult = 'applied') {

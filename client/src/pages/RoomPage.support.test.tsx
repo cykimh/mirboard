@@ -64,7 +64,6 @@ const IN_GAME = {
   spectatorIds: [],
   targetScore: 0,
   turnSeconds: 0,
-  stake: 0,
 } as unknown as Room;
 
 /** 게임 중에 들어와 판이 끝나(WAITING) 결과를 보다가 [대기실로]를 누른다. */

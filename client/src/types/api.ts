@@ -9,7 +9,6 @@ export type GameStatus = 'AVAILABLE' | 'COMING_SOON' | 'DISABLED';
 export type RoomOption =
   | 'TARGET_SCORE'
   | 'TEAMS'
-  | 'BETTING'
   | 'RACE_BUTTON_SIZE'
   | 'RACE_BUTTON_VISIBILITY'
   | 'TEAM_MODE'
@@ -83,8 +82,6 @@ export interface Room {
   targetScore: number;
   /** Phase 13D — 개인 턴 제한 초 (0=끔). */
   turnSeconds: number;
-  /** D-81 — 판돈(가상 칩). 0=내기 없음. 생성 시 고정. */
-  stake: number;
   /** Phase 16(#2) — 대기실에서 준비 완료한 플레이어 id (봇은 자동 포함). D-161 — 친구 방은 표시만(시작은 방장). */
   readyUserIds: number[];
   /** D-161 — 원카드 경쟁 버튼 크기(방 설정). 옛 서버면 없다 — MEDIUM 으로 본다. */
@@ -113,7 +110,6 @@ export type RaceButtonVisibility = 'NORMAL' | 'HARD' | 'VERY_HARD';
 export interface RoomSettingsUpdate {
   turnSeconds?: number;
   targetScore?: number;
-  stake?: number;
   raceButtonSize?: RaceButtonSize;
   raceButtonVisibility?: RaceButtonVisibility;
   /** D-176 — 맵 방 옵션(적은 것만). 정원이 줄어 인원이 넘치면 서버가 `TOO_MANY_PLAYERS`(409). */

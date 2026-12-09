@@ -8,7 +8,7 @@
 [![Deploy](https://github.com/cykimh/mirboard/actions/workflows/deploy.yml/badge.svg)](https://github.com/cykimh/mirboard/actions/workflows/deploy.yml)
 
 Spring Boot 4 / Java 25 · PostgreSQL · Redis · React + TypeScript ·
-서버 테스트 2832건 / 클라 2522건
+서버 테스트 2849건 / 클라 2847건
 
 **라이브**: https://mirboard.fly.dev — 로그인 화면 「게스트로 바로 체험하기」로 가입 없이 들어갈 수 있습니다. 지금 운영에는
 열한 게임(티츄·스컬킹·원카드·얏추·오목·구름항로·씨앗포·담바둑·별자리 수판·낱말 온도·윷마당)이 모두 열려 있습니다(D-184·D-207·D-281·D-287·D-330·D-351 — 얏추의 코드 이름은 `yacht`. 게임마다 설정 한 줄로 닫고 연다).
@@ -172,7 +172,7 @@ record BidsRevealed(Map<Integer, Integer> bids) implements SkullKingEvent {}
   강제: 타입 분리 + 단일 라우팅 지점(폴백 경로 없음).
 - **개인정보 최소화** — `users` 에 email·phone·real_name 등은 **스키마 레벨에서 추가 금지**.
   증거: 칩 잔액을 `users` 에 넣었다가(V6) 원칙 위배로 **DROP 하고**(V7) Redis 방 단위로
-  옮겼습니다. 원칙이 이미 배포된 스키마를 되돌리게 만든 사례입니다.
+  옮겼습니다(그 판돈 기능은 나중에 D-386 에서 통째로 걷었습니다). 원칙이 이미 배포된 스키마를 되돌리게 만든 사례입니다.
 
 ```
 로그인 → 메인(/games) → 대기실(전원 준비) → 게임판

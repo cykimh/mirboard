@@ -45,14 +45,6 @@
     max-width: 52%;
     padding: 8px 10px;
   }
-  /* 좁은 폭 — 좌석 좌우 버튼 간격을 줄여 좌석을 가리지 않게(#6). 긴 닉네임이
-     버튼과 겹치지 않게 간격을 줄인다. */
-  .seat-action-group.left {
-    margin-right: 80px;
-  }
-  .seat-action-group.right {
-    margin-left: 80px;
-  }
   .seat-action-btn {
     min-width: 96px;
     height: 52px;
@@ -117,12 +109,6 @@
     min-width: 96px;
     max-width: 46%;
     padding: 6px 8px;
-  }
-  .seat-action-group.left {
-    margin-right: 58px;
-  }
-  .seat-action-group.right {
-    margin-left: 58px;
   }
   .seat-action-btn {
     min-width: 84px;
@@ -929,10 +915,6 @@
   .tc-theme-lacquer {
     --tc-frame: 3px;
   }
-  .tc-wish-tile {
-    left: 10px;
-    top: 46px;
-  }
   .tc-fx-deal-card {
     width: 22px;
     height: 31px;
@@ -951,7 +933,122 @@
     min-width: 42px;
   }
   .tc-fx-wish-tile {
-    width: 62px;
+    width: 50px;
+    padding: 6px 0 7px;
+  }
+  .tc-fx-wish-tile b {
+    font-size: 1.5rem;
+  }
+  /* D-387 — 가운데 쟁반이 좁다(좌우 좌석 사이 ≈150px): 긴 조합은 더 작은 카드로 촘촘히, 이력 줄·직전 트릭은 한 단계 작게. */
+  .tc-theme-lacquer .table-center-trick .hand-cards.tc-trick-tight .card-chip.tc-card {
+    width: 38px;
+    height: 54px;
+  }
+  .tc-theme-lacquer .table-center-trick .hand-cards.tc-trick-tight {
+    /* 16px 씩 보인다 — 38px 카드의 모서리 표기 폭(37cqw ≈ 14px)이 들어가고, 아홉 장까지 한 줄(≈166px). */
+    --tc-trick-step: -22px;
+  }
+  .tc-trail-item,
+  .tc-trail-more {
+    font-size: 0.64rem;
+    padding: 0 6px;
+  }
+  /* 이력 줄이 쟁반을 넓히지 않게(넓어지면 좌우 좌석의 카드 더미를 덮는다) — 폭은 카드가 정하고 줄은 그 안에서 접힌다. 이름은 접고 팀 색 점만. */
+  .tc-trail {
+    width: 0;
+    min-width: 100%;
+  }
+  .tc-trail-who {
+    display: none;
+  }
+  /* 딜·패 넘기기 단계는 가운데가 비어 있다 — 판을 낮춰 손패와 넘기기 칸이 한 화면에 들어오게. */
+  .tc-theme-lacquer .table-arena.tc-arena-setup {
+    min-height: 300px;
+  }
+  .tc-last-trick {
+    right: 8px;
+    top: 42px;
+    font-size: 0.64rem;
+  }
+  .tc-last-trick.tc-last-trick-top {
+    top: 10px;
+  }
+  .tc-seat-play {
+    max-width: 78px;
+    padding: 0 6px;
+    font-size: 0.64rem;
+  }
+  /* 좌·우 명패는 80px 까지(긴 별명은 말줄임) — 좌석 폭이 정해져야 가운데 쟁반 자리가 남는다. */
+  .tc-theme-lacquer .seat-e .seat-team,
+  .tc-theme-lacquer .seat-w .seat-team {
+    max-width: 80px;
+  }
+  /* 가운데 쟁반 — 좌·우 좌석(≈96px 씩)과 겹치지 않는 폭까지만. 여덟 장 스트레이트(≈150px)가 한 줄에 들어간다. */
+  .tc-theme-lacquer .table-center-trick {
+    max-width: calc(100% - 216px);
+  }
+  .tc-play-actions .seat-action-btn {
+    padding: 0 10px;
+  }
+  /* 세 장~다섯 장 조합도 한 줄에 — 48px 카드 다섯 장이 22px 씩 보이면 136px(쟁반 안쪽 ≈140px). */
+  .tc-theme-lacquer .table-center-trick .hand-cards.tc-trick-snug {
+    flex-wrap: nowrap;
+    gap: 0;
+    padding-left: 26px;
+  }
+  .tc-theme-lacquer .table-center-trick .hand-cards.tc-trick-snug > * {
+    margin-left: -26px;
+  }
+  .tc-pass-well,
+  .tc-pass-well .card-chip.tc-card {
+    width: 44px;
+    height: 62px;
+  }
+  .tc-pass-head {
+    font-size: 0.68rem;
+  }
+}
+
+/* D-387 — ①-2 중간 폭 이하: 가운데 카드는 손패와 같은 48px(넓은 화면만 56px). 아주 좁은 폭은 좌석 앞 표·이력 줄 자리만큼 판을 키운다. */
+@media (max-width: 768px) {
+  .tc-theme-lacquer .table-center-trick .card-chip.tc-card,
+  .tc-theme-lacquer .trick-fly .card-chip.tc-card {
+    width: 48px;
+    height: 68px;
+  }
+  /* 좌·우 좌석의 카드 더미·장수는 아바타 옆(가운데 쪽)이 아니라 명패 아래 줄에 — 옆에 두면 가운데 쟁반이 덮는다(쟁반이 좌석보다 위 층).
+     장수는 가운데 쪽에 온다(왼쪽 좌석 = 더미·장수, 오른쪽 좌석 = 장수·더미). */
+  .tc-theme-lacquer .table-arena .seat-w .seat-cardstack.fan-w,
+  .tc-theme-lacquer .table-arena .seat-e .seat-cardstack.fan-e {
+    position: static;
+    margin: 4px 0 0;
+    flex-direction: row;
+    gap: 4px;
+  }
+  .tc-theme-lacquer .table-arena .seat-w .seat-cardstack.fan-w {
+    flex-direction: row-reverse;
+  }
+  .tc-theme-lacquer .seat-cardstack.fan-w .seat-cardstack-fan,
+  .tc-theme-lacquer .seat-cardstack.fan-e .seat-cardstack-fan {
+    width: auto;
+    height: 28px;
+    align-items: flex-end;
+    transform: none;
+  }
+  .tc-theme-lacquer .table-center-trick {
+    max-width: min(52%, calc(100% - 250px));
+  }
+}
+@media (max-width: 440px) {
+  .tc-theme-lacquer .table-arena:not(.tc-arena-setup) {
+    min-height: 420px;
+  }
+}
+
+/* D-387 — ①-3 마우스가 있는 기기에서만 손패 카드가 떠오른다(손가락 화면은 눌린 채 남는 :hover 가 "선택한 카드"처럼 보였다). */
+@media (hover: hover) {
+  .tc-theme-lacquer .my-hand .card-chip.tc-card:not(.selected):hover {
+    transform: translateY(-5px);
   }
 }
 
@@ -991,6 +1088,9 @@
   :root:not(.motion-forced) .tc-fx-points {
     transform: translate(calc(-50% + var(--tc-tx) * 0.78), calc(-50% + var(--tc-ty) * 0.78));
   }
+  :root:not(.motion-forced) .tc-theme-lacquer .my-hand .card-chip.tc-card {
+    transition: none;
+  }
 }
 
 /* motion-off:begin — 위 동작 줄이기 블록의 짝(D-291). 메뉴에서 연출을 끄면 OS 설정과 무관하게 같은 규칙이 적용된다. 손으로 고치지 말고 위 블록을 고친 뒤 똑같이 맞출 것(motionForced.test 가 대조). */
@@ -1027,6 +1127,9 @@
 }
 :root.motion-off .tc-fx-points {
   transform: translate(calc(-50% + var(--tc-tx) * 0.78), calc(-50% + var(--tc-ty) * 0.78));
+}
+:root.motion-off .tc-theme-lacquer .my-hand .card-chip.tc-card {
+  transition: none;
 }
 /* motion-off:end */
 

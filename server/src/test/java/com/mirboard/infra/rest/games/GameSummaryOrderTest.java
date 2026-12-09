@@ -75,23 +75,23 @@ class GameSummaryOrderTest {
     void room_options_are_emitted_in_declaration_order_regardless_of_set_iteration_order() {
         // LinkedHashSet 은 삽입 순서로 순회한다 — 여기서는 선언 순서의 정확한 역순.
         Set<RoomOption> reversed = new LinkedHashSet<>();
-        reversed.add(RoomOption.BETTING);
+        reversed.add(RoomOption.RACE_BUTTON_SIZE);
         reversed.add(RoomOption.TEAMS);
         reversed.add(RoomOption.TARGET_SCORE);
 
         var summary = GameCatalogController.GameSummary.of(new ShuffledOptionsGame(reversed));
 
         assertThat(summary.supportedRoomOptions())
-                .containsExactly(RoomOption.TARGET_SCORE, RoomOption.TEAMS, RoomOption.BETTING);
+                .containsExactly(RoomOption.TARGET_SCORE, RoomOption.TEAMS, RoomOption.RACE_BUTTON_SIZE);
     }
 
     /** 순서 계약이 enum 선언 순서를 따른다는 것 자체를 못박는다 — 상수를 재배치하면 깨진다. */
     @Test
     void declaration_order_is_the_contract() {
         // D-161 — 원카드 경쟁 버튼 크기가 맨 뒤에 붙었다. D-176 — 맵 옵션 셋이 그 뒤에. D-215 — 판 길이가 맨 뒤에. D-202 — 진행 방식이 그 뒤에.
-        // D-283 — 난이도가 그 뒤에.
+        // D-283 — 난이도가 그 뒤에. D-386 — 판돈(BETTING)을 걷었다.
         assertThat(RoomOption.values())
-                .containsExactly(RoomOption.TARGET_SCORE, RoomOption.TEAMS, RoomOption.BETTING,
+                .containsExactly(RoomOption.TARGET_SCORE, RoomOption.TEAMS,
                         RoomOption.RACE_BUTTON_SIZE, RoomOption.RACE_BUTTON_VISIBILITY,
                         RoomOption.TEAM_MODE, RoomOption.OMOK_RULE, RoomOption.BOT_LEVEL, RoomOption.MATCH_LENGTH,
                         RoomOption.TURN_MODE, RoomOption.DIFFICULTY);

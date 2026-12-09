@@ -2,12 +2,13 @@ import { t } from '@/i18n/messages';
 import { GameMenu } from '@/components/GameMenu';
 import { GameHeaderTitle, SpectatingBadge } from '@/components/game/GameHeaderBadges';
 import type { useVoiceChat } from '@/features/voice/useVoiceChat';
+import { wishLabel } from './ArenaFxLayer';
+import { lacquerTheme } from './tichuTheme';
 
 interface GameTableHeaderProps {
   fillWithBots: boolean;
   botSeats: number[];
   turnSeconds: number;
-  stake: number;
   spectatorCount: number;
   connected: boolean;
   roundNumber: number;
@@ -34,7 +35,7 @@ interface GameTableHeaderProps {
 
 /**
  * 게임판 헤더 — D-186 부터 한 줄 고정: 왼쪽은 핵심 배지(라운드·단계·소원), 오른쪽은 채팅 + ⋮ 메뉴.
- * 방 정보(혼자 연습·턴 제한·판돈·관전·연결)와 설정(사운드·카드 애니·라이트/다크)·이모지·규칙·게임 종료·나가기는 메뉴로 옮겼다.
+ * 방 정보(혼자 연습·턴 제한·관전·연결)와 설정(사운드·카드 애니·라이트/다크)·이모지·규칙·게임 종료·나가기는 메뉴로 옮겼다.
  *
  * chatOpen 은 하단 RoomChat 패널도 읽으므로 호출부가 소유한다. D-87 에서 GameTable 에서 분리.
  */
@@ -42,7 +43,6 @@ export function GameTableHeader({
   fillWithBots,
   botSeats,
   turnSeconds,
-  stake,
   spectatorCount,
   connected,
   roundNumber,
@@ -70,9 +70,10 @@ export function GameTableHeader({
           {t('game.header.round')} {roundNumber}
         </span>
         <span className="gm-badge header-phase">{phaseLabel}</span>
-        {activeWishRank !== null && (
+        {/* D-387 — 옻칠 테마는 걸린 소원을 가운데 쟁반 머리 줄에 그린다(머리 배지는 휴대폰에서 줄을 넘겨 버튼을 밀었다). */}
+        {!lacquerTheme && activeWishRank !== null && (
           <span className="gm-badge">
-            {t('game.header.activeWish')}: {activeWishRank}
+            {t('game.header.activeWish')}: {wishLabel(activeWishRank)}
           </span>
         )}
         {spectator && <SpectatingBadge />}
@@ -89,7 +90,6 @@ export function GameTableHeader({
           info={[
             fillWithBots && `봇과 연습 (봇 ${botSeats.length}명)`,
             turnSeconds > 0 && `턴 제한 ${turnSeconds}초`,
-            stake > 0 && `판돈 ${stake}칩`,
             spectatorCount > 0 && `관전 ${spectatorCount}명`,
             connected ? '연결됨' : '연결 끊김',
           ]}

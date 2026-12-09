@@ -112,7 +112,6 @@ const ROOM: Room = {
   spectatorIds: [],
   targetScore: 1000,
   turnSeconds: 0,
-  stake: 0,
 } as unknown as Room;
 
 function game(id: string, options: RoomOption[]): GameSummary {
@@ -147,7 +146,7 @@ describe('RoomPage — 좌석 정책 라벨 (D-106 정정)', () => {
   });
 
   it('팀이 있는 게임이면 "팀 배정" 으로 부른다', async () => {
-    loadGame.mockResolvedValue(game('TICHU', ['TARGET_SCORE', 'TEAMS', 'BETTING']));
+    loadGame.mockResolvedValue(game('TICHU', ['TARGET_SCORE', 'TEAMS']));
     renderRoom({ gameType: 'TICHU' });
 
     expect(await screen.findByText('팀 배정')).toBeTruthy();
@@ -352,7 +351,7 @@ describe('RoomPage — 종료 전이 후 게임판 유지 (D-120)', () => {
 
   // D-240 — 티츄도 봇 판(fillWithBots)이 끝나 FINISHED 를 받으면 결과 화면(게임판)을 유지한다. [대기실로]는 없다(대기실이 없다).
   it('티츄도 봇 판이 끝나 FINISHED 를 받으면 게임판을 유지하고 roomFinished 를 넘긴다', async () => {
-    loadGame.mockResolvedValue(game('TICHU', ['TARGET_SCORE', 'TEAMS', 'BETTING']));
+    loadGame.mockResolvedValue(game('TICHU', ['TARGET_SCORE', 'TEAMS']));
     const botRoom = {
       gameType: 'TICHU',
       status: 'IN_GAME',
@@ -2017,12 +2016,12 @@ describe('RoomPage — 대기실 봇·강퇴·정원·시작 줄 (D-174·D-290)'
     expect(screen.getByText('최대 인원')).toBeInTheDocument();
   });
 
-  it('판돈 방에는 봇을 앉힐 수 없다고 버튼을 잠근다', async () => {
-    loadGame.mockResolvedValue({ ...game('TICHU', ['TEAMS', 'BETTING', 'TARGET_SCORE']), minPlayers: 4, maxPlayers: 4 });
-    renderRoom(waiting({ gameType: 'TICHU', capacity: 4, minCapacity: 4, maxCapacity: 4, stake: 100 }));
+  it('티츄 방도 봇을 앉힐 수 있다(D-386 — 판돈 방 잠금을 걷었다)', async () => {
+    loadGame.mockResolvedValue({ ...game('TICHU', ['TEAMS', 'TARGET_SCORE']), minPlayers: 4, maxPlayers: 4 });
+    renderRoom(waiting({ gameType: 'TICHU', capacity: 4, minCapacity: 4, maxCapacity: 4 }));
 
-    expect(await screen.findByRole('button', { name: '＋ 봇 추가' })).toBeDisabled();
-    expect(screen.getByText('판돈 방에는 봇을 앉힐 수 없어요')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: '＋ 봇 추가' })).toBeEnabled();
+    expect(screen.queryByText(/판돈/)).toBeNull();
     // 정원 범위가 한 점(티츄 4명)이면 최대 인원 줄이 없다.
     expect(screen.queryByRole('group', { name: '최대 인원' })).toBeNull();
   });
@@ -2185,7 +2184,7 @@ describe('RoomPage — 대기실 입장 연출 (D-333)', () => {
 
 /**
  * D-362 — 대기실 B2(2단계): 참가자 목록 끝에 빈자리 칸 하나("빈자리 N" — 남은 자리 수)를 그리고, 방장의 [＋ 봇 추가]는 그 칸 안으로 옮긴다
- * (버튼 위치 이동 — 이름·동작 그대로, 버튼은 늘 하나). 자리가 없거나 판돈 방이면 버튼은 예전처럼 "참가자" 머리 줄에 잠긴 채 남는다.
+ * (버튼 위치 이동 — 이름·동작 그대로, 버튼은 늘 하나). 자리가 없으면 버튼은 예전처럼 "참가자" 머리 줄에 잠긴 채 남는다.
  */
 describe('RoomPage — 빈자리 칸 (D-362)', () => {
   beforeEach(() => {

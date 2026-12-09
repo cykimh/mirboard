@@ -43,8 +43,6 @@ interface GameTableProps {
   fillWithBots?: boolean;
   /** Phase 13D — 개인 턴 제한 초 (0=끔). 헤더 배지. */
   turnSeconds?: number;
-  /** D-81 — 판돈(가상 칩, 0=내기 없음). 헤더 배지 + 매치 종료 칩 증감 표시. */
-  stake?: number;
   /** 현재 관전자 수 (room.spectatorIds.length). 헤더 배지. */
   spectatorCount?: number;
   /** userId→username 맵. 좌석에 #id 대신 닉네임 표시(없으면 #id 폴백). */
@@ -84,7 +82,6 @@ export function GameTable({
   botSeats = [],
   fillWithBots = false,
   turnSeconds = 0,
-  stake = 0,
   spectatorCount = 0,
   usernames = {},
   onExit,
@@ -189,7 +186,6 @@ export function GameTable({
         fillWithBots={fillWithBots}
         botSeats={botSeats}
         turnSeconds={turnSeconds}
-        stake={stake}
         spectatorCount={spectatorCount}
         connected={connected}
         roundNumber={tableView.roundNumber}
@@ -216,15 +212,11 @@ export function GameTable({
         voiceOf={(uid) => voiceStatusOf(voice, uid)}
         mySeat={m.mySeat}
         myTeam={m.myTeam}
-        myTurn={live && m.myTurn}
         usernames={usernames}
         botSeats={botSeats}
-        stake={stake}
-        chips={m.chips}
         disconnectedSeats={m.disconnectedSeats}
         onKickSeat={onKick && live ? (seat) => onKick(playerIds[seat]) : undefined}
         tiers={tiers}
-        spectator={spectator}
         turnSeconds={turnSeconds}
         isInDealing={live && m.isInDealing}
         isInPassing={live && m.isInPassing}
@@ -234,11 +226,9 @@ export function GameTable({
         fly={fly}
         arenaRef={arenaRef}
         centerTrickRef={centerTrickRef}
-        selectedCards={m.selectedCards}
-        selectedPlayable={m.selectedPlayable}
-        onPass={a.handlePass}
-        onPlay={a.handlePlay}
         onOpenRoundHistory={() => setRoundHistoryOpen(true)}
+        trickPlays={m.trickPlays}
+        lastTrick={m.lastTrick}
       />
 
       <TutorialDialog tutorial={TICHU_TUTORIAL} open={rules.open} onClose={rules.close} />
@@ -276,6 +266,12 @@ export function GameTable({
           onDeclareTichu={a.handleDeclareTichu}
           onDeclareGrandTichu={a.handleDeclareGrandTichu}
           onReady={a.handleReady}
+          myTurn={m.myTurn}
+          canPass={m.myTurn && !!tableView.currentTop}
+          onPass={a.handlePass}
+          onPlay={a.handlePlay}
+          mySeat={m.mySeat}
+          nameOf={(seat) => usernames[playerIds[seat]] ?? `#${playerIds[seat] ?? seat}`}
         />
       )}
 
@@ -286,6 +282,7 @@ export function GameTable({
           received={m.lastReceived}
           playerIds={playerIds}
           usernames={usernames}
+          mySeat={m.mySeat}
           onClose={m.clearReceived}
         />
       )}
@@ -300,6 +297,8 @@ export function GameTable({
       <GiveDragonTrickModal
         open={live && m.mustGiveDragon}
         opponentSeats={opponentSeatsOf(m.mySeat)}
+        mySeat={m.mySeat}
+        nameOf={(seat) => usernames[playerIds[seat]] ?? `#${playerIds[seat] ?? seat}`}
         onConfirm={a.handleGiveDragon}
       />
 
@@ -313,9 +312,6 @@ export function GameTable({
           myTeam={m.myTeam}
           usernames={usernames}
           botSeats={botSeats}
-          stake={stake}
-          chips={m.chips}
-          chipDeltas={m.chipDeltas}
           spectator={spectator}
           onExit={onExit}
           onBackToRoom={onBackToRoom}
@@ -327,11 +323,17 @@ export function GameTable({
         m.roundEnded && (
           <div className="round-ended">
             <h3>{t('round.ended.title')}</h3>
+            {/* D-387 — 점수판과 같은 관점(우리/상대)·같은 색으로, 첫 완주는 좌석 번호가 아니라 이름으로. */}
             <p>
-              Team A {m.roundEnded.teamAScore} : {m.roundEnded.teamBScore} Team B
+              <span className="tc-us">우리 {m.myTeam === 'A' ? m.roundEnded.teamAScore : m.roundEnded.teamBScore}</span>
+              {' : '}
+              <span className="tc-them">상대 {m.myTeam === 'A' ? m.roundEnded.teamBScore : m.roundEnded.teamAScore}</span>
             </p>
             <p>
-              {t('round.ended.firstFinisher')} {m.roundEnded.firstFinisherSeat}
+              첫 완주:{' '}
+              {m.roundEnded.firstFinisherSeat === m.mySeat
+                ? '나'
+                : usernames[playerIds[m.roundEnded.firstFinisherSeat]] ?? `#${m.roundEnded.firstFinisherSeat}`}
             </p>
             <button type="button" className="game-btn game-btn-primary game-btn-sm" onClick={() => m.setRoundEnded(null)}>
               {t('round.ended.continue')}

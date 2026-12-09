@@ -22,8 +22,6 @@ public record Room(
         List<Integer> botSeats,
         int targetScore,
         int turnSeconds,
-        // D-81 — 판돈(가상 칩). 0=내기 없음. 생성 시 고정(불변).
-        int stake,
         // Phase 16(#2) — 대기실에서 준비 완료한 플레이어 id 집합.
         Set<Long> readyUserIds,
         // D-161 — 원카드 경쟁 버튼 크기(SMALL·MEDIUM·LARGE). 방 설정(RoomOption.RACE_BUTTON_SIZE). 없으면 MEDIUM.
@@ -47,21 +45,21 @@ public record Room(
     /** D-290 이전 모양(정원 범위 없음) — 범위는 지금 정원 한 점. */
     public Room(String roomId, String name, String gameType, long hostId, RoomStatus status, int capacity,
                 int playerCount, List<Long> playerIds, Set<Long> spectatorIds, TeamPolicy teamPolicy, long createdAt,
-                boolean fillWithBots, List<Integer> botSeats, int targetScore, int turnSeconds, int stake,
+                boolean fillWithBots, List<Integer> botSeats, int targetScore, int turnSeconds,
                 Set<Long> readyUserIds, String raceButtonSize, String raceButtonVisibility,
                 Map<RoomOption, String> options) {
         this(roomId, name, gameType, hostId, status, capacity, playerCount, playerIds, spectatorIds, teamPolicy,
-                createdAt, fillWithBots, botSeats, targetScore, turnSeconds, stake, readyUserIds,
+                createdAt, fillWithBots, botSeats, targetScore, turnSeconds, readyUserIds,
                 raceButtonSize, raceButtonVisibility, options, capacity, capacity);
     }
 
     /** D-176 이전 모양(방 옵션 맵 없음). */
     public Room(String roomId, String name, String gameType, long hostId, RoomStatus status, int capacity,
                 int playerCount, List<Long> playerIds, Set<Long> spectatorIds, TeamPolicy teamPolicy, long createdAt,
-                boolean fillWithBots, List<Integer> botSeats, int targetScore, int turnSeconds, int stake,
+                boolean fillWithBots, List<Integer> botSeats, int targetScore, int turnSeconds,
                 Set<Long> readyUserIds, String raceButtonSize, String raceButtonVisibility) {
         this(roomId, name, gameType, hostId, status, capacity, playerCount, playerIds, spectatorIds, teamPolicy,
-                createdAt, fillWithBots, botSeats, targetScore, turnSeconds, stake, readyUserIds,
+                createdAt, fillWithBots, botSeats, targetScore, turnSeconds, readyUserIds,
                 raceButtonSize, raceButtonVisibility, Map.of());
     }
 
@@ -75,10 +73,10 @@ public record Room(
     /** D-161 이전 모양(버튼 크기·찾기 난이도 없음) — 기본 MEDIUM·NORMAL. */
     public Room(String roomId, String name, String gameType, long hostId, RoomStatus status, int capacity,
                 int playerCount, List<Long> playerIds, Set<Long> spectatorIds, TeamPolicy teamPolicy, long createdAt,
-                boolean fillWithBots, List<Integer> botSeats, int targetScore, int turnSeconds, int stake,
+                boolean fillWithBots, List<Integer> botSeats, int targetScore, int turnSeconds,
                 Set<Long> readyUserIds) {
         this(roomId, name, gameType, hostId, status, capacity, playerCount, playerIds, spectatorIds, teamPolicy,
-                createdAt, fillWithBots, botSeats, targetScore, turnSeconds, stake, readyUserIds,
+                createdAt, fillWithBots, botSeats, targetScore, turnSeconds, readyUserIds,
                 DEFAULT_RACE_BUTTON_SIZE, DEFAULT_RACE_BUTTON_VISIBILITY, Map.of());
     }
 
@@ -86,7 +84,7 @@ public record Room(
     public Room withSpectatorIds(Set<Long> newSpectatorIds) {
         return new Room(roomId, name, gameType, hostId, status, capacity, playerCount,
                 playerIds, newSpectatorIds, teamPolicy, createdAt, fillWithBots, botSeats,
-                targetScore, turnSeconds, stake, readyUserIds, raceButtonSize, raceButtonVisibility, options,
+                targetScore, turnSeconds, readyUserIds, raceButtonSize, raceButtonVisibility, options,
                 minCapacity, maxCapacity);
     }
 }

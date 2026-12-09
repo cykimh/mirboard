@@ -84,12 +84,11 @@ public final class TichuGameDefinition implements GameDefinition {
     }
 
     /**
-     * D-106 — 세 옵션을 모두 쓰는 유일한 게임이다. 목표 점수로 매치가 끝나고(라운드 수 무제한),
-     * 2:2 팀전이라 팀 배정이 있고, 칩 정산이 팀 승패에 묶여 있어 내기가 성립한다.
+     * D-106 — 목표 점수로 매치가 끝나고(라운드 수 무제한), 2:2 팀전이라 팀 배정이 있다. 판돈(내기)은 D-386 에서 걷었다.
      */
     @Override
     public Set<RoomOption> supportedRoomOptions() {
-        return EnumSet.of(RoomOption.TARGET_SCORE, RoomOption.TEAMS, RoomOption.BETTING);
+        return EnumSet.of(RoomOption.TARGET_SCORE, RoomOption.TEAMS);
     }
 
     @Override

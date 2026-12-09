@@ -87,7 +87,7 @@ class RoomPagePreviewControllerTest {
     private static Room room(String name, String gameType, int playerCount) {
         List<Long> players = List.of(HOST_ID, 3L, 4L).subList(0, playerCount);
         return new Room(ROOM_ID, name, gameType, HOST_ID, RoomStatus.WAITING, 4, playerCount, players,
-                Set.of(), TeamPolicy.SEQUENTIAL, 0L, false, List.of(), 1000, 0, 0, Set.of());
+                Set.of(), TeamPolicy.SEQUENTIAL, 0L, false, List.of(), 1000, 0, Set.of());
     }
 
     private MockMvc mvc(IndexHtmlTemplate template) {

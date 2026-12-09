@@ -6,7 +6,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
 import com.mirboard.domain.lobby.auth.AuthPrincipal;
-import com.mirboard.domain.lobby.room.RoomChipStore;
 import com.mirboard.domain.lobby.room.RoomService;
 import com.mirboard.domain.lobby.room.TeamPolicy;
 import com.mirboard.infra.bot.GameProgressKick;
@@ -28,25 +27,25 @@ class RoomControllerCreateDefaultsTest {
 
     private final RoomService rooms = mock(RoomService.class);
     private final RoomController controller = new RoomController(rooms, mock(GameEngineProvider.class),
-            mock(RoomSeq.class), mock(DesertionService.class), mock(RoomPresence.class), mock(RoomChipStore.class),
+            mock(RoomSeq.class), mock(DesertionService.class), mock(RoomPresence.class),
             mock(GameAbortService.class), mock(RoomActionLock.class), mock(GameProgressKick.class),
             mock(TurnTimeoutScheduler.class));
 
     @Test
     void omitted_capacity_and_turn_limit_reach_the_service_as_omitted() {
         controller.create(new AuthPrincipal(10L, "me"),
-                new RoomController.CreateRequest("방", "ONE_CARD", null, null, null, null, null, null));
+                new RoomController.CreateRequest("방", "ONE_CARD", null, null, null, null, null));
 
         verify(rooms).createRoom(eq(10L), eq("방"), eq("ONE_CARD"), eq(TeamPolicy.SEQUENTIAL), eq(false),
-                eq(RoomService.DEFAULT_TARGET_SCORE), isNull(), eq(RoomService.DEFAULT_STAKE), isNull());
+                eq(RoomService.DEFAULT_TARGET_SCORE), isNull(), isNull());
     }
 
     @Test
     void sent_choices_pass_through_unchanged() {
         controller.create(new AuthPrincipal(10L, "me"),
-                new RoomController.CreateRequest("방", "ONE_CARD", null, null, null, 60, null, 5));
+                new RoomController.CreateRequest("방", "ONE_CARD", null, null, null, 60, 5));
 
         verify(rooms).createRoom(eq(10L), eq("방"), eq("ONE_CARD"), eq(TeamPolicy.SEQUENTIAL), eq(false),
-                eq(RoomService.DEFAULT_TARGET_SCORE), eq(60), eq(RoomService.DEFAULT_STAKE), eq(5));
+                eq(RoomService.DEFAULT_TARGET_SCORE), eq(60), eq(5));
     }
 }

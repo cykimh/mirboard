@@ -69,7 +69,7 @@ export function CreateRoomModal({
     if (!selectedGame) return;
     setCreating(true);
     try {
-      // D-161 — 턴 제한·목표 점수·판돈은 보내지 않는다(서버가 게임 선언 기본으로 열고 대기실에서 방장이 바꾼다).
+      // D-161 — 턴 제한·목표 점수는 보내지 않는다(서버가 게임 선언 기본으로 열고 대기실에서 방장이 바꾼다).
       // 정원 규칙(D-143·D-176)은 `createCapacity` — 메인 카드 [참여하기](D-189)와 같이 쓴다.
       const room = await roomsApi.create(token, roomName, selectedGame.toUpperCase(), {
         capacity: createCapacity(game),

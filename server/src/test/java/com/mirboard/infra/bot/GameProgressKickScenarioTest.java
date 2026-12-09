@@ -131,10 +131,10 @@ class GameProgressKickScenarioTest {
     @SuppressWarnings("unchecked")
     void wire(List<Long> players, List<Integer> botSeats, int turnSeconds) {
         room = new Room(ROOM, "방", "ONE_CARD", players.get(0), RoomStatus.IN_GAME, players.size(), players.size(),
-                players, Set.of(), TeamPolicy.SEQUENTIAL, 0L, !botSeats.isEmpty(), botSeats, 1000, turnSeconds, 0,
+                players, Set.of(), TeamPolicy.SEQUENTIAL, 0L, !botSeats.isEmpty(), botSeats, 1000, turnSeconds,
                 Set.of());
         when(roomService.getRoom(ROOM)).thenAnswer(i -> room);
-        GameContext ctx = new GameContext(ROOM, players, 1000, 0, botSeats);
+        GameContext ctx = new GameContext(ROOM, players, 1000, botSeats);
         when(engines.forRoom(any())).thenAnswer(i ->
                 new OneCardGameEngine(ctx, store, clock, new Random(7), RaceSettings.DEFAULT, publisher));
         GameDefinition def = mock(GameDefinition.class);

@@ -149,7 +149,6 @@ export interface SkullKingResyncResponse {
   tableView: SkullKingTableView;
   privateHand: SkullKingPrivateView | null;
   disconnectedSeats: number[];
-  chips: Record<number, number> | null;
 }
 
 // ---------- 이벤트 payload ----------

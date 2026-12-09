@@ -41,9 +41,9 @@ export function useGameTableModel({ playerIds, myUserId }: UseGameTableModelArgs
   const matchEnded = useTichuStore((s) => s.matchEnded);
   const roundHistory = useTichuStore((s) => s.roundHistory);
   const disconnectedSeats = useTichuStore((s) => s.disconnectedSeats);
-  const chips = useTichuStore((s) => s.chips);
-  const chipDeltas = useTichuStore((s) => s.chipDeltas);
   const lastReceived = useTichuStore((s) => s.lastReceived);
+  const trickPlays = useTichuStore((s) => s.trickPlays);
+  const lastTrick = useTichuStore((s) => s.lastTrick);
   const clearReceived = useTichuStore((s) => s.clearReceived);
   const setError = useTichuStore((s) => s.setError);
   const setRoundEnded = useTichuStore((s) => s.setRoundEnded);
@@ -112,10 +112,9 @@ export function useGameTableModel({ playerIds, myUserId }: UseGameTableModelArgs
   );
   const handCards = useMemo(
     () =>
-      isInPassing && !iAmPassSubmitted
-        ? orderedHand.filter((c) => !assignedPassKeys.has(cardKey(c)))
-        : orderedHand,
-    [orderedHand, isInPassing, iAmPassSubmitted, assignedPassKeys],
+      // D-387 — 낸 뒤에도 넘긴 세 장은 손패에서 빼 둔다(아래 "넘긴 카드" 칸에 보인다 — 같은 카드가 두 곳에 보이지 않게).
+      isInPassing ? orderedHand.filter((c) => !assignedPassKeys.has(cardKey(c))) : orderedHand,
+    [orderedHand, isInPassing, assignedPassKeys],
   );
 
   const phaseLabel =
@@ -149,9 +148,9 @@ export function useGameTableModel({ playerIds, myUserId }: UseGameTableModelArgs
     matchEnded,
     roundHistory,
     disconnectedSeats,
-    chips,
-    chipDeltas,
     lastReceived,
+    trickPlays,
+    lastTrick,
     // 스토어 액션
     toggleCardSelection,
     clearSelection,
