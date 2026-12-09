@@ -198,7 +198,54 @@ describe('31-yutmadang-table.css — 힘 게이지·낙·입체 가락·카드 �
     expect(ruleBody('.ym-card-wiggle')).not.toMatch(/infinite/);
     const glow = ruleBody('.ym-card-ready::after');
     expect(glow).toMatch(/ym-glow/);
-    expect(ruleBody('.ym-card-now')).toMatch(/position:\s*absolute/);
+    // D-385 — "지금!" 표는 [쓰기]가 대신한다
+    expect(css).not.toMatch(/ym-card-now/);
+  });
+});
+
+describe('31-yutmadang-table.css — 카드 줄 위로·[쓰기]·알림 (D-385)', () => {
+  it('내 카드 칸은 한 줄 두 칸·고정 높이(휴대폰에서도 납작하게 — 64px 미만)', () => {
+    expect(ruleBody('.ym-hand')).toMatch(/grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/);
+    const h = Number(/(?:^|[;\s])height:\s*(\d+)px/.exec(ruleBody('.ym-hand .ym-card, .ym-card-slot'))![1]);
+    expect(h).toBeLessThan(64);
+    expect(h).toBeGreaterThanOrEqual(52);
+    expect(ruleBody('.ym-hand .ym-card-name')).toMatch(/text-overflow:\s*ellipsis/);
+  });
+
+  it('[쓰기]는 카드 위 겹침 층이고 누를 높이가 40px 이상', () => {
+    const use = ruleBody('.ym-card-use');
+    expect(use).toMatch(/position:\s*absolute/);
+    expect(Number(/(?:^|[;\s])height:\s*(\d+)px/.exec(use)![1])).toBeGreaterThanOrEqual(40);
+    expect(ruleBody('.ym-hand-cell')).toMatch(/position:\s*relative/);
+    expect(ruleBody('.ym-hand .ym-card.ym-card-has-use')).toMatch(/padding-right:\s*\d+px/);
+  });
+
+  it('알림 띠·안내 띠는 카드 줄 흐름 밖(줄 높이 불변), 알림 띠는 누름 통과, 안내 띠의 [그만]은 44px', () => {
+    const alert = ruleBody('.ym-hand-alert');
+    expect(alert).toMatch(/position:\s*absolute/);
+    expect(alert).toMatch(/pointer-events:\s*none/);
+    expect(ruleBody('.ym-hand')).toMatch(/position:\s*relative/);
+    expect(ruleBody('.ym-hand-guide')).toMatch(/position:\s*absolute;[^}]*inset:\s*0/);
+    expect(ruleBody('.ym-hand-guide .ym-hand-guide-stop')).toMatch(/min-height:\s*44px/);
+    // 처음엔 크게, 그 뒤 작게 — 크기는 transform 만
+    expect(alert).toMatch(/transform:\s*translateX\(-50%\) scale\(0\.\d+\)/);
+    expect(ruleBody('.ym-hand-alert.ym-hand-alert-fresh')).toMatch(/transform:\s*translateX\(-50%\) scale\(1\.\d+\)/);
+  });
+
+  it('새 연출(칸 흔들림·알림 띠 등장)은 transform·opacity 만, 칸 빛·[쓰기] 빛은 겹침 층 투명도 맥박', () => {
+    for (const name of ['ym-card-wiggle', 'ym-alert-pop']) {
+      const props = [...keyframes(name).matchAll(/([a-z-]+)\s*:/g)].map((m) => m[1]);
+      for (const p of props) expect(['transform', 'opacity'], `${name}: ${p}`).toContain(p);
+    }
+    expect(ruleBody('.ym-hand-ready::before')).toMatch(/animation:\s*ym-ring/);
+    expect(ruleBody('.ym-card-use::after')).toMatch(/animation:\s*ym-ring/);
+    expect(keyframes('ym-card-wiggle')).toMatch(/scale\(1\.0\d\)/); // D-383 보다 크게
+  });
+
+  it('17 의 동작 줄이기 블록과 motion-off 짝이 [쓰기] 눌림의 자리 옮김을 뺀다', () => {
+    for (const head of [':root:not(.motion-forced) ', ':root.motion-off ']) {
+      expect(responsiveCssSource, head + '.ym-card-use:active').toContain(head + '.ym-card-use:active');
+    }
   });
 });
 

@@ -131,6 +131,11 @@ export interface YutMadangRoomState {
   /** 고른 말(판 위면 말 번호, 대기 말이면 −1 = "새 말"). */
   selected: number | null;
   targeting: Targeting | null;
+  /**
+   * D-385 — [쓰기]로 "들고" 있는 옮길 때 카드(연날리기·지름길 열쇠·참먹이). 들고 있으면 그 카드로 움직일 수 있는 말만 빛나고
+   * 말을 고르면 그 카드의 갈 곳(서버 `cardMoves`)만 뜬다. 말 고르기(`select`)는 들고 있음을 유지하고, 대상 고르기·이벤트는 비운다.
+   */
+  holding: YutCard | null;
   pendingAt: number | null;
   resyncNonce: number;
 
@@ -148,12 +153,14 @@ export interface YutMadangActions {
   setError: (message: string | null, sticky?: boolean) => void;
   select: (piece: number | null) => void;
   startTargeting: (t: Targeting | null) => void;
+  /** D-385 — 옮길 때 카드를 들거나(null 이면) 내려놓는다. 고른 말·대상 고르기는 비운다. */
+  hold: (card: YutCard | null) => void;
   markPending: () => void;
   clearPending: () => void;
   requestResync: () => void;
 }
 
-const UI_CLEAR = { selected: null, targeting: null } as const;
+const UI_CLEAR = { selected: null, targeting: null, holding: null } as const;
 
 const INITIAL: YutMadangRoomState = {
   roomId: null,
@@ -522,7 +529,11 @@ export const useYutMadangStore = create<YutMadangRoomState & YutMadangActions>((
   },
 
   startTargeting(t) {
-    set({ targeting: t, selected: null });
+    set({ targeting: t, selected: null, holding: null });
+  },
+
+  hold(card) {
+    set({ holding: card, selected: null, targeting: null });
   },
 
   markPending() {

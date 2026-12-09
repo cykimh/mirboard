@@ -7,8 +7,8 @@ import { CardEmblem, GROUP_KEY } from './yutMadangArt';
  * 카드 한 장 — 갈래 색 띠 + 문양, 이름 + 갈래(D-379 — 앞면은 이것만). `detail` 이면 쓰는 때·설명까지(시작·복 칸 고르기처럼 견줘 골라야 하는 곳).
  * 누를 수 있을 때만 버튼.
  *
- * <p>`ready`(D-383) — 지금 쓸 수 있는 내 카드. 이 값이 켜지는 순간 카드가 한 번 흔들리고(`ym-card-wiggle` — 클래스가 붙을 때 한 번 도는
- * CSS 연출) 그 뒤 은은하게 빛나며(`ym-card-ready` 의 겹침 층 투명도), 카드 위에 작게 "지금!" 표. 꺼지면 모두 사라진다.
+ * <p>`ready`(D-383) — 지금 쓸 수 있는 내 카드: 안쪽 빛(`ym-card-ready` 의 겹침 층 투명도). 흔들림·바깥 빛 맥박·[쓰기]는 손의 칸
+ * {@link YutHandCard} 가 맡는다(D-385 — "지금!" 표는 [쓰기] 버튼이 대신한다). `hasUse` 면 오른쪽에 [쓰기] 자리를 비운다.
  */
 export function YutCardFace({
   card,
@@ -18,6 +18,7 @@ export function YutCardFace({
   small = false,
   detail = false,
   ready = false,
+  hasUse = false,
 }: {
   card: CardId;
   usable?: boolean;
@@ -27,13 +28,15 @@ export function YutCardFace({
   detail?: boolean;
   /** 지금 쓸 수 있음 알림(D-383 — 내 차례의 내 손만). */
   ready?: boolean;
+  /** 카드 위에 [쓰기]가 얹혀 있다(D-385 — 오른쪽 자리를 비운다). */
+  hasUse?: boolean;
 }) {
   const info = CARD_INFO[card];
   const cls = `ym-card ym-card-g-${GROUP_KEY[info.group]} ym-card-${info.group === '역전' ? 'turn' : info.timing.toLowerCase()}${
     usable ? ' ym-card-usable' : ''
   }${active ? ' ym-card-active' : ''}${small ? ' ym-card-small' : ''}${detail ? ' ym-card-detail' : ''}${
-    ready ? ' ym-card-ready ym-card-wiggle' : ''
-  }`;
+    ready ? ' ym-card-ready' : ''
+  }${hasUse ? ' ym-card-has-use' : ''}`;
   const body = (
     <>
       <span className="ym-card-art">
@@ -47,7 +50,6 @@ export function YutCardFace({
         </span>
       </span>
       {detail && <span className="ym-card-text">{info.text}</span>}
-      {ready && <span className="ym-card-now">지금!</span>}
     </>
   );
   if (onPick) {
@@ -59,6 +61,66 @@ export function YutCardFace({
   }
   return <div className={cls}>{body}</div>;
 }
+
+/**
+ * 내 손의 카드 한 칸(D-385) — 카드 몸통(누르면 설명 창)과, 지금 쓸 수 있으면 카드 위 오른쪽의 큰 [쓰기](누르면 설명 창 없이 바로 —
+ * 보내는 길은 게임판의 `pickCard` 하나). 쓸 수 있게 되는 순간 칸 전체가 한 번 크게 흔들리고(`ym-card-wiggle` — 클래스가 붙을 때 한 번)
+ * 칸 테두리 빛이 맥박친다(`ym-hand-ready` 의 겹침 층 투명도). 보내고 기다리는 동안(`usable` 꺼짐)에는 [쓰기]가 흐려지기만 한다(자리 유지).
+ */
+export function YutHandCard({
+  card,
+  usable,
+  ready,
+  active,
+  onOpen,
+  onUse,
+}: {
+  card: CardId;
+  usable: boolean;
+  ready: boolean;
+  active: boolean;
+  onOpen: () => void;
+  onUse: () => void;
+}) {
+  const info = CARD_INFO[card];
+  const showUse = ready && info.timing !== 'HELD';
+  return (
+    <div className={`ym-hand-cell${ready ? ' ym-hand-ready ym-card-wiggle' : ''}`}>
+      <YutCardFace card={card} usable={usable} ready={ready} active={active} hasUse={showUse} onPick={onOpen} />
+      {showUse && (
+        <button
+          type="button"
+          className="ym-card-use"
+          aria-disabled={!usable || undefined}
+          title={`${info.name} 바로 쓰기`}
+          onClick={onUse}
+        >
+          쓰기
+        </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * 대상 고르기·카드 들기 동안 카드 줄 자리에 덮이는 안내 띠의 글(D-385). 대상이 무엇인지 한 줄로 — 대상 목록은 서버가 준 값.
+ * `first`(널뛰기)·`picked`(들고 있는 카드로 말을 골랐나)에 따라 다음에 누를 것을 말한다.
+ */
+export function cardGuideText(card: CardId, { first = null, picked = false }: { first?: number | null; picked?: boolean } = {}): string {
+  const name = CARD_INFO[card].name;
+  if (CARD_INFO[card].timing === 'MOVE') return picked ? `${name} — 빛나는 갈 곳을 누르세요` : `${name} — 함께 옮길 말을 누르세요`;
+  if (card === 'NEOLTTWIGI') return first === null ? '널뛰기 — 자리를 바꿀 내 말뭉치를 누르세요' : '널뛰기 — 자리를 바꿀 상대 말뭉치를 누르세요';
+  return `${name} — ${TARGET_GUIDE[card] ?? '대상을 누르세요'}`;
+}
+
+const TARGET_GUIDE: Partial<Record<CardId, string>> = {
+  JULDARIGI: '당길 상대 말을 누르세요',
+  JANGSEUNG: '장승을 세울 칸을 누르세요',
+  KKACHI: '이름표의 [까치 소식 보내기]를 누르세요',
+  BUJEOK: '지킬 내 말을 누르세요',
+  SUMBAKKOKJIL: '숨길 내 말을 누르세요',
+  GOSSAUM: '겨룰 내 말을 누르세요',
+};
 
 /** 쓰는 때별 안내(D-379 — 설명 창의 [쓰기]가 꺼진 까닭). */
 const TIMING_HINT: Record<(typeof CARD_INFO)[CardId]['timing'], string> = {
