@@ -2,10 +2,9 @@ import type { Tier } from '@/api/users';
 import { TierBadge } from '@/components/TierBadge';
 import type { MutableRefObject } from 'react';
 import { t } from '@/i18n/messages';
-import type { Card, TableView } from '@/types/tichu';
+import type { TableView } from '@/types/tichu';
 import { cardKey } from '@/types/tichu';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { ArenaChatBubbles } from './ArenaChatBubbles';
 import { comboLabel } from './handType';
 import { CardChip } from './CardChip';
@@ -26,7 +25,6 @@ interface TableArenaProps {
   playerIds: number[];
   mySeat: number;
   myTeam: 'A' | 'B';
-  myTurn: boolean;
   usernames: Record<number, string>;
   /** D-156 — 좌석 사람의 음성 대화 상태(참여 중 on / 나와 연결 실패 failed). */
   voiceOf?: (userId: number) => 'on' | 'failed' | undefined;
@@ -36,7 +34,6 @@ interface TableArenaProps {
   onKickSeat?: (seat: number) => void;
   /** D-166 — userId → 계급(봇·게스트 없음). 좌석 이름 배지 앞 아이콘. */
   tiers?: Record<number, Tier>;
-  spectator: boolean;
   turnSeconds: number;
   isInDealing: boolean;
   isInPassing: boolean;
@@ -48,10 +45,6 @@ interface TableArenaProps {
   fly: FlyState | null;
   arenaRef: MutableRefObject<HTMLDivElement | null>;
   centerTrickRef: MutableRefObject<HTMLDivElement | null>;
-  selectedCards: Card[];
-  selectedPlayable: boolean;
-  onPass: () => void;
-  onPlay: () => void;
   /** D-108 — 점수 칩 클릭 → 라운드별 점수 내역. */
   onOpenRoundHistory: () => void;
   /** D-387 — 이번 트릭 이력(공개 이벤트로 모은 것)과 직전 트릭 요약. */
@@ -61,7 +54,7 @@ interface TableArenaProps {
 
 /**
  * 경기장(.table-arena) — 좌석 4개(본인 시점 회전), 중앙 트릭, 비행 카드 오버레이,
- * 스코어보드, 턴 카운트다운, 채팅 말풍선/이모지, 내 좌석 양옆 패스/내기 버튼.
+ * 스코어보드, 턴 카운트다운, 채팅 말풍선/이모지. 패스·내기 버튼은 손패 아래 액션 바(`MyHandPanel`)에 있다(D-387).
  *
  * D-87 에서 GameTable 에서 분리. 마크업·클래스명·조건 모두 이동 전과 동일하다.
  * arenaRef/centerTrickRef 는 비행 애니 좌표 계산의 앵커라 훅과 같은 ref 를 써야 한다.
@@ -71,14 +64,12 @@ export function TableArena({
   playerIds,
   mySeat,
   myTeam,
-  myTurn,
   usernames,
   voiceOf,
   botSeats,
   disconnectedSeats,
   onKickSeat,
   tiers = {},
-  spectator,
   turnSeconds,
   isInDealing,
   isInPassing,
@@ -88,10 +79,6 @@ export function TableArena({
   fly,
   arenaRef,
   centerTrickRef,
-  selectedCards,
-  selectedPlayable,
-  onPass,
-  onPlay,
   onOpenRoundHistory,
   trickPlays = [],
   lastTrick = null,
@@ -107,6 +94,14 @@ export function TableArena({
   const showTrickLog = lacquerTheme && isInPlaying;
   const trickMarks = showTrickLog ? seatTrickMarks(trickPlays) : {};
   const nameOf = (seat: number) => (seat === mySeat ? '나' : usernames[playerIds[seat]] ?? `#${playerIds[seat] ?? seat}`);
+  // D-387 — 걸려 있는 소원은 가운데 쟁반의 머리 줄에 둔다(판 위에 따로 띄우면 카드·좌석과 겹친다).
+  const wishChip =
+    lacquerTheme && isInPlaying && tableView.activeWishRank !== null ? (
+      <span className="tc-wish-tile" role="status" aria-label={`소원 ${wishLabel(tableView.activeWishRank)}`}>
+        <small>소원</small>
+        <b>{wishLabel(tableView.activeWishRank)}</b>
+      </span>
+    ) : null;
   return (
     <div className={`table-arena ${arenaTint}${shake}${lacquerTheme && (isInDealing || isInPassing) ? ' tc-arena-setup' : ''}`} ref={arenaRef}>
       {playerIds.map((uid, seat) => {
@@ -205,6 +200,7 @@ export function TableArena({
                     {t('phoenix.singleBadge')}
                   </Badge>
                 )}
+                {wishChip}
               </div>
               <div
                 // 새 play 마다 key 변경 → 리마운트로 등장 애니 재생. 토글 ON 일 때만.
@@ -236,7 +232,10 @@ export function TableArena({
               )}
             </>
           ) : (
-            <p className="trick-empty">{t('trick.leadWaiting')}</p>
+            <>
+              <p className="trick-empty">{t('trick.leadWaiting')}</p>
+              {wishChip}
+            </>
           )}
           {showTrickLog && <TrickTrail plays={trickPlays} mySeat={mySeat} nameOf={nameOf} />}
         </div>
@@ -288,13 +287,6 @@ export function TableArena({
           상대 {theirScore}
         </span>
       </button>
-      {lacquerTheme && isInPlaying && tableView.activeWishRank !== null && (
-        // D-241 — 걸려 있는 소원 숫자를 경기장 안 작은 패로(머리 줄 글자는 휴대폰에서 눈에 잘 안 띈다).
-        <div className="tc-wish-tile" role="status" aria-label={`소원 ${wishLabel(tableView.activeWishRank)}`}>
-          <small>소원</small>
-          <b>{wishLabel(tableView.activeWishRank)}</b>
-        </div>
-      )}
       {showTrickLog && <LastTrickNote last={lastTrick} mySeat={mySeat} nameOf={nameOf} top={turnSeconds <= 0} />}
       {lacquerTheme && (
         <ArenaFxLayer
@@ -309,38 +301,6 @@ export function TableArena({
       )}
       <ArenaChatBubbles playerIds={playerIds} mySeat={mySeat} />
       <ReactionFloats mySeat={mySeat} />
-      {/* 패스/취소(좌) · 내기(우)를 내 좌석 양옆에(요청: 내기↔패스 좌우 스왑). 왼쪽
-          그룹은 우측앵커라 패스를 안쪽(중앙 쪽)·취소를 바깥(왼쪽)에 둔다. 내기는
-          "진짜로 낼 수 있을 때만" 활성(selectedPlayable). 두 그룹을 좌석 바깥으로
-          앵커해 취소가 늘어도 좌석/버튼을 침범하지 않는다. */}
-      {!spectator && isInPlaying && (
-        <div className="arena-seat-actions" aria-label="내 차례 액션">
-          <div className="seat-action-group left">
-            <Button
-              type="button"
-              className="seat-action-btn pass"
-              variant="secondary"
-              onClick={onPass}
-              disabled={!myTurn || !tableView.currentTop}
-            >
-              {t('play.action.pass')}
-            </Button>
-          </div>
-          <div className="seat-action-group right">
-            <Button
-              type="button"
-              className="seat-action-btn play"
-              onClick={onPlay}
-              disabled={!myTurn || !selectedPlayable}
-            >
-              {t('play.action.play')}
-              {selectedCards.length > 0
-                ? ` (${selectedCards.length}${t('seat.handCardsSuffix')})`
-                : ''}
-            </Button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

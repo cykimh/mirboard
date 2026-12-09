@@ -46,7 +46,6 @@
   left: 50%;
   bottom: 24px;
   transform: translateX(-50%);
-  /* #2 — 내 좌석 콘텐츠(아바타/스택)를 액션 버튼(z16) 위로 — 혹시 모를 겹침 안전장치. */
   z-index: 17;
 }
 
@@ -90,41 +89,7 @@
   transform: translateY(-50%);
 }
 
-/* #6 — 내기(좌)/패스(우)를 내 좌석(seat-s) 양옆에 누르기 쉽게. 두 그룹을 중앙에서
-   바깥으로 앵커: 왼쪽 그룹은 오른쪽 끝을, 오른쪽 그룹은 왼쪽 끝을 좌석 옆에 고정하고
-   바깥으로 자란다 → 패스 우측 취소 버튼이 늘어도 좌석/내기 버튼을 침범하지 않는다.
-   컨테이너는 클릭 통과(pointer-events:none), 버튼만 활성. (그룹 간 거리 ≈ 220px) */
-.arena-seat-actions {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 10px;
-  z-index: 16;
-  pointer-events: none;
-}
-
-.seat-action-group {
-  position: absolute;
-  bottom: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.seat-action-group.left {
-  right: 50%;
-  margin-right: 145px;
-}
-
-.seat-action-group.right {
-  left: 50%;
-  margin-left: 145px;
-}
-
-.seat-action-group > * {
-  pointer-events: auto;
-}
-
+/* 패스·내기 — 손패 아래 액션 바 안의 큰 버튼(D-387: 경기장 안 내 좌석 양옆에서 옮겼다). */
 .seat-action-btn {
   min-width: 108px;
   height: 56px;

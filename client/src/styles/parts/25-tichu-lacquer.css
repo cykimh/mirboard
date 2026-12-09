@@ -397,7 +397,7 @@ html:not(.dark) .tc-theme-lacquer {
   100% { transform: scale(1); }
 }
 
-/* 걸려 있는 소원 — 점수판 아래 작은 마작 패. */
+/* 걸려 있는 소원 — 가운데 쟁반 머리 줄의 작은 마작 패(D-387: 판 위에 따로 띄우면 카드·좌석과 겹쳤다). */
 .tc-wish-tile,
 .tc-fx-wish-tile {
   display: flex;
@@ -421,20 +421,22 @@ html:not(.dark) .tc-theme-lacquer {
   font-weight: 900;
 }
 .tc-wish-tile {
-  position: absolute;
-  left: 14px;
-  top: 52px;
-  z-index: 14;
-  min-width: 34px;
-  padding: 4px 4px 5px;
-  gap: 2px;
+  flex: none;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 4px;
+  padding: 3px 7px 4px;
+  border-radius: 5px;
+  box-shadow:
+      0 2px 0 #1f7d5d,
+      0 3px 6px rgba(0, 0, 0, 0.4);
   animation: tc-wish-in 420ms cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
 }
 .tc-wish-tile small {
-  font-size: 0.58rem;
+  font-size: 0.62rem;
 }
 .tc-wish-tile b {
-  font-size: 1.1rem;
+  font-size: 0.9rem;
 }
 @keyframes tc-wish-in {
   0%   { opacity: 0; transform: scale(0.3) rotate(-14deg); }
@@ -767,11 +769,12 @@ html:not(.dark) .tc-theme-lacquer {
   100% { opacity: 0; transform: scale(2.4); }
 }
 
-/* 소원 — 가운데에 마작 패가 튀어나왔다 사라진다(걸려 있는 동안은 `.tc-wish-tile` 이 남는다). */
+/* 소원 — 가운데 쟁반 위쪽에 마작 패가 튀어나왔다 쟁반 머리 줄로 내려앉으며 사라진다(걸려 있는 동안은 `.tc-wish-tile` 이 남는다).
+   한가운데에 띄우면 방금 낸 카드를 덮는다(D-387). */
 .tc-fx-wish {
   position: absolute;
   left: 50%;
-  top: 50%;
+  top: 27%;
   animation: tc-wish-pop 1750ms ease-out both;
 }
 .tc-fx-wish-tile {
@@ -791,7 +794,7 @@ html:not(.dark) .tc-theme-lacquer {
   14%  { opacity: 1; transform: translate(-50%, -50%) scale(1.15) rotate(4deg); }
   22%  { transform: translate(-50%, -50%) scale(1) rotate(0deg); }
   78%  { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(0deg); }
-  100% { opacity: 0; transform: translate(calc(-50% - 30cqw), calc(-50% - 30cqh)) scale(0.4) rotate(0deg); }
+  100% { opacity: 0; transform: translate(-50%, calc(-50% + 12cqh)) scale(0.4) rotate(0deg); }
 }
 
 /* 폭탄 — 경기장이 흔들린다. 연달아 터져도 다시 흔들리게 이름 둘을 번갈아 쓴다(내용은 같다). */
@@ -1055,7 +1058,11 @@ html:not(.dark) .tc-theme-lacquer {
   100% { opacity: 0; transform: scale(1.04); }
 }
 
-/* 내 차례 — 작은 칠기 알약(매 차례라 가볍게). */
+/* 내 차례 — 작은 칠기 알약(매 차례라 가볍게). 화면 위쪽에 뜬다 — 한가운데는 휴대폰에서 내 명패 자리다(D-387). */
+.tc-fx-screen.tc-fx-myturn {
+  align-items: flex-start;
+  padding-top: 14px;
+}
 .tc-fx-myturn-pill {
   padding: 8px 24px;
   border-radius: 999px;
@@ -1184,18 +1191,15 @@ html:not(.dark) .tc-theme-lacquer {
   bottom: 8px;
   margin: 0 0 0 -4px;
 }
-/* 좌·우 좌석의 표는 좌석 아래에 바깥 모서리 기준으로 띄운다 — 긴 조합 이름이 좌석 폭을 넓혀 가운데 쟁반을 밀지 않게. */
-.tc-theme-lacquer .seat-e > .tc-seat-play,
-.tc-theme-lacquer .seat-w > .tc-seat-play {
+/* 좌·우 좌석의 표는 좌석 상자 안, 명패(휴대폰은 장수 줄) 바로 아래 가운데 — 좌석 밖에 띄우면 판 가장자리에 걸친다. 폭 상한(96px·휴대폰 78px)이
+   좌석을 넓히지 않게 한다. */
+/* 내 좌석의 표는 아바타 위(판 안쪽) — 아래로 늘어나면 좌석이 판 밑으로 밀린다. */
+.tc-theme-lacquer .seat-s > .tc-seat-play {
   position: absolute;
-  top: 100%;
-  margin: 2px 0 0;
-}
-.tc-theme-lacquer .seat-e > .tc-seat-play {
-  left: 4px;
-}
-.tc-theme-lacquer .seat-w > .tc-seat-play {
-  right: 4px;
+  left: 50%;
+  bottom: 100%;
+  margin: 0 0 1px;
+  transform: translateX(-50%);
 }
 
 /* 남은 장수 — 맨 글자 대신 작은 칸(펠트 무늬 위에서도 읽힌다). */
@@ -1214,6 +1218,10 @@ html:not(.dark) .tc-theme-lacquer {
 }
 
 /* ── 가운데 쟁반 ── */
+/* 폭은 좌·우 좌석(명패 + 아바타 옆 카드 더미·장수)을 덮지 않는 데까지만 — 쟁반이 좌석보다 위 층이라 넓어지면 장수를 가린다. 좁은 폭 값은 17. */
+.tc-theme-lacquer .table-center-trick {
+  max-width: min(74%, calc(100% - 420px));
+}
 .tc-theme-lacquer .table-center-trick .trick-player {
   font-weight: 800;
 }
@@ -1408,6 +1416,48 @@ html:not(.dark) .tc-theme-lacquer {
 }
 .tc-theme-lacquer .combo-illegal {
   color: #ffb199;
+}
+/* 고른 카드가 없을 때의 안내 — 칸 없이 글자만(내 차례면 금빛). */
+.tc-theme-lacquer .combo-hint.tc-hint-idle {
+  border-color: transparent;
+  background: transparent;
+  color: var(--tc-ink-dim);
+}
+.tc-theme-lacquer .tc-bar-myturn .combo-hint.tc-hint-idle {
+  color: var(--tc-gold-pale);
+}
+
+/* ── 플레이 단계 막대 — 안내 한 줄 + [패스]·[티츄 선언]·[내기] 한 줄. 버튼 자리는 여기 한 곳(휴대폰은 화면 아래에 붙는다) ── */
+.action-bar.tc-bar-play {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+.tc-play-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 440px;
+  box-sizing: border-box;
+}
+.tc-play-actions .seat-action-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 50px;
+  box-sizing: border-box;
+}
+.tc-play-actions .tc-btn {
+  flex: none;
+}
+/* 내 차례 — 막대 테두리가 금빛으로 밝아진다(움직임 없음). */
+.tc-theme-lacquer .action-bar.tc-bar-myturn {
+  border-color: rgba(240, 194, 74, 0.95);
+  box-shadow:
+      0 0 0 1px rgba(240, 194, 74, 0.55),
+      0 0 18px rgba(240, 194, 74, 0.28),
+      var(--tc-panel-shadow);
 }
 
 /* ── 버튼 한 벌 — 보조(검은 칠기)·주(붉은 옻칠 + 금 테)·다음으로(금빛)·선언(인장 빨강). 내기·패스 큰 버튼과 같은 재질.

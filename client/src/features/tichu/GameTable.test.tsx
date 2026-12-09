@@ -113,7 +113,7 @@ describe('GameTable — 관전자 모드', () => {
     const { container } = renderTable({ spectator: true, myUserId: 99 });
 
     expect(container.querySelector('.my-hand')).toBeNull();
-    expect(container.querySelector('.arena-seat-actions')).toBeNull();
+    expect(container.querySelector('.tc-play-actions')).toBeNull();
     // 공개 정보(경기장/좌석)는 관전자에게도 보인다.
     expect(container.querySelector('.table-arena')).not.toBeNull();
     expect(container.querySelectorAll('.seat')).toHaveLength(4);
@@ -128,7 +128,7 @@ describe('GameTable — 관전자 모드', () => {
     const { container } = renderTable();
 
     expect(container.querySelector('.my-hand')).not.toBeNull();
-    expect(container.querySelector('.arena-seat-actions')).not.toBeNull();
+    expect(container.querySelector('.tc-play-actions')).not.toBeNull();
   });
 });
 
@@ -414,7 +414,7 @@ describe('GameTable — 끝난 방 (D-240)', () => {
     fireEvent.click(screen.getByRole('button', { name: '나가기' }));
     expect(onExit).toHaveBeenCalled();
     expect(container.querySelector('.my-hand')).toBeNull();
-    expect(container.querySelector('.arena-seat-actions')).toBeNull();
+    expect(container.querySelector('.tc-play-actions')).toBeNull();
     expect(queryMenuItem('게임 종료')).toBeNull();
     expect(screen.queryByRole('button', { name: /내보내기/ })).toBeNull();
   });
@@ -527,6 +527,35 @@ describe('GameTable — 패 넘기기 칸·트릭 이력 (D-387)', () => {
     // 왼쪽 칸의 사람(+1)은 실제로 화면 왼쪽 좌석(seat-e)에 앉아 있다.
     expect(seatPositions(container)['민수']).toBe('seat-e');
     expect(container.querySelector('.pass-slot.tc-pass-partner .tc-pass-head')?.className).toContain('tc-us');
+  });
+
+  it('패스·티츄 선언·내기는 손패 아래 막대 한 곳에 있고 경기장 안에는 버튼이 없다', () => {
+    seed({
+      tableView: tableView({ phase: 'PLAYING', currentTurnSeat: 0 }),
+      privateHand: privateHand(Array.from({ length: 14 }, (_, i) => card('JADE', (i % 13) + 2))),
+    });
+
+    const { container } = renderTable({ usernames: USERNAMES });
+
+    const bar = container.querySelector('.action-bar.tc-bar-play');
+    expect([...(bar?.querySelectorAll('.tc-play-actions button') ?? [])].map((b) => b.textContent)).toEqual([
+      '패스',
+      '티츄 선언',
+      '내기',
+    ]);
+    expect(bar?.className).toContain('tc-bar-myturn');
+    expect(bar?.querySelector('.combo-hint')?.textContent).toBe('내 차례 — 낼 카드를 고르세요');
+    expect(container.querySelector('.table-arena button:not(.scoreboard)')).toBeNull();
+  });
+
+  it('걸려 있는 소원은 가운데 쟁반 안에 뜬다(선을 기다릴 때도)', () => {
+    seed({ tableView: tableView({ phase: 'PLAYING', activeWishRank: 14 }), privateHand: privateHand([]) });
+
+    const { container } = renderTable({ usernames: USERNAMES });
+
+    const wish = container.querySelector('.table-center-trick .tc-wish-tile');
+    expect(wish?.getAttribute('aria-label')).toBe('소원 A');
+    expect(container.querySelectorAll('.tc-wish-tile')).toHaveLength(1);
   });
 
   it('낸 뒤에도 무엇을 누구에게 줬는지 남는다', () => {

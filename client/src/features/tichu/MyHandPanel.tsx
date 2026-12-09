@@ -53,6 +53,11 @@ interface MyHandPanelProps {
   onDeclareTichu: () => void;
   onDeclareGrandTichu: () => void;
   onReady: () => void;
+  /** D-387 — 플레이 단계의 패스·내기도 이 막대에 있다(버튼 자리는 한 곳). */
+  myTurn?: boolean;
+  canPass?: boolean;
+  onPass?: () => void;
+  onPlay?: () => void;
   /** D-387 — 패 넘기기 칸이 받는 사람을 가리키게: 내 좌석과 좌석 → 이름. 없으면 방향 말만 보인다. */
   mySeat?: number;
   nameOf?: (seat: number) => string;
@@ -61,9 +66,9 @@ interface MyHandPanelProps {
 /**
  * 내 손패(.my-hand) + 단계별 액션 바(.action-bar).
  *
- * 액션 바는 딜링(선언/준비)·패스(슬롯 배정)·플레이(조합 hint + 티츄 선언)에서만
- * 렌더한다. 플레이 단계의 내기/패스 버튼은 여기가 아니라 경기장 좌석 좌우에
- * 있다(A7) — 이 컴포넌트에 없는 게 정상이다.
+ * 액션 바는 딜링(선언/준비)·패스(슬롯 배정)·플레이(안내 줄 + 패스·티츄 선언·내기)에서 렌더한다.
+ * D-387 — 버튼 자리는 이 막대 한 곳이다(예전에는 패스·내기가 경기장 안 내 좌석 양옆에 있어 명패와 겹치고 버튼이 두 곳으로 갈렸다).
+ * 휴대폰에서는 막대가 화면 아래에 붙는다(엄지 자리).
  *
  * 관전자에게는 호출부가 아예 렌더하지 않는다.
  *
@@ -93,17 +98,15 @@ export function MyHandPanel({
   onDeclareTichu,
   onDeclareGrandTichu,
   onReady,
+  myTurn = false,
+  canPass = false,
+  onPass,
+  onPlay,
   mySeat = 0,
   nameOf,
 }: MyHandPanelProps) {
-  const showActionBar =
-    isInDealing ||
-    isInPassing ||
-    // 플레이 단계의 내기/패스는 경기장 좌석 좌우로 옮겼다(#6). 액션 바는
-    // 선택 조합 힌트·티츄 선언이 있을 때만 렌더(빈 바 방지).
-    (isInPlaying &&
-      (selectedCards.length > 0 ||
-        (myDeclaration === 'NONE' && (privateHand?.cards.length ?? 0) === 14)));
+  const showActionBar = isInDealing || isInPassing || isInPlaying;
+  const canDeclare = myDeclaration === 'NONE' && (privateHand?.cards.length ?? 0) === 14;
 
   return (
     <>
@@ -132,7 +135,11 @@ export function MyHandPanel({
       </div>
 
       {showActionBar && (
-        <div className={`action-bar${isInPassing ? ' passing' : ''}`}>
+        <div
+          className={`action-bar${isInPassing ? ' passing' : ''}${isInPlaying ? ' tc-bar-play' : ''}${
+            isInPlaying && myTurn ? ' tc-bar-myturn' : ''
+          }`}
+        >
           {isInDealing && !iAmReady && (
             <>
               {dealingCardCount === 8 && myDeclaration === 'NONE' && (
@@ -221,22 +228,47 @@ export function MyHandPanel({
 
           {isInPlaying && (
             <>
-              {selectedCards.length > 0 && (
-                <span className="combo-hint" aria-live="polite">
-                  선택: {selectedCombo}
-                  {' '}({selectedCards.length}{t('seat.handCardsSuffix')})
-                  {selectedCombo !== '?' && !selectedPlayable && (
-                    <span className="combo-illegal"> · 지금 낼 수 없음</span>
-                  )}
-                </span>
-              )}
-              {/* 내기/패스는 경기장 좌석 좌우 버튼으로 이동(#6). 여기엔 티츄 선언만. */}
-              {myDeclaration === 'NONE' &&
-                (privateHand?.cards.length ?? 0) === 14 && (
+              {/* 안내 줄은 늘 한 줄 — 고른 조합이 생겨도 막대 높이가 바뀌지 않는다. */}
+              <span className={`combo-hint${selectedCards.length === 0 ? ' tc-hint-idle' : ''}`} aria-live="polite">
+                {selectedCards.length > 0 ? (
+                  <>
+                    선택: {selectedCombo}
+                    {' '}({selectedCards.length}{t('seat.handCardsSuffix')})
+                    {selectedCombo !== '?' && !selectedPlayable && (
+                      <span className="combo-illegal"> · 지금 낼 수 없음</span>
+                    )}
+                  </>
+                ) : myTurn ? (
+                  '내 차례 — 낼 카드를 고르세요'
+                ) : (
+                  '차례를 기다리는 중'
+                )}
+              </span>
+              <div className="tc-play-actions" aria-label="내 차례 액션">
+                <Button
+                  type="button"
+                  className="seat-action-btn pass"
+                  variant="secondary"
+                  onClick={onPass}
+                  disabled={!canPass}
+                >
+                  {t('play.action.pass')}
+                </Button>
+                {canDeclare && (
                   <Button type="button" size="sm" variant="outline" className="tc-btn tc-btn-seal" onClick={onDeclareTichu}>
                     {t('play.action.declareTichu')}
                   </Button>
                 )}
+                <Button
+                  type="button"
+                  className="seat-action-btn play"
+                  onClick={onPlay}
+                  disabled={!myTurn || !selectedPlayable}
+                >
+                  {t('play.action.play')}
+                  {selectedCards.length > 0 ? ` (${selectedCards.length}${t('seat.handCardsSuffix')})` : ''}
+                </Button>
+              </div>
             </>
           )}
         </div>

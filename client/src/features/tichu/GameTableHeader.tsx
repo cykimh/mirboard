@@ -2,6 +2,8 @@ import { t } from '@/i18n/messages';
 import { GameMenu } from '@/components/GameMenu';
 import { GameHeaderTitle, SpectatingBadge } from '@/components/game/GameHeaderBadges';
 import type { useVoiceChat } from '@/features/voice/useVoiceChat';
+import { wishLabel } from './ArenaFxLayer';
+import { lacquerTheme } from './tichuTheme';
 
 interface GameTableHeaderProps {
   fillWithBots: boolean;
@@ -68,9 +70,10 @@ export function GameTableHeader({
           {t('game.header.round')} {roundNumber}
         </span>
         <span className="gm-badge header-phase">{phaseLabel}</span>
-        {activeWishRank !== null && (
+        {/* D-387 — 옻칠 테마는 걸린 소원을 가운데 쟁반 머리 줄에 그린다(머리 배지는 휴대폰에서 줄을 넘겨 버튼을 밀었다). */}
+        {!lacquerTheme && activeWishRank !== null && (
           <span className="gm-badge">
-            {t('game.header.activeWish')}: {activeWishRank}
+            {t('game.header.activeWish')}: {wishLabel(activeWishRank)}
           </span>
         )}
         {spectator && <SpectatingBadge />}

@@ -45,14 +45,6 @@
     max-width: 52%;
     padding: 8px 10px;
   }
-  /* 좁은 폭 — 좌석 좌우 버튼 간격을 줄여 좌석을 가리지 않게(#6). 긴 닉네임이
-     버튼과 겹치지 않게 간격을 줄인다. */
-  .seat-action-group.left {
-    margin-right: 80px;
-  }
-  .seat-action-group.right {
-    margin-left: 80px;
-  }
   .seat-action-btn {
     min-width: 96px;
     height: 52px;
@@ -117,12 +109,6 @@
     min-width: 96px;
     max-width: 46%;
     padding: 6px 8px;
-  }
-  .seat-action-group.left {
-    margin-right: 58px;
-  }
-  .seat-action-group.right {
-    margin-left: 58px;
   }
   .seat-action-btn {
     min-width: 84px;
@@ -929,10 +915,6 @@
   .tc-theme-lacquer {
     --tc-frame: 3px;
   }
-  .tc-wish-tile {
-    left: 10px;
-    top: 46px;
-  }
   .tc-fx-deal-card {
     width: 22px;
     height: 31px;
@@ -951,7 +933,11 @@
     min-width: 42px;
   }
   .tc-fx-wish-tile {
-    width: 62px;
+    width: 50px;
+    padding: 6px 0 7px;
+  }
+  .tc-fx-wish-tile b {
+    font-size: 1.5rem;
   }
   /* D-387 — 가운데 쟁반이 좁다(좌우 좌석 사이 ≈150px): 긴 조합은 더 작은 카드로 촘촘히, 이력 줄·직전 트릭은 한 단계 작게. */
   .tc-theme-lacquer .table-center-trick .hand-cards.tc-trick-tight .card-chip.tc-card {
@@ -988,9 +974,21 @@
     top: 10px;
   }
   .tc-seat-play {
-    max-width: 84px;
+    max-width: 78px;
     padding: 0 6px;
     font-size: 0.64rem;
+  }
+  /* 좌·우 명패는 80px 까지(긴 별명은 말줄임) — 좌석 폭이 정해져야 가운데 쟁반 자리가 남는다. */
+  .tc-theme-lacquer .seat-e .seat-team,
+  .tc-theme-lacquer .seat-w .seat-team {
+    max-width: 80px;
+  }
+  /* 가운데 쟁반 — 좌·우 좌석(≈96px 씩)과 겹치지 않는 폭까지만. 여덟 장 스트레이트(≈150px)가 한 줄에 들어간다. */
+  .tc-theme-lacquer .table-center-trick {
+    max-width: calc(100% - 216px);
+  }
+  .tc-play-actions .seat-action-btn {
+    padding: 0 10px;
   }
   /* 세 장~다섯 장 조합도 한 줄에 — 48px 카드 다섯 장이 22px 씩 보이면 136px(쟁반 안쪽 ≈140px). */
   .tc-theme-lacquer .table-center-trick .hand-cards.tc-trick-snug {
@@ -1017,6 +1015,28 @@
   .tc-theme-lacquer .trick-fly .card-chip.tc-card {
     width: 48px;
     height: 68px;
+  }
+  /* 좌·우 좌석의 카드 더미·장수는 아바타 옆(가운데 쪽)이 아니라 명패 아래 줄에 — 옆에 두면 가운데 쟁반이 덮는다(쟁반이 좌석보다 위 층).
+     장수는 가운데 쪽에 온다(왼쪽 좌석 = 더미·장수, 오른쪽 좌석 = 장수·더미). */
+  .tc-theme-lacquer .table-arena .seat-w .seat-cardstack.fan-w,
+  .tc-theme-lacquer .table-arena .seat-e .seat-cardstack.fan-e {
+    position: static;
+    margin: 4px 0 0;
+    flex-direction: row;
+    gap: 4px;
+  }
+  .tc-theme-lacquer .table-arena .seat-w .seat-cardstack.fan-w {
+    flex-direction: row-reverse;
+  }
+  .tc-theme-lacquer .seat-cardstack.fan-w .seat-cardstack-fan,
+  .tc-theme-lacquer .seat-cardstack.fan-e .seat-cardstack-fan {
+    width: auto;
+    height: 28px;
+    align-items: flex-end;
+    transform: none;
+  }
+  .tc-theme-lacquer .table-center-trick {
+    max-width: min(52%, calc(100% - 250px));
   }
 }
 @media (max-width: 440px) {

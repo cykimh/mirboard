@@ -212,13 +212,11 @@ export function GameTable({
         voiceOf={(uid) => voiceStatusOf(voice, uid)}
         mySeat={m.mySeat}
         myTeam={m.myTeam}
-        myTurn={live && m.myTurn}
         usernames={usernames}
         botSeats={botSeats}
         disconnectedSeats={m.disconnectedSeats}
         onKickSeat={onKick && live ? (seat) => onKick(playerIds[seat]) : undefined}
         tiers={tiers}
-        spectator={spectator}
         turnSeconds={turnSeconds}
         isInDealing={live && m.isInDealing}
         isInPassing={live && m.isInPassing}
@@ -228,10 +226,6 @@ export function GameTable({
         fly={fly}
         arenaRef={arenaRef}
         centerTrickRef={centerTrickRef}
-        selectedCards={m.selectedCards}
-        selectedPlayable={m.selectedPlayable}
-        onPass={a.handlePass}
-        onPlay={a.handlePlay}
         onOpenRoundHistory={() => setRoundHistoryOpen(true)}
         trickPlays={m.trickPlays}
         lastTrick={m.lastTrick}
@@ -272,6 +266,10 @@ export function GameTable({
           onDeclareTichu={a.handleDeclareTichu}
           onDeclareGrandTichu={a.handleDeclareGrandTichu}
           onReady={a.handleReady}
+          myTurn={m.myTurn}
+          canPass={m.myTurn && !!tableView.currentTop}
+          onPass={a.handlePass}
+          onPlay={a.handlePlay}
           mySeat={m.mySeat}
           nameOf={(seat) => usernames[playerIds[seat]] ?? `#${playerIds[seat] ?? seat}`}
         />
