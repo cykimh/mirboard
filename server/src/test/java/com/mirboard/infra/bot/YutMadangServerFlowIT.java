@@ -104,9 +104,9 @@ class YutMadangServerFlowIT {
     void the_team_mode_setting_makes_a_four_seat_team_match_that_bots_finish() {
         long hostBot = bots.getBotIds().get(1);
         Room room = roomService.createRoom(hostBot, "ym-team", YutMadangGameDefinition.ID, TeamPolicy.SEQUENTIAL, false,
-                RoomService.DEFAULT_TARGET_SCORE, 0, RoomService.DEFAULT_STAKE, null);
+                RoomService.DEFAULT_TARGET_SCORE, 0, null);
         room = roomService.updateSettings(room.roomId(), hostBot,
-                new RoomSettingsUpdate(null, null, null, null, null, Map.of("TEAM_MODE", "TEAMS_2V2", "BOT_LEVEL", "HARD")));
+                new RoomSettingsUpdate(null, null, null, null, Map.of("TEAM_MODE", "TEAMS_2V2", "BOT_LEVEL", "HARD")));
         roomService.fillBots(room.roomId(), hostBot);
         room = roomService.startNow(room.roomId(), hostBot);
         assertThat(room.playerIds()).hasSize(4);
@@ -122,7 +122,7 @@ class YutMadangServerFlowIT {
     void a_human_deserting_during_the_draft_leaves_the_bots_to_finish() {
         long human = human("ymdes");
         Room room = roomService.createRoom(human, "ym-desert", YutMadangGameDefinition.ID, TeamPolicy.SEQUENTIAL, true,
-                RoomService.DEFAULT_TARGET_SCORE, 0, RoomService.DEFAULT_STAKE, 3);
+                RoomService.DEFAULT_TARGET_SCORE, 0, 3);
         assertThat(room.status()).isEqualTo(RoomStatus.IN_GAME);
         String roomId = room.roomId();
         int humanSeat = room.playerIds().indexOf(human);
@@ -142,7 +142,7 @@ class YutMadangServerFlowIT {
     void an_idle_human_is_carried_by_the_draft_deadline_and_the_whole_turn_timer() {
         long human = human("ymidle");
         Room room = roomService.createRoom(human, "ym-idle", YutMadangGameDefinition.ID, TeamPolicy.SEQUENTIAL, true,
-                RoomService.DEFAULT_TARGET_SCORE, /*turnSeconds*/ 1, RoomService.DEFAULT_STAKE, 2);
+                RoomService.DEFAULT_TARGET_SCORE, /*turnSeconds*/ 1, 2);
         String roomId = room.roomId();
         int humanSeat = room.playerIds().indexOf(human);
         Awaitility.await("사람 차례가 저절로 지나감").atMost(40, TimeUnit.SECONDS).pollInterval(Duration.ofMillis(100))
@@ -196,7 +196,7 @@ class YutMadangServerFlowIT {
     private void runAllBotMatch(int capacity) {
         long hostBot = bots.getBotIds().get(capacity - 2);
         Room room = roomService.createRoom(hostBot, "ym-bots-" + capacity, YutMadangGameDefinition.ID,
-                TeamPolicy.SEQUENTIAL, true, RoomService.DEFAULT_TARGET_SCORE, 0, RoomService.DEFAULT_STAKE, capacity);
+                TeamPolicy.SEQUENTIAL, true, RoomService.DEFAULT_TARGET_SCORE, 0, capacity);
         assertThat(room.status()).isEqualTo(RoomStatus.IN_GAME);
         assertThat(room.playerIds()).hasSize(capacity);
         YutMadangState ended = awaitEnded(room.roomId(), 90);

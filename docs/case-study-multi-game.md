@@ -128,7 +128,7 @@ private record Rung(Predicate<Context> applies, ToIntFunction<Context> pick) {}
 `SkullKingInvariantChecker` 를 통과 케이스뿐 아니라 **고의로 위반시킨 상태 8건**
 (+ 오탐 방지 통과 2건)으로 검출 능력 자체를 테스트했습니다.
 
-**여기 한 줄만 숫자를 씁니다** — 서버 테스트 **2832건 중 2444건(86%)이 Docker 불필요**합니다(D-351 시점 2026-12-03, 부록 (6) — D-360 시점 2770건 중 2391건, D-223 시점 1971건 중 1690건, 같은 86%).
+**여기 한 줄만 숫자를 씁니다** — 서버 테스트 **2849건 중 2466건(87%)이 Docker 불필요**합니다(D-386 시점 2026-12-09, 부록 (6) — D-351 시점 2832건 중 2444건, D-360 시점 2770건 중 2391건, D-223 시점 1971건 중 1690건, 같은 86%).
 자랑이 아니라 §2 의 2계층 분리가 값을 냈다는 인과 증거입니다.
 
 `코드:` `skullking/trick/TrickResolver.java` · `skullking/invariant/SkullKingInvariantChecker.java` ·
@@ -582,6 +582,7 @@ grep -rniE 'skullking' server/src/main/java/com/mirboard/infra   # → 0건
 #     (-i 필수: MirboardMetrics 는 대문자 문자열 "TICHU" 라 대소문자 구분 grep 이 놓친다)
 #     D-131 시점 → 7파일 16행, 실코드 2파일 6행: RoomChipService 5행(문서화된 예외) + UserController 의
 #     LEGACY_GAME="TICHU" 1행(D-115 구 클라 호환). MirboardMetrics 의 하드코딩은 D-107 에서 해소돼 javadoc 만 남았다
+#     D-386 시점 → 6파일 9행, 실코드 1파일 1행(UserController 의 LEGACY_GAME) — 판돈을 걷으며 RoomChipService 가 사라졌다
 grep -rniE 'tichu' server/src/main/java/com/mirboard/infra --include='*.java'
 
 # (3) 스컬킹 통합에서 실제로 바뀐 파일
@@ -598,7 +599,8 @@ git diff --stat d1c5ca1^ 95b4bc6 -- client/src | tail -1
 #     클래스로 센다 — @DisplayName 을 단 @Nested 는 스위트 이름이 표시 이름이 된다. Docker 불필요 = 바깥 클래스 이름이 IT·IntegrationTest 로
 #     끝나지 않는 것(= :server:unitTest). 출력은 README 머리·§3 한 줄·implementation-status §13 에 같은 날 한꺼번에 옮긴다.
 ./scripts/metrics.sh
-# → 서버 tests=2832 skipped=10 failed=0 dockerfree=2444 (86%) classes=357 · 클라 tests=2522 files=195   (D-351 시점 2026-12-03 — 열한 게임, 윷마당 도메인 65 / 62. 그 전 → 아래)
+# → 서버 tests=2849 skipped=10 failed=0 dockerfree=2466 (87%) classes=357 · 클라 tests=2847 files=209   (D-386 시점 2026-12-09 — 티츄 판돈 테스트를 걷은 뒤. 그 전 → 아래)
+#   서버 tests=2832 dockerfree=2444 classes=357 · 클라 2522 / 195   (D-351 시점 2026-12-03 — 열한 게임, 윷마당 도메인 65 / 62)
 #   서버 tests=2770 dockerfree=2391 classes=345 · 클라 2358 / 177   (D-360 시점 — 열 게임 + 윷마당 순수 계층(S1))
 #   tests=2691 skipped=10 failed=0 dockerfree=2315 (86%)   (D-330 시점 — 열 게임, 낱말 온도 도메인 278 / 272. D-288 시점 2353 / 2014 — 아홉 게임, 별자리 수판 도메인 68 / 68. D-281 시점 2302 / 1990 — 여덟 게임, 담바둑 도메인 111 / 106. D-223 시점 1971 / 1690 — 일곱 게임 공개 뒤, 씨앗포 도메인 51 / 49. D-196 시점 1955 / 1679 — 오목 도메인 144 / 138. D-200 시점 1825 / 1567, D-165 시점 1495 / 1253, D-162 시점 1489 / 1248, D-161 시점 1482 / 1242, D-160 시점 1471 / 1233, D-158 시점 1470 / 1233, D-156 시점 1469 / 1233, D-155 시점 1460 / 1224, D-149 시점 1452 / 1221, D-131 시점 1327 / 1121)
 

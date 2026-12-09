@@ -32,18 +32,17 @@ const room = (extra: Partial<Room> = {}): Room =>
     botSeats: [],
     targetScore: 1000,
     turnSeconds: 0,
-    stake: 0,
     readyUserIds: [],
     ...extra,
   }) as Room;
 
 describe('RoomSettingsPanel (D-161)', () => {
-  it('티츄는 턴 제한·목표 점수·판돈, 원카드! 버튼 크기는 없다', () => {
-    render(<RoomSettingsPanel room={room()} game={game('TICHU', ['TARGET_SCORE', 'TEAMS', 'BETTING'])} canEdit onChange={() => {}} />);
+  it('티츄는 턴 제한·목표 점수, 판돈(D-386 에서 걷음)·원카드! 버튼 크기는 없다', () => {
+    render(<RoomSettingsPanel room={room()} game={game('TICHU', ['TARGET_SCORE', 'TEAMS'])} canEdit onChange={() => {}} />);
 
     expect(screen.getByRole('group', { name: '턴 제한' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: '목표 점수' })).toBeInTheDocument();
-    expect(screen.getByRole('group', { name: '💰 판돈' })).toBeInTheDocument();
+    expect(screen.queryByText(/판돈/)).toBeNull();
     expect(screen.queryByRole('group', { name: '원카드! 버튼 크기' })).toBeNull();
   });
 
@@ -68,23 +67,23 @@ describe('RoomSettingsPanel (D-161)', () => {
 
   it('고르면 바꾼 항목만 보낸다 — 지금 값을 다시 눌러도 보내지 않는다', () => {
     const onChange = vi.fn();
-    render(<RoomSettingsPanel room={room()} game={game('TICHU', ['TARGET_SCORE', 'BETTING'])} canEdit onChange={onChange} />);
+    render(<RoomSettingsPanel room={room()} game={game('TICHU', ['TARGET_SCORE'])} canEdit onChange={onChange} />);
 
     fireEvent.click(screen.getByRole('radio', { name: '500' }));
-    fireEvent.click(screen.getByRole('radio', { name: '100칩' }));
+    fireEvent.click(screen.getByRole('radio', { name: '30초' }));
     fireEvent.click(screen.getByRole('radio', { name: '끔' }));
 
-    expect(onChange.mock.calls).toEqual([[{ targetScore: 500 }], [{ stake: 100 }]]);
+    expect(onChange.mock.calls).toEqual([[{ targetScore: 500 }], [{ turnSeconds: 30 }]]);
   });
 
   it('방장이 아니면 지금 값만 보이고 고를 수 없다', () => {
     render(
-      <RoomSettingsPanel room={room({ stake: 50 })} game={game('TICHU', ['BETTING'])} canEdit={false} onChange={() => {}} />,
+      <RoomSettingsPanel room={room({ targetScore: 700 })} game={game('TICHU', ['TARGET_SCORE'])} canEdit={false} onChange={() => {}} />,
     );
 
     expect(screen.queryByRole('radio')).toBeNull();
     expect(screen.getByText('끔')).toBeInTheDocument();
-    expect(screen.getByText('50칩')).toBeInTheDocument();
+    expect(screen.getByText('700')).toBeInTheDocument();
     expect(screen.getByText('게임 설정은 방장이 바꿔요.')).toBeInTheDocument();
   });
 

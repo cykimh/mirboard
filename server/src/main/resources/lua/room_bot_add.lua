@@ -1,5 +1,5 @@
 -- room_bot_add.lua  (D-290)
--- 대기실에서 방장이 봇을 앉힌다 — 한 명씩(count = 1) 또는 정원까지(count = -1). 방장·WAITING·판돈 0·정원 확인과 앉히기를 한 번에
+-- 대기실에서 방장이 봇을 앉힌다 — 한 명씩(count = 1) 또는 정원까지(count = -1). 방장·WAITING·정원 확인과 앉히기를 한 번에
 -- 한다(room_join.lua 와 같은 키를 원자적으로 다뤄 확인과 앉히기 사이에 누가 들어오거나 판이 시작되는 일이 없다).
 -- 봇은 준비 표시를 하지 않는다(준비는 사람만 센다, D-161).
 --
@@ -11,7 +11,6 @@
 --   -1 = ROOM_NOT_FOUND
 --   -2 = NOT_WAITING (이미 시작/종료)
 --   -3 = NOT_HOST
---   -4 = STAKED_ROOM (판돈 방에는 봇을 앉히지 않는다, D-81)
 --    n (>= 0) = 앉힌 봇 수 (0 = 빈자리 또는 남은 봇이 없다)
 
 local hostId = ARGV[1]
@@ -27,10 +26,6 @@ if redis.call('HGET', KEYS[1], 'status') ~= 'WAITING' then
 end
 if redis.call('HGET', KEYS[1], 'hostId') ~= hostId then
     return -3
-end
-local stake = tonumber(redis.call('HGET', KEYS[1], 'stake') or '0')
-if stake and stake > 0 then
-    return -4
 end
 
 local capacity = tonumber(redis.call('HGET', KEYS[1], 'capacity'))

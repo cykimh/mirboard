@@ -69,7 +69,7 @@ class TichuEventStreamIT {
             "PLAYED", "PASSED", "TURN_CHANGED", "TRICK_TAKEN", "PLAYER_FINISHED",
             "TICHU_DECLARED", "WISH_MADE", "WISH_CLEARED", "DRAGON_GIVEN", "PLAYER_READY",
             "PASSING_SUBMITTED", "ROUND_ENDED", "PLAYER_DISCONNECTED",
-            "PLAYER_RECONNECTED", "CHIPS_SETTLED", "MATCH_ENDED");
+            "PLAYER_RECONNECTED", "MATCH_ENDED");
 
     /**
      * 플레이 배치에서 resync 를 불러도 되는 유일한 이유 — 라운드를 끝낸 플레이 뒤의 새 라운드

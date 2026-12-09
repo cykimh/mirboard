@@ -18,8 +18,8 @@ import java.util.Set;
  * <p><b>D-176 — 값을 가진 옵션(맵 옵션)</b>: 허용값·기본값을 상수에 같이 적은 옵션은 방의 {@code options} 맵
  * ({@code Map<RoomOption,String>}, Redis {@code room:{id}} 해시 필드 {@code opt:<NAME>})에 저장되고, 대기실
  * {@code PUT /api/rooms/{id}/settings} 의 {@code options} 로 바뀌며, 게임이 선언한 것만 {@link GameContext#options()} 로
- * 엔진에 간다. 옵션마다 {@code Room} 필드·Lua 인자를 늘리지 않으려는 것이다. 허용값이 없는 앞의 다섯은 예전처럼 자기
- * 필드(목표 점수·판돈·버튼 크기 등)에 저장된다 — 원카드 버튼 두 필드를 맵으로 옮기는 정리는 후속.
+ * 엔진에 간다. 옵션마다 {@code Room} 필드·Lua 인자를 늘리지 않으려는 것이다. 허용값이 없는 앞의 넷은 예전처럼 자기
+ * 필드(목표 점수·버튼 크기 등)에 저장된다 — 원카드 버튼 두 필드를 맵으로 옮기는 정리는 후속.
  */
 public enum RoomOption {
 
@@ -32,13 +32,6 @@ public enum RoomOption {
      * 이 값이 가르는 것은 라벨뿐이다: 있으면 "팀 배정", 없으면 "좌석 순서".
      */
     TEAMS,
-
-    /**
-     * 방 단위 테이블 칩 내기(D-82). 정산이 팀 승패에 묶여 있어 현재는 티츄 전용이다 —
-     * `RoomChipService` 가 티츄를 직접 참조하는 이유이자, 칩이 포트 밖에 있는 이유
-     * (`docs/game-port.md` §2).
-     */
-    BETTING,
 
     /**
      * D-161 — 원카드 "원카드!/잡기!" 경쟁 버튼 크기(작게·보통·크게). 방 설정이라 모두 같은 크기다 — 크기가 누르기 쉬움에 영향을 주니

@@ -43,7 +43,7 @@ class OmokGameEngineTest {
             stored.set(i.getArgument(1));
             return null;
         }).when(store).save(eq(ROOM), any());
-        return new OmokGameEngine(new GameContext(ROOM, List.of(10L, 20L), 0, 0, List.of(), options), store,
+        return new OmokGameEngine(new GameContext(ROOM, List.of(10L, 20L), 0, List.of(), options), store,
                 published::add);
     }
 

@@ -29,8 +29,6 @@ interface TableArenaProps {
   /** D-156 — 좌석 사람의 음성 대화 상태(참여 중 on / 나와 연결 실패 failed). */
   voiceOf?: (userId: number) => 'on' | 'failed' | undefined;
   botSeats: number[];
-  stake: number;
-  chips: Record<number, number>;
   disconnectedSeats: Set<number>;
   /** D-162 — 방장만: 끊긴 좌석의 사람을 내보낸다(확인은 부르는 쪽이). */
   onKickSeat?: (seat: number) => void;
@@ -72,8 +70,6 @@ export function TableArena({
   usernames,
   voiceOf,
   botSeats,
-  stake,
-  chips,
   disconnectedSeats,
   onKickSeat,
   tiers = {},
@@ -150,11 +146,6 @@ export function TableArena({
                 </span>
               )}
             </div>
-            {stake > 0 && (
-              <div className="seat-chips" title="테이블 칩">
-                💰 {(chips[uid] ?? 0).toLocaleString()}
-              </div>
-            )}
             {/* 내 좌석(남)은 실제 손패가 아래에 보이므로 좌석 카드 스택을 렌더하지 않음(요청). */}
             {viewPos !== 's' && (
               <SeatCardStack

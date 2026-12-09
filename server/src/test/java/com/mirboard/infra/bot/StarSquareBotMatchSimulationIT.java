@@ -99,7 +99,7 @@ class StarSquareBotMatchSimulationIT {
     void an_idle_human_with_bots_is_closed_out_by_the_bots_and_keeps_a_record_without_elo() {
         long human = newUser("sq_idle_");
         Room room = roomService.createRoom(human, "sq-idle", StarSquareGameDefinition.ID, TeamPolicy.SEQUENTIAL, true,
-                RoomService.DEFAULT_TARGET_SCORE, /*turnSeconds — 자동*/ 0, RoomService.DEFAULT_STAKE, 3);
+                RoomService.DEFAULT_TARGET_SCORE, /*turnSeconds — 자동*/ 0, 3);
         assertThat(room.status()).isEqualTo(RoomStatus.IN_GAME);
 
         StarSquareState ended = awaitEnded(room.roomId(), 60, Set.of(1, 2), 0);
@@ -121,7 +121,7 @@ class StarSquareBotMatchSimulationIT {
     void a_solo_match_ends_without_any_record_and_returns_to_the_waiting_room() {
         long human = newUser("sq_solo_");
         Room room = roomService.createRoom(human, "sq-solo", StarSquareGameDefinition.ID, TeamPolicy.SEQUENTIAL, false,
-                RoomService.DEFAULT_TARGET_SCORE, /*turnSeconds*/ 1, RoomService.DEFAULT_STAKE, null);
+                RoomService.DEFAULT_TARGET_SCORE, /*turnSeconds*/ 1, null);
         Room started = roomService.startNow(room.roomId(), human);
         assertThat(started.status()).isEqualTo(RoomStatus.IN_GAME);
         assertThat(started.playerIds()).containsExactly(human);
@@ -143,7 +143,7 @@ class StarSquareBotMatchSimulationIT {
         long a = newUser("sq_a_");
         long b = newUser("sq_b_");
         Room room = roomService.createRoom(a, "sq-desert", StarSquareGameDefinition.ID, TeamPolicy.SEQUENTIAL, false,
-                RoomService.DEFAULT_TARGET_SCORE, 0, RoomService.DEFAULT_STAKE, null);
+                RoomService.DEFAULT_TARGET_SCORE, 0, null);
         roomService.joinRoom(room.roomId(), b);
         Room started = roomService.startNow(room.roomId(), a);
         assertThat(started.playerIds()).containsExactly(a, b);
@@ -170,7 +170,7 @@ class StarSquareBotMatchSimulationIT {
     private void runAllBotMatch(int capacity) {
         long hostBotId = bots.getBotIds().get(0);
         Room room = roomService.createRoom(hostBotId, "sq-bot-sim-" + capacity, StarSquareGameDefinition.ID,
-                TeamPolicy.SEQUENTIAL, true, RoomService.DEFAULT_TARGET_SCORE, 0, RoomService.DEFAULT_STAKE, capacity);
+                TeamPolicy.SEQUENTIAL, true, RoomService.DEFAULT_TARGET_SCORE, 0, capacity);
         assertThat(room.status()).isEqualTo(RoomStatus.IN_GAME);
         Set<Integer> botSeats = new HashSet<>();
         for (int i = 0; i < capacity; i++) {

@@ -70,7 +70,6 @@ function seed(opts: {
     tableView: table,
     privateHand: opts.mySeat >= 0 ? { seat: opts.mySeat, hand: [], handVersion: 1 } : null,
     disconnectedSeats: [],
-    chips: null,
     turnRemainingMs: opts.turnRemainingMs ?? null,
   } as never);
 }

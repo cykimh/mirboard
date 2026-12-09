@@ -800,9 +800,8 @@ export function RoomPage() {
   // 화면이 옵션으로 다시 셈하지 않는다. 옛 서버라 없으면 게임 최소 인원.
   const startMin = room?.minCapacity ?? minPlayers ?? 1;
   const startMinKnown = room?.minCapacity != null || minPlayers !== null;
-  // D-290 — 대기실 봇(방장만 한 명씩 앉히고 뺀다). 판돈 방은 봇 금지(D-81).
+  // D-290 — 대기실 봇(방장만 한 명씩 앉히고 뺀다).
   const emptySeats = room ? room.capacity - room.playerIds.length : 0;
-  const stakedRoom = !!room && (room.stake ?? 0) > 0;
   const canStart = !!room && room.status === 'WAITING' && room.playerCount >= startMin;
 
   // D-121 → D-154 — 튜토리얼(게임 소개)은 대기실 "게임 방법" 버튼으로만 연다. 방을 만들거나 처음 들어와도 저절로 띄우지 않는다
@@ -975,7 +974,6 @@ export function RoomPage() {
             botSeats={seats.botSeats}
             fillWithBots={room.fillWithBots ?? false}
             turnSeconds={room.turnSeconds ?? 0}
-            stake={room.stake ?? 0}
             spectatorCount={(room.spectatorIds ?? []).length}
             usernames={usernames}
             isHost={iAmHost}
@@ -999,17 +997,17 @@ export function RoomPage() {
     </p>
   );
 
-  // D-290 — 대기실 봇은 방장이 한 명씩. D-362 — [＋ 봇 추가]는 빈자리 칸 안으로 옮긴다(자리가 있고 판돈 방이 아닐 때). 자리가 없거나 판돈
-  // 방이면 예전처럼 "참가자" 머리 줄에 잠긴 채 남는다 — 버튼은 늘 하나다(정원은 아래 "최대 인원"으로 늘린다).
+  // D-290 — 대기실 봇은 방장이 한 명씩. D-362 — [＋ 봇 추가]는 빈자리 칸 안으로 옮긴다(자리가 있을 때). 자리가 없으면 예전처럼
+  // "참가자" 머리 줄에 잠긴 채 남는다 — 버튼은 늘 하나다(정원은 아래 "최대 인원"으로 늘린다). D-386 — 판돈 방 분기는 판돈과 함께 걷었다.
   const canAddBots = iAmPlayer && iAmHost;
-  const botInSeat = canAddBots && emptySeats > 0 && !stakedRoom;
+  const botInSeat = canAddBots && emptySeats > 0;
   const addBotButton = (
     <Button
       type="button"
       variant="outline"
       className="h-11 shrink-0 px-3.5 text-[15px]"
       onClick={handleAddBot}
-      disabled={botsPending || stakedRoom || emptySeats <= 0}
+      disabled={botsPending || emptySeats <= 0}
     >
       ＋ 봇 추가
     </Button>
@@ -1079,7 +1077,7 @@ export function RoomPage() {
 
         {room.status === 'WAITING' && (
           <>
-            {/* D-272 — 머리 줄 하나: "참가자 N/정원"(D-362 — 숫자 알약). [＋ 봇 추가]는 빈자리 칸 안, 자리가 없거나 판돈 방이면 여기 오른쪽. */}
+            {/* D-272 — 머리 줄 하나: "참가자 N/정원"(D-362 — 숫자 알약). [＋ 봇 추가]는 빈자리 칸 안, 자리가 없으면 여기 오른쪽. */}
             <div className="flex flex-col gap-2 md:gap-3 lg:col-span-2">
               <div className="flex min-h-11 flex-wrap items-center gap-2">
                 <h2 className="m-0 inline-flex items-center gap-2 font-display text-xl leading-none md:text-2xl">
@@ -1091,9 +1089,6 @@ export function RoomPage() {
                 <span aria-hidden className="hidden flex-1 border-t-2 border-dashed border-muted-foreground/60 md:block" />
                 {canAddBots && !botInSeat && (
                   <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5 md:ml-0">
-                    {stakedRoom && (
-                      <span className="text-xs font-bold text-muted-foreground">판돈 방에는 봇을 앉힐 수 없어요</span>
-                    )}
                     {addBotButton}
                   </div>
                 )}

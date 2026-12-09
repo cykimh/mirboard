@@ -38,7 +38,7 @@ class RoomServiceStartCountdownTest {
     private static Room room(RoomStatus status, Long... players) {
         List<Long> ids = List.of(players);
         return new Room(ROOM_ID, "방", "ONE_CARD", HOST, status, 4, ids.size(), ids, Set.of(),
-                TeamPolicy.SEQUENTIAL, 0L, false, List.of(), 1000, 0, 0, Set.of());
+                TeamPolicy.SEQUENTIAL, 0L, false, List.of(), 1000, 0, Set.of());
     }
 
     @BeforeEach

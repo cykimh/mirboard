@@ -11,7 +11,6 @@ import static org.mockito.Mockito.when;
 import com.mirboard.domain.game.core.GameEngine;
 import com.mirboard.domain.lobby.auth.AuthPrincipal;
 import com.mirboard.domain.lobby.room.Room;
-import com.mirboard.domain.lobby.room.RoomChipStore;
 import com.mirboard.domain.lobby.room.RoomService;
 import com.mirboard.domain.lobby.room.RoomStatus;
 import com.mirboard.domain.lobby.room.TeamPolicy;
@@ -49,7 +48,7 @@ class RoomControllerLeaveTest {
 
     private final RoomController controller = new RoomController(
             rooms, engines, mock(RoomSeq.class), desertion, mock(RoomPresence.class),
-            mock(RoomChipStore.class), mock(GameAbortService.class), mock(RoomActionLock.class),
+            mock(GameAbortService.class), mock(RoomActionLock.class),
             mock(GameProgressKick.class), mock(TurnTimeoutScheduler.class));
 
     private final AuthPrincipal me = new AuthPrincipal(ME, "me");
@@ -57,7 +56,7 @@ class RoomControllerLeaveTest {
     private static Room room(RoomStatus status) {
         List<Long> players = List.of(ME, 20L, 30L);
         return new Room("r1", "방", "SKULL_KING", ME, status, 3, players.size(), players,
-                Set.of(), TeamPolicy.SEQUENTIAL, 0L, false, List.of(), 1000, 0, 0, Set.of());
+                Set.of(), TeamPolicy.SEQUENTIAL, 0L, false, List.of(), 1000, 0, Set.of());
     }
 
     @Test

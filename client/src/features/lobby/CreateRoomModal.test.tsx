@@ -18,10 +18,10 @@ const FIXED: GameSummary = {
   minPlayers: 4,
   maxPlayers: 4,
   status: 'AVAILABLE',
-  supportedRoomOptions: ['TARGET_SCORE', 'TEAMS', 'BETTING'],
+  supportedRoomOptions: ['TARGET_SCORE', 'TEAMS'],
 };
 
-/** 스컬킹 — 2~8인 가변, 방 옵션 없음(10R 고정·개인전·칩 미지원). */
+/** 스컬킹 — 2~8인 가변, 방 옵션 없음(10R 고정·개인전). */
 const VARIABLE: GameSummary = {
   id: 'SKULL_KING',
   displayName: '스컬킹',
@@ -99,7 +99,7 @@ describe('CreateRoomModal — 인원 (D-99·D-143)', () => {
 });
 
 /**
- * D-161·D-174 — 게임·방 이름만 고른다. 턴 제한·목표 점수·판돈은 대기실에서 방장이 바꾸고(`RoomSettingsPanel`), 봇도 대기실의
+ * D-161·D-174 — 게임·방 이름만 고른다. 턴 제한·목표 점수는 대기실에서 방장이 바꾸고(`RoomSettingsPanel`), 봇도 대기실의
  * [봇 추가]로 앉힌다 — 요청에 싣지 않는다(서버가 게임 선언 기본으로 연다).
  */
 describe('CreateRoomModal — 게임만 고른다 (D-174·D-308)', () => {
@@ -122,14 +122,13 @@ describe('CreateRoomModal — 게임만 고른다 (D-174·D-308)', () => {
     expect(screen.queryByLabelText('판돈(내기) 켜기/끄기')).toBeNull();
   });
 
-  it('fillWithBots·targetScore·stake·turnSeconds 를 보내지 않는다', async () => {
+  it('fillWithBots·targetScore·turnSeconds 를 보내지 않는다', async () => {
     openModal([FIXED]);
     submit();
     await waitFor(() => expect(createMock).toHaveBeenCalled());
     const opts = lastCreateOpts();
     expect(opts.fillWithBots).toBeUndefined();
     expect(opts.targetScore).toBeUndefined();
-    expect(opts.stake).toBeUndefined();
     expect(opts.turnSeconds).toBeUndefined();
     expect(createMock.mock.calls[0][1]).toBe('테스트 방');
   });

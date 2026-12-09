@@ -73,7 +73,6 @@ function room(gameType: string, status: Room['status']): Room {
     spectatorIds: [],
     targetScore: 0,
     turnSeconds: 0,
-    stake: 0,
   } as unknown as Room;
 }
 

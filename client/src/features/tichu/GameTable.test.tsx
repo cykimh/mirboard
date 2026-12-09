@@ -362,7 +362,7 @@ describe('GameTable — 매치 종료', () => {
 
 /**
  * D-240 — 방이 끝났는데(봇 판 FINISHED·탈주·강제 종료) RoomPage 가 게임판을 유지하는 중. 결과 화면을 보이고, 손패·액션·모달·[내보내기]·
- * [게임 종료]는 감춘다. 결과 카드의 나가기 문구는 다른 게임과 같다 — 늘 "나가기"(D-375 공용 MatchEndCard, 판돈 방도).
+ * [게임 종료]는 감춘다. 결과 카드의 나가기 문구는 다른 게임과 같다 — 늘 "나가기"(D-375 공용 MatchEndCard).
  */
 describe('GameTable — 끝난 방 (D-240)', () => {
   const ended = {
@@ -373,11 +373,11 @@ describe('GameTable — 끝난 방 (D-240)', () => {
     mvpStat: null,
   };
 
-  it('봇 판이 끝나면(FINISHED) 결과를 보이고 [나가기]만 — 판돈 방도 같은 문구(D-375 공용 결과 카드)', () => {
+  it('봇 판이 끝나면(FINISHED) 결과를 보이고 [나가기]만(D-375 공용 결과 카드)', () => {
     seed({ tableView: tableView({ phase: 'ROUND_END' }), privateHand: privateHand([]), matchEnded: ended });
     const onExit = vi.fn();
 
-    const { container } = renderTable({ roomFinished: true, onExit, stake: 50 });
+    const { container } = renderTable({ roomFinished: true, onExit });
 
     expect(container.querySelector('.match-ended')).toHaveTextContent('이겼어요!');
     expect(screen.queryByRole('button', { name: '대기실로' })).toBeNull();
@@ -432,14 +432,13 @@ describe('GameTable — 끝난 방 (D-240)', () => {
 });
 
 describe('GameTable — 헤더', () => {
-  it('연습/턴제한/판돈/관전자 배지를 조건부로 렌더한다', () => {
+  it('연습/턴제한/관전자 배지를 조건부로 렌더한다', () => {
     seed({ tableView: tableView(), privateHand: privateHand([]) });
 
     renderTable({
       fillWithBots: true,
       botSeats: [1, 2, 3],
       turnSeconds: 30,
-      stake: 100,
       spectatorCount: 2,
     });
 
@@ -447,7 +446,6 @@ describe('GameTable — 헤더', () => {
     const info = menuInfoText();
     expect(info).toContain('봇과 연습 (봇 3명)');
     expect(info).toContain('턴 제한 30초');
-    expect(info).toContain('판돈 100칩');
     expect(info).toContain('관전 2명');
   });
 
@@ -457,7 +455,7 @@ describe('GameTable — 헤더', () => {
     renderTable();
 
     const info = menuInfoText();
-    expect(info).not.toMatch(/봇과 연습|턴 제한|판돈|관전/);
+    expect(info).not.toMatch(/봇과 연습|턴 제한|관전/);
   });
 });
 

@@ -25,8 +25,8 @@ import org.junit.jupiter.api.Test;
  *
  * <ol>
  *   <li>게임 패키지({@code domain.game.<게임>} — core·scoring 제외)는 <b>그 게임 밖에서 참조하지 않는다</b>. 인프라·로비·core·scoring
- *       ·admin 은 {@code GameRegistry}·{@code GameEngine} 포트만 본다. 허용은 {@code RoomChipService}(칩 정산이 티츄 팀 승패에 묶여
- *       있다 — {@code docs/game-port.md} §2) 한 파일의 티츄 참조뿐이다.</li>
+ *       ·admin 은 {@code GameRegistry}·{@code GameEngine} 포트만 본다. 예외는 없다(D-386 — 유일한 예외였던 티츄 칩 정산
+ *       {@code RoomChipService} 를 판돈과 함께 걷었다).</li>
  *   <li>게임 패키지끼리 참조하지 않는다(core·scoring 은 허용).</li>
  *   <li>{@code domain.game.*} 는 {@code infra.*} 를 참조하지 않는다. 허용은 파일 이름 규칙
  *       {@code domain/game/<게임>/lifecycle/<이름>RoundStarter.java} — 라운드 스타터가 봇·턴 스케줄러를 부른다(정리는 A25 몫, 끝나면
@@ -47,17 +47,14 @@ class ArchitectureBoundaryTest {
     private static final Path GAME_ROOT = MAIN.resolve("com/mirboard/domain/game");
     private static final Set<String> SHARED_GAME_PACKAGES = Set.of("core", "scoring");
 
-    /** 규칙 1 의 유일한 예외 — 파일(MAIN 기준 상대 경로) → 참조해도 되는 게임. */
-    private static final Map<String, String> GAME_REFERENCE_ALLOWED = Map.of(
-            "com/mirboard/infra/ws/RoomChipService.java", "tichu");
+    /** 규칙 1 의 예외 — 파일(MAIN 기준 상대 경로) → 참조해도 되는 게임. 지금은 없다(D-386). 늘릴 때는 까닭을 줄 끝에 적는다. */
+    private static final Map<String, String> GAME_REFERENCE_ALLOWED = Map.of();
 
     /**
      * 규칙 4 의 허용 — 파일(MAIN 기준 상대 경로) → 이름이 나와도 되는 게임 패키지. 늘릴 때는 까닭을 줄 끝에 적는다(이름 분기는 포트·
      * 정의 메서드로 옮기는 것이 먼저다).
      */
     private static final Map<String, Set<String>> GAME_NAME_ALLOWED = Map.of(
-            // 규칙 1 과 같은 예외 — 칩 정산이 티츄 팀 승패에 묶여 있다(판돈은 티츄만 — 그 검사도 여기, D-82·D-360).
-            "com/mirboard/infra/ws/RoomChipService.java", Set.of("tichu"),
             // LEGACY_GAME — 전적 응답 최상위 호환 필드가 가리키는 게임(D-115 이전엔 티츄뿐).
             "com/mirboard/infra/rest/users/UserController.java", Set.of("tichu"),
             // SITE_NAME — 초대 링크 미리보기의 사이트 문구(D-145).
@@ -102,7 +99,7 @@ class ArchitectureBoundaryTest {
             }
         }
         assertThat(games).as("게임 패키지를 찾지 못함 — 작업 디렉터리 확인").contains("tichu", "onecard");
-        assertThat(sources).as("메인 소스를 찾지 못함").containsKey("com/mirboard/infra/ws/RoomChipService.java");
+        assertThat(sources).as("메인 소스를 찾지 못함").containsKey("com/mirboard/infra/ws/GameEngineProvider.java");
         gameNames = new TreeMap<>();
         for (String game : games) gameNames.put(game, namesOf(game));
         assertThat(gameNames.get("onecard")).as("이름 뽑기 — ID 상수·displayName()").contains("onecard", "one_card", "원카드");
@@ -149,7 +146,7 @@ class ArchitectureBoundaryTest {
             }
         });
         assertThat(violations)
-                .as("게임 패키지 밖에서 게임 패키지를 참조 — GameRegistry·GameEngine 포트를 거칠 것(허용: RoomChipService 의 티츄)")
+                .as("게임 패키지 밖에서 게임 패키지를 참조 — GameRegistry·GameEngine 포트를 거칠 것")
                 .isEmpty();
     }
 

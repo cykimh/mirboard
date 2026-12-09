@@ -57,7 +57,7 @@ class RoomCreationDefaultsTest {
      * 가 위치 games[N] 으로 단정했다). 다른 게임은 각자의 *GameDefinitionTest 가 본다.
      */
     @Test
-    void tichu_catalog_entry_is_a_four_player_team_game_with_three_room_options() {
+    void tichu_catalog_entry_is_a_four_player_team_game_with_two_room_options() {
         TichuGameDefinition tichu = new TichuGameDefinition(null, null, null, null);
 
         assertThat(tichu.id()).isEqualTo("TICHU");
@@ -65,9 +65,9 @@ class RoomCreationDefaultsTest {
         assertThat(tichu.minPlayers()).isEqualTo(4);
         assertThat(tichu.maxPlayers()).isEqualTo(4);
         assertThat(tichu.playerCounts()).containsExactly(4);
-        // D-106 — 티츄만 목표 점수·팀·내기를 다 쓴다.
+        // D-106 — 티츄는 목표 점수·팀을 쓴다(판돈은 D-386 에서 걷었다).
         assertThat(tichu.supportedRoomOptions())
-                .containsExactlyInAnyOrder(RoomOption.TARGET_SCORE, RoomOption.TEAMS, RoomOption.BETTING);
+                .containsExactlyInAnyOrder(RoomOption.TARGET_SCORE, RoomOption.TEAMS);
     }
 
     @Test
@@ -79,7 +79,7 @@ class RoomCreationDefaultsTest {
         assertThat(skullKing.minPlayers()).isEqualTo(2);
         assertThat(skullKing.maxPlayers()).isEqualTo(8);
         assertThat(skullKing.playerCounts()).containsExactly(2, 3, 4, 5, 6, 7, 8);
-        // D-106 — 10라운드 고정·개인전·칩 미지원이라 쓰는 옵션이 없다.
+        // D-106 — 10라운드 고정·개인전이라 쓰는 옵션이 없다.
         assertThat(skullKing.supportedRoomOptions()).isEmpty();
         // D-154 — 턴 제한 선택지 기본은 끔·30·60·90.
         assertThat(skullKing.turnSecondsChoices()).containsExactly(0, 30, 60, 90);

@@ -41,8 +41,6 @@ export function useGameTableModel({ playerIds, myUserId }: UseGameTableModelArgs
   const matchEnded = useTichuStore((s) => s.matchEnded);
   const roundHistory = useTichuStore((s) => s.roundHistory);
   const disconnectedSeats = useTichuStore((s) => s.disconnectedSeats);
-  const chips = useTichuStore((s) => s.chips);
-  const chipDeltas = useTichuStore((s) => s.chipDeltas);
   const lastReceived = useTichuStore((s) => s.lastReceived);
   const clearReceived = useTichuStore((s) => s.clearReceived);
   const setError = useTichuStore((s) => s.setError);
@@ -149,8 +147,6 @@ export function useGameTableModel({ playerIds, myUserId }: UseGameTableModelArgs
     matchEnded,
     roundHistory,
     disconnectedSeats,
-    chips,
-    chipDeltas,
     lastReceived,
     // 스토어 액션
     toggleCardSelection,

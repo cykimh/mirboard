@@ -118,7 +118,7 @@
 > D-265: `admin` 은 `admin_roles` 등록 여부다. 클라가 관리 화면(게임 음성) 버튼을 보일지 정하는 데만 쓴다 —
 > 권한 판정은 `/api/admin/**` 가 매 요청 한다.
 >
-> D-82: 내기 칩은 계정에 두지 않는다(방 단위 테이블 칩 — `room:{id}:chips`). `/api/me`
+> D-82·D-386: 칩은 계정에 두지 않는다 — 방 단위 테이블 칩도 D-386 에서 판돈과 함께 걷었다. `/api/me`
 > 응답에 칩 잔액 없음.
 >
 > D-115: `winCount`/`loseCount` 는 **전 게임 합**이다. 게임별 값은
@@ -210,7 +210,7 @@
       "minPlayers": 4,
       "maxPlayers": 4,
       "status": "AVAILABLE",
-      "supportedRoomOptions": ["TARGET_SCORE", "TEAMS", "BETTING"],
+      "supportedRoomOptions": ["TARGET_SCORE", "TEAMS"],
       "defaultPlayers": 4,
       "defaultTurnSeconds": 0,
       "turnSecondsChoices": [0, 30, 60, 90],
@@ -233,7 +233,8 @@
   `DISABLED` (응답에서 제외).
 - 정렬: `AVAILABLE` 우선, 그 안에서 displayName 가나다 순 — 네 게임이 모두 공개면(D-131·D-200) 스컬킹·요트·원카드·티츄(운영은 D-168 로 티츄·스컬킹이 `COMING_SOON` 이라 요트·원카드 뒤). 요트는 처음으로 `minPlayers` 1 — 방장 혼자 "1명으로 시작"할 수 있다(D-181, 1인 판은 승패·전적 없음 — 총점만 개인 최고 점수로, D-201).
 - `supportedRoomOptions`(D-106): 이 게임이 **실제로 쓰는** 방 설정. 값은
-  `TARGET_SCORE`·`TEAMS`·`BETTING` 이고 enum 선언 순서로 정렬된다. 방 만들기 UI 와
+  `TARGET_SCORE`·`TEAMS`·`RACE_BUTTON_SIZE`·`RACE_BUTTON_VISIBILITY`·맵 옵션(D-176)이고 enum 선언 순서로 정렬된다
+  (판돈 `BETTING` 은 D-386 에서 걷었다). 방 만들기 UI 와
   대기실은 여기 있는 것만 노출하고, 서버도 같은 집합으로 검증한다
   (`UNSUPPORTED_ROOM_OPTION`). **기본은 빈 배열** — 게임이 선언하지 않으면 안 쓰는
   것이므로, 새 게임은 아무것도 안 써도 무관한 설정이 화면에 뜨지 않는다.
@@ -287,7 +288,6 @@
   "botSeats": [],
   "targetScore": 1000,
   "turnSeconds": 0,
-  "stake": 0,
   "readyUserIds": [],
   "raceButtonSize": "MEDIUM",
   "raceButtonVisibility": "NORMAL"
@@ -301,11 +301,11 @@
 ### POST `/api/rooms`
 요청
 ```json
-{ "name": "티츄 한 판", "gameType": "TICHU", "stake": 100 }
+{ "name": "티츄 한 판", "gameType": "TICHU" }
 ```
 - `gameType` 은 `GameRegistry` 에 등록되고 `status==AVAILABLE` 인 ID여야 한다.
-- 선택: `teamPolicy`, `fillWithBots`, `targetScore`, `turnSeconds`, `stake`(D-81),
-  `capacity`(D-99).
+- 선택: `teamPolicy`, `fillWithBots`, `targetScore`, `turnSeconds`, `capacity`(D-99). D-386 — 판돈 `stake` 는 걷었다(옛 클라가 보내면
+  모르는 필드라 무시한다).
 - **`fillWithBots`(D-136 — 봇과 연습)**: `true` 면 **연습 방**이다 — 방장 + 봇으로 정원을 채우고 방장 준비까지 서버가 넣어
   **응답 방이 이미 `IN_GAME`**(대기실·초대 없음), `rooms:open`(대기 중인 방 목록)에 한 번도 오르지 않는다. 관전은 막지 않는다.
   `false`(기본)면 대기실이 있는 방이다. **D-174** — 클라는 더 이상 `fillWithBots` 를 보내지 않는다(방 종류 선택 없음). 봇은 대기실에서
@@ -318,11 +318,9 @@
   `fillWithBots` 의 좌석 채우기도 확정된 `capacity` 를 따른다(봇 풀 8명 — 스컬킹 8인 연습은 방장 + 봇 7).
 - `turnSeconds`(Phase 13D): 개인 턴 제한(초, 0=끔). **생략하면 게임 선언 `defaultTurnSeconds`**(D-131 — 티츄·스컬킹 0,
   원카드 30). 턴 제한이 있는 방의 resync 는 지금 턴의 남은 시간을 싣는다(`turnRemainingMs`, 아래 resync).
-- `stake`(D-81): 판돈(가상 칩). 허용값 `{0,10,50,100,500}`(기본 0=내기 없음). 생성 시
-  고정·불변. **stake>0 이면 `fillWithBots` 불가**(봇=무한 잔액 → 칩 파밍 방지).
-- **게임별 옵션 게이팅(D-106)**: `targetScore`·`stake` 는 게임의 `supportedRoomOptions`
-  에 그 옵션이 있을 때만 쓸 수 있다. 없는데 **기본값이 아닌 값**(`targetScore != 1000`,
-  `stake != 0`)을 보내면 `UNSUPPORTED_ROOM_OPTION`. 기본값은 통과한다 — 옛 클라가 늘
+- **게임별 옵션 게이팅(D-106)**: `targetScore` 는 게임의 `supportedRoomOptions`
+  에 그 옵션이 있을 때만 쓸 수 있다. 없는데 **기본값이 아닌 값**(`targetScore != 1000`)을
+  보내면 `UNSUPPORTED_ROOM_OPTION`. 기본값은 통과한다 — 옛 클라가 늘
   `targetScore:1000` 을 보냈고 그 방은 정상이기 때문. D-106 이후 클라는 미지원 옵션을
   아예 생략한다.
 - **`teamPolicy` 는 게이팅 대상이 아니다**(D-106 정정). 이름과 달리 실체는 **좌석 순서
@@ -333,9 +331,8 @@
 응답 `201` — Room (위 형식과 동일, 본인이 host로 자동 join 됨).
 에러: `GAME_NOT_AVAILABLE` 404 (gameType 미등록 또는 COMING_SOON/DISABLED 상태 — `OneCardClosedIntegrationTest`),
 `INVALID_CAPACITY` (게임 허용 인원 범위 밖 — `details` 에 `capacity`/`minPlayers`/
-`maxPlayers`), `INVALID_STAKE` (허용값 외 판돈), `STAKED_ROOM_NO_BOTS` (판돈 방 + 봇
-동시 요청), `UNSUPPORTED_ROOM_OPTION` (게임이 안 쓰는 방 설정 — `TARGET_SCORE`/`BETTING`
-둘뿐, `details` 에 `gameType`/`option`, D-106).
+`maxPlayers`), `UNSUPPORTED_ROOM_OPTION` (게임이 안 쓰는 방 설정 — 만들 때는 `TARGET_SCORE`
+뿐, `details` 에 `gameType`/`option`, D-106). `INVALID_STAKE`·`STAKED_ROOM_NO_BOTS` 는 D-386 에서 없앴다.
 
 ### POST `/api/rooms/{roomId}/join`
 응답 `200` — Room 갱신본. D-137 — 관전자가 부르면(대기실의 [자리에 앉기]) 같은 원자 구간에서 관전자 목록에서도 빠진다(플레이어·관전자
@@ -364,7 +361,7 @@ WAITING→IN_GAME 전이 + 게임 시작. 에러: `ROOM_NOT_FOUND`,
 ### PUT `/api/rooms/{roomId}/settings` *(D-161 — 대기실 게임 설정, 방장 전용)*
 친구 방 대기실에서 방장이 게임 설정을 바꾼다. **부분 갱신** — 보낸 항목만 바꾼다.
 ```json
-{ "turnSeconds": 10, "targetScore": 500, "stake": 100, "raceButtonSize": "LARGE", "raceButtonVisibility": "HARD",
+{ "turnSeconds": 10, "targetScore": 500, "raceButtonSize": "LARGE", "raceButtonVisibility": "HARD",
   "options": { "TEAM_MODE": "TEAMS_2V2" }, "capacity": 4 }
 ```
 - `capacity`(D-290) 는 최대 인원(정원)이다. 범위는 게임이 지금 방 옵션으로 정한 시작 인원~정원(`playersToStart`~`capacityFor`)이고 Room
@@ -376,7 +373,6 @@ WAITING→IN_GAME 전이 + 게임 시작. 에러: `ROOM_NOT_FOUND`,
   지금 정원이 범위 아래가 되면 새 시작 인원으로 끌어올린다(씨앗포 정원 2 → 2:2 팀전이면 4).
 - `turnSeconds` 는 0~600 이다. 화면 선택지는 게임이 선언한 `turnSecondsChoices` 다.
 - `targetScore` 는 100~10000 이고 `TARGET_SCORE` 게임만 쓴다.
-- `stake` 는 허용값 `{0,10,50,100,500}` 이고 `BETTING` 게임만 쓴다. 봇 방이면 0 만 된다.
 - `raceButtonSize` 는 `SMALL`·`MEDIUM`·`LARGE` 이고 `RACE_BUTTON_SIZE` 게임(원카드)만 쓴다.
 - `raceButtonVisibility`(D-165) 는 `NORMAL`·`HARD`·`VERY_HARD` 이고 `RACE_BUTTON_VISIBILITY` 게임(원카드)만 쓴다.
 - 게임이 안 쓰는 항목을 보내면 값과 상관없이 `UNSUPPORTED_ROOM_OPTION` 이다. 만들 때와 달리 기본값도 통과하지 않는다.
@@ -390,7 +386,7 @@ WAITING→IN_GAME 전이 + 게임 시작. 에러: `ROOM_NOT_FOUND`,
 응답 `200` — 갱신된 Room. 에러는 아래와 같다.
 - `NOT_HOST`(403)
 - `GAME_ALREADY_STARTED`(409)
-- `UNSUPPORTED_ROOM_OPTION`·`INVALID_STAKE`·`INVALID_ROOM_SETTING`(400 — details `setting`)
+- `UNSUPPORTED_ROOM_OPTION`·`INVALID_ROOM_SETTING`(400 — details `setting`)
 - `INVALID_CAPACITY`(400 — D-290, details `capacity`·`minPlayers`·`maxPlayers` = 허용 범위)
 - `TOO_MANY_PLAYERS`(409 — D-176·D-290, details `roomId`·`capacity`)
 - `ROOM_NOT_FOUND`
@@ -412,9 +408,9 @@ WAITING→IN_GAME 전이 + 게임 시작. 에러: `ROOM_NOT_FOUND`,
 
 ### POST `/api/rooms/{roomId}/bots?count=N` *(D-174·D-290 — 봇 앉히기, 방장 전용)*
 대기실(WAITING)에 봇을 `count` 명 앉힌다 — 화면의 [봇 추가]는 `count=1`. `count` 를 생략하면 예전처럼 정원까지 채운다. 이미 앉은 봇은 그대로
-두고 다른 봇을 고른다. 봇은 준비 표시를 하지 않고(준비는 사람만 센다), 시작은 그대로 방장의 `/start` 다. 방장·WAITING·판돈 0·정원 확인과
+두고 다른 봇을 고른다. 봇은 준비 표시를 하지 않고(준비는 사람만 센다), 시작은 그대로 방장의 `/start` 다. 방장·WAITING·정원 확인과
 앉히기는 `room_bot_add.lua` 한 번이라 정원을 넘지 않는다(남은 자리가 `count` 보다 적으면 그만큼만).
-응답 `200` — 갱신된 Room(`botSeats` 포함). 에러: `NOT_HOST`(403), `GAME_ALREADY_STARTED`(409), `STAKED_ROOM_NO_BOTS`(400 — 판돈 방),
+응답 `200` — 갱신된 Room(`botSeats` 포함). 에러: `NOT_HOST`(403), `GAME_ALREADY_STARTED`(409),
 `ROOM_FULL`(409 — `count` 를 줬는데 한 명도 못 앉힘. 생략했으면 오류 없이 그대로), `INVALID_ROOM_SETTING`(400 — `count` < 1), `ROOM_NOT_FOUND`.
 
 ### DELETE `/api/rooms/{roomId}/bots/{userId}` *(D-290 — 봇 하나 빼기, 방장 전용)*
@@ -690,7 +686,6 @@ IN_GAME 방을 강제 종료. **방장 말고 모두 봇인 판에서만** 허�
     { "suit": null, "rank": 0, "special": "PHOENIX" }
   ]},
   "disconnectedSeats": [3],
-  "chips": { "17": 1000, "18": 900, "19": 1100, "20": 1000 },
   "turnRemainingMs": 17450
 }
 ```
@@ -706,7 +701,6 @@ IN_GAME 방을 강제 종료. **방장 말고 모두 봇인 판에서만** 허�
   ZADD NX). 턴 데드라인은 건드리지 않는다(resync 를 반복해도 시간 초과가 밀리지 않는다). 게임 토픽 구독 때도 같고, 둘 다
   그 방의 참가자·관전자일 때만이다(`docs/stomp-protocol.md`).
 - `disconnectedSeats`: 현재 끊긴 플레이어 좌석(재접속 배지 즉시 반영, D-75).
-- `chips`: D-82 방 단위 테이블 칩(userId→칩). 내기 없는 방은 빈 맵.
 - `turnRemainingMs`(D-131, 게임 중립): 지금 턴이 시간 초과로 끝나기까지 남은 ms(0 이상) — 서버가 실제로 발화할 턴 데드라인
   (지금 세대의 `deadlines:turn` 항목) − 지금. 재접속 직후에도 카운트다운이 맞게 하려는 값이다. **null** 이면 세지 않는다: 턴
   제한 끔(`turnSeconds` 0)·IN_GAME 아님·기다리는 좌석 없음(원카드 경쟁 창·끝난 매치 — 걸린 데드라인이 발화해도 아무 일이
@@ -724,7 +718,7 @@ IN_GAME 방을 강제 종료. **방장 말고 모두 봇인 판에서만** 허�
   끝난 라운드가 없으면 `[]`.
 
 **스컬킹(`gameType=SKULL_KING`)의 `tableView`** — 봉투(`roomId`·`phase`·`eventSeq`·
-`disconnectedSeats`·`chips`)는 같고 `tableView`/`privateHand` 모양만 게임별로 다르다(D-98).
+`disconnectedSeats`)는 같고 `tableView`/`privateHand` 모양만 게임별로 다르다(D-98).
 서버 `SkullKingStateMapper.TableView`, 클라 `types/skullking.ts` 미러와 1:1. 아래는
 라운드 3 이 끝나고 라운드 4 를 예측하는 중이다.
 ```json
@@ -799,7 +793,7 @@ IN_GAME 방을 강제 종료. **방장 말고 모두 봇인 판에서만** 허�
 - `result`: 끝났으면 `MATCH_ENDED` payload 와 같은 `{ reason, standings: [{seat, rank, cardsLeft, status}] }`.
 - `privateHand` = `{ "seat": 0, "hand": [{ "suit": "CLUB", "rank": 3, "joker": null }], "handVersion": 41 }` —
   손패 전체와 상태 버전. 클라는 가진 것보다 낮은 `handVersion` 의 손패를 버린다(비공개 `HAND_UPDATED` 와 같은 축).
-  `chips` 는 늘 `{}`(내기 미지원). 위 예시(경쟁 창)의 봉투 `turnRemainingMs` 는 null 이다 — 창이 열린 동안은 기다리는 좌석이
+  위 예시(경쟁 창)의 봉투 `turnRemainingMs` 는 null 이다 — 창이 열린 동안은 기다리는 좌석이
   없다. 창이 닫히면 `TURN_CHANGED` 와 함께 다음 차례의 턴 데드라인이 처음부터 걸린다(카운트다운 — `docs/stomp-protocol.md`).
 
 - **`privateHand` 는 요청자가 실제로 앉은 좌석에만**(D-122 심층 방어, 모든 게임 공통). 좌석은

@@ -51,7 +51,7 @@ class OmokGameDefinitionTest {
 
     @Test
     void the_new_engine_reads_the_room_options() {
-        var engine = def.newEngine(new GameContext("r", List.of(1L, 2L), 0, 0, List.of(),
+        var engine = def.newEngine(new GameContext("r", List.of(1L, 2L), 0, List.of(),
                 Map.of(RoomOption.BOT_LEVEL, "HARD")));
         assertThat(engine).isInstanceOf(OmokGameEngine.class);
         assertThat(engine.context().option(RoomOption.BOT_LEVEL)).isEqualTo("HARD");

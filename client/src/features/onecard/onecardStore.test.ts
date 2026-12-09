@@ -49,7 +49,6 @@ const snapshot = (
   tableView: TABLE,
   privateHand: PRIVATE,
   disconnectedSeats: [],
-  chips: null,
   ...over,
 });
 

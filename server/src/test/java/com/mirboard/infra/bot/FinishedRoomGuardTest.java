@@ -58,7 +58,7 @@ class FinishedRoomGuardTest {
     private static Room room(RoomStatus status, List<Integer> botSeats) {
         return new Room("r1", "방", "ANY", 10L, status, 2, 2, List.of(10L, 20L), Set.of(),
                 TeamPolicy.SEQUENTIAL, 0L, !botSeats.isEmpty(), botSeats, 1000,
-                /*turnSeconds*/ 30, 0, Set.of());
+                /*turnSeconds*/ 30, Set.of());
     }
 
     /** 엔진이 "좌석 0 이 행동할 차례, 이 액션을 두라"고 답하는 진행 중 라운드. */

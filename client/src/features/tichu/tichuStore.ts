@@ -50,10 +50,6 @@ export interface TichuRoomState {
   disconnectedSeats: Set<number>;
   /** P4(5) — 패스로 받은 3장 + 출처(본인 큐 CARDS_RECEIVED). 모달 표시용, reset/닫기 시 정리. */
   lastReceived: { card: Card; fromSeat: number }[] | null;
-  /** D-82 — 방 단위 테이블 칩(userId→칩). resync + CHIPS_SETTLED 로 동기화. */
-  chips: Record<number, number>;
-  /** D-82 — 직전 매치 정산의 칩 증감(userId→±). 매치 종료 화면 표시용. */
-  chipDeltas: Record<number, number>;
 }
 
 export interface TichuActions {
@@ -63,7 +59,6 @@ export interface TichuActions {
       tableView: TableView;
       privateHand: PrivateHand;
       disconnectedSeats?: number[];
-      chips?: Record<number, number>;
     },
   ) => void;
   applyPrivateHand: (hand: PrivateHand) => void;
@@ -217,8 +212,6 @@ export const useTichuStore = create<TichuRoomState & TichuActions>((set, get) =>
   turnStartedAt: null,
   disconnectedSeats: new Set(),
   lastReceived: null,
-  chips: {},
-  chipDeltas: {},
 
   reset(roomId) {
     set({
@@ -236,12 +229,10 @@ export const useTichuStore = create<TichuRoomState & TichuActions>((set, get) =>
       turnStartedAt: null,
       disconnectedSeats: new Set(),
       lastReceived: null,
-      chips: {},
-      chipDeltas: {},
     });
   },
 
-  applySnapshot({ tableView, privateHand, disconnectedSeats, chips }) {
+  applySnapshot({ tableView, privateHand, disconnectedSeats }) {
     // D-126 — 끝난 라운드가 하나도 없으면 새 매치(리매치)다. 같은 매치 안의 resync(다음 라운드
     // 시작·화면 복귀)는 종료 표시를 지우지 않는다 — 예전엔 ROUND_ENDED 리듀서가 늘 구멍에 막혀
     // 돌지 않아 지울 것도 없었지만, 이제는 지우면 라운드 결과가 다음 라운드 resync 에 바로 사라진다.
@@ -253,7 +244,6 @@ export const useTichuStore = create<TichuRoomState & TichuActions>((set, get) =>
       // 재동기화 시 카운트다운은 정확한 잔여시간을 알 수 없으므로 현재시각 기준 근사.
       turnStartedAt: Date.now(),
       disconnectedSeats: new Set(disconnectedSeats ?? []),
-      chips: chips ?? {},
       // D-108 — 라운드 내역은 서버 권위값으로 **교체**한다. append 였다면 재접속마다
       // 같은 라운드가 중복으로 쌓인다. 라이브 ROUND_ENDED append 는 즉시 반응성 때문에
       // 그대로 두고, 어긋나면 다음 resync 가 교정하는 구조.
@@ -438,15 +428,6 @@ export const useTichuStore = create<TichuRoomState & TichuActions>((set, get) =>
         const next = new Set(get().disconnectedSeats);
         next.delete(p.seat);
         set({ disconnectedSeats: next });
-        return 'applied';
-      }
-      case 'CHIPS_SETTLED': {
-        // D-82 — 방 칩 정산(공개 메타 이벤트, 순번 없음). stacks/deltas 키는 userId 문자열.
-        const p = envelope.payload as {
-          stacks: Record<number, number>;
-          deltas: Record<number, number>;
-        };
-        set({ chips: p.stacks ?? {}, chipDeltas: p.deltas ?? {} });
         return 'applied';
       }
       case 'MATCH_ENDED': {

@@ -98,7 +98,7 @@ class OneCardRaceIT {
     /** 사람만의 방 — 첫 번째가 호스트(좌석 0). */
     private Room humanRoom(long... players) {
         Room room = roomService.createRoom(players[0], "oc-race", "ONE_CARD", TeamPolicy.SEQUENTIAL, false,
-                RoomService.DEFAULT_TARGET_SCORE, 0, RoomService.DEFAULT_STAKE, players.length);
+                RoomService.DEFAULT_TARGET_SCORE, 0, players.length);
         for (int i = 1; i < players.length; i++) {
             roomService.joinRoom(room.roomId(), players[i]);
         }
@@ -111,7 +111,7 @@ class OneCardRaceIT {
     /** 사람 호스트(좌석 0) + 봇(좌석 1). D-136 — 봇과 연습 방이라 만들자마자 시작한다. */
     private Room humanAndBotRoom(long host) {
         Room room = roomService.createRoom(host, "oc-race-bot", "ONE_CARD", TeamPolicy.SEQUENTIAL, true,
-                RoomService.DEFAULT_TARGET_SCORE, 0, RoomService.DEFAULT_STAKE, 2);
+                RoomService.DEFAULT_TARGET_SCORE, 0, 2);
         assertThat(room.status()).isEqualTo(RoomStatus.IN_GAME);
         assertThat(room.botSeats()).containsExactly(1);
         return room;

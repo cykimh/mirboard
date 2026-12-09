@@ -94,9 +94,9 @@ class ArtilleryBotMatchSimulationIT {
     void four_bots_finish_a_two_vs_two_match() {
         long hostBot = bots.getBotIds().get(1);
         Room room = roomService.createRoom(hostBot, "ar-team", ArtilleryGameDefinition.ID, TeamPolicy.SEQUENTIAL, false,
-                RoomService.DEFAULT_TARGET_SCORE, 30, RoomService.DEFAULT_STAKE, null);
+                RoomService.DEFAULT_TARGET_SCORE, 30, null);
         room = roomService.updateSettings(room.roomId(), hostBot,
-                new RoomSettingsUpdate(null, null, null, null, null, Map.of("TEAM_MODE", "TEAMS_2V2")));
+                new RoomSettingsUpdate(null, null, null, null, Map.of("TEAM_MODE", "TEAMS_2V2")));
         assertThat(room.capacity()).as("2:2 정원").isEqualTo(4);
         roomService.fillBots(room.roomId(), hostBot);
         room = roomService.startNow(room.roomId(), hostBot);
@@ -121,7 +121,7 @@ class ArtilleryBotMatchSimulationIT {
         long human = users.save(User.create("ar_idle_" + UUID.randomUUID().toString().substring(0, 6), "x",
                 Clock.systemUTC())).getId();
         Room room = roomService.createRoom(human, "ar-idle", ArtilleryGameDefinition.ID, TeamPolicy.SEQUENTIAL, true,
-                RoomService.DEFAULT_TARGET_SCORE, /*turnSeconds*/ 1, RoomService.DEFAULT_STAKE, 2);
+                RoomService.DEFAULT_TARGET_SCORE, /*turnSeconds*/ 1, 2);
         assertThat(room.status()).isEqualTo(RoomStatus.IN_GAME);
 
         awaitEnded(room.roomId(), 120);
@@ -137,7 +137,7 @@ class ArtilleryBotMatchSimulationIT {
         // 개인전도 딜레이 차례다(D-226).
         long hostBotId = bots.getBotIds().get(0);
         Room room = roomService.createRoom(hostBotId, "ar-bot-sim-" + capacity, ArtilleryGameDefinition.ID,
-                TeamPolicy.SEQUENTIAL, true, RoomService.DEFAULT_TARGET_SCORE, 30, RoomService.DEFAULT_STAKE, capacity);
+                TeamPolicy.SEQUENTIAL, true, RoomService.DEFAULT_TARGET_SCORE, 30, capacity);
         assertThat(room.status()).isEqualTo(RoomStatus.IN_GAME);
         assertThat(room.playerIds()).hasSize(capacity);
         ArtilleryState ended = awaitEnded(room.roomId(), 120);

@@ -20,7 +20,7 @@
 ## 한계 (정직하게)
 
 - 도달하지 못한 상태는 안 덮인다: `.match-ended` `.arena-pass` `.pass-slot`
-  `.combo-hint` `.turn-countdown` `.seat-chips` `.declared` `.status-tag` `.error`.
+  `.combo-hint` `.turn-countdown` `.declared` `.status-tag` `.error`.
   이들을 바꾸는 변경은 **육안 확인이 필요**하다.
 - `.room-chat-report` 는 본인 메시지엔 안 붙어서(D-93 자기신고 가드) 캡처 시
   상대 메시지가 있어야 한다.

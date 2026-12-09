@@ -65,7 +65,6 @@ const snapshot = (
   tableView: TABLE,
   privateHand: PRIVATE,
   disconnectedSeats: [],
-  chips: null,
   ...over,
 });
 
@@ -94,8 +93,7 @@ describe('applyEvent — 반환값 계약 (순번 판정은 훅, D-124)', () => 
     expect(store().seats.filter((s) => s.hasBid).map((s) => s.seat)).toEqual([0, 1]);
   });
 
-  it('리듀서 없는 타입은 unhandled — 스컬킹에 없는 CHIPS_SETTLED 포함', () => {
-    expect(store().applyEvent(ev('CHIPS_SETTLED', {}, 11))).toBe('unhandled');
+  it('리듀서 없는 타입은 unhandled', () => {
     expect(store().applyEvent(ev('WHO_KNOWS', {}, 11))).toBe('unhandled');
   });
 });

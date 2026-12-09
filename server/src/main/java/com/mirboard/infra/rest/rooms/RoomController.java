@@ -5,7 +5,6 @@ import com.mirboard.domain.game.core.GameState;
 import com.mirboard.domain.lobby.auth.AuthPrincipal;
 import com.mirboard.domain.lobby.room.JoinOrReconnectResult;
 import com.mirboard.domain.lobby.room.NotInRoomException;
-import com.mirboard.domain.lobby.room.RoomChipStore;
 import com.mirboard.domain.lobby.room.ResyncNotAvailableException;
 import com.mirboard.domain.lobby.room.Room;
 import com.mirboard.domain.lobby.room.RoomNotFoundException;
@@ -50,7 +49,6 @@ public class RoomController {
     private final RoomSeq seqs;
     private final DesertionService desertion;
     private final RoomPresence sessions;
-    private final RoomChipStore chipStore;
     private final GameAbortService aborts;
     private final RoomActionLock lock;
     private final GameProgressKick kick;
@@ -61,7 +59,6 @@ public class RoomController {
                           RoomSeq seqs,
                           DesertionService desertion,
                           RoomPresence sessions,
-                          RoomChipStore chipStore,
                           GameAbortService aborts,
                           RoomActionLock lock,
                           GameProgressKick kick,
@@ -71,7 +68,6 @@ public class RoomController {
         this.seqs = seqs;
         this.desertion = desertion;
         this.sessions = sessions;
-        this.chipStore = chipStore;
         this.aborts = aborts;
         this.lock = lock;
         this.kick = kick;
@@ -99,13 +95,10 @@ public class RoomController {
         int targetScore = req.targetScore() == null
                 ? com.mirboard.domain.lobby.room.RoomService.DEFAULT_TARGET_SCORE
                 : req.targetScore();
-        int stake = req.stake() == null
-                ? com.mirboard.domain.lobby.room.RoomService.DEFAULT_STAKE
-                : req.stake();
         // D-131 — 인원·턴 제한은 선택. 생략(null)은 그대로 넘긴다 — RoomService 가 게임 선언
         // (def.defaultPlayers()·def.defaultTurnSeconds())으로 채운다(D-99 의 capacity 와 같은 자리).
         return rooms.createRoom(me.userId(), req.name(), req.gameType(), policy,
-                fillWithBots, targetScore, req.turnSeconds(), stake, req.capacity());
+                fillWithBots, targetScore, req.turnSeconds(), req.capacity());
     }
 
     /** Phase 8C — WAITING 방에서 호스트가 팀 정책 변경. */
@@ -116,7 +109,7 @@ public class RoomController {
         return rooms.updateTeamPolicy(roomId, me.userId(), req.teamPolicy());
     }
 
-    /** D-161 — 대기실에서 방장이 게임 설정(턴 제한·목표 점수·판돈·원카드! 버튼 크기)을 바꾼다. 부분 갱신. */
+    /** D-161 — 대기실에서 방장이 게임 설정(턴 제한·목표 점수·원카드! 버튼 크기)을 바꾼다. 부분 갱신. */
     @org.springframework.web.bind.annotation.PutMapping("/{roomId}/settings")
     public Room updateSettings(@PathVariable String roomId,
                                @AuthenticationPrincipal AuthPrincipal me,
@@ -311,7 +304,6 @@ public class RoomController {
                 snap.tableView(),
                 snap.privateHand(),
                 disconnectedSeats(room, me.userId()),
-                chipStore.stacks(roomId), // D-82 — 방 칩 스택(입장/재접속 시 즉시 표시).
                 snap.turnRemainingMs());
     }
 
@@ -377,7 +369,6 @@ public class RoomController {
                                 Integer targetScore,
                                 // D-131 — null 이면 GameDefinition.defaultTurnSeconds().
                                 Integer turnSeconds,
-                                Integer stake,
                                 // D-99 — 방 인원. D-131 — null 이면 GameDefinition.defaultPlayers().
                                 Integer capacity) {
     }
@@ -405,8 +396,6 @@ public class RoomController {
             Object tableView,
             Object privateHand,
             List<Integer> disconnectedSeats,
-            // D-82 — 방 단위 테이블 칩 스택(userId→칩). 내기 없는 방은 빈 맵.
-            java.util.Map<Long, Long> chips,
             // D-131 — 지금 턴의 남은 시간(ms, 0 이상). 턴 제한 끔·기다리는 좌석 없음·걸린 데드라인 없음이면 null.
             Long turnRemainingMs) {
     }

@@ -85,7 +85,7 @@ class WordTempGameDefinitionTest {
     @Test
     void room_settings_become_the_match_config() {
         WordTempGameDefinition def = definition(GameStatus.AVAILABLE);
-        GameContext ctx = new GameContext("r", List.of(1L, 2L, 3L, 4L), 0, 0, List.of(1, 3),
+        GameContext ctx = new GameContext("r", List.of(1L, 2L, 3L, 4L), 0, List.of(1, 3),
                 Map.of(RoomOption.MATCH_LENGTH, "LONG", RoomOption.BOT_LEVEL, "HARD"), 120);
         WordTempConfig config = def.config(ctx);
         assertThat(config.seatCount()).isEqualTo(4);

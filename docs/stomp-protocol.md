@@ -42,7 +42,7 @@
 | 종류 | 목적지 | 흐름 | 내용 |
 | --- | --- | --- | --- |
 | TOPIC | `/topic/lobby/rooms` | 서버→전체 | 방 목록 변경 (`ROOM_UPDATED`, `ROOM_DESTROYED`) |
-| TOPIC | `/topic/room/{roomId}` | 서버→방 | 게임 공개 이벤트 + `PLAYER_DIS/RECONNECTED` + `CHIPS_SETTLED` |
+| TOPIC | `/topic/room/{roomId}` | 서버→방 | 게임 공개 이벤트 + `PLAYER_DIS/RECONNECTED` |
 | TOPIC | `/topic/room/{roomId}/meta` | 서버→방 | 대기실 메타 (`ROOM_META_UPDATED`, `ROOM_DESTROYED`, D-290 `ROOM_MEMBER_KICKED`, D-333 `ROOM_START_COUNTDOWN`) — Phase 13C, RoomPage 폴링 대체 |
 | TOPIC | `/topic/room/{roomId}/chat` | 서버→방 | 인-게임 채팅 (`CHAT`) — 참가자+관전자 |
 | TOPIC | `/topic/room/{roomId}/reaction` | 서버→방 | 이모지 반응 (`REACTION`) |
@@ -65,7 +65,7 @@
 ```
 
 - `seq` 는 **순번을 쓰는 게임 이벤트**(`GameEvent.sequenced()` true — `/topic/room/{id}`
-  의 엔진 발행분)에만 부여된다. 메타/채팅/반응/프레즌스/`CHIPS_SETTLED`/`ERROR` 는 `seq: null`.
+  의 엔진 발행분)에만 부여된다. 메타/채팅/반응/프레즌스/`ERROR` 는 `seq: null`.
   클라(`useStompRoom`, D-124)는 `seq <= lastSeq` 인 공개 이벤트를 버린다(idempotent). 본인 큐
   이벤트의 seq 는 판정에 쓰지 않는다.
 - **D-126 — 비공개 이벤트는 공개 순번을 쓰지 않는다.** 남의 비공개 이벤트가 번호를 쓰면 그
@@ -78,7 +78,7 @@
 - **Phase 5d (클라 리듀서 계약)**: reducer 가 정의된 이벤트(PLAYED, PASSED,
   TURN_CHANGED, TRICK_TAKEN, PLAYER_FINISHED, TICHU_DECLARED, WISH_MADE, WISH_CLEARED,
   DRAGON_GIVEN, PLAYER_READY, PASSING_SUBMITTED, ROUND_ENDED, MATCH_ENDED,
-  PLAYER_DISCONNECTED, PLAYER_RECONNECTED, CHIPS_SETTLED) 는 store 부분 패치로
+  PLAYER_DISCONNECTED, PLAYER_RECONNECTED) 는 store 부분 패치로
   직접 반영하고, 라이프사이클 이벤트(DEALING_PHASE_STARTED, PASSING_STARTED,
   CARDS_PASSED, PLAYING_STARTED, ROUND_STARTED) 또는 seq gap
   (`seq > lastSeq + 1`) 에서만 REST `/resync` 로 권위 스냅샷을 재취득한다.
@@ -147,7 +147,6 @@
 | --- | --- | --- |
 | `PLAYER_DISCONNECTED` | `{ seat }` | 연결 끊김 (D-75) |
 | `PLAYER_RECONNECTED` | `{ seat }` | 재접속 완료 |
-| `CHIPS_SETTLED` | `{ stacks:{userId:칩}, deltas:{userId:±} }` | D-82 방 단위 테이블 칩(게임 시작 init·매치 종료 정산). 칩 스택은 `/resync` 의 `chips` 로도 제공 |
 
 **별도 토픽의 메타 이벤트**: `ROOM_UPDATED`(방 요약, `/topic/lobby/rooms`),
 `ROOM_META_UPDATED`(방 요약, `/topic/room/{id}/meta`), `ROOM_DESTROYED`

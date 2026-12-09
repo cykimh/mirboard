@@ -19,7 +19,6 @@ function room(roomId: string, over: Partial<Room> = {}): Room {
     botSeats: [],
     targetScore: 1000,
     turnSeconds: 0,
-    stake: 0,
     readyUserIds: [],
     ...over,
   };
