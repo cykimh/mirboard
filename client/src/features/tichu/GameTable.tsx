@@ -43,8 +43,6 @@ interface GameTableProps {
   fillWithBots?: boolean;
   /** Phase 13D — 개인 턴 제한 초 (0=끔). 헤더 배지. */
   turnSeconds?: number;
-  /** D-81 — 판돈(가상 칩, 0=내기 없음). 헤더 배지 + 매치 종료 칩 증감 표시. */
-  stake?: number;
   /** 현재 관전자 수 (room.spectatorIds.length). 헤더 배지. */
   spectatorCount?: number;
   /** userId→username 맵. 좌석에 #id 대신 닉네임 표시(없으면 #id 폴백). */
@@ -84,7 +82,6 @@ export function GameTable({
   botSeats = [],
   fillWithBots = false,
   turnSeconds = 0,
-  stake = 0,
   spectatorCount = 0,
   usernames = {},
   onExit,
@@ -189,7 +186,6 @@ export function GameTable({
         fillWithBots={fillWithBots}
         botSeats={botSeats}
         turnSeconds={turnSeconds}
-        stake={stake}
         spectatorCount={spectatorCount}
         connected={connected}
         roundNumber={tableView.roundNumber}
@@ -219,8 +215,6 @@ export function GameTable({
         myTurn={live && m.myTurn}
         usernames={usernames}
         botSeats={botSeats}
-        stake={stake}
-        chips={m.chips}
         disconnectedSeats={m.disconnectedSeats}
         onKickSeat={onKick && live ? (seat) => onKick(playerIds[seat]) : undefined}
         tiers={tiers}
@@ -313,9 +307,6 @@ export function GameTable({
           myTeam={m.myTeam}
           usernames={usernames}
           botSeats={botSeats}
-          stake={stake}
-          chips={m.chips}
-          chipDeltas={m.chipDeltas}
           spectator={spectator}
           onExit={onExit}
           onBackToRoom={onBackToRoom}

@@ -43,7 +43,7 @@ class HostKickServiceTest {
 
     private static Room room(RoomStatus status) {
         return new Room(ROOM_ID, "방", "ONE_CARD", HOST, status, 3, 3, List.of(HOST, GONE, BOT), Set.of(),
-                TeamPolicy.SEQUENTIAL, 0L, false, List.of(2), 1000, 30, 0, Set.of());
+                TeamPolicy.SEQUENTIAL, 0L, false, List.of(2), 1000, 30, Set.of());
     }
 
     @BeforeEach

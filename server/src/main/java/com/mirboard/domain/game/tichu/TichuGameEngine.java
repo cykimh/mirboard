@@ -54,7 +54,7 @@ public final class TichuGameEngine implements GameEngine {
     private final TichuGameStateStore stateStore;
     private final TichuMatchStateStore matchStateStore;
     private final TichuRoundStarter roundStarter;
-    /** D-116 — 로컬 발행만. 매치 기록·칩 정산은 공유 저장소에 쓰므로 인스턴스마다 돌면 중복된다. */
+    /** D-116 — 로컬 발행만. 매치 기록은 공유 저장소에 쓰므로 인스턴스마다 돌면 중복된다. */
     private final ApplicationEventPublisher events;
 
     public TichuGameEngine(GameContext context,
@@ -225,8 +225,7 @@ public final class TichuGameEngine implements GameEngine {
                 afterRound.cumulativeB(),
                 winner,
                 afterRound.roundScores(),
-                null,               // 정상 종료 — 탈주자 없음 (Phase 19, D-75).
-                context.stake()));  // D-81 — 칩 정산용 판돈.
+                null));  // 정상 종료 — 탈주자 없음 (Phase 19, D-75).
         log.info("Match ended: winner={} rounds={} A={} B={}",
                 winner, afterRound.roundScores().size(),
                 afterRound.cumulativeA(), afterRound.cumulativeB());
@@ -254,8 +253,7 @@ public final class TichuGameEngine implements GameEngine {
                 matchState.cumulativeB(),
                 winner,
                 matchState.roundScores(),
-                deserterUserId,
-                context.stake()));  // D-81 — 탈주 패배 정산용 판돈.
+                deserterUserId));
         outbound.add(new TichuEvent.MatchEnded(
                 winner,
                 matchState.scoresByTeam(),

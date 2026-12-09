@@ -253,55 +253,21 @@ class RoomControllerIntegrationTest {
                 .andExpect(jsonPath("$.targetScore").value(1000));
     }
 
+    /** D-386 — 판돈을 걷었다. 옛 클라가 stake 를 보내도 모르는 필드라 무시하고, 응답에도 stake 가 없다. */
     @Test
-    void create_with_stake_persists_and_defaults_to_zero() throws Exception {
+    void create_ignores_legacy_stake() throws Exception {
         String token = registerAndLogin("stakeuser", "validpass1");
-        MvcResult staked = mockMvc.perform(post("/api/rooms")
+        MvcResult created = mockMvc.perform(post("/api/rooms")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
-                                "name", "내기 방", "gameType", "TICHU", "stake", 100))))
+                                "name", "옛 클라 방", "gameType", "TICHU", "stake", 100))))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.stake").value(100))
-                .andReturn();
-
-        MvcResult plain = mockMvc.perform(post("/api/rooms")
-                        .header("Authorization", "Bearer " + token)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of(
-                                "name", "일반 방", "gameType", "TICHU"))))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.stake").value(0))
+                .andExpect(jsonPath("$.stake").doesNotExist())
                 .andReturn();
 
         // 공유 Redis 오염 방지 — 생성한 방 정리(다른 테스트의 목록 가정 보호).
-        leaveRoom(token, roomIdOf(staked));
-        leaveRoom(token, roomIdOf(plain));
-    }
-
-    @Test
-    void create_with_invalid_stake_returns_400() throws Exception {
-        String token = registerAndLogin("badstak79f", "validpass1");
-        mockMvc.perform(post("/api/rooms")
-                        .header("Authorization", "Bearer " + token)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of(
-                                "name", "이상한 판돈", "gameType", "TICHU", "stake", 7))))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error.code").value("INVALID_STAKE"));
-    }
-
-    @Test
-    void create_staked_room_with_bots_returns_400() throws Exception {
-        String token = registerAndLogin("stakeboded", "validpass1");
-        mockMvc.perform(post("/api/rooms")
-                        .header("Authorization", "Bearer " + token)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of(
-                                "name", "판돈+봇", "gameType", "TICHU",
-                                "stake", 100, "fillWithBots", true))))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error.code").value("STAKED_ROOM_NO_BOTS"));
+        leaveRoom(token, roomIdOf(created));
     }
 
     private String roomIdOf(MvcResult created) throws Exception {

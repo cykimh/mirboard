@@ -43,7 +43,7 @@
 @import './parts/09-keyframes-fx.css';
 /* 내 손패 컨테이너 */
 @import './parts/10-my-hand.css';
-/* 라운드/매치 종료 패널·칩 정산·MVP */
+/* 라운드/매치 종료 패널·MVP */
 @import './parts/11-match-end.css';
 /* 카드 패스 슬롯·힌트 */
 @import './parts/12-pass.css';

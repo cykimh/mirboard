@@ -38,9 +38,9 @@ class TichuGameEngineDesertionTest {
     private final TichuRoundStarter roundStarter = mock(TichuRoundStarter.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
 
-    private TichuGameEngine engineWithStake(int stake) {
+    private TichuGameEngine engine() {
         return new TichuGameEngine(
-                new GameContext("r1", PLAYERS, 1000, stake, List.of()),
+                new GameContext("r1", PLAYERS, 1000, List.of()),
                 stateStore, matchStateStore, roundStarter, events);
     }
 
@@ -54,7 +54,7 @@ class TichuGameEngineDesertionTest {
         givenMatchInProgress();
         List<GameEvent> outbound = new ArrayList<>();
 
-        GameEngine.DesertOutcome processed = engineWithStake(0).desert(0, 10L, outbound);
+        GameEngine.DesertOutcome processed = engine().desert(0, 10L, outbound);
 
         assertThat(processed).isEqualTo(GameEngine.DesertOutcome.MATCH_ENDED);
         TichuMatchCompleted published = capturePublished();
@@ -73,7 +73,7 @@ class TichuGameEngineDesertionTest {
         givenMatchInProgress();
         List<GameEvent> outbound = new ArrayList<>();
 
-        assertThat(engineWithStake(0).desert(1, 20L, outbound))
+        assertThat(engine().desert(1, 20L, outbound))
                 .isEqualTo(GameEngine.DesertOutcome.MATCH_ENDED);
 
         assertThat(capturePublished().winningTeam()).isEqualTo(Team.A);
@@ -88,7 +88,7 @@ class TichuGameEngineDesertionTest {
         when(matchStateStore.load("r1")).thenReturn(Optional.of(over));
         List<GameEvent> outbound = new ArrayList<>();
 
-        GameEngine.DesertOutcome processed = engineWithStake(0).desert(0, 10L, outbound);
+        GameEngine.DesertOutcome processed = engine().desert(0, 10L, outbound);
 
         assertThat(processed).isEqualTo(GameEngine.DesertOutcome.NOT_APPLICABLE);
         verifyNoInteractions(events);
@@ -102,23 +102,12 @@ class TichuGameEngineDesertionTest {
                 TichuMatchState.initial(PLAYERS, 1000)
                         .withRoundCompleted(new RoundScore(120, 80, -1, false))));
 
-        assertThat(engineWithStake(0).desert(0, 10L, new ArrayList<>()))
+        assertThat(engine().desert(0, 10L, new ArrayList<>()))
                 .isEqualTo(GameEngine.DesertOutcome.MATCH_ENDED);
 
         TichuMatchCompleted published = capturePublished();
         assertThat(published.cumulativeTeamAScore()).isEqualTo(120);
         assertThat(published.cumulativeTeamBScore()).isEqualTo(80);
-    }
-
-    /** D-81 — 방 판돈이 정산 이벤트로 전달돼야 RoomChipService 가 칩을 옮길 수 있다. */
-    @Test
-    void room_stake_is_carried_to_settlement_event() {
-        givenMatchInProgress();
-
-        assertThat(engineWithStake(100).desert(0, 10L, new ArrayList<>()))
-                .isEqualTo(GameEngine.DesertOutcome.MATCH_ENDED);
-
-        assertThat(capturePublished().stake()).isEqualTo(100);
     }
 
     private TichuMatchCompleted capturePublished() {

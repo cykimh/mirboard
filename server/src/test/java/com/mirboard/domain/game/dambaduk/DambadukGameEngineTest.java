@@ -52,7 +52,7 @@ class DambadukGameEngineTest {
 
     private DambadukGameEngine engine(int seats) {
         List<Long> ids = seats == 2 ? List.of(10L, 20L) : List.of(10L, 20L, 30L);
-        return new DambadukGameEngine(new GameContext(ROOM, ids, 0, 0, List.of(), Map.of(RoomOption.BOT_LEVEL, "HARD")),
+        return new DambadukGameEngine(new GameContext(ROOM, ids, 0, List.of(), Map.of(RoomOption.BOT_LEVEL, "HARD")),
                 store, published::add);
     }
 

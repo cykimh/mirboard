@@ -7,7 +7,7 @@ import type { ResyncEnvelope } from '@/types/stomp';
 /**
  * 특성화 테스트 — C1(D-103) 에서 `useStompRoom` 안에 있던 티츄 분기를 이 파일로 옮겼다.
  * 여기서 고정하는 것은 "옮기기 전과 동작이 같다" 이며, 특히 `applySnapshot` 의 필드 매핑이
- * 중요하다: `chips`/`disconnectedSeats` 오타는 예외 없이 배지만 사라진다. (순번 기준점
+ * 중요하다: `disconnectedSeats` 오타는 예외 없이 배지만 사라진다. (순번 기준점
  * `eventSeq` 는 D-124 부터 스토어가 아니라 훅이 가진다 — `ws/useStompRoom.sink.test.tsx`.)
  */
 
@@ -30,7 +30,7 @@ describe('tichuRoomSink — 옮겨진 티츄 분기 (D-103)', () => {
     expect(tichuRoomSink).toBe(tichuRoomSink);
   });
 
-  it('applySnapshot 이 4필드를 값 단위로 매핑한다', () => {
+  it('applySnapshot 이 3필드를 값 단위로 매핑한다', () => {
     const snap: ResyncEnvelope<TableView, PrivateHand> = {
       roomId: 'r-1',
       phase: 'PLAYING',
@@ -38,7 +38,6 @@ describe('tichuRoomSink — 옮겨진 티츄 분기 (D-103)', () => {
       tableView: TABLE,
       privateHand: HAND,
       disconnectedSeats: [2, 3],
-      chips: { 10: 1000, 20: 500 },
     };
 
     tichuRoomSink.applySnapshot(snap);
@@ -47,7 +46,6 @@ describe('tichuRoomSink — 옮겨진 티츄 분기 (D-103)', () => {
     expect(s.tableView).toBe(TABLE);
     expect(s.privateHand).toBe(HAND);
     expect([...s.disconnectedSeats]).toEqual([2, 3]);
-    expect(s.chips).toEqual({ 10: 1000, 20: 500 });
     expect(s.errorMessage).toBeNull();
   });
 
@@ -60,11 +58,8 @@ describe('tichuRoomSink — 옮겨진 티츄 분기 (D-103)', () => {
         tableView: TABLE,
         privateHand: null,
         disconnectedSeats: undefined,
-        chips: null,
       }),
     ).not.toThrow();
-
-    expect(useTichuStore.getState().chips).toEqual({});
   });
 
   it('HAND_DEALT 는 privateHand 를 갱신한다', () => {

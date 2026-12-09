@@ -112,7 +112,6 @@ function snapshotOf(opts: SeedOptions) {
     privateHand:
       opts.mySeat >= 0 ? { seat: opts.mySeat, hand: opts.hand ?? [], handVersion: 1 } : null,
     disconnectedSeats: opts.disconnectedSeats ?? [],
-    chips: null,
     turnRemainingMs: opts.turnRemainingMs ?? null,
   };
 }

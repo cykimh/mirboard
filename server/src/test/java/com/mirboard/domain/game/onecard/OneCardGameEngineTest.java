@@ -71,7 +71,7 @@ class OneCardGameEngineTest {
     private OneCardGameEngine engine(ApplicationEventPublisher publisher, long now, int seatCount,
                                      Integer... botSeats) {
         List<Long> ids = LongStream.range(0, seatCount).map(i -> 100 + i).boxed().toList();
-        return new OneCardGameEngine(new GameContext("room-1", ids, 0, 0, List.of(botSeats)), store,
+        return new OneCardGameEngine(new GameContext("room-1", ids, 0, List.of(botSeats)), store,
                 Clock.fixed(Instant.ofEpochMilli(now), ZoneOffset.UTC), new Random(5), FIXED, publisher);
     }
 

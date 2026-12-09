@@ -78,7 +78,7 @@ class GameProgressKickTest {
 
     private static Room room(RoomStatus status, List<Integer> botSeats, int turnSeconds, Set<Long> spectators) {
         return new Room(ROOM, "방", "ANY", 10L, status, 2, 2, List.of(10L, 20L), spectators,
-                TeamPolicy.SEQUENTIAL, 0L, !botSeats.isEmpty(), botSeats, 1000, turnSeconds, 0, Set.of());
+                TeamPolicy.SEQUENTIAL, 0L, !botSeats.isEmpty(), botSeats, 1000, turnSeconds, Set.of());
     }
 
     private void inGame(List<Integer> botSeats, int turnSeconds, List<Integer> pending) {
@@ -505,7 +505,7 @@ class GameProgressKickTest {
             inGame(List.of(1), 0, List.of(1));
             GameEngine otherEngine = mock(GameEngine.class);
             when(roomService.getRoom("r2")).thenReturn(new Room("r2", "방", "ANY", 10L, RoomStatus.IN_GAME, 2, 2,
-                    List.of(10L, 20L), Set.of(), TeamPolicy.SEQUENTIAL, 0L, true, List.of(1), 1000, 0, 0, Set.of()));
+                    List.of(10L, 20L), Set.of(), TeamPolicy.SEQUENTIAL, 0L, true, List.of(1), 1000, 0, Set.of()));
             when(engines.forRoom(argThat(room -> room != null && room.roomId().equals("r2")))).thenReturn(otherEngine);
             when(otherEngine.loadState()).thenReturn(Optional.of(state));
             when(otherEngine.pendingSeats(state)).thenReturn(List.of(1));

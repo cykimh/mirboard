@@ -46,7 +46,7 @@ class RoomServiceCreateDefaultsTest {
                 GameStatus.AVAILABLE, 3_000, 1_000, 2_500, 1_000, 2_500));
         when(repository.findById(anyString())).thenReturn(Optional.of(new Room("r", "방", "ANY", 7L,
                 RoomStatus.WAITING, 4, 1, List.of(7L), Set.of(), TeamPolicy.SEQUENTIAL, 0L, false, List.of(),
-                1000, 0, 0, Set.of())));
+                1000, 0, Set.of())));
     }
 
     private void register(GameDefinition def) {
@@ -55,13 +55,13 @@ class RoomServiceCreateDefaultsTest {
 
     private void createOmittingCapacityAndTurnLimit(String gameType) {
         service.createRoom(7L, "방", gameType, TeamPolicy.SEQUENTIAL, false, RoomService.DEFAULT_TARGET_SCORE,
-                null, RoomService.DEFAULT_STAKE, null);
+                null, null);
     }
 
     /** 저장소에 들어간 인원·턴 제한. 나머지 인자는 이 테스트의 관심이 아니다. */
     private void verifyStored(int capacity, int turnSeconds) {
         verify(repository).create(anyString(), anyLong(), anyString(), anyString(), eq(capacity), anyLong(),
-                eq(TeamPolicy.SEQUENTIAL), anyBoolean(), anyInt(), eq(turnSeconds), anyInt(),
+                eq(TeamPolicy.SEQUENTIAL), anyBoolean(), anyInt(), eq(turnSeconds),
                 // D-176 — 세 게임은 맵 옵션을 선언하지 않는다. D-290 — 정원 범위 두 필드만 같이 쓴다.
                 org.mockito.ArgumentMatchers.argThat(extra -> extra.keySet().equals(Set.of("capMin", "capMax"))));
 
@@ -92,7 +92,7 @@ class RoomServiceCreateDefaultsTest {
     @Test
     void explicit_choices_win_over_the_declaration() {
         service.createRoom(7L, "방", OneCardGameDefinition.ID, TeamPolicy.SEQUENTIAL, false,
-                RoomService.DEFAULT_TARGET_SCORE, 0, RoomService.DEFAULT_STAKE, 6);
+                RoomService.DEFAULT_TARGET_SCORE, 0, 6);
 
         verifyStored(6, 0);
     }

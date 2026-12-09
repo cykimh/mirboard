@@ -339,7 +339,7 @@ flyctl logs -a mirboard | grep "OneCard race resolved"
 실패한 뒤 같은 창이 다른 경로(타이머·킥이 다시 건 타이머)로 닫히면 같은 창이 두 번(다른 결과로) 찍힐 수 있다.
 
 **매치 기록 실패**(D-130·D-131, 세 게임 공통). 매치가 끝날 때 전적·ELO 기록(DB)이 실패해도 판은 정상으로 끝난다(마지막 방송·
-FINISHED 전이·티츄 칩 정산과 리매치 대기). 대신 Sentry 에 ERROR 가 남는다 —
+FINISHED 전이·대기실 복귀). 대신 Sentry 에 ERROR 가 남는다 —
 `Tichu|SkullKing|OneCard match record failed, the match still ends: room=… players=… …`(결과값과 스택 포함). 이 줄이 보이면 그 매치의
 `*_match_results`·참가자 행과 `user_game_stats`(승패·레이팅·탈주)가 **통째로 빠졌다**(한 트랜잭션이라 일부만 남지 않는다).
 자동 재시도는 없다 — 로그의 room·players·결과로 영향 범위(누구의 전적이 빠졌는가)를 확인하고, 같은 시각의 DB 장애 원인부터

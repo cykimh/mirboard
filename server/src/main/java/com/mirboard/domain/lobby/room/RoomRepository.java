@@ -84,15 +84,15 @@ public class RoomRepository {
 
     public void create(String roomId, long hostUserId, String name, String gameType,
                        int capacity, long createdAt, TeamPolicy teamPolicy,
-                       boolean fillWithBots, int targetScore, int turnSeconds, int stake) {
+                       boolean fillWithBots, int targetScore, int turnSeconds) {
         create(roomId, hostUserId, name, gameType, capacity, createdAt, teamPolicy, fillWithBots, targetScore,
-                turnSeconds, stake, Map.of());
+                turnSeconds, Map.of());
     }
 
     /** D-176 — 맵 방 옵션({@code opt:<NAME>})을 같은 원자 구간에서 같이 쓴다(room_create.lua 의 뒤쪽 ARGV 짝). */
     public void create(String roomId, long hostUserId, String name, String gameType,
                        int capacity, long createdAt, TeamPolicy teamPolicy,
-                       boolean fillWithBots, int targetScore, int turnSeconds, int stake,
+                       boolean fillWithBots, int targetScore, int turnSeconds,
                        Map<String, String> extraFields) {
         List<String> args = new ArrayList<>(List.of(
                 roomId,
@@ -104,8 +104,7 @@ public class RoomRepository {
                 teamPolicy.name(),
                 Boolean.toString(fillWithBots),
                 Integer.toString(targetScore),
-                Integer.toString(turnSeconds),
-                Integer.toString(stake)));
+                Integer.toString(turnSeconds)));
         extraFields.forEach((field, value) -> {
             args.add(field);
             args.add(value);
@@ -189,11 +188,11 @@ public class RoomRepository {
     }
 
     /**
-     * D-290 — 대기실에서 방장이 봇을 앉힌다(room_bot_add.lua — 방장·WAITING·판돈 0·정원 확인과 앉히기를 한 번에).
+     * D-290 — 대기실에서 방장이 봇을 앉힌다(room_bot_add.lua — 방장·WAITING·정원 확인과 앉히기를 한 번에).
      *
      * @param count      앉힐 수, -1 = 정원까지
      * @param candidates 앉힐 후보 봇(순서대로 — 이미 앉은 봇은 건너뛴다)
-     * @return 앉힌 수(0 이상), -1 방 없음, -2 대기 중 아님, -3 방장 아님, -4 판돈 방
+     * @return 앉힌 수(0 이상), -1 방 없음, -2 대기 중 아님, -3 방장 아님
      */
     public int addBots(String roomId, long hostUserId, int count, List<Long> candidates, long now) {
         List<String> args = new ArrayList<>(List.of(Long.toString(hostUserId), Long.toString(now), Integer.toString(count)));
@@ -378,9 +377,7 @@ public class RoomRepository {
         // Phase 13D — turnSeconds 없으면 (구방) 0 (끔) 기본값.
         String rawTurn = (String) hash.get("turnSeconds");
         int turnSeconds = rawTurn == null ? 0 : Integer.parseInt(rawTurn);
-        // D-81 — stake 없으면 (구방) 0 (내기 없음) 기본값.
-        String rawStake = (String) hash.get("stake");
-        int stake = rawStake == null ? 0 : Integer.parseInt(rawStake);
+        // D-386 — 예전 방 해시의 stake 필드(판돈)는 읽지 않는다.
         // D-161 — 없으면(구방·설정 안 함) MEDIUM.
         String rawRaceSize = (String) hash.get("raceButtonSize");
         String raceButtonSize = rawRaceSize == null ? Room.DEFAULT_RACE_BUTTON_SIZE : rawRaceSize;
@@ -425,7 +422,6 @@ public class RoomRepository {
                 List.copyOf(botSeats),
                 targetScore,
                 turnSeconds,
-                stake,
                 readyUserIds,
                 raceButtonSize,
                 raceButtonVisibility,

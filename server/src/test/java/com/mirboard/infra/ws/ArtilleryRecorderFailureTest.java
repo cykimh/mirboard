@@ -66,7 +66,7 @@ class ArtilleryRecorderFailureTest {
         assertThat(hit).isNotNull();
 
         when(roomService.getRoom(ROOM)).thenReturn(new Room(ROOM, "방", "ARTILLERY", 10L, RoomStatus.IN_GAME, 2, 2,
-                players, Set.of(), TeamPolicy.SEQUENTIAL, 0L, false, List.of(), 1000, 30, 0, Set.of()));
+                players, Set.of(), TeamPolicy.SEQUENTIAL, 0L, false, List.of(), 1000, 30, Set.of()));
         when(engines.forRoom(any())).thenAnswer(i -> new ArtilleryGameEngine(new GameContext(ROOM, players),
                 new ArtilleryEngine(), store, Clock.systemUTC(), event -> {
                     throw new DataAccessResourceFailureException("simulated DB outage in ArtilleryMatchRecorder");

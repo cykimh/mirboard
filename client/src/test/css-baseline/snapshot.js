@@ -5,7 +5,7 @@
 
 const CSS_BASELINE_SELECTORS = [
   '.game-table-layout', '.game-table', '.game-table-header', '.header-status', '.header-controls',
-  '.table-arena', '.seat', '.seat-s', '.seat-w', '.seat-e', '.seat-n', '.seat-team', '.seat-chips',
+  '.table-arena', '.seat', '.seat-s', '.seat-w', '.seat-e', '.seat-n', '.seat-team',
   '.seat-cardstack', '.seat-cardstack-fan', '.seat-cardback', '.seat-cardstack-count',
   '.table-center-trick', '.trick-meta', '.hand-type', '.trick-player',
   '.scoreboard', '.scoreboard-team', '.turn-countdown',
@@ -14,7 +14,7 @@ const CSS_BASELINE_SELECTORS = [
   '.my-hand', '.hand-cards', '.card-chip', '.card-simple', '.cs-rank', '.cs-suit',
   '.action-bar', '.arena-pass', '.pass-slots', '.pass-slot', '.combo-hint',
   '.room-chat-panel', '.room-chat-list', '.room-chat-report', '.room-chat-row',
-  '.match-ended', '.score-history', '.chip-standings', '.error', '.declared', '.status-tag',
+  '.match-ended', '.score-history', '.error', '.declared', '.status-tag',
 ];
 
 const CSS_BASELINE_PROPS = [

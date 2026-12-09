@@ -68,7 +68,7 @@ class RoomLobbyControlsIT {
     /** 원카드(2~6인) 대기실 — 정원은 화면이 만들 때처럼 게임 최대(6). */
     private Room oneCardRoom() {
         return roomService.createRoom(HOST, "lobby-controls", "ONE_CARD", TeamPolicy.SEQUENTIAL, false,
-                RoomService.DEFAULT_TARGET_SCORE, 0, 0, 6);
+                RoomService.DEFAULT_TARGET_SCORE, 0, 6);
     }
 
     private long botCount(Room room) {
@@ -106,7 +106,7 @@ class RoomLobbyControlsIT {
     @DisplayName("정원을 넘겨 앉히지 않는다 — 남은 자리만큼만, 꽉 찼으면 ROOM_FULL")
     void bots_never_exceed_capacity() {
         Room room = roomService.createRoom(HOST, "small", "ONE_CARD", TeamPolicy.SEQUENTIAL, false,
-                RoomService.DEFAULT_TARGET_SCORE, 0, 0, 3);
+                RoomService.DEFAULT_TARGET_SCORE, 0, 3);
         String id = room.roomId();
 
         Room filled = roomService.addBots(id, HOST, 5);
@@ -153,13 +153,8 @@ class RoomLobbyControlsIT {
     }
 
     @Test
-    @DisplayName("판돈 방에는 봇을 앉히지 못하고(D-81), 방장이 아니면 못 넣고 못 뺀다")
-    void staked_rooms_and_non_hosts() {
-        Room staked = roomService.createRoom(HOST, "staked", "TICHU", TeamPolicy.SEQUENTIAL, false,
-                RoomService.DEFAULT_TARGET_SCORE, 0, 100, null);
-        assertThatThrownBy(() -> roomService.addBots(staked.roomId(), HOST, 1))
-                .isInstanceOf(StakedRoomNoBotsException.class);
-
+    @DisplayName("방장이 아니면 봇을 못 넣고 못 뺀다")
+    void non_hosts_cannot_add_or_remove_bots() {
         Room room = oneCardRoom();
         roomService.joinRoom(room.roomId(), FRIEND);
         long bot = roomService.addBots(room.roomId(), HOST, 1).playerIds().get(2);
@@ -261,7 +256,7 @@ class RoomLobbyControlsIT {
     @DisplayName("옵션이 시작 인원만 올리면 정원도 끌어올린다 — 씨앗포 정원 2 에서 2:2 팀전(4명)으로, 갇힌 방이 되지 않는다")
     void raising_the_start_count_raises_capacity() {
         Room room = roomService.createRoom(HOST, "teams", "ARTILLERY", TeamPolicy.SEQUENTIAL, false,
-                RoomService.DEFAULT_TARGET_SCORE, 0, 0, 2);
+                RoomService.DEFAULT_TARGET_SCORE, 0, 2);
         String id = room.roomId();
         assertThat(room.capacity()).isEqualTo(2);
         assertThat(room.minCapacity()).isEqualTo(2);
@@ -283,7 +278,7 @@ class RoomLobbyControlsIT {
     @DisplayName("팀전에서 개인전으로 돌아오면 정원(4)은 그대로이고 범위만 2~4 로 넓어진다")
     void lowering_the_start_count_keeps_capacity() {
         Room room = roomService.createRoom(HOST, "solo", "ARTILLERY", TeamPolicy.SEQUENTIAL, false,
-                RoomService.DEFAULT_TARGET_SCORE, 0, 0, 3);
+                RoomService.DEFAULT_TARGET_SCORE, 0, 3);
         String id = room.roomId();
         roomService.updateSettings(id, HOST, RoomSettingsUpdate.ofOptions(java.util.Map.of("TEAM_MODE", "TEAMS_2V2")));
 
@@ -448,7 +443,7 @@ class RoomLobbyControlsIT {
     @DisplayName("사람 둘 + 봇 판에 관전자가 정원보다 많이 기다리면 — 봇이 모두 빠지고 들어온 순서대로 정원까지만 앉는다")
     void spectators_fill_up_to_capacity_after_bots_leave() throws Exception {
         Room room = roomService.createRoom(HOST, "three", "ONE_CARD", TeamPolicy.SEQUENTIAL, false,
-                RoomService.DEFAULT_TARGET_SCORE, 0, 0, 3);
+                RoomService.DEFAULT_TARGET_SCORE, 0, 3);
         String id = room.roomId();
         roomService.joinRoom(id, FRIEND);
         roomService.addBots(id, HOST, 1);
@@ -468,7 +463,7 @@ class RoomLobbyControlsIT {
     @DisplayName("사람으로 꽉 찬 판의 관전자는 계속 관전한다 — 사람은 빼지 않는다")
     void humans_are_never_evicted() {
         Room room = roomService.createRoom(HOST, "humans", "ONE_CARD", TeamPolicy.SEQUENTIAL, false,
-                RoomService.DEFAULT_TARGET_SCORE, 0, 0, 2);
+                RoomService.DEFAULT_TARGET_SCORE, 0, 2);
         String id = room.roomId();
         roomService.joinRoom(id, FRIEND);
         roomService.startNow(id, HOST);

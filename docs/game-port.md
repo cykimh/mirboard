@@ -13,11 +13,11 @@ D-97 시점에 `CLAUDE.md` 와 D-06/D-11 의 "새 게임 = 패키지 + `GameDefi
 | --- | --- | --- |
 | `GameEngine` / `GameAction` / `GameEvent` | 메서드 **0개** (빈 마커) | 실제 표면 (§1) |
 | `GameDefinition.newEngine()` | 호출부 **0건** (죽은 코드) | `GameEngineProvider.forRoom` 단일 경로 |
-| infra → `domain.game.tichu` 의존 | **10파일** | **1파일** (`RoomChipService` — §2 의도적 잔여) |
+| infra → `domain.game.tichu` 의존 | **10파일** | **1파일** (`RoomChipService` — §2 의도적 잔여. D-386 에서 판돈과 함께 걷어 지금은 **0파일**) |
 | `GameStompController` | `@Payload TichuAction` 타입 고정 | `engine.actionType()` 로 게임별 분기 |
 
-CLAUDE.md 의 "새 게임 = Bean 추가" 문구는 이제 **인게임까지 참**이다. 남은 잔여 1파일의
-근거는 §2(칩은 포트 밖) 에 있다.
+CLAUDE.md 의 "새 게임 = Bean 추가" 문구는 이제 **인게임까지 참**이다. 남았던 잔여 1파일의
+근거는 §2(칩은 포트 밖) 에 있고, D-386 에서 판돈 기능을 통째로 걷어 잔여가 0 이 됐다.
 
 **새 게임을 붙일 때의 공용 접점은 [`new-game-checklist.md`](new-game-checklist.md) 하나가 정본이다(D-360)** — 단계(S0~S4)마다
 '파일 | 무엇을 | 빠뜨리면 무엇이 잡나'. 이 문서는 포트가 왜 이 모양인지를 말하고, 무엇을 고쳐야 하는지는 체크리스트가 말한다.
@@ -105,7 +105,7 @@ FINISHED 로 만들었다. 스컬킹의 "남은 사람끼리 계속"(D-104)은 2
 
 `GameState` · `GameAction` 은 마커, `GameEvent` 는 `envelopeType()` + `privateSeat()` +
 `sequenced()` 만 노출한다(브로드캐스터가 게임을 모른 채 라우팅할 최소치). `GameContext` 는
-`(roomId, playerIds, targetScore, stake, botSeats, options, turnSeconds)` — 방 설정이 엔진에 들어오는 유일한 창구다(`options` 는 D-176, `turnSeconds` 는 D-183).
+`(roomId, playerIds, targetScore, botSeats, options, turnSeconds)` — 방 설정이 엔진에 들어오는 유일한 창구다(`options` 는 D-176, `turnSeconds` 는 D-183, 판돈 `stake` 는 D-386 에서 뺐다).
 
 *(D-126)* `GameEvent.sequenced()` 가 false 면 브로드캐스터는 방 순번을 발급하지
 않고 envelope 의 `seq` 를 비운다. 방 순번은 클라가 **공개 토픽**에서 구멍을 찾는 기준이라,
@@ -155,10 +155,12 @@ resync 로 쓰고 있어서다(D-103, 옮기려면 그 resync 에 기대는 화�
 | 제외 | 이유 |
 | --- | --- |
 | 팀(`Team` enum) | 개인전 게임이 다수 |
-| 칩/판돈(D-82) | 티츄 매치 종료에 묶인 별건. 신규 게임은 `stake=0` 으로 시작 |
+| 칩/판돈(D-82) | 티츄 매치 종료에 묶인 별건이었다. *D-386 에서 기능 자체를 걷었다* |
 | ELO·전적 | 게임별 `user_game_stats`(D-115)에 각 게임의 매치 기록기가 직접 쓴다. 공통 규칙은 `domain.game.scoring`(`RatedMatchPolicy`·`EloCalculator`·`UserGameStatsService`) — 아래 "매치 기록기 계약" *(D-115 정정: 예전 이 행은 "`users.rating` 단일 컬럼이라 스키마 결정 필요"였다)* |
 | 좌석 수 4 고정 | 가변으로 감 — §3 |
 | 트릭·리드수트 | 트릭테이킹 계열만의 개념 — 포트에 없음. *(D-101 정정: 티츄 트릭 모델은 조합 기반(`Hand`·passedSeats·wish)이고 리드수트 개념이 없어 교집합 0 — 공유 모듈 없이 스컬킹 전용 `domain/game/skullking/trick/` 으로 구현됐다)* |
+
+*(D-386 — 아래 문단은 이력이다. 판돈 기능을 걷어 `RoomChipService`·`BETTING` 이 없고, infra 의 티츄 잔여는 0 이다.)*
 
 **칩을 뺀 결과 — infra 의 유일한 티츄 잔여**: `RoomChipService`(infra.ws)는
 `TichuGameDefinition.ID` / `TichuMatchCompleted` / `Team` 을 계속 직접 참조한다. 칩 정산은
@@ -196,10 +198,10 @@ ELO·전적은 포트 밖이지만, 새 게임의 매치 기록기(`MatchResultR
    때문에 삭제가 매번 실패한다(그 행만 건너뛰고 warn — 정리 자체는 커서로 계속 진행).
 3. **기록 실패는 진행 경로로 새지 않는다(D-130·D-131).** 매치 종료 이벤트는 동기 로컬 발행(D-116)이라 리스너
    예외가 그대로 발행자(액션·봇·타이머·탈주 경로)로 올라가 마지막 방송·`markFinished`·턴 데드라인 취소(티츄는
-   리매치 대기·칩 정산)를 건너뛴다 — 방이 IN_GAME 에 남는다. 리스너가 **하나**면 엔진 어댑터의 발행 지점에서
+   리매치 대기)를 건너뛴다 — 방이 IN_GAME 에 남는다. 리스너가 **하나**면 엔진 어댑터의 발행 지점에서
    `RuntimeException` 을 잡아 결과를 실은 ERROR(스택 포함)로 남긴다(원카드·스컬킹). **둘 이상**이면 기록기가
    `TransactionTemplate` 으로 트랜잭션 경계를 직접 감싸 본문·커밋 예외를 삼킨다(티츄 — 발행 지점에서 잡으면
-   멀티캐스터가 첫 예외에서 멈춰, 리스너 순서에 따라 칩 정산이 빠진다. `@Transactional` 본문 안의 try 로는 커밋
+   멀티캐스터가 첫 예외에서 멈춰, 리스너 순서에 따라 다른 리스너가 빠진다(예전엔 칩 정산 — D-386 에서 걷음). `@Transactional` 본문 안의 try 로는 커밋
    실패를 못 잡는다). 고정: `infra.ws.*RecorderFailureTest`.
    **이 격리는 진행 경로가 트랜잭션 밖에서 매치 종료 이벤트를 발행한다는 전제에 선다(세 게임 공통).** 기록기는 기본
    전파(REQUIRED — 티츄 `TransactionTemplate`, 스컬킹·원카드 `@Transactional` 리스너)라 바깥 트랜잭션이 있으면 거기에
@@ -227,7 +229,7 @@ ELO·전적은 포트 밖이지만, 새 게임의 매치 기록기(`MatchResultR
 default Set<RoomOption> supportedRoomOptions() { return EnumSet.noneOf(RoomOption.class); }
 ```
 
-- `RoomOption` = `TARGET_SCORE`·`TEAMS`·`BETTING`. 옵션이 늘어도 enum 상수 1개이지
+- `RoomOption` = `TARGET_SCORE`·`TEAMS`·`BETTING`(D-386 에서 걷음 — 지금은 원카드 버튼·맵 옵션이 더해졌다). 옵션이 늘어도 enum 상수 1개이지
   포트 메서드가 아니다 — 표면을 좁게 유지한다는 §1 원칙 그대로.
 - **기본은 빈 집합(옵트인)**. 새 게임은 한 줄도 안 써야 올바르게 동작한다. 스컬킹은
   이 메서드를 재정의하지 않으며, 그것이 "10R 고정·개인전·칩 미지원"의 정확한 선언이다.

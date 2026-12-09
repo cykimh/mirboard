@@ -11,7 +11,7 @@
 
 | 키 | 타입 | TTL | 필드 / 값 | 비고 |
 | --- | --- | --- | --- | --- |
-| `room:{roomId}` | HASH | 6h | `hostId`, `name`, `gameType`, `status`, `capacity`, `createdAt`, `updatedAt`, `teamPolicy`, `fillWithBots`, `targetScore`, `turnSeconds`, `stake`, `raceButtonSize`, `raceButtonVisibility`, `opt:<NAME>`, `capMin`, `capMax`, `lobbyCapacity` | 메타. D-290 — `capMin`·`capMax`=방장이 고를 수 있는 정원 범위(게임이 지금 방 옵션으로 정한 시작 인원~정원 — 만들 때와 옵션이 범위를 바꿀 때 쓴다, 없으면 지금 정원 한 점), `lobbyCapacity`=시작 직전의 정원(`room_start_now.lua` 가 쓰고 `room_return_waiting.lua` 가 그 값으로 되돌린 뒤 지운다). `capacity` 는 대기실에서 방장이 `PUT …/settings` 로 바꾼다. `opt:<NAME>`(D-176)=값을 가진 방 옵션(`RoomOption.valued()` — `opt:TEAM_MODE` 등), 만들 때 게임이 선언한 옵션의 기본값을 쓰고 대기실 설정으로 바뀐다. 모르는 이름은 읽을 때 건너뛴다. D-176 — 옵션으로 정원이 바뀌면(`capacityFor`) `room_update_settings.lua` 가 `capacity` 도 같이 쓴다. `stake`(D-81)=판돈(가상 칩, 0=내기없음), 생성 시 고정·불변. `capacity`(D-99)=방 인원, 생성 시 게임의 `minPlayers()..maxPlayers()` 안에서 확정 — 바뀌는 것은 D-136 "지금 N명으로 시작"(`room_start_now.lua`)에서 현재 인원으로 한 번 줄 때뿐. `fillWithBots`=D-136 봇과 연습 방 |
+| `room:{roomId}` | HASH | 6h | `hostId`, `name`, `gameType`, `status`, `capacity`, `createdAt`, `updatedAt`, `teamPolicy`, `fillWithBots`, `targetScore`, `turnSeconds`, `raceButtonSize`, `raceButtonVisibility`, `opt:<NAME>`, `capMin`, `capMax`, `lobbyCapacity` | 메타. D-290 — `capMin`·`capMax`=방장이 고를 수 있는 정원 범위(게임이 지금 방 옵션으로 정한 시작 인원~정원 — 만들 때와 옵션이 범위를 바꿀 때 쓴다, 없으면 지금 정원 한 점), `lobbyCapacity`=시작 직전의 정원(`room_start_now.lua` 가 쓰고 `room_return_waiting.lua` 가 그 값으로 되돌린 뒤 지운다). `capacity` 는 대기실에서 방장이 `PUT …/settings` 로 바꾼다. `opt:<NAME>`(D-176)=값을 가진 방 옵션(`RoomOption.valued()` — `opt:TEAM_MODE` 등), 만들 때 게임이 선언한 옵션의 기본값을 쓰고 대기실 설정으로 바뀐다. 모르는 이름은 읽을 때 건너뛴다. D-176 — 옵션으로 정원이 바뀌면(`capacityFor`) `room_update_settings.lua` 가 `capacity` 도 같이 쓴다. `stake`(D-81)=판돈(가상 칩, 0=내기없음), 생성 시 고정·불변. `capacity`(D-99)=방 인원, 생성 시 게임의 `minPlayers()..maxPlayers()` 안에서 확정 — 바뀌는 것은 D-136 "지금 N명으로 시작"(`room_start_now.lua`)에서 현재 인원으로 한 번 줄 때뿐. `fillWithBots`=D-136 봇과 연습 방 |
 | `room:{roomId}:players` | LIST | 6h (FINISHED 후 600s) | 입장 순서대로 `userId` push (`LLEN` ≤ `capacity`) | 자리 = index. **D-122: 게임이 시작된 뒤 좌석 인덱스는 불변** — FINISHED 방 leave 는 목록을 건드리지 않는다(`room_leave.lua`) |
 | `rooms:open` | ZSET | — | member=roomId, score=createdAt | 대기방 목록 표시 (status==WAITING 만 포함). D-136 — 봇과 연습 방(`fillWithBots=true`)은 `room_create.lua` 가 넣지 않는다 |
 | `rooms:playing` | ZSET | — | member=roomId, score=시작 시각(ms) | D-298 — 게임 중인 방 목록(메인 [관전], `GET /api/rooms?status=IN_GAME`). `room_start_now.lua` 가 `ZREM rooms:open` 과 같은 원자 구간에서 넣고(봇과 연습 방은 넣지 않는다), `room_finish`·`room_return_waiting`·`room_delete`·`room_leave`(빈 방 소멸)가 뺀다. 방 키가 TTL 로 사라진 항목은 읽을 때 걸러 내며 ZREM 한다 |
@@ -19,7 +19,6 @@
 | `room:{roomId}:hand:{userId}` | STRING(JSON) | 6h | 해당 유저 손패 캐시 | resync 빠른 응답 용 (state로부터 파생 가능) |
 | `match:{roomId}:state` | STRING(JSON) | 6h | 티츄 `TichuMatchState` — 누적 점수/라운드 번호/라운드별 RoundScore. 스컬킹 `SkullKingMatchState` — `roundNumber`·`startSeat`·`cumulativeScores`(좌석→누적)·`desertedSeats`·`completedRounds`(`[{roundNumber, scores:{seat:{bid,won,base,bonus}}}]`, 정산 끝난 라운드만, D-120)·`roundsPlayed`(완주 라운드 수, 매치가 끝날 때 확정 — 진행 중·구 JSON 은 `null`, D-122) | Phase 5c 추가, 라운드 전환 시 유지. 방당 게임 하나라 키 공유. 스컬킹은 필드 부재 구 JSON 을 빈 값으로 읽고 모르는 필드는 무시(`@JsonIgnoreProperties(ignoreUnknown)`, D-120 — 다음 필드 추가부터 롤백 안전) |
 | `room:{roomId}:ready` | SET | 6h (FINISHED 후 600s) | 대기실 준비 완료 `userId` (봇은 join 시 자동 추가) | Phase 16(#2). 전원 ready+정원 → IN_GAME. D-74: 빈 방 leave 시 `room_leave.lua` 가 함께 삭제 |
-| `room:{roomId}:chips` | HASH | 6h | 방 단위 테이블 칩 `userId`→칩(D-82) | 내기 방만. 게임 시작 시 전원 동일 칩 init(다음 판 — D-153 대기실 복귀 뒤 — 에도 유지, 새로 앉은 사람은 재바이인), 매치 종료마다 `RoomChipService` 정산. 계정 아님 — 방 소멸 시 TTL 정리 |
 | `room:{roomId}:spectators` | SET | 6h (FINISHED 후 600s) | 관전자 `userId` | D-75: 빈 방 destroy(`room_leave.lua`) 및 `room_delete.lua` 가 함께 삭제 — 고아 키 방지 |
 | `room:{roomId}:kicked:{userId}` | STRING | 60s | `"1"` | D-290. 방장이 대기실에서 내보낸 사람의 재입장 금지. `room_remove_member.lua` 가 좌석 빼기와 같은 원자 구간에서 `SET … EX 60`. 살아 있는 동안 `room_join.lua` 가 `-5`(KICKED), 관전은 서비스가 거절 |
 | `room:{roomId}:kicked_log` | SET | 6h | 이 방에서 강퇴된 `userId` | D-290. `room_remove_member.lua` 가 강퇴 때 `SADD`. 방 화면의 자동 재입장(`join-or-reconnect?auto=true`)이 이 기록이 있으면 거절한다(60초 금지가 지났어도). 그 사람이 직접 다시 들어오면 `SREM`. 방이 먼저 사라져도 TTL 로 지워진다 |
@@ -76,7 +75,7 @@
 ### `room_create.lua`
 입력: `KEYS = [room:{id}, room:{id}:players, rooms:open]`,
 `ARGV = [roomId, hostId, name, gameType, capacity, createdAt, teamPolicy,
-fillWithBots, targetScore, turnSeconds, stake, (field, value)...]` — D-176: 12번째부터는 추가 해시 필드 짝(맵 방 옵션 `opt:<NAME>`), 없으면 예전과 같다.
+fillWithBots, targetScore, turnSeconds, (field, value)...]` — D-176·D-386: 11번째부터는 추가 해시 필드 짝(맵 방 옵션 `opt:<NAME>`), 없으면 예전과 같다.
 
 방 메타 HASH + 호스트 `RPUSH` + `rooms:open` ZADD 를 한 덩어리로 생성(양쪽 EXPIRE 6h). D-136 — `fillWithBots="true"`(연습 방)면 ZADD 하지 않는다.
 UUID 라 충돌은 없어야 하지만 기존 키를 덮지 않도록 `EXISTS` 시 `-10`(ROOM_ID_COLLISION).
@@ -129,7 +128,7 @@ D-298 — 시작하면 같은 구간에서 `ZADD rooms:playing <Redis TIME ms> r
 ### `room_bot_add.lua` *(D-290)*
 입력: `KEYS = [room:{id}, room:{id}:players]`, `ARGV = [hostId, now, count(-1 = 정원까지), botId...]`.
 
-처리: 방 없음 `-1`, status≠WAITING `-2`, `hostId` 가 방장이 아님 `-3`, `stake > 0` `-4` → 아니면 후보 봇을 순서대로 보며 이미 앉은 봇은
+처리: 방 없음 `-1`, status≠WAITING `-2`, `hostId` 가 방장이 아님 `-3` → 아니면 후보 봇을 순서대로 보며 이미 앉은 봇은
 건너뛰고 `LLEN < capacity` 이고 `count` 를 채우지 않은 동안 `RPUSH players botId` → 앉힌 수(0 이상). `room_join.lua` 와 같은 키를 원자적으로
 다뤄 확인과 앉히기 사이에 누가 들어와 정원을 넘는 일이 없다. 봇은 준비 집합에 넣지 않는다.
 

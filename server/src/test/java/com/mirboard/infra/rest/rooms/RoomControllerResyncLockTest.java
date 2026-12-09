@@ -17,7 +17,6 @@ import com.mirboard.domain.game.core.GameState;
 import com.mirboard.domain.lobby.auth.AuthPrincipal;
 import com.mirboard.domain.lobby.room.ResyncNotAvailableException;
 import com.mirboard.domain.lobby.room.Room;
-import com.mirboard.domain.lobby.room.RoomChipStore;
 import com.mirboard.domain.lobby.room.RoomService;
 import com.mirboard.domain.lobby.room.RoomStatus;
 import com.mirboard.domain.lobby.room.TeamPolicy;
@@ -58,14 +57,14 @@ class RoomControllerResyncLockTest {
 
     private final RoomController controller = new RoomController(
             rooms, engines, seqs, mock(DesertionService.class), mock(RoomPresence.class),
-            mock(RoomChipStore.class), mock(GameAbortService.class), lock, kick, turnTimeout);
+            mock(GameAbortService.class), lock, kick, turnTimeout);
 
     private final AuthPrincipal me = new AuthPrincipal(ME, "me");
 
     private void givenGameInProgress() {
         List<Long> players = List.of(ME, 20L, 30L, 40L);
         Room room = new Room(ROOM, "방", "TICHU", ME, RoomStatus.IN_GAME, 4, players.size(),
-                players, Set.of(), TeamPolicy.SEQUENTIAL, 0L, false, List.of(), 1000, 0, 0,
+                players, Set.of(), TeamPolicy.SEQUENTIAL, 0L, false, List.of(), 1000, 0,
                 Set.of());
         when(rooms.getRoom(ROOM)).thenReturn(room);
         when(engines.forRoom(any())).thenReturn(engine);

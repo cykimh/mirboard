@@ -46,7 +46,7 @@ class YutMadangGameEngineTest {
             stored.set(i.getArgument(1));
             return null;
         }).when(store).save(eq("r"), any());
-        GameContext ctx = new GameContext("r", List.of(1L, 2L), 0, 0, List.of(), Map.of(), turnSeconds);
+        GameContext ctx = new GameContext("r", List.of(1L, 2L), 0, List.of(), Map.of(), turnSeconds);
         return new YutMadangGameEngine(ctx, store, Clock.fixed(Instant.ofEpochMilli(now), ZoneOffset.UTC), new Random(1),
                 published::add);
     }

@@ -15,10 +15,6 @@ interface MatchEndedPanelProps {
   myTeam: 'A' | 'B';
   usernames: Record<number, string>;
   botSeats: number[];
-  /** 판돈(0=내기 없음). >0 일 때만 칩 정산 표를 렌더. */
-  stake: number;
-  chips: Record<number, number>;
-  chipDeltas: Record<number, number>;
   spectator: boolean;
   onExit?: () => void;
   /** D-153 — 판이 끝나 방이 대기실로 돌아왔다(결과 화면 유지 중). [대기실로]가 부른다. 없으면 나가기만. */
@@ -26,7 +22,7 @@ interface MatchEndedPanelProps {
 }
 
 /**
- * 매치 종료 결과 패널 — 승패 헤드라인, 최종 점수, 칩 정산(내기 방), MVP,
+ * 매치 종료 결과 패널 — 승패 헤드라인, 최종 점수, MVP,
  * 라운드별 점수표, 그리고 [대기실로](D-153 — '한 판 더' 대신)·[나가기] 액션.
  *
  * D-87 에서 GameTable 에서 분리. D-375 — 틀·제목·버튼은 공용 MatchEndCard(다른 게임과 같은 말 — "메인으로" 대신 "나가기").
@@ -40,9 +36,6 @@ export function MatchEndedPanel({
   myTeam,
   usernames,
   botSeats,
-  stake,
-  chips,
-  chipDeltas,
   onExit,
   onBackToRoom,
 }: MatchEndedPanelProps) {
@@ -66,38 +59,6 @@ export function MatchEndedPanel({
       <p>
         {t('match.ended.finalScore')} A {matchEnded.finalScores.A ?? 0} : {matchEnded.finalScores.B ?? 0} B
       </p>
-      {stake > 0 && (
-        <div className="match-chip-board">
-          {mySeat >= 0 && (chipDeltas[myUserId] ?? 0) !== 0 && (
-            <p
-              className={`match-chip-delta ${
-                (chipDeltas[myUserId] ?? 0) >= 0 ? 'win' : 'lose'
-              }`}
-            >
-              {(chipDeltas[myUserId] ?? 0) >= 0
-                ? `💰 +${chipDeltas[myUserId]}칩`
-                : `💸 ${chipDeltas[myUserId]}칩`}
-            </p>
-          )}
-          <table className="chip-standings">
-            <tbody>
-              {playerIds
-                .map((uid) => ({ uid, c: chips[uid] ?? 0, d: chipDeltas[uid] ?? 0 }))
-                .sort((a, b) => b.c - a.c)
-                .map((row, i) => (
-                  <tr key={row.uid} className={row.uid === myUserId ? 'me' : ''}>
-                    <td>{i + 1}</td>
-                    <td>{usernames[row.uid] ?? `#${row.uid}`}</td>
-                    <td>💰 {row.c.toLocaleString()}</td>
-                    <td className={row.d >= 0 ? 'win' : 'lose'}>
-                      {row.d > 0 ? `+${row.d}` : row.d < 0 ? `${row.d}` : '—'}
-                    </td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
-        </div>
-      )}
       {matchEnded.mvpUserId != null && (() => {
         const mvpId = matchEnded.mvpUserId;
         const mvpSeat = playerIds.indexOf(mvpId);

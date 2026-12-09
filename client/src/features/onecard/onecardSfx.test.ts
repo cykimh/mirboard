@@ -51,7 +51,6 @@ const snapshot = (over: Partial<{ tableView: OneCardTableView; privateHand: OneC
   tableView: TABLE,
   privateHand: PRIVATE as OneCardPrivateView | null,
   disconnectedSeats: [],
-  chips: null,
   ...over,
 });
 

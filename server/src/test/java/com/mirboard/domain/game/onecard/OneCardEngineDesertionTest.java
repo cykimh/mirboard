@@ -36,7 +36,7 @@ class OneCardEngineDesertionTest {
 
     private static OneCardEngine engine(int seats, Integer... botSeats) {
         List<Long> ids = LongStream.range(0, seats).map(i -> 100 + i).boxed().toList();
-        return new OneCardEngine(new GameContext("r", ids, 0, 0, Arrays.asList(botSeats)), new Random(3));
+        return new OneCardEngine(new GameContext("r", ids, 0, Arrays.asList(botSeats)), new Random(3));
     }
 
     private static OneCardState fourSeats(int turn) {

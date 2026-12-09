@@ -23,7 +23,7 @@ class GameEngineProviderOptionsTest {
 
     private static Room room(Map<RoomOption, String> options) {
         return new Room("r1", "방", TeamModeTestGame.ID, 1L, RoomStatus.IN_GAME, 4, 4, List.of(1L, 2L, 3L, 4L),
-                Set.of(), TeamPolicy.SEQUENTIAL, 0L, false, List.of(3), 1000, 30, 0, Set.of(),
+                Set.of(), TeamPolicy.SEQUENTIAL, 0L, false, List.of(3), 1000, 30, Set.of(),
                 Room.DEFAULT_RACE_BUTTON_SIZE, Room.DEFAULT_RACE_BUTTON_VISIBILITY, options);
     }
 

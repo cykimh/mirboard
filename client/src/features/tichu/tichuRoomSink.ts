@@ -38,7 +38,6 @@ export const tichuRoomSink: RoomEventSink<TableView, PrivateHand> = {
       tableView: snap.tableView,
       privateHand: snap.privateHand ?? ({ seat: -1, cards: [] } as PrivateHand),
       disconnectedSeats: snap.disconnectedSeats,
-      chips: snap.chips ?? undefined,
     });
   },
 

@@ -105,8 +105,8 @@ class RoomModesIntegrationTest {
         String practice = UUID.randomUUID().toString();
         String friends = UUID.randomUUID().toString();
 
-        repository.create(practice, 1L, "연습", "ONE_CARD", 4, 1L, TeamPolicy.SEQUENTIAL, true, 1000, 0, 0);
-        repository.create(friends, 1L, "친구", "ONE_CARD", 4, 1L, TeamPolicy.SEQUENTIAL, false, 1000, 0, 0);
+        repository.create(practice, 1L, "연습", "ONE_CARD", 4, 1L, TeamPolicy.SEQUENTIAL, true, 1000, 0);
+        repository.create(friends, 1L, "친구", "ONE_CARD", 4, 1L, TeamPolicy.SEQUENTIAL, false, 1000, 0);
 
         assertThat(redis.opsForZSet().score("rooms:open", practice)).isNull();
         assertThat(redis.opsForZSet().score("rooms:open", friends)).isNotNull();
@@ -254,7 +254,7 @@ class RoomModesIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"turnSeconds\":5}"))
                 .andExpect(status().isForbidden());
         mockMvc.perform(put("/api/rooms/" + roomId + "/settings").header("Authorization", host)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"stake\":100}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"targetScore\":500}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("UNSUPPORTED_ROOM_OPTION"));
         mockMvc.perform(put("/api/rooms/" + roomId + "/settings").header("Authorization", host)
