@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import { create } from 'zustand';
 import { voicesApi, voiceSrc } from '@/api/voices';
 import { playVoice, type VoiceKey } from './voiceClips';
 
@@ -12,14 +11,12 @@ import { playVoice, type VoiceKey } from './voiceClips';
  *   로 넘긴다. 공용 코드는 게임 폴더를 모른다(`sharedBoundary.test`).
  * - **한 번만**: 순간 id(`방:순번:종류`)를 모듈 기록에 적고 같은 id 는 다시 내지 않는다 — resync·다시 그리기·다시 마운트에도. 같은 사람의
  *   시그니처 사운드는 {@link SAME_USER_GAP_MS} 안에 다시 내지 않는다(1등 완성 직후 판 끝 1위 등).
- * - **듣는 쪽**: 효과음 끄기(`mirboard.sfxMuted`)면 전부 꺼진다. "다른 사람 시그니처 사운드"(`mirboard.voice.others`, 기본 켬)가 꺼져 있거나 시그니처 사운드가
- *   없거나 재생이 실패하면 지금 그대로 — `fallbackKey` 가 있으면 기본 음성(`playVoice`), 없으면 무음.
+ * - **듣는 쪽**: 남의 시그니처 사운드만 따로 끄는 설정은 없다(사용자 결정 — 모두가 듣는다). 효과음 끄기(`mirboard.sfxMuted`)면 전부 꺼진다.
+ *   시그니처 사운드가 없거나 재생이 실패하면 지금 그대로 — `fallbackKey` 가 있으면 기본 음성(`playVoice`), 없으면 무음.
  */
 
 /** 효과음 끄기(`useSfx`·`voiceClips` 와 같은 키) — 시그니처 사운드도 따른다. */
 const MUTE_KEY = 'mirboard.sfxMuted';
-/** "다른 사람 시그니처 사운드" — '0' 이면 끔(기본 켬). 이 브라우저에만. */
-export const OTHERS_VOICE_KEY = 'mirboard.voice.others';
 const VOLUME = 0.9;
 /** 같은 사람의 시그니처 사운드를 다시 내지 않는 간격. */
 export const SAME_USER_GAP_MS = 4000;
@@ -78,33 +75,6 @@ function isMuted(): boolean {
     return false;
   }
 }
-
-function readOthersEnabled(): boolean {
-  try {
-    return window.localStorage.getItem(OTHERS_VOICE_KEY) !== '0';
-  } catch {
-    return true;
-  }
-}
-
-interface OthersVoiceState {
-  enabled: boolean;
-  toggle: () => void;
-}
-
-/** 메뉴 "다른 사람 시그니처 사운드"(공용 `GameMenu`). 이 브라우저에만 기억한다. */
-export const useOthersVoiceStore = create<OthersVoiceState>((set, get) => ({
-  enabled: readOthersEnabled(),
-  toggle() {
-    const enabled = !get().enabled;
-    try {
-      window.localStorage.setItem(OTHERS_VOICE_KEY, enabled ? '1' : '0');
-    } catch {
-      // 저장소를 못 쓰면 이 탭에서만.
-    }
-    set({ enabled });
-  },
-}));
 
 function audioFor(userId: number, version: number): HTMLAudioElement | null {
   const src = voiceSrc(userId, version);
@@ -214,11 +184,7 @@ export function playSignature(userIds: readonly number[], options: PlaySignature
   if (!remember(options.id, now)) return;
   if (isMuted()) return;
   const me = table?.myUserId ?? null;
-  const othersOn = useOthersVoiceStore.getState().enabled;
-  const candidate = userIds.find((id) => {
-    if (signatureVersionOf(id) === null) return false;
-    return id === me || othersOn;
-  });
+  const candidate = userIds.find((id) => signatureVersionOf(id) !== null);
   const fallback = () => {
     if (!options.fallbackKey) return;
     if (options.fallbackOnlyMine && (me === null || userIds[0] !== me)) return;
@@ -319,5 +285,4 @@ export function resetSignatureVoiceForTest(): void {
   audios.clear();
   played.clear();
   lastByUser.clear();
-  useOthersVoiceStore.setState({ enabled: readOthersEnabled() });
 }

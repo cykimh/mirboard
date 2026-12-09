@@ -12,9 +12,8 @@
   계정 기준으로 다시 안 뜬다(`localStorage` `mirboard.signature.prompt.{userId}`). 내 프로필의 "시그니처 사운드" 칸에서 다시 녹음·듣기·지우기.
 - **녹음 방법**: [꾹 눌러 녹음] 을 누르는 동안 `MediaRecorder` 로 녹음, 떼거나 2초가 되면 멈춤 → 들어 보기 → [저장]/[다시].
   마이크 권한 거부·`MediaRecorder` 미지원은 토스트로 알리고 조용히 넘어간다(D-157).
-- **듣는 쪽**: 게임판 ⋮ 메뉴(공용 `GameMenu`)의 "다른 사람 시그니처 사운드"(기본 켬, `localStorage` `mirboard.voice.others`). 끄면 남의 시그니처 사운드
-  대신 지금 그대로(기본 음성 또는 무음). 내 시그니처 사운드는 이 설정과 무관하다. 효과음 끄기(`mirboard.sfxMuted`)면 전부 꺼진다.
-- **없을 때**: 꺼져 있거나 시그니처 사운드가 없거나 불러오기·재생이 실패하면 지금 그대로 — `voiceClips.playVoice` 의 기본 음성(올린 파일 →
+- **듣는 쪽**: 남의 시그니처 사운드만 따로 끄는 설정은 **두지 않는다**(사용자 결정 — 모두가 듣는다). 효과음 끄기(`mirboard.sfxMuted`)면 전부 꺼진다.
+- **없을 때**: 시그니처 사운드가 없거나 불러오기·재생이 실패하면 지금 그대로 — `voiceClips.playVoice` 의 기본 음성(올린 파일 →
   `speechSynthesis` → 무음). 기본 음성 키가 없던 순간(티츄 폭탄 등)은 시그니처 사운드가 있을 때만 나오고 없으면 무음(기존 효과음은 그대로).
 
 ## 2. 서버
@@ -78,15 +77,14 @@ mp4/aac — iOS Safari 녹음 포함, mp3·wav 도 받는다). 오류 코드: `V
 
 - `api/voices.ts` — 위 엔드포인트.
 - `features/sound/signatureVoice.ts` — 좌석 표 등록(`useSignatureSeats`, 방 화면 한 곳), 미리 받기(판 시작·앉은 사람이 바뀔 때 한 번
-  `GET /api/voices` → `<audio preload>`), 재생(`playSignatureMoments`·`playSignature`), "다른 사람 시그니처 사운드" 설정 스토어.
+  `GET /api/voices` → `<audio preload>`), 재생(`playSignatureMoments`·`playSignature`).
 - `features/profile/SignatureRecorder.tsx` — 녹음 창(꾹 눌러 녹음·들어 보기·저장·다시), `SignatureVoicePanel`(프로필 칸),
   `SignaturePrompt`(가입 직후 첫 메인 한 번).
 - 운영자: `/admin/sounds` 맨 아래 "시그니처 사운드" 칸 — 사람별 듣기·지우기.
 
 ## 5. 남은 위험
 
-- **남이 듣는 소리**다 — 욕설·불쾌한 소리를 녹음할 수 있다. 대응: 운영자 삭제(`/admin/sounds` 의 사람별 목록), 듣는 쪽 끄기(메뉴
-  "다른 사람 시그니처 사운드"), 길이 2초·크기 50KB 상한. 신고 버튼은 아직 없다(필요해지면 채팅 신고 D-93 처럼).
+- **남이 듣는 소리**다 — 욕설·불쾌한 소리를 녹음할 수 있다. 대응: 운영자 삭제(`/admin/sounds` 의 사람별 목록), 길이 2초·크기 50KB 상한. 신고 버튼은 아직 없다(필요해지면 채팅 신고 D-93 처럼).
 - 녹음 형식은 브라우저마다 다르다(Chrome·Firefox webm/ogg opus, Safari mp4/aac). Safari 녹음을 Chrome 이 듣는 것은 되지만
   옛 Safari 가 webm 을 못 트는 경우가 있다 — 그때는 재생 실패로 기본 음성으로 넘어간다.
 - 첫 소리는 브라우저 자동 재생 규칙에 막힐 수 있다(사용자 동작 전) — 기본 음성과 같이 조용히 넘어간다.

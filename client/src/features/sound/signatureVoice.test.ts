@@ -12,7 +12,6 @@ vi.mock('@/api/voices', () => ({
 
 import {
   END_SIGNATURE_DELAY_MS,
-  OTHERS_VOICE_KEY,
   firstPlaceSeats,
   matchWinnerMoment,
   momentId,
@@ -21,7 +20,6 @@ import {
   preloadSignatures,
   resetSignatureVoiceForTest,
   setSignatureSeats,
-  useOthersVoiceStore,
 } from './signatureVoice';
 
 /** 가짜 `<audio>` — 만든 주소와 재생 횟수만 센다. */
@@ -109,17 +107,13 @@ describe('시그니처 사운드 재생 (D-388)', () => {
     expect(played).toHaveLength(2);
   });
 
-  it('"다른 사람 시그니처 사운드"를 끄면 남의 시그니처 사운드 대신 기본 음성 — 내 시그니처 사운드는 그대로', async () => {
+  it('남의 시그니처 사운드는 끌 수 없다 — 있으면 기본 음성 대신 늘 나온다(D-388)', async () => {
     noteSignatureVersion(OTHER, 3);
-    noteSignatureVersion(ME, 4);
-    useOthersVoiceStore.getState().toggle();
-    expect(window.localStorage.getItem(OTHERS_VOICE_KEY)).toBe('0');
-
+    window.localStorage.setItem('mirboard.voice.others', '0'); // 예전 설정 값이 남아 있어도 무시
     playSignatureMoments([{ id: '1:called', seats: [1], fallbackKey: 'onecard.call' }]);
-    playSignatureMoments([{ id: '2:called', seats: [0], fallbackKey: 'onecard.call' }]);
     await flush();
-    expect(playVoice.mock.calls).toEqual([['onecard.call']]);
-    expect(played).toEqual([`/voices/${ME}?v=4`]);
+    expect(playVoice).not.toHaveBeenCalled();
+    expect(played).toEqual([`/voices/${OTHER}?v=3`]);
   });
 
   it('효과음을 끄면 시그니처 사운드도 기본 음성도 없다', async () => {

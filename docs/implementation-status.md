@@ -297,7 +297,7 @@
   듣기·다시 녹음·지우기) 그 사람이 잘 된 순간에 모두에게 기본 음성 대신 그 목소리가 나온다. 순간은 게임마다 `features/*/*Signature.ts`
   (얏추 요트·포카드·라지 스트레이트, 윷마당 윷·모, 원카드 "원카드!", 티츄 폭탄·티츄 성공, 스컬킹 스컬킹이 해적 잡기, 구름항로 인수,
   씨앗포 탈락시킨 한 발, 별자리 수판 1등 완성, 낱말 온도 정답, + 모든 게임 판 끝 1위), 재생은 공용 `features/sound/signatureVoice`
-  (한 순간 한 번·같은 사람 4초 간격·효과음 끄기·메뉴 "다른 사람 시그니처 사운드" 끄기·실패하면 기본 음성). 서버 `user_voice_signatures`(V29)·
+  (한 순간 한 번·같은 사람 4초 간격·효과음 끄기면 무음·남의 것만 끄는 설정 없음·실패하면 기본 음성). 서버 `user_voice_signatures`(V29)·
   `VoiceSignatureService`·`VoiceSignatureController`(`/api/me/voice`·`/api/voices`·공개 `/voices/{userId}`·어드민 `/api/admin/voices`),
   운영자 `/admin/sounds` 맨 아래 사람별 듣기·지우기. 테스트: `VoiceSignatureControllerIT`(4)·`VoiceSignatureServiceTest`(4)·
   `RateLimitRoutingTest`, 클라 `signatureVoice.test`(10)·`signatureCoverage.test`(23 — 모든 게임 sink 가 공용 함수로)·게임별 `*Signature.test`·

@@ -5,7 +5,6 @@ import { REACTIONS } from '@/features/chat/reactionStore';
 import { useThemeStore } from '@/features/theme/themeStore';
 import type { useVoiceChat } from '@/features/voice/useVoiceChat';
 import { VOICE_ENABLED } from '@/features/voice/voiceSwitch';
-import { useOthersVoiceStore } from '@/features/sound/signatureVoice';
 
 type Voice = ReturnType<typeof useVoiceChat>;
 
@@ -80,9 +79,6 @@ export function GameMenu({
   const toggleTheme = useThemeStore((s) => s.toggle);
   const motionOn = useCardAnimStore((s) => s.enabled);
   const toggleMotion = useCardAnimStore((s) => s.toggle);
-  // D-388 — 다른 사람의 "시그니처 사운드"를 들을지(이 브라우저, 기본 켬). 끄면 기본 음성 그대로. 모든 게임판 메뉴에 있다.
-  const othersVoiceOn = useOthersVoiceStore((s) => s.enabled);
-  const toggleOthersVoice = useOthersVoiceStore((s) => s.toggle);
 
   const place = useCallback(() => {
     const t = triggerRef.current;
@@ -262,7 +258,6 @@ export function GameMenu({
             )}
             <div role="group" aria-label="설정" className="gm-group">
               {sound && check('sound', '효과음', !sound.muted, sound.onToggle)}
-              {check('others-voice', '다른 사람 시그니처 사운드', othersVoiceOn, toggleOthersVoice)}
               {check('theme', '다크 모드', theme === 'dark', toggleTheme)}
               {/* D-291 — 연출 켜고 끄기는 모든 게임판 메뉴에 있다. 직접 켜면 OS '동작 줄이기'여도 연출이 보인다. 게임이 같은 키
                   (`card-anim`)로 제 이름의 토글을 주면(티츄 "카드 애니메이션") 그것만 보인다. */}
