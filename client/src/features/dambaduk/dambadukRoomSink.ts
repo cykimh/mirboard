@@ -5,6 +5,8 @@ import type { DambadukTableView } from '@/types/dambaduk';
 import { playCues } from '@/features/sound/tableSfx';
 import { dambadukCues, dambadukErrorCues, dambadukSfxSeat } from './dambadukSfx';
 import { useDambadukStore } from './dambadukStore';
+import { playSignatureMoments } from '@/features/sound/signatureVoice';
+import { dambadukSignatureMoments } from './dambadukSignature';
 
 interface ErrorPayload {
   code: string;
@@ -46,7 +48,11 @@ export const dambadukRoomSink: RoomEventSink<DambadukTableView, unknown> = {
     const before = useDambadukStore.getState();
     const result = before.applyEvent(envelope);
     // D-267 — 효과음은 실제로 적용한 공개 이벤트에서만(스냅샷은 applySnapshot 길이라 울리지 않는다).
-    if (result === 'applied') playCues(dambadukCues(envelope, before, useDambadukStore.getState(), dambadukSfxSeat()));
+    if (result === 'applied') {
+      playCues(dambadukCues(envelope, before, useDambadukStore.getState(), dambadukSfxSeat()));
+      // D-388 — 나만의 한마디(판 끝 1위).
+      playSignatureMoments(dambadukSignatureMoments(envelope));
+    }
     return result;
   },
 

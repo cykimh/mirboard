@@ -3,6 +3,8 @@ import { errorText } from '@/ws/errorLabels';
 import type { StompEnvelope } from '@/types/stomp';
 import type { ArtilleryPrivateView, ArtilleryTableView } from '@/types/artillery';
 import { useArtilleryStore } from './artilleryStore';
+import { playSignatureMoments } from '@/features/sound/signatureVoice';
+import { artillerySignatureMoments } from './artillerySignature';
 
 interface ErrorPayload {
   code: string;
@@ -37,7 +39,11 @@ export const artilleryRoomSink: RoomEventSink<ArtilleryTableView, ArtilleryPriva
   },
 
   applyEvent(envelope) {
-    return useArtilleryStore.getState().applyEvent(envelope);
+    const before = useArtilleryStore.getState();
+    const result = before.applyEvent(envelope);
+    // D-388 — 나만의 한마디(남을 탈락시킨 한 발·판 끝 1위). 실제 이벤트에만 — 스냅샷은 이 길을 지나지 않는다.
+    if (result === 'applied') playSignatureMoments(artillerySignatureMoments(envelope, before));
+    return result;
   },
 
   applyPrivateEvent(envelope: StompEnvelope<unknown>) {

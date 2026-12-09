@@ -21,6 +21,7 @@ import { showToast } from '@/components/toast/toastStore';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { AdminVoiceSignatures } from '@/features/sound/AdminVoiceSignatures';
 
 /** 서버 한도와 같다(`SoundClipService.MAX_BYTES`) — 목록 응답의 `maxBytes` 가 오면 그 값을 쓴다. */
 const DEFAULT_MAX_BYTES = 500 * 1024;
@@ -377,6 +378,8 @@ export function AdminSoundsPage() {
                 </section>
               );
             })}
+            {/* D-388 — 사람별 나만의 한마디(듣기·지우기). */}
+            {token && <AdminVoiceSignatures token={token} />}
           </>
         )}
       </div>

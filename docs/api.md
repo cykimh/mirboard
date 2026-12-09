@@ -879,6 +879,34 @@ wav(`audio/wav`)·m4a(`audio/mp4`)·aac(`audio/aac`)·webm(`audio/webm`). 레이
 
 ---
 
+## 나만의 한마디 *(D-388 — 가입한 사람의 2초 시그니처 음성, 별도 테이블 `user_voice_signatures`)*
+
+한 사람에 하나, 50KB 이하, 형식은 앞머리 바이트로 판정(D-265 와 같은 판정기 — webm·ogg·mp4/m4a·mp3·wav). `users` 테이블은 건드리지 않는다.
+게스트는 올리기·지우기 `GUEST_FORBIDDEN`(403), 봇은 쓰지 않는다. 버전 = 바꾼 시각 ms(재생 주소의 `?v=`).
+
+### POST `/api/me/voice`
+`multipart/form-data` `file`. 있으면 덮어쓴다. 응답 `200 {version, contentType, byteSize}`. 레이트리밋 `EXPENSIVE_WRITE`.
+에러: `INVALID_SOUND`(빈 파일, 400), `VOICE_TOO_LARGE`(50KB 초과, 400), `UNSUPPORTED_SOUND_TYPE`(400), `GUEST_FORBIDDEN`(403).
+
+### DELETE `/api/me/voice`
+응답 `204`(없어도 204). 게스트 `GUEST_FORBIDDEN`(403). 레이트리밋 `EXPENSIVE_WRITE`.
+
+### GET `/api/voices?userIds=1,2,3`
+판 시작 때 좌석 사람들의 한마디 버전을 한 번에 묻는다(인증). 응답 `200 {voices: {"<userId>": <version>}}` — 없는 사람은 빠진다.
+한 번에 16명까지(`TOO_MANY_USERS`, 400).
+
+### GET `/voices/{userId}` *(공개, 비-`/api`)*
+녹음 바이트(저장한 `Content-Type`). `ETag` = 버전, `Cache-Control: max-age=60, must-revalidate`, `If-None-Match` 가 같으면 `304`, 없으면 `404`.
+`Range` 를 받는다(206 — Safari `<audio>`). 클라는 `/voices/{userId}?v=<버전>` 으로 부른다.
+
+### GET `/api/admin/voices` *(어드민)*
+응답 `200 {voices: [{userId, username, contentType, byteSize, updatedAt}], maxBytes}` — 바꾼 시각 최신순. 비어드민 `NOT_ADMIN`(403).
+
+### DELETE `/api/admin/voices/{userId}` *(어드민)*
+응답 `204`(없어도 204). 불쾌한 녹음을 운영자가 지운다. 비어드민 `NOT_ADMIN`(403).
+
+---
+
 ## 방 초대 미리보기 *(D-133 — 공개 HTML, REST 아님)*
 
 ### GET `/rooms/{roomId}` *(공개, 비-`/api`)*

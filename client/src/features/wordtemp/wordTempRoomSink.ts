@@ -6,6 +6,8 @@ import { showToast } from '@/components/toast/toastStore';
 import { playCues } from '@/features/sound/tableSfx';
 import { wordTempCues } from './wordTempSfx';
 import { useWordTempStore } from './wordTempStore';
+import { playSignatureMoments } from '@/features/sound/signatureVoice';
+import { wordTempSignatureMoments } from './wordTempSignature';
 
 interface ErrorPayload {
   code: string;
@@ -70,6 +72,8 @@ export const wordTempRoomSink: RoomEventSink<WordTempTableView, WordTempPrivateV
     const result = before.applyEvent(envelope);
     // D-267 — 효과음은 실제로 적용한 공개 이벤트에서만(스냅샷은 applySnapshot 길이라 울리지 않는다).
     if (result === 'applied') playCues(wordTempCues(envelope, before, useWordTempStore.getState()));
+    // D-388 — 나만의 한마디(정답 맞힘·판 끝 1위).
+    if (result === 'applied') playSignatureMoments(wordTempSignatureMoments(envelope));
     // 무효가 된 힌트(D-320 — 공개 이벤트) — 낸 사람(출제자)에게만 이유를 안내로 띄운다. 남들은 줄이 사라지는 것만 본다.
     if (result === 'applied' && envelope.type === 'HINT_VOID') {
       const p = envelope.payload as HintVoidPayload;

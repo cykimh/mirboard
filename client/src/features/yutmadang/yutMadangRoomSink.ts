@@ -7,6 +7,8 @@ import { playVoice } from '@/features/sound/voiceClips';
 import { motionReduced, useCardAnimStore } from '@/features/theme/cardAnimStore';
 import { yutMadangCues, yutMadangErrorCues, yutMadangSfxSeat, yutMadangVoice } from './yutMadangSfx';
 import { useYutMadangStore } from './yutMadangStore';
+import { playSignatureMoments } from '@/features/sound/signatureVoice';
+import { isSignatureShout, yutMadangSignatureMoments } from './yutMadangSignature';
 
 /** 서버 거절 사유(윷마당 `RejectionReason`, 룰 §5.6) → 사용자 문구. 게임 중립 코드는 공용 표가 맡는다. */
 const ERROR_LABEL: Record<string, string> = {
@@ -48,8 +50,10 @@ export const yutMadangRoomSink: RoomEventSink<YutMadangTableView, YutMadangPriva
       const motion = useCardAnimStore.getState().enabled && !motionReduced();
       playCues(yutMadangCues(envelope, before, useYutMadangStore.getState(), yutMadangSfxSeat(), motion));
       // D-371 — 윷·모·빽도 외침(모두가 듣는다). 실제 이벤트에만 — 스냅샷은 이 길을 지나지 않는다.
+      // D-388 — 윷·모는 던진 사람의 나만의 한마디(없으면 같은 외침)로, 판 끝 1위도 — `yutMadangSignature` 가 정한다. 빽도만 여기서.
       const shout = yutMadangVoice(envelope);
-      if (shout) playVoice(shout.key, { delayMs: shout.delayMs });
+      if (shout && !isSignatureShout(shout.key)) playVoice(shout.key, { delayMs: shout.delayMs });
+      playSignatureMoments(yutMadangSignatureMoments(envelope));
     }
     return result;
   },

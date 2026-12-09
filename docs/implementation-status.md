@@ -291,6 +291,15 @@
   `features/sound/voiceClips.playVoice`·`pages/AdminSoundsPage`·`features/auth/useIsAdmin`(`GET /api/me` 의 `admin`).
   테스트: `SoundClipControllerIT`(5 — 권한·키·크기·형식·왕복·ETag, V20 기동 검증)·`SoundClipSniffTest`(2), 클라 `voiceClips.test`(9)·
   `AdminSoundsPage.test`(6)·`useIsAdmin.test`(3) + 얏추·원카드 게임판 테스트에 호출 검증.
+- ✅ **나만의 한마디**(D-388): 가입한 사람이 2초짜리 한마디를 녹음해 두면(가입 직후 첫 메인에서 한 번 묻는 창 — 건너뛰기, 프로필에서
+  듣기·다시 녹음·지우기) 그 사람이 잘 된 순간에 모두에게 기본 음성 대신 그 목소리가 나온다. 순간은 게임마다 `features/*/*Signature.ts`
+  (얏추 요트·포카드·라지 스트레이트, 윷마당 윷·모, 원카드 "원카드!", 티츄 폭탄·티츄 성공, 스컬킹 스컬킹이 해적 잡기, 구름항로 인수,
+  씨앗포 탈락시킨 한 발, 별자리 수판 1등 완성, 낱말 온도 정답, + 모든 게임 판 끝 1위), 재생은 공용 `features/sound/signatureVoice`
+  (한 순간 한 번·같은 사람 4초 간격·효과음 끄기·메뉴 "다른 사람 목소리" 끄기·실패하면 기본 음성). 서버 `user_voice_signatures`(V29)·
+  `VoiceSignatureService`·`VoiceSignatureController`(`/api/me/voice`·`/api/voices`·공개 `/voices/{userId}`·어드민 `/api/admin/voices`),
+  운영자 `/admin/sounds` 맨 아래 사람별 듣기·지우기. 테스트: `VoiceSignatureControllerIT`(4)·`VoiceSignatureServiceTest`(4)·
+  `RateLimitRoutingTest`, 클라 `signatureVoice.test`(10)·`signatureCoverage.test`(23 — 모든 게임 sink 가 공용 함수로)·게임별 `*Signature.test`·
+  `SignatureRecorder.test`(5). 휴대폰 실기기 녹음·재생은 사람이 확인.
 - ✅ **게임별 영역·효과음 칸**(D-372): `/admin/sounds` 가 공용 → 게임별(메인 화면 순서) 영역으로 나뉘고 영역마다 음성·효과음 칸.
   효과음 칸 45개(`<소속>.sfx.<소리 id>` — 공용 5·윷마당 7·원카드 6·얏추 5·오목 4·티츄 2·담바둑 4·별자리 수판 6·낱말 온도 6, 스컬킹·
   구름항로·씨앗포는 칸 없음)를 서버 `SoundClipKey`·클라 `soundSlots.SFX_SLOTS` 에 같이 두고, 올린 파일은 `sfxFiles.playSfxFile` 한 곳이
