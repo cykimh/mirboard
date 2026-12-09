@@ -97,7 +97,7 @@
   touch-action: manipulation;
 }
 /* 공용 `button:hover` 바탕색(01-base)이 판의 버튼·카드를 덮지 않게 — 제 바탕(`--ym-bg`, 없으면 한지 면)을 지킨다 */
-.ym-table :is(.ym-badge, .ym-throw, .ym-primary, .ym-secondary, .ym-card, .ym-choice, .ym-target-seat):hover:not(:disabled) {
+.ym-table :is(.ym-badge, .ym-throw, .ym-primary, .ym-secondary, .ym-card, .ym-choice, .ym-target-seat, .ym-card-use):hover:not(:disabled) {
   background: var(--ym-bg, var(--ym-surface));
 }
 
@@ -465,18 +465,69 @@
   background: color-mix(in srgb, var(--ym-surface) 78%, transparent); border: 1px solid var(--ym-line-soft);
 }
 .ym-status-mine { color: var(--ym-red); border-color: var(--ym-fire); background: var(--ym-surface); }
-.ym-target-hint { margin: 0; text-align: center; font-size: 0.85rem; color: var(--ym-muted); }
 
 /* ── 카드 — 한지 쪽지: 갈래 색 띠 + 문양(던지기·움직임·방해·지키기·역전) ── */
-/* 내 손 — 늘 두 칸, 칸 높이 고정(D-370). 빈 칸은 자리표시. 앞면은 이름 + 갈래만(D-379 — 설명은 눌러서 뜨는 창).
-   카드 수·쓸 수 있음·고름 상태가 바뀌어도 칸 크기가 그대로다(고른 카드의 떠오름은 transform). */
-.ym-hand { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.ym-hand .ym-card, .ym-card-slot { height: 64px; min-height: 0; }
+/* 내 손 — 좌석 띠 바로 아래·윷판 위(D-385), 늘 한 줄 두 칸, 칸 높이 고정(D-370 — 휴대폰에서도 56px 한 줄). 빈 칸은 자리표시.
+   앞면은 이름 + 갈래만(D-379 — 설명은 눌러서 뜨는 창). 카드 수·쓸 수 있음·고름 상태가 바뀌어도 칸 크기가 그대로다
+   ([쓰기]·알림 띠·안내 띠는 겹침 층, 고른 카드의 떠오름·흔들림은 transform). */
+.ym-hand { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ym-hand-cell { position: relative; min-width: 0; }
+.ym-hand .ym-card, .ym-card-slot { height: 56px; min-height: 0; }
+.ym-hand .ym-card { width: 100%; padding: 6px 8px 6px 12px; gap: 2px 7px; align-content: center; }
+.ym-hand .ym-card-art { width: 34px; height: 34px; }
+.ym-hand .ym-emblem { width: 26px; height: 26px; }
+.ym-hand .ym-card-name { font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ym-hand .ym-card-meta { flex-wrap: nowrap; }
+/* [쓰기]가 얹힌 카드는 오른쪽 자리를 비운다(이름은 말줄임) */
+.ym-hand .ym-card.ym-card-has-use { padding-right: 68px; }
 .ym-card-slot {
-  display: grid; place-items: center; padding: 8px 10px; border-radius: 10px; min-width: 0; overflow: hidden;
+  display: grid; place-items: center; padding: 4px 8px; border-radius: 10px; min-width: 0; overflow: hidden;
   border: 1.5px dashed var(--ym-line-soft); background: color-mix(in srgb, var(--ym-surface) 45%, transparent);
-  color: var(--ym-muted); font-size: 0.78rem; line-height: 1.4; text-align: center;
+  color: var(--ym-muted); font-size: 0.72rem; line-height: 1.35; text-align: center;
 }
+
+/* ── D-385 — 카드 위 [쓰기]: 지금 쓸 수 있는 카드의 오른쪽, 누를 높이 42px. 누르면 설명 창 없이 바로(대상 카드는 대상 고르기, 옮길 때 카드는 들기).
+   보내고 기다리는 동안은 흐리게(aria-disabled — 자리 유지). 빛 고리는 겹침 층 투명도만. ── */
+.ym-card-use {
+  position: absolute; top: 7px; right: 6px; z-index: 2; height: 42px; min-width: 56px; padding: 0 12px; border-radius: 10px;
+  --ym-bg: linear-gradient(180deg, color-mix(in srgb, var(--ym-btn) 86%, #fff), var(--ym-btn));
+  background: var(--ym-bg); border: 2px solid var(--ym-btn-deep); color: #fff8ea; font-weight: 800; font-size: 1rem; white-space: nowrap;
+  box-shadow: 0 3px 0 var(--ym-btn-deep), inset 0 1px 0 rgb(255 255 255 / 0.3); transition: transform 0.08s ease-out;
+}
+.ym-card-use::after {
+  content: ''; position: absolute; inset: -5px; border-radius: 14px; pointer-events: none; opacity: 0.35;
+  box-shadow: 0 0 0 2px var(--ym-fire), 0 0 12px 2px color-mix(in srgb, var(--ym-fire) 60%, transparent);
+  animation: ym-ring 0.9s ease-in-out infinite alternate;
+}
+.ym-card-use:active { transform: translateY(2px); }
+.ym-card-use[aria-disabled='true'] { opacity: 0.55; box-shadow: none; }
+.ym-card-use[aria-disabled='true']::after { display: none; }
+
+/* ── D-385 — 카드 줄 겹침 층 둘(흐름 밖 — 줄 높이 불변).
+   ① "카드를 쓸 수 있어요!" 띠: 카드 줄과 윷판 사이 가장자리(판 위쪽 여백 — 말 칸을 가리지 않는다, 누름 통과). 처음 몇 초는 크게(`-fresh`), 그 뒤 작게.
+   ② 안내 띠: 대상 고르기·카드 들기 동안 카드 줄을 덮는다(무엇을 누를지 + [그만]). 판을 가리지 않게 판이 아니라 이 줄에 둔다. ── */
+.ym-hand-alert {
+  position: absolute; left: 50%; bottom: -19px; z-index: 3; margin: 0; padding: 2px 12px; border-radius: 999px; pointer-events: none;
+  white-space: nowrap; font-size: 0.8rem; font-weight: 800; line-height: 1.35; color: #fff8ea; background: var(--ym-fire);
+  border: 2px solid var(--ym-surface); box-shadow: 0 2px 0 rgb(0 0 0 / 0.2);
+  transform: translateX(-50%) scale(0.82); opacity: 0.9; transition: transform 0.35s ease-out, opacity 0.35s ease-out;
+}
+.ym-hand-alert.ym-hand-alert-fresh {
+  transform: translateX(-50%) scale(1.1); opacity: 1;
+  animation: ym-alert-pop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+}
+.ym-hand-guide {
+  position: absolute; inset: 0; z-index: 4; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 12px; border-radius: 10px;
+  background: var(--ym-surface); color: var(--ym-ink); border: 2px solid var(--ym-fire);
+  box-shadow: inset 6px 0 0 var(--ym-accent, var(--ym-fire)), 0 2px 0 color-mix(in srgb, var(--ym-fire) 40%, transparent);
+}
+.ym-hand-guide .ym-card-art { flex: none; width: 34px; height: 34px; }
+.ym-hand-guide .ym-emblem { width: 26px; height: 26px; }
+.ym-hand-guide-text {
+  flex: 1; min-width: 0; font-weight: 800; font-size: 0.9rem; line-height: 1.3; overflow: hidden;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+}
+.ym-hand-guide .ym-hand-guide-stop { flex: none; min-height: 44px; min-width: 64px; padding: 0 12px; }
 .ym-card-g-throw { --ym-accent: var(--ym-g-throw); }
 .ym-card-g-move { --ym-accent: var(--ym-g-move); }
 .ym-card-g-block { --ym-accent: var(--ym-g-block); }
@@ -978,24 +1029,31 @@
 .ym-gauge-risk-label { flex: none; font-size: 0.66rem; font-weight: 800; letter-spacing: 0; line-height: 1; color: var(--ym-red); opacity: 0.6; }
 .ym-gauge[data-risk='true'] .ym-gauge-risk-label { opacity: 1; }
 
-/* ── D-383 — 지금 쓸 수 있는 카드: 쓸 수 있게 되는 순간 한 번 흔들리고(클래스가 붙을 때 한 번 — 계속 붙어 있어도 다시 돌지 않는다),
-   그 뒤 은은한 빛(겹침 층의 투명도만)과 작은 "지금!" 표. 연출이 꺼지면 흔들림·맥박 없이 빛 테두리와 표만 남는다. ── */
-.ym-card-wiggle { animation: ym-card-wiggle 0.62s ease-out; }
+/* ── D-383·D-385 — 지금 쓸 수 있는 카드: 쓸 수 있게 되는 순간 칸 전체([쓰기] 포함)가 한 번 크게 흔들리고(클래스가 붙을 때 한 번 —
+   계속 붙어 있어도 다시 돌지 않는다), 그 뒤 카드 안쪽 빛 + 칸 테두리 바깥 빛이 맥박친다(겹침 층의 투명도만).
+   연출이 꺼지면 흔들림·맥박 없이 빛 테두리와 [쓰기]만 남는다. ── */
+.ym-card-wiggle { animation: ym-card-wiggle 0.8s ease-out; }
 .ym-card-ready::after {
   content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0.45;
   box-shadow: inset 0 0 0 2px var(--ym-accent), inset 0 0 14px 2px color-mix(in srgb, var(--ym-accent) 45%, transparent);
-  animation: ym-glow 1.6s ease-in-out 0.62s infinite alternate;
+  animation: ym-glow 1.6s ease-in-out 0.8s infinite alternate;
 }
-.ym-card-now {
-  position: absolute; top: 4px; right: 5px; z-index: 1; padding: 1px 6px; border-radius: 999px; pointer-events: none; white-space: nowrap;
-  font-size: 0.66rem; font-weight: 800; line-height: 1.3; color: #fff; background: var(--ym-fire); box-shadow: 0 1px 0 rgb(0 0 0 / 0.2);
+.ym-hand-ready::before {
+  content: ''; position: absolute; inset: -4px; border-radius: 14px; pointer-events: none; opacity: 0.6;
+  box-shadow: 0 0 0 2.5px var(--ym-fire), 0 0 16px 3px color-mix(in srgb, var(--ym-fire) 55%, transparent);
+  animation: ym-ring 1.1s ease-in-out 0.8s infinite alternate;
 }
 @keyframes ym-card-wiggle {
-  0% { transform: rotate(0deg); }
-  15% { transform: translateY(-2px) rotate(-4deg); }
-  32% { transform: translateY(-2px) rotate(3.5deg); }
-  48% { transform: rotate(-2.5deg); }
-  64% { transform: rotate(1.5deg); }
-  80% { transform: rotate(-0.6deg); }
-  100% { transform: rotate(0deg); }
+  0% { transform: none; }
+  12% { transform: translateY(-5px) rotate(-6deg) scale(1.05); }
+  26% { transform: translateY(-5px) rotate(5deg) scale(1.05); }
+  40% { transform: translateY(-2px) rotate(-4deg) scale(1.02); }
+  55% { transform: rotate(2.5deg); }
+  70% { transform: rotate(-1.4deg); }
+  85% { transform: rotate(0.6deg); }
+  100% { transform: none; }
+}
+@keyframes ym-alert-pop {
+  0% { opacity: 0; transform: translateX(-50%) translateY(6px) scale(0.6); }
+  100% { opacity: 1; transform: translateX(-50%) scale(1.1); }
 }

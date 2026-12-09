@@ -1715,7 +1715,8 @@
 /* motion-off:end */
 
 /* D-350 — 윷마당(31 은 미디어 0개라 여기 둔다).
-   ① 휴대폰(≤480px): 마당이 화면 폭을 다 쓴다(둥근 모서리·옆 여백 줄임), 좌석 띠·카드 글자를 조금 줄인다. 아주 좁으면(≤359px) 버튼 폭도 줄인다.
+   ① 휴대폰(≤480px): 마당이 화면 폭을 다 쓴다(둥근 모서리·옆 여백 줄임), 좌석 띠·카드 글자를 조금 줄인다. 아주 좁으면(≤359px) 버튼 폭도 줄이고
+      [쓰기]가 얹힌 내 카드는 문양을 뺀다(D-385 — 내 카드 줄은 휴대폰에서도 좌석 띠 아래 한 줄 두 칸).
    ② 넓은 화면(≥900px): 왼쪽 윷판 · 오른쪽 멍석 2단.
    ③ 마우스: 누를 수 있는 것에만 떠오름.
    ④ 동작 줄이기: 움직임을 모두 끄고 결과만 남긴다 — 잡힌 말이 튕겨 나가는 그림, 윷가락 먼지 자국·윷·모 빛 번짐·불티(D-370)는 그리지 않고,
@@ -1752,6 +1753,10 @@
   .ym-emblem {
     width: 26px;
     height: 26px;
+  }
+  /* D-385 — 아주 좁으면 [쓰기]가 얹힌 내 카드는 문양을 빼고 이름에 자리를 준다 */
+  .ym-hand .ym-card-has-use .ym-card-art {
+    display: none;
   }
 }
 
@@ -1833,6 +1838,7 @@
   }
   /* 누른 버튼·고른 카드의 자리 옮김도 뺀다(테두리·빛이 말한다) */
   :root:not(.motion-forced) .ym-card-active,
+  :root:not(.motion-forced) .ym-card-use:active,
   :root:not(.motion-forced) .ym-sticks-shaking .ym-sticks-sticks,
   :root:not(.motion-forced) .ym-sticks-waiting .ym-sticks-sticks,
   :root:not(.motion-forced) .ym-throw-shaking,
@@ -1864,6 +1870,7 @@
 }
 /* 누른 버튼·고른 카드의 자리 옮김도 뺀다(테두리·빛이 말한다) */
 :root.motion-off .ym-card-active,
+:root.motion-off .ym-card-use:active,
 :root.motion-off .ym-sticks-shaking .ym-sticks-sticks,
 :root.motion-off .ym-sticks-waiting .ym-sticks-sticks,
 :root.motion-off .ym-throw-shaking,
