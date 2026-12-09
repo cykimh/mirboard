@@ -173,7 +173,7 @@ export function CloudRouteTable({
     };
   }, [motion]);
 
-  // 결과 축포 — 결과 화면이 올라올 때 한 번.
+  // 결과 축포 — 결과 화면이 올라올 때 한 번. D-384 — 결과 카드는 화면 아래에서 올라오는 시트라 다 올라온 뒤(`END_SHEET_RISE_MS`)에 잰다.
   const cheered = useRef(false);
   useEffect(() => {
     if (!result) {
@@ -186,18 +186,17 @@ export function CloudRouteTable({
     const layer = root?.querySelector<HTMLElement>('.cr-fx');
     const box = root?.querySelector<HTMLElement>('.cr-match-end');
     if (!root || !layer || !box) return;
-    box.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
-    const timers = [0, 380, 760, 1300].map((delay, i) =>
+    const timers = [0, 380, 760, 1300].map((step, i) =>
       window.setTimeout(() => {
         const a = box.getBoundingClientRect();
         const b = layer.getBoundingClientRect();
         const x = a.left - b.left + a.width * [0.5, 0.12, 0.88, 0.5][i];
         burst(layer, { x, y: a.top - b.top + a.height * (i === 0 || i === 3 ? 0.3 : 0.55) }, 'cheer', Math.min(1.1, a.width / 380));
-      }, delay),
+      }, END_SHEET_RISE_MS + step),
     );
     if (CLOUD_ROUTE_FX_LEVEL >= 2) {
       // 종이 꽃가루 비 — 축포 사이로 결과 상자 위에서 두 번 내린다.
-      for (const delay of [200, 1500]) {
+      for (const delay of [END_SHEET_RISE_MS + 200, END_SHEET_RISE_MS + 1500]) {
         timers.push(
           window.setTimeout(() => {
             const a = box.getBoundingClientRect();
@@ -1255,6 +1254,9 @@ const REASON_TEXT: Record<EndReason, string> = {
   LAST_STANDING: '한 명만 남아 판이 끝났습니다.',
   NO_HUMANS: '남은 사람이 없어 판이 끝났습니다.',
 };
+
+/** D-384 — 결과 시트(28 `.game-end`)가 아래에서 다 올라오는 시간(ms, 등장 0.38s + 여유) — 축포는 그 뒤에 시트 자리를 잰다. */
+const END_SHEET_RISE_MS = 400;
 
 function MatchEnd({
   result,

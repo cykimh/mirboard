@@ -22,13 +22,13 @@ import { useTurnTitleAlert } from '@/features/notify/useTurnTitleAlert';
 import type { YutCard, YutMoveOption, YutUseCard } from '@/types/yutmadang';
 import { yutMadangRoomSink } from './yutMadangRoomSink';
 import { PENDING_GUARD_MS, SHAKE_STALE_MS, useYutMadangStore } from './yutMadangStore';
-import { setYutMadangSfxSeat } from './yutMadangSfx';
+import { CARD_READY_CUE, claimCardChance, setYutMadangSfxSeat } from './yutMadangSfx';
 import { YutBoard, type NodeMark, type StackRef } from './YutBoard';
 import { YutPieceTray } from './YutPieceTray';
 import { HOP_TOTAL_MAX_MS } from './yutMadangMotion';
 import { YutSticks } from './YutSticks';
-import { useIdentitySeq } from './yutMadangArt';
-import { HAND_SLOTS, YutCardBacks, YutCardDetail, YutCardFace, YutCardSlot, cardBlockReason } from './YutCard';
+import { HAND_SLOTS, YutCardBacks, YutCardDetail, YutCardFace, YutCardSlot, YutHandCard, cardBlockReason, cardGuideText } from './YutCard';
+import { CardEmblem, GROUP_KEY, useIdentitySeq } from './yutMadangArt';
 import { YutMadangMatchEnd } from './YutMadangMatchEnd';
 import { YutFinalCount, YutTurnCountdown, useDraftSecondsLeft } from './YutTurnClock';
 import { CARD_INFO, RESULT_NAME, SIDE_KEY, SIDE_NAME } from './yutMadangData';
@@ -47,6 +47,8 @@ export const GAUGE_PERIOD_MS = 1400;
  * 이 값부터 "낙 위험" 띠(D-382 — 서버 규칙: 세게 던질수록 낙 위험, 0.8 부터). 화면은 띠로 알리기만 하고 낙을 판정하지 않는다.
  */
 export const NAK_RISK_POWER = 0.8;
+/** "카드를 쓸 수 있어요!" 띠가 크게 보이는 시간(D-385) — 그 뒤 작아져 남는다. */
+export const HAND_ALERT_FRESH_MS = 3000;
 /** 게이지 이징 세기 — 양 끝을 빨리, 가운데를 천천히 지난다(0 이면 순수 삼각파). */
 const GAUGE_EASE = 0.35;
 
@@ -102,7 +104,8 @@ function groupMarks(options: YutMoveOption[], send: (o: YutMoveOption) => void):
  * 윷마당 게임판 조립 루트 (D-350). 자기 소켓을 소유하고 자기 sink 를 주입한다(D-103).
  *
  * <p>조작: [던지기](꾹 누르면 흔들기 — 남에게도 보인다) → 결과가 다 나오면 내 말(판 위, 또는 멍석 구석의 대기 말 — D-378)을 누르고 판에 뜬 도착 표시를 누른다.
- * 카드는 손에서 눌러 쓴다 — 대상이 필요하면 판·좌석에 뜬 대상을 누른다. 갈 곳·쓸 수 있는 카드는 서버가 보낸 값만 쓴다.
+ * 카드는 판 위쪽 내 카드 줄의 [쓰기](또는 카드를 눌러 뜬 설명 창의 [쓰기])로 쓴다 — 대상이 필요하면 판·좌석에 뜬 대상을 누르고,
+ * 옮길 때 카드는 들고 말을 고른다(D-385). 갈 곳·쓸 수 있는 카드는 서버가 보낸 값만 쓴다.
  */
 export function YutMadangTable({
   roomId,
@@ -293,7 +296,10 @@ export function YutMadangTable({
   }, [s.board, mySide]);
   const moveOptions = moving ? s.moves : [];
   const cardMoveOptions = moving && !turn!.cardUsed ? s.cardMoves : [];
-  const allMovers = new Set([...moveOptions, ...cardMoveOptions].map((o) => o.piece));
+  // D-385 — 들고 있는 옮길 때 카드. 서버 목록에 그 카드의 이동이 남아 있을 때만 유효하다(화면이 판정하지 않는다).
+  const holding = s.holding !== null && cardMoveOptions.some((o) => o.card === s.holding) ? s.holding : null;
+  const heldMoves = holding ? cardMoveOptions.filter((o) => o.card === holding) : [];
+  const allMovers = new Set((holding ? heldMoves : [...moveOptions, ...cardMoveOptions]).map((o) => o.piece));
 
   // ── 카드 대상 ──
   const targeting = s.targeting;
@@ -309,11 +315,32 @@ export function YutMadangTable({
     ...(readyBase && !turn!.cardUsed ? s.cardUses.map((u) => u.card) : []),
     ...(readyMoving ? s.cardMoves.map((o) => o.card!).filter(Boolean) : []),
   ]);
-  // D-379 — 내 손의 카드를 누르면 설명 창이 뜨고, 창의 [쓰기]만 아래 pickCard 로 간다(누르기만으로는 아무것도 보내지 않는다).
+  // D-385 — 쓸 수 있게 된 "기회" 하나(같은 좌석·차례·던진 수·창). 바뀌는 순간 "카드를 쓸 수 있어요!" 띠를 크게 띄우고(잠시 뒤 작아짐)
+  // 알림음 한 번 + (되면) 진동 — 같은 기회엔 다시 울리지 않는다(claimCardChance). 내 차례·쓸 수 있을 때만이라 남의 차례·관전엔 없다.
+  const cardChance =
+    readyCards.size > 0 && turn ? `${roomId}:${turn.seat}:${turn.no}:${turn.thrown}:${readyMoving ? 'move' : 'use'}` : null;
+  const [alertFresh, setAlertFresh] = useState(false);
+  const mutedRef = useRef(muted);
+  mutedRef.current = muted;
+  useEffect(() => {
+    if (cardChance === null) {
+      setAlertFresh(false);
+      return;
+    }
+    setAlertFresh(true);
+    if (claimCardChance(cardChance)) {
+      playTableSfx(CARD_READY_CUE.cue, CARD_READY_CUE);
+      if (!mutedRef.current) navigator.vibrate?.([40, 50, 40]);
+    }
+    const t = window.setTimeout(() => setAlertFresh(false), HAND_ALERT_FRESH_MS);
+    return () => window.clearTimeout(t);
+  }, [cardChance]);
+  // D-379 — 내 손의 카드 몸통을 누르면 설명 창이 뜬다(누르기만으로는 아무것도 보내지 않는다). 쓰는 길은 창의 [쓰기]와 D-385 의
+  // 카드 위 [쓰기] 둘이고, 둘 다 아래 pickCard 하나로 간다.
   const [detailCard, setDetailCard] = useState<YutCard | null>(null);
   const openCard = (card: YutCard) => {
-    if (targeting?.card === card) {
-      s.startTargeting(null); // 대상 고르는 중인 카드를 다시 누르면 고르기를 그만둔다
+    if (targeting?.card === card || holding === card) {
+      s.hold(null); // 대상 고르는 중·들고 있는 카드를 다시 누르면 그만둔다
       return;
     }
     setDetailCard(card);
@@ -321,7 +348,8 @@ export function YutMadangTable({
   const pickCard = (card: YutCard) => {
     if (!usableCards.has(card)) return;
     if (CARD_INFO[card].timing === 'MOVE') {
-      s.setError(`말을 고르면 ${CARD_INFO[card].name}(으)로 갈 곳이 함께 보여요.`);
+      // D-385 — 옮길 때 카드는 "들기": 그 카드로 움직일 수 있는 말만 빛나고, 말을 고르면 그 카드의 갈 곳만 뜬다(다시 누르면 내려놓기).
+      s.hold(holding === card ? null : card);
       return;
     }
     const uses = s.cardUses.filter((u) => u.card === card);
@@ -358,7 +386,7 @@ export function YutMadangTable({
     if (s.selected !== null) {
       const sendMove = (o: YutMoveOption) => send({ '@action': 'MOVE', piece: o.piece, result: o.result, card: o.card });
       marks = groupMarks(
-        [...moveOptions, ...cardMoveOptions].filter((o) => o.piece === s.selected),
+        (holding ? heldMoves : [...moveOptions, ...cardMoveOptions]).filter((o) => o.piece === s.selected),
         sendMove,
       );
     }
@@ -426,6 +454,7 @@ export function YutMadangTable({
     status = canThrow ? '낙! 던지기 하나를 잃었어요 — 다시 던지세요' : moving ? '낙! 던지기 하나를 잃었어요 — 말을 고르세요' : '낙! 던지기 하나를 잃었어요';
   else if (nakFresh) status = `${nameOf(turn.seat)} — 낙! 던지기 하나를 잃었어요`;
   else if (canThrow) status = turn.thrown === 0 ? '내 차례 — 윷을 던지세요' : '한 번 더! 다시 던지세요';
+  else if (holding && s.selected === null) status = `${CARD_INFO[holding].name} — 함께 옮길 말을 고르세요`;
   else if (moving && s.selected !== null) status = '갈 곳을 누르세요';
   else if (moving) status = '옮길 말을 누르세요';
   else if (turn.bokPending) status = `${nameOf(turn.seat)} — 복 칸 카드를 고르는 중`;
@@ -462,6 +491,7 @@ export function YutMadangTable({
     return () => window.cancelAnimationFrame?.(id);
   }, [charging]); // eslint-disable-line react-hooks/exhaustive-deps
   const seats = Array.from({ length: seatCount }, (_, i) => i);
+  const guideCard: YutCard | null = targeting?.card ?? holding;
   const trail = s.lastMove?.path ?? [];
 
   return (
@@ -565,6 +595,48 @@ export function YutMadangTable({
           );
         })}
       </ol>
+
+      {/* D-385 — 내 카드 줄은 좌석 띠 바로 아래·윷판 위(한 줄 두 칸, 칸 높이 고정 D-370). 겹침 층 둘(흐름 밖): 쓸 수 있게 된 순간의
+          "카드를 쓸 수 있어요!" 띠, 대상 고르기·카드 들기 동안 카드 줄을 덮는 안내 띠 + [그만](판을 가리지 않게 판이 아니라 이 줄에). */}
+      {!spectator && mySeat >= 0 && s.phase !== 'DRAFT' && (
+        <section className="ym-hand" aria-label="내 카드">
+          {s.hand.slice(0, HAND_SLOTS).map((card, i) => (
+            <YutHandCard
+              key={`${card}-${i}`}
+              card={card}
+              usable={usableCards.has(card)}
+              ready={readyCards.has(card)}
+              active={targeting?.card === card || holding === card}
+              onOpen={() => openCard(card)}
+              onUse={() => pickCard(card)}
+            />
+          ))}
+          {Array.from({ length: Math.max(0, HAND_SLOTS - s.hand.length) }, (_, i) => (
+            <div key={`slot-${i}`} className="ym-hand-cell">
+              <YutCardSlot hint={s.hand.length === 0 && i === 0 ? '카드가 없어요 — 복 칸(모·뒷모·찌모·방)에 멈추면 받아요' : undefined} />
+            </div>
+          ))}
+          {/* 보내고 기다리는 동안·카드를 든 동안엔 띠를 내린다(카드를 써서 보낸 뒤 답이 오기 전에 다시 뜨지 않게) */}
+          {guideCard === null && s.holding === null && s.pendingAt === null && readyCards.size > 0 && (
+            <p className={`ym-hand-alert${alertFresh ? ' ym-hand-alert-fresh' : ''}`} role="status">
+              카드를 쓸 수 있어요!
+            </p>
+          )}
+          {guideCard !== null && (
+            <div className={`ym-hand-guide ym-card-g-${GROUP_KEY[CARD_INFO[guideCard].group]}`} role="group" aria-label="카드 쓰는 중">
+              <span className="ym-card-art" aria-hidden="true">
+                <CardEmblem card={guideCard} />
+              </span>
+              <span className="ym-hand-guide-text">
+                {cardGuideText(guideCard, { first: targeting?.first ?? null, picked: holding !== null && s.selected !== null })}
+              </span>
+              <button type="button" className="ym-secondary ym-hand-guide-stop" onClick={() => s.hold(null)}>
+                그만
+              </button>
+            </div>
+          )}
+        </section>
+      )}
 
       <div className="ym-stage">
         <ReconnectBanner connected={connected} />
@@ -679,24 +751,6 @@ export function YutMadangTable({
         {status}
       </p>
 
-      {!spectator && mySeat >= 0 && s.phase !== 'DRAFT' && (
-        <section className="ym-hand" aria-label="내 카드">
-          {s.hand.slice(0, HAND_SLOTS).map((card, i) => (
-            <YutCardFace
-              key={`${card}-${i}`}
-              card={card}
-              usable={usableCards.has(card)}
-              ready={readyCards.has(card)}
-              active={targeting?.card === card}
-              onPick={() => openCard(card)}
-            />
-          ))}
-          {Array.from({ length: Math.max(0, HAND_SLOTS - s.hand.length) }, (_, i) => (
-            <YutCardSlot key={`slot-${i}`} hint={s.hand.length === 0 && i === 0 ? '카드가 없어요 — 복 칸(모·뒷모·찌모·방)에 멈추면 받아요' : undefined} />
-          ))}
-        </section>
-      )}
-
       {drafting && (
         <div className="ym-dialog" role="dialog" aria-label="시작 카드 고르기">
           <h2 className="ym-dialog-title">시작 카드 한 장</h2>
@@ -735,10 +789,6 @@ export function YutMadangTable({
       )}
 
       {choosingBok && <BokDialog offer={s.offer} hand={s.hand} onPick={(card, discard) => send({ '@action': 'PICK_CARD', card, discard })} />}
-
-      {targeting && targeting.card === 'KKACHI' && (
-        <p className="ym-target-hint">카드를 버리게 할 사람의 이름표에서 [까치 소식 보내기]를 누르세요.</p>
-      )}
 
       {s.result && showEnd && (
         <YutMadangMatchEnd

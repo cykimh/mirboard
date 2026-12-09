@@ -513,7 +513,7 @@ export function StarSquareTable({
           </div>
         )}
 
-        {/* D-339 — 판 끝 카드가 위, 퍼즐 결과는 그 아래에 접어 둔다. 둘 다 완성 무대가 끝난 뒤에 */}
+        {/* D-339 — 퍼즐 결과는 접어 둔다. D-384 — 판 끝 카드는 화면 아래 시트로 뜬다. 둘 다 완성 무대가 끝난 뒤에 */}
         {s.result && endShown && (
           <StarSquareMatchEnd
             result={s.result}

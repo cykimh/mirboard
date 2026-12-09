@@ -1684,7 +1684,7 @@ html:not(.dark) .sk-table.sk-theme-cabin {
 }
 
 /* ── 매치 종료 — 보물 상자가 솟고 금화 비가 내린다(이긴 사람에게는 세 번) ── */
-/* 매치 종료 — 양피지 바탕(틀은 공용 MatchEndCard). 금화 비가 카드 안에서만 내리게 넘침을 자른다. */
+/* 매치 종료 — 양피지 바탕(틀은 공용 MatchEndCard). 금화 비는 시트 안에서만 내린다(D-384 — 시트가 넘침을 자르고 자리를 정한다). */
 .sk-theme-cabin .sk-match-end {
   --sk-hit: #1f7a3a;
   --sk-miss: #b3261e;
@@ -1693,8 +1693,6 @@ html:not(.dark) .sk-table.sk-theme-cabin {
     radial-gradient(120% 90% at 0% 0%, rgba(255, 255, 255, 0.3), transparent 60%),
     linear-gradient(170deg, var(--sk-parch), var(--sk-parch-2));
   --game-end-fg: var(--sk-ink);
-  position: relative;
-  overflow: hidden;
 }
 
 .sk-theme-cabin .sk-final-scores li {

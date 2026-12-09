@@ -176,3 +176,20 @@ export function yutMadangVoice(envelope: { type: string; payload: unknown }): { 
 export function yutMadangErrorCues(code: string): TableCueCall[] {
   return code === 'BUSY' ? [] : [{ cue: 'move.rejected' }];
 }
+
+/**
+ * D-385 — 내 카드를 쓸 수 있게 된 순간의 알림음: 짧고 밝은 "띵띵띵"(`card.again` — 둥근 플럭, D-271 톤). 내 차례 알림음(`playChime`)과
+ * 같은 순간에 오는 일이 잦아 조금 뒤에 낸다. 사람이 지금 할 수 있는 일을 알리는 소리라 동시 재생 상한에 걸려도 울린다(`priority`).
+ * 내 차례·쓸 수 있을 때만(남의 차례·관전은 없다) — 게임판이 정한다.
+ */
+export const CARD_READY_CUE: TableCueCall = { cue: 'card.again', delaySec: 0.35, priority: true };
+
+// 같은 기회(같은 방·좌석·차례·던진 수·창)에 한 번만 — 다시 그리기·resync·게임판을 다시 붙여도 되풀이하지 않게 모듈에 기억한다(얏추 D-293 과 같다).
+let lastCardChance: string | null = null;
+
+/** 이 기회의 알림을 처음 받는 쪽이면 true(그 뒤 같은 키는 false). */
+export function claimCardChance(key: string): boolean {
+  if (key === lastCardChance) return false;
+  lastCardChance = key;
+  return true;
+}

@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react';
 import { MatchEndCard } from '@/components/game/MatchEndCard';
 import { matchEndTitle } from '@/components/game/matchEnd';
 import type { YutMatchResult, YutMode } from '@/types/yutmadang';
@@ -10,7 +9,7 @@ export const END_REASON_TEXT = {
   LAST_STANDING: '한 사람만 남았어요',
 } as const;
 
-/** 판 끝 결과 카드 — 제목·승패는 공용 표(D-336), 순위표는 난 말 → 남은 걸음(룰 §13). */
+/** 판 끝 결과 카드 — 제목·승패는 공용 표(D-336), 순위표는 난 말 → 남은 걸음(룰 §13). 자리는 공용 아래 시트(D-384 — 스크롤로 데려오지 않는다). */
 export function YutMadangMatchEnd({
   result,
   mode,
@@ -27,11 +26,6 @@ export function YutMadangMatchEnd({
   onBackToRoom?: () => void;
 }) {
   const me = result.standings.find((s) => s.seat === mySeat);
-  // 결과 카드는 손 카드 아래 흐름에 있다 — 휴대폰에서 스크롤하지 않아도 보이게 한 번 데려온다.
-  const ref = useRef<HTMLElement>(null);
-  useEffect(() => {
-    ref.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
-  }, []);
   const title = matchEndTitle({
     spectator: !me,
     draw: false,
@@ -41,7 +35,6 @@ export function YutMadangMatchEnd({
   });
   return (
     <MatchEndCard
-      cardRef={ref}
       className="ym-end"
       title={title}
       reason={END_REASON_TEXT[result.reason]}

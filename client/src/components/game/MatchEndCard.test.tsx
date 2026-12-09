@@ -1,16 +1,17 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 // @ts-ignore — 테스트에서만 쓰는 Node 모듈(styles/cssSources 와 같은 이유).
 import { readFileSync } from 'node:fs';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { GameEndedNote, MatchEndCard } from './MatchEndCard';
+import { GAME_END_SHEET_VAR } from './matchEndSheet';
 
 // 리터럴 `new URL('…', import.meta.url)` 은 Vite 가 자산 주소로 바꾼다 — 인자로 받아 넘긴다.
 const read = (relative: string) =>
   (readFileSync as unknown as (p: URL, enc: string) => string)(new URL(relative, import.meta.url), 'utf-8');
 
 describe('MatchEndCard (D-375)', () => {
-  it('공용 틀·제목·끝난 까닭·안쪽 순서: 그림 → 제목 → 까닭 → 안쪽 → 버튼 → after', () => {
+  it('공용 틀·제목·끝난 까닭·안쪽 순서: 손잡이 → 그림 → 제목 → 까닭 → 안쪽 → 버튼 → after', () => {
     const { container } = render(
       <MatchEndCard
         className="xx-end"
@@ -31,7 +32,7 @@ describe('MatchEndCard (D-375)', () => {
     expect(title.className.split(' ')).toEqual(['game-end-title', 'xx-end-title']);
     expect(screen.getByText('다섯 줄')).toHaveClass('game-end-reason');
     const order = [...card.children].map((el) => el.getAttribute('data-testid') ?? el.className);
-    expect(order).toEqual(['art', 'game-end-title xx-end-title', 'game-end-reason', 'rows', 'game-end-actions', 'after']);
+    expect(order).toEqual(['game-end-grip', 'art', 'game-end-title xx-end-title', 'game-end-reason', 'rows', 'game-end-actions', 'after']);
     expect(container.querySelectorAll('.game-end-actions button')).toHaveLength(2);
   });
 
@@ -63,8 +64,80 @@ describe('MatchEndCard (D-375)', () => {
 
   it('게임 버튼(extraActions)은 공용 버튼 뒤에 붙는다', () => {
     render(<MatchEndCard title="이겼어요!" onExit={vi.fn()} extraActions={<button className="game-btn">수 번호 보기</button>} />);
-    const names = screen.getAllByRole('button').map((b) => b.textContent);
-    expect(names).toEqual(['나가기', '수 번호 보기']);
+    const names = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent);
+    expect(names).toEqual(['결과 접기', '나가기', '수 번호 보기']);
+  });
+});
+
+describe('MatchEndCard — 아래 시트 접기·펼치기 (D-384)', () => {
+  const renderCard = () =>
+    render(
+      <MatchEndCard
+        className="xx-end"
+        art={<i data-testid="art" />}
+        title="1위!"
+        reason="다섯 줄"
+        onBackToRoom={vi.fn()}
+        onExit={vi.fn()}
+        extraActions={<button className="game-btn">수 번호 보기</button>}
+        after={<p data-testid="after" />}
+      >
+        <ol data-testid="rows" />
+      </MatchEndCard>,
+    );
+
+  it('처음엔 펼쳐져 있고, 손잡이를 누르면 제목 + 버튼만 남는다 — 다시 누르면 펼친다', () => {
+    renderCard();
+    const card = screen.getByRole('region', { name: '판 결과' });
+    const grip = screen.getByRole('button', { name: '결과 접기' });
+    expect(grip).toHaveAttribute('aria-expanded', 'true');
+    expect(card).not.toHaveClass('game-end-folded');
+
+    fireEvent.click(grip);
+    expect(card).toHaveClass('game-end', 'game-end-folded', 'xx-end');
+    expect(grip).toHaveAttribute('aria-expanded', 'false');
+    expect(grip).toHaveAccessibleName('결과 펼치기');
+    for (const id of ['art', 'rows', 'after']) expect(screen.queryByTestId(id)).toBeNull();
+    expect(screen.queryByText('다섯 줄')).toBeNull();
+    expect(screen.getByRole('heading', { name: '1위!' })).toBeInTheDocument();
+    const actions = within(card).getAllByRole('button').map((b) => b.textContent);
+    expect(actions).toEqual(['', '대기실로', '나가기', '수 번호 보기']);
+
+    fireEvent.click(screen.getByRole('button', { name: '결과 펼치기' }));
+    expect(card).not.toHaveClass('game-end-folded');
+    for (const id of ['art', 'rows', 'after']) expect(screen.getByTestId(id)).toBeInTheDocument();
+  });
+
+  it('접어도 [대기실로]·[나가기]는 그대로 눌린다', () => {
+    const back = vi.fn();
+    render(<MatchEndCard title="졌어요" onBackToRoom={back} onExit={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: '결과 접기' }));
+    fireEvent.click(screen.getByRole('button', { name: '대기실로' }));
+    expect(back).toHaveBeenCalledTimes(1);
+  });
+
+  it('시트 높이를 <html> 의 --game-end-sheet-h 로 알리고, 사라지면 지운다(레이팅 카드가 그 위에 쌓인다)', () => {
+    const root = document.documentElement;
+    const { unmount } = render(<MatchEndCard title="이겼어요!" onExit={vi.fn()} />);
+    // jsdom 은 레이아웃이 없어 높이가 0 이다 — 값이 쓰였는지만 본다.
+    expect(root.style.getPropertyValue(GAME_END_SHEET_VAR)).toBe('0px');
+    unmount();
+    expect(root.style.getPropertyValue(GAME_END_SHEET_VAR)).toBe('');
+  });
+
+  it('게임이 넘긴 cardRef 도 시트 요소를 받는다', () => {
+    const ref = { current: null as HTMLElement | null };
+    render(<MatchEndCard title="이겼어요!" cardRef={ref} />);
+    expect(ref.current).toBe(screen.getByRole('region', { name: '판 결과' }));
+  });
+
+  it('GameEndedNote 도 같은 시트 — 높이를 알린다(접기 손잡이는 없다)', () => {
+    const root = document.documentElement;
+    const { unmount } = render(<GameEndedNote onExit={vi.fn()} />);
+    expect(root.style.getPropertyValue(GAME_END_SHEET_VAR)).toBe('0px');
+    expect(screen.queryByRole('button', { name: '결과 접기' })).toBeNull();
+    unmount();
+    expect(root.style.getPropertyValue(GAME_END_SHEET_VAR)).toBe('');
   });
 });
 

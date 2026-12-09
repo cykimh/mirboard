@@ -94,6 +94,13 @@
   pointer-events: none;
 }
 
+/* D-384 — 판 끝 결과 시트(28 `.game-end`, 화면 아래)가 떠 있으면 레이팅 카드는 그 바로 위에 쌓인다. 시트 높이는 시트가 `<html>` 에 쓰는
+   `--game-end-sheet-h`(matchEndSheet), 시트가 없으면 위의 자리 그대로. */
+:root:has(.game-end) .fx-rating-layer {
+  top: auto;
+  bottom: calc(var(--game-end-sheet-h, 0px) + 10px);
+}
+
 .fx-rating {
   position: relative;
   box-sizing: border-box;

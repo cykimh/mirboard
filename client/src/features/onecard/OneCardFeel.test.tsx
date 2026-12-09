@@ -239,7 +239,12 @@ describe('원카드 판 끝 (D-340)', () => {
     });
     const end = screen.getByRole('region', { name: '판 종료' });
     expect(within(end).getByRole('heading')).toHaveTextContent('졌어요');
-    expect(within(end).getAllByRole('button').map((b) => b.textContent)).toEqual(['대기실로', '나가기']);
+    // D-384 — 맨 앞은 아래 시트의 접기 손잡이.
+    expect(within(end).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual([
+      '결과 접기',
+      '대기실로',
+      '나가기',
+    ]);
     expect(cues()).toContain('match.lose');
   });
 

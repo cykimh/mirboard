@@ -103,7 +103,7 @@ export function YachtMatchEnd({
 }: Props) {
   const solo = result.placements.length === 1;
   const best = bestLine(result, mySeat, previousBest, guest);
-  // 결과 카드는 점수표 아래라 휴대폰에서는 화면 밖이다 — 뜨는 순간 한 번 보이는 곳으로 올린다(D-203).
+  // 금가루 자리를 재려고 카드를 잡는다(D-384 — 카드는 화면 아래 시트라 D-203 의 스크롤 올리기는 없다).
   const ref = useRef<HTMLElement>(null);
   // 내가 1위(여럿 판)이거나 새 최고 기록이면 카드 위에서 금가루가 한 번 터진다 — 카드가 자리를 잡은 뒤에.
   const animate = useCardAnimStore((st) => st.enabled);
@@ -116,7 +116,6 @@ export function YachtMatchEnd({
   const cheer = salonTheme && animate && (hasFirst || big);
   const [burst, setBurst] = useState<{ x: number; y: number; width: number } | null>(null);
   useEffect(() => {
-    ref.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
     if (!cheer) return;
     const timer = window.setTimeout(
       () => {
