@@ -512,6 +512,62 @@ describe('GameTable — 좌석 방향 (D-132 시계 방향)', () => {
   });
 });
 
+/** D-387 — 패 넘기기 칸은 좌석 자리와 같은 순서·방향·받는 사람 이름, 이번 트릭 이력은 좌석 앞 표와 가운데 줄로. */
+describe('GameTable — 패 넘기기 칸·트릭 이력 (D-387)', () => {
+  const USERNAMES = { 10: '나야', 20: '민수', 30: '영희', 40: '철수' };
+
+  it('칸 순서가 화면 좌석 순서(왼쪽·파트너·오른쪽)이고 받는 사람 이름이 붙는다', () => {
+    seed({
+      tableView: tableView({ phase: 'PASSING' }),
+      privateHand: privateHand([card('JADE', 5), card('SWORD', 9), card('STAR', 3)]),
+    });
+
+    const { container } = renderTable({ usernames: USERNAMES });
+
+    const heads = [...container.querySelectorAll('.pass-slot .tc-pass-head')].map((h) => h.textContent);
+    expect(heads).toEqual(['←왼쪽민수', '↑파트너영희', '→오른쪽철수']);
+    // 왼쪽 칸의 사람(+1)은 실제로 화면 왼쪽 좌석(seat-e)에 앉아 있다.
+    expect(seatPositions(container)['민수']).toBe('seat-e');
+    expect(container.querySelector('.pass-slot.tc-pass-partner .tc-pass-head')?.className).toContain('tc-us');
+  });
+
+  it('낸 뒤에도 무엇을 누구에게 줬는지 남는다', () => {
+    const hand = [card('JADE', 5), card('SWORD', 9), card('STAR', 3)];
+    seed({
+      tableView: tableView({ phase: 'PASSING', passingSubmittedSeats: [0] }),
+      privateHand: privateHand(hand),
+      passSelection: { left: 'N-JADE-5', partner: 'N-SWORD-9', right: 'N-STAR-3' },
+    });
+
+    const { container } = renderTable({ usernames: USERNAMES });
+
+    const sent = container.querySelector('.tc-pass-sent');
+    expect(sent?.querySelectorAll('.pass-slot.filled .card-chip')).toHaveLength(3);
+    expect(sent?.querySelector('.tc-pass-left .tc-pass-who')?.textContent).toBe('민수');
+  });
+
+  it('이번 트릭에서 낸 조합·패스가 좌석 앞과 가운데 줄에, 직전 트릭이 한 줄로 보인다', () => {
+    const single = (rank: number) => ({ type: 'SINGLE' as const, cards: [card('JADE', rank)], rank, length: 1 });
+    seed({ tableView: tableView({ phase: 'PLAYING', currentTurnSeat: 1 }), privateHand: privateHand([]) });
+    const apply = (type: string, payload: unknown) => act(() => void useTichuStore.getState().applyEvent({ type, payload }));
+    const { container } = renderTable({ usernames: USERNAMES });
+
+    apply('PLAYED', { seat: 1, hand: single(4) });
+    apply('PLAYED', { seat: 2, hand: single(9) });
+    apply('PASSED', { seat: 3 });
+
+    expect(container.querySelector('.seat-e .tc-seat-play-beaten')?.textContent).toBe('4');
+    expect(container.querySelector('.seat-n .tc-seat-play-top')?.textContent).toBe('9');
+    expect(container.querySelector('.seat-w .tc-seat-play-pass')?.textContent).toBe('패스');
+    expect(container.querySelector('.table-center-trick .tc-trail-item')?.textContent).toBe('민수4');
+
+    apply('TRICK_TAKEN', { takerSeat: 2, trickPoints: 10 });
+    expect(container.querySelector('.tc-seat-play')).toBeNull();
+    expect(container.querySelector('.tc-last-trick')?.textContent).toContain('영희');
+    expect(container.querySelector('.tc-last-trick')?.textContent).toContain('+10점');
+  });
+});
+
 /** D-135 — 방장 강제 종료는 게임판 머리 줄에. RoomPage 가 방장이고 나머지가 모두 봇일 때만 onAbort 를 넘긴다. */
 describe('GameTable — 강제 종료 (D-135)', () => {
   it('onAbort 가 있으면 머리 줄에 "게임 종료" — 누르면 부른다', () => {

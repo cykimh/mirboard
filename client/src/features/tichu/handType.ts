@@ -153,6 +153,26 @@ export function comboLabel(cards: Card[]): string {
   return rank ? `${base}${rank}` : base;
 }
 
+/**
+ * D-387 — 좁은 자리(좌석 앞 표·앞서 나온 조합 줄)에 쓰는 짧은 이름. 조합 종류는 서버가 준 값을 그대로 믿는다.
+ * 싱글은 숫자만("7"·"드래곤"), 긴 조합은 장수로("스트 5장" — 좌석 앞 표 폭이 일곱 글자쯤이다), 나머지는 "페어 7" 꼴.
+ */
+export function shortComboLabel(type: HandType, cards: Card[]): string {
+  const rank = representativeRank(type, cards);
+  switch (type) {
+    case 'SINGLE':
+      return rank || '싱글';
+    case 'STRAIGHT':
+      return `스트 ${cards.length}장`;
+    case 'CONSECUTIVE_PAIRS':
+      return `연속페어 ${cards.length}장`;
+    case 'STRAIGHT_FLUSH_BOMB':
+      return `폭탄 ${cards.length}장`;
+    default:
+      return rank ? `${handTypeLabel(type)} ${rank}` : handTypeLabel(type);
+  }
+}
+
 /** 조합 타입 → 한국어 표시 라벨. */
 export function handTypeLabel(type: HandType | null): string {
   switch (type) {

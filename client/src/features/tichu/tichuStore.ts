@@ -4,6 +4,15 @@ import { cardKey } from '@/types/tichu';
 import type { ApplyEventResult } from '@/types/stomp';
 import { effectForHandType, useEffectStore } from './effectStore';
 import { errorNoticePatch } from '@/components/notice/errorNotice';
+import {
+  EMPTY_TRICK_LOG,
+  reconcileTrickLog,
+  trickAfterPassed,
+  trickAfterPlayed,
+  trickAfterTaken,
+  type LastTrick,
+  type TrickPlay,
+} from './trickLog';
 
 /**
  * 패스 단계에서 좌석별 슬롯. UI 가 카드를 클릭할 때 활성 슬롯에 카드 키를 저장.
@@ -50,6 +59,10 @@ export interface TichuRoomState {
   disconnectedSeats: Set<number>;
   /** P4(5) — 패스로 받은 3장 + 출처(본인 큐 CARDS_RECEIVED). 모달 표시용, reset/닫기 시 정리. */
   lastReceived: { card: Card; fromSeat: number }[] | null;
+  /** D-387 — 이번 트릭에서 나온 조합·패스(나온 순서). 공개 이벤트로만 모은다(`trickLog`). */
+  trickPlays: TrickPlay[];
+  /** D-387 — 직전 트릭을 누가 몇 점 가져갔는지. */
+  lastTrick: LastTrick | null;
   /** D-82 — 방 단위 테이블 칩(userId→칩). resync + CHIPS_SETTLED 로 동기화. */
   chips: Record<number, number>;
   /** D-82 — 직전 매치 정산의 칩 증감(userId→±). 매치 종료 화면 표시용. */
@@ -217,6 +230,8 @@ export const useTichuStore = create<TichuRoomState & TichuActions>((set, get) =>
   turnStartedAt: null,
   disconnectedSeats: new Set(),
   lastReceived: null,
+  trickPlays: [],
+  lastTrick: null,
   chips: {},
   chipDeltas: {},
 
@@ -236,6 +251,7 @@ export const useTichuStore = create<TichuRoomState & TichuActions>((set, get) =>
       turnStartedAt: null,
       disconnectedSeats: new Set(),
       lastReceived: null,
+      ...EMPTY_TRICK_LOG,
       chips: {},
       chipDeltas: {},
     });
@@ -249,6 +265,8 @@ export const useTichuStore = create<TichuRoomState & TichuActions>((set, get) =>
     set({
       tableView,
       privateHand,
+      // D-387 — 스냅샷에는 트릭 이력이 없다: 맨 위 조합이 기록과 맞으면 유지, 아니면 다시 시작.
+      ...reconcileTrickLog(get(), tableView),
       errorMessage: null,
       // 재동기화 시 카운트다운은 정확한 잔여시간을 알 수 없으므로 현재시각 기준 근사.
       turnStartedAt: Date.now(),
@@ -278,7 +296,7 @@ export const useTichuStore = create<TichuRoomState & TichuActions>((set, get) =>
         const p = envelope.payload as PlayedPayload;
         let next = withHandCountDelta(table, p.seat, -p.hand.cards.length);
         next = { ...next, currentTop: p.hand, currentTopSeat: p.seat };
-        advance(next);
+        set({ tableView: next, ...trickAfterPlayed(get(), p.seat, p.hand, table.currentTop === null) });
         // Phase 8G — 하이핸드 (BOMB / STRAIGHT_FLUSH_BOMB) 시 화면 이펙트 trigger.
         const fx = effectForHandType(p.hand.type);
         if (fx) useEffectStore.getState().trigger(fx);
@@ -287,8 +305,9 @@ export const useTichuStore = create<TichuRoomState & TichuActions>((set, get) =>
       case 'PASSED': {
         // TableView 에 passedSeats 는 노출되지 않으므로 반영할 것이 없다 (다음 TURN_CHANGED 가 차례 갱신).
         if (!table) return 'unhandled';
-        // payload 는 검증 위해 캐스트만.
-        envelope.payload as PassedPayload;
+        // D-387 — 공개 뷰는 그대로지만 이번 트릭 이력에는 남긴다(좌석 앞 "패스" 표).
+        const p = envelope.payload as PassedPayload;
+        set(trickAfterPassed(get(), p.seat));
         return 'applied';
       }
       case 'TURN_CHANGED': {
@@ -320,11 +339,9 @@ export const useTichuStore = create<TichuRoomState & TichuActions>((set, get) =>
           ...table.roundScores,
           [team]: (table.roundScores[team] ?? 0) + p.trickPoints,
         };
-        advance({
-          ...table,
-          currentTop: null,
-          currentTopSeat: -1,
-          roundScores: nextScores,
+        set({
+          tableView: { ...table, currentTop: null, currentTopSeat: -1, roundScores: nextScores },
+          ...trickAfterTaken(get(), p.takerSeat, p.trickPoints),
         });
         return 'applied';
       }
@@ -413,6 +430,7 @@ export const useTichuStore = create<TichuRoomState & TichuActions>((set, get) =>
             activeWishRank: null,
             roundScores: { A: p.score.teamAScore, B: p.score.teamBScore },
           },
+          ...EMPTY_TRICK_LOG,
           roundEnded: p.score,
           roundHistory: [
             ...s.roundHistory,
