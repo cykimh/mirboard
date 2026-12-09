@@ -55,6 +55,8 @@ export default defineConfig({
       '/avatars': DEV_API,
       // 게임 음성 클립 재생도 비-/api 공개 경로(D-265).
       '/sounds': DEV_API,
+      // 시그니처 사운드 재생도 비-/api 공개 경로(D-388).
+      '/voices': DEV_API,
       '/ws': {
         target: DEV_API,
         ws: true,

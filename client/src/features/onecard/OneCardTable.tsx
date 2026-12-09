@@ -220,8 +220,8 @@ export function OneCardTable({
     const raceId = lastRace?.raceId ?? null;
     if (raceId === voicedRace.current) return;
     voicedRace.current = raceId;
-    if (lastRace?.outcome === 'CALLED') playVoice('onecard.call');
-    else if (lastRace?.outcome === 'CAUGHT') playVoice('onecard.catch');
+    // D-388 — "원카드!"(CALLED)는 sink 가 누른 사람의 시그니처 사운드(없으면 이 기본 외침)로 낸다. "잡기!"만 여기서.
+    if (lastRace?.outcome === 'CAUGHT') playVoice('onecard.catch');
   }, [lastRace]);
 
   const nameOf = (seat: number) => {

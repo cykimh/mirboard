@@ -4,6 +4,8 @@ import type { StompEnvelope } from '@/types/stomp';
 import type { CloudRouteTableView } from '@/types/cloudroute';
 import { cloudrouteFxBus, fxViewOf } from './cloudrouteFxBus';
 import { useCloudRouteStore } from './cloudrouteStore';
+import { playSignatureMoments } from '@/features/sound/signatureVoice';
+import { cloudRouteSignatureMoments } from './cloudrouteSignature';
 
 interface ErrorPayload {
   code: string;
@@ -40,10 +42,16 @@ export const cloudrouteRoomSink: RoomEventSink<CloudRouteTableView, unknown> = {
   // D-218 — 스토어에는 늘 바로 적용한다(진짜 값). 연출 감독이 붙어 있을 때만 적용 전·후 화면 값을 연출 버스에 넘긴다.
   applyEvent(envelope) {
     const store = useCloudRouteStore.getState();
-    if (!cloudrouteFxBus.attached) return store.applyEvent(envelope);
+    if (!cloudrouteFxBus.attached) {
+      const result = store.applyEvent(envelope);
+      // D-388 — 시그니처 사운드(남의 땅 인수·판 끝 1위). 실제 이벤트에만 — 스냅샷은 이 길을 지나지 않는다.
+      if (result === 'applied') playSignatureMoments(cloudRouteSignatureMoments(envelope));
+      return result;
+    }
     const before = fxViewOf(store);
     const result = store.applyEvent(envelope);
     if (result === 'applied') {
+      playSignatureMoments(cloudRouteSignatureMoments(envelope));
       cloudrouteFxBus.emit({
         type: envelope.type,
         payload: envelope.payload,

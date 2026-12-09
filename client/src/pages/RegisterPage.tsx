@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { errorText } from '@/api/errorText';
 import { useAuthStore } from '@/features/auth/authStore';
+import { markSignaturePromptPending } from '@/features/profile/signaturePromptMemory';
 import { safeReturnPath } from '@/features/auth/returnPath';
 import {
   Card,
@@ -34,6 +35,9 @@ export function RegisterPage() {
     try {
       await register(username, password);
       await login(username, password);
+      // D-388 — 가입 직후 첫 메인에서 한 번 "시그니처 사운드 녹음하기" 창을 띄운다.
+      const signedUp = useAuthStore.getState().user;
+      if (signedUp) markSignaturePromptPending(signedUp.userId);
       navigate(returnPath ?? '/games', { replace: true });
     } catch (err) {
       const message = errorText(err, '회원가입 실패');

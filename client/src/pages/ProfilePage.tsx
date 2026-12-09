@@ -13,6 +13,7 @@ import { avatarSrc } from '@/api/avatar';
 import { TierBadge } from '@/components/TierBadge';
 import { ChangePasswordForm } from '@/features/profile/ChangePasswordForm';
 import { AvatarSettingsModal } from '@/features/profile/AvatarSettingsModal';
+import { SignatureVoicePanel } from '@/features/profile/SignatureVoicePanel';
 import { Button } from '@/components/ui/button';
 import { HUB_SCROLL } from '@/features/lobby/hubScroll';
 import { cn } from '@/lib/utils';
@@ -157,6 +158,12 @@ export function ProfilePage() {
               ))}
             </ul>
           )}
+        </section>
+
+        {/* D-388 — 시그니처 사운드: 듣기·다시 녹음·지우기. */}
+        <section aria-labelledby="signature-title" className={PANEL}>
+          <h2 id="signature-title" className="mb-2 mt-0 text-sm font-semibold">시그니처 사운드</h2>
+          <SignatureVoicePanel token={token} userId={user.userId} guest={!!user.guest} />
         </section>
 
         <section className={PANEL}>

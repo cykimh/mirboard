@@ -61,6 +61,7 @@ import { hasTutorial } from "@/features/tutorial/gameTutorials";
 import { playerCountLabel } from "@/features/lobby/playerCountLabel";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { cn } from "@/lib/utils";
+import { SignaturePrompt } from "@/features/profile/SignaturePrompt";
 
 /** D-361 — 게임 아이콘 스티커(대기실 머리와 같은 꼴 — features/lobby/iconSticker). */
 const STICKER = ICON_STICKER;
@@ -765,6 +766,9 @@ export function GameHubPage() {
         open={supportOpen}
         onClose={() => setSupportOpen(false)}
       />
+
+      {/* D-388 — 가입 직후 첫 메인에서 한 번 "시그니처 사운드 녹음하기"(건너뛰기 가능). */}
+      <SignaturePrompt />
     </div>
   );
 }

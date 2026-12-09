@@ -47,6 +47,7 @@ import { StartCountdown } from '@/features/lobby/StartCountdown';
 import { MatchRatingCard, useMatchRatingChange } from '@/features/stats/MatchRatingChange';
 import { playTableSfx } from '@/features/sound/tableSfx';
 import { setSfxGame } from '@/features/sound/sfxFiles';
+import { useSignatureSeats } from '@/features/sound/signatureVoice';
 import type { GameSummary, Room, RoomOption, RoomSettingsUpdate, TeamPolicy } from '@/types/api';
 import {
   Card,
@@ -829,6 +830,18 @@ export function RoomPage() {
     setSfxGame(gameType ?? null);
     return () => setSfxGame(null);
   }, [gameType]);
+
+  // D-388 — 시그니처 사운드: 좌석 → userId 표를 등록하고(게임 sink 의 순간이 이 표로 주인공을 찾는다), 앉은 사람이 바뀌거나 판이 시작되면
+  // 그 사람들의 시그니처 사운드를 한 번 물어 미리 받아 둔다. 결과를 쥔 게임판은 얼린 좌석(heldSeats)으로 — 판 끝 뒤 누가 나가도 좌석이 당겨지지 않게.
+  const signatureSeats = room
+    ? {
+        roomId: room.roomId,
+        playerIds: heldSeats?.playerIds ?? room.playerIds,
+        botSeats: heldSeats?.botSeats ?? room.botSeats ?? [],
+        myUserId: user?.userId ?? null,
+      }
+    : null;
+  useSignatureSeats(signatureSeats, token, room?.status ?? null);
 
   // FR-5 — 관전 안내를 읽어 주는 상태 영역. 영역과 문구를 함께 삽입하면 일부 스크린 리더가 읽지 않으므로 아래 모든 렌더 갈래의 맨
   // 앞 같은 자리에 늘 둔다 — 첫 입장 응답 전 로딩 화면부터 같은 DOM 노드가 유지되고 문구만 들어간다. 보이는 안내 카드

@@ -3,6 +3,9 @@ import { errorText } from '@/ws/errorLabels';
 import type { StompEnvelope } from '@/types/stomp';
 import type { YachtPrivateView, YachtTableView } from '@/types/yacht';
 import { useYachtStore } from './yachtStore';
+import { playSignatureMoments } from '@/features/sound/signatureVoice';
+import { motionReduced, useCardAnimStore } from '@/features/theme/cardAnimStore';
+import { yachtSignatureMoments } from './yachtSignature';
 
 interface ErrorPayload {
   code: string;
@@ -36,7 +39,13 @@ export const yachtRoomSink: RoomEventSink<YachtTableView, YachtPrivateView> = {
   },
 
   applyEvent(envelope) {
-    return useYachtStore.getState().applyEvent(envelope);
+    const result = useYachtStore.getState().applyEvent(envelope);
+    // D-388 — 시그니처 사운드(요트·포카드·라지 스트레이트·판 끝 1위). 실제 이벤트에만 — 스냅샷은 이 길을 지나지 않는다.
+    if (result === 'applied') {
+      const motion = useCardAnimStore.getState().enabled && !motionReduced();
+      playSignatureMoments(yachtSignatureMoments(envelope, motion));
+    }
+    return result;
   },
 
   applyPrivateEvent(envelope: StompEnvelope<unknown>) {

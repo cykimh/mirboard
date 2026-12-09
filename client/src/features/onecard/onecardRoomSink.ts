@@ -4,6 +4,8 @@ import type { StompEnvelope } from '@/types/stomp';
 import type { HandPayload, OneCardPrivateView, OneCardTableView } from '@/types/onecard';
 import { playCues } from '@/features/sound/tableSfx';
 import { onecardCues } from './onecardSfx';
+import { playSignatureMoments } from '@/features/sound/signatureVoice';
+import { oneCardSignatureMoments } from './onecardSignature';
 import { useOneCardStore } from './onecardStore';
 
 interface ErrorPayload {
@@ -51,7 +53,11 @@ export const onecardRoomSink: RoomEventSink<OneCardTableView, OneCardPrivateView
     const before = useOneCardStore.getState();
     const result = before.applyEvent(envelope);
     // D-267 — 효과음은 실제로 적용한 공개 이벤트에서만(스냅샷은 applySnapshot 길이라 울리지 않는다).
-    if (result === 'applied') playCues(onecardCues(envelope, before, useOneCardStore.getState()));
+    if (result === 'applied') {
+      playCues(onecardCues(envelope, before, useOneCardStore.getState()));
+      // D-388 — 시그니처 사운드("원카드!" 외침·판 끝 1위). 시그니처 사운드가 없으면 외침은 기본 음성.
+      playSignatureMoments(oneCardSignatureMoments(envelope));
+    }
     return result;
   },
 

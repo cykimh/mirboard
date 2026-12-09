@@ -49,6 +49,8 @@ public class HttpRateLimitFilter extends OncePerRequestFilter {
             new Route("POST", "/api/auth/guest", RateLimitProperties.GUEST, true),
             new Route("POST", "/api/auth/", RateLimitProperties.AUTH, true),
             new Route(null, "/api/me/avatar", RateLimitProperties.EXPENSIVE_WRITE, false),
+            // D-388 — 시그니처 사운드 올리기·지우기(최대 50KB 를 DB 에 쓴다).
+            new Route(null, "/api/me/voice", RateLimitProperties.EXPENSIVE_WRITE, false),
             new Route("PUT", "/api/me/password", RateLimitProperties.EXPENSIVE_WRITE, false),
             // D-265 — 음성 클립 올리기(최대 500KB 를 DB 에 쓴다).
             new Route("PUT", "/api/admin/sounds/", RateLimitProperties.EXPENSIVE_WRITE, false),

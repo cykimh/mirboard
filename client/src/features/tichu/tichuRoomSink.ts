@@ -2,6 +2,8 @@ import type { RoomEventSink } from '@/ws/roomEventSink';
 import type { StompEnvelope } from '@/types/stomp';
 import type { Card, PrivateHand, TableView } from '@/types/tichu';
 import { useTichuStore } from './tichuStore';
+import { playSignatureMoments } from '@/features/sound/signatureVoice';
+import { tichuSignatureMoments } from './tichuSignature';
 
 interface HandDealtPayload {
   seat: number;
@@ -42,7 +44,11 @@ export const tichuRoomSink: RoomEventSink<TableView, PrivateHand> = {
   },
 
   applyEvent(envelope) {
-    return useTichuStore.getState().applyEvent(envelope);
+    const before = useTichuStore.getState();
+    const result = before.applyEvent(envelope);
+    // D-388 — 시그니처 사운드(폭탄·티츄 성공·판 끝 1위). 실제 이벤트에만 — 스냅샷은 이 길을 지나지 않는다.
+    if (result === 'applied') playSignatureMoments(tichuSignatureMoments(envelope, before));
+    return result;
   },
 
   applyPrivateEvent(envelope: StompEnvelope<unknown>) {

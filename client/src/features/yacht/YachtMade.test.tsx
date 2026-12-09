@@ -8,6 +8,7 @@ import { useAuthStore } from '@/features/auth/authStore';
 import { useCardAnimStore } from '@/features/theme/cardAnimStore';
 import { responsiveCssSource, yachtCssSource } from '@/styles/cssSources';
 import type { Category, Dice, Held, YachtSeatTurn, YachtSeatView, YachtTableView } from '@/types/yacht';
+import { isSignatureHand } from './yachtSignature';
 
 /** D-208 — 내 굴림이 족보로 멈춘 순간의 효과·효과음. 소리는 훅을 모의로 두고 불렸는지만 본다(합성·음소거는 `useSfx.test`). */
 vi.mock('@/ws/useStompRoom', () => ({
@@ -180,9 +181,14 @@ describe('굴림이 족보로 멈춘 순간 (D-208)', () => {
     stop(1);
     expect(sfx.playMade).toHaveBeenCalledTimes(1);
     expect(sfx.playMade).toHaveBeenCalledWith(tier);
-    // D-265 — 족보 이름 음성도 한 번, 알림음 0.3초 뒤에.
-    expect(voice.playVoice).toHaveBeenCalledTimes(1);
-    expect(voice.playVoice).toHaveBeenCalledWith(`yacht.made.${category}`, { delayMs: 300 });
+    // D-265 — 족보 이름 음성도 한 번, 알림음 0.3초 뒤에. D-388 — 요트·포카드·라지 스트레이트는 sink 가 시그니처 사운드(없으면 같은
+    // 기본 음성)로 낸다(`yachtSignature`) — 게임판은 내지 않는다(이 테스트는 스토어에 바로 넣어 sink 를 지나지 않는다).
+    if (isSignatureHand(category)) {
+      expect(voice.playVoice).not.toHaveBeenCalled();
+    } else {
+      expect(voice.playVoice).toHaveBeenCalledTimes(1);
+      expect(voice.playVoice).toHaveBeenCalledWith(`yacht.made.${category}`, { delayMs: 300 });
+    }
     expect(container.querySelector(`.yt-dice-made-${tier}.yt-dice-made-live .yt-made-tag-${tier}`)?.textContent).toBe(label);
     expect(container.querySelectorAll('.yt-die-made .yt-die-madering')).toHaveLength(ringed);
     // 낭독.

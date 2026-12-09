@@ -5,6 +5,8 @@ import type { PeerBoardPayload, StarSquarePrivateBoard, StarSquareTableView } fr
 import { playCues } from '@/features/sound/tableSfx';
 import { starSquareCues } from './starSquareSfx';
 import { useStarSquareStore } from './starSquareStore';
+import { playSignatureMoments } from '@/features/sound/signatureVoice';
+import { starSquareSignatureMoments } from './starSquareSignature';
 
 interface ErrorPayload {
   code: string;
@@ -44,7 +46,11 @@ export const starSquareRoomSink: RoomEventSink<StarSquareTableView, StarSquarePr
     const before = useStarSquareStore.getState();
     const result = before.applyEvent(envelope);
     // D-267 — 효과음은 실제로 적용한 공개 이벤트에서만(스냅샷은 applySnapshot 길이라 울리지 않는다).
-    if (result === 'applied') playCues(starSquareCues(envelope, before, useStarSquareStore.getState()));
+    if (result === 'applied') {
+      playCues(starSquareCues(envelope, before, useStarSquareStore.getState()));
+      // D-388 — 시그니처 사운드(퍼즐 1등 완성·판 끝 1위).
+      playSignatureMoments(starSquareSignatureMoments(envelope));
+    }
     return result;
   },
 

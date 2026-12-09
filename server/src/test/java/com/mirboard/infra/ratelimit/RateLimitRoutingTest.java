@@ -91,6 +91,8 @@ class RateLimitRoutingTest {
         // 정적 자산·SPA 딥링크·<img> 아바타는 그대로 제외.
         assertThat(applies("/assets/index-abc.js")).isFalse();
         assertThat(applies("/avatars/7")).isFalse();
+        // D-388 — 시그니처 사운드 재생(<audio> 직접 요청)도 제외.
+        assertThat(applies("/voices/7")).isFalse();
         assertThat(applies("/games/r1")).isFalse();
         // 해석할 수 없거나 인코딩이 섞인 경로는 제외하지 않는다 — 판단이 틀릴 때 무보호보다
         // 기본 버킷 한 칸을 쓰는 쪽이 싸다.
@@ -106,6 +108,14 @@ class RateLimitRoutingTest {
                 .isEqualTo(RateLimitProperties.EXPENSIVE_WRITE);
         assertThat(httpBucket("PUT", "/api/me/password"))
                 .isEqualTo(RateLimitProperties.EXPENSIVE_WRITE);
+        // D-388 — 시그니처 사운드 올리기·지우기.
+        assertThat(httpBucket("POST", "/api/me/voice"))
+                .isEqualTo(RateLimitProperties.EXPENSIVE_WRITE);
+        assertThat(httpBucket("DELETE", "/api/me/voice"))
+                .isEqualTo(RateLimitProperties.EXPENSIVE_WRITE);
+        // 판 시작 때 한 번 묻는 조회는 기본 버킷.
+        assertThat(httpBucket("GET", "/api/voices"))
+                .isEqualTo(RateLimitProperties.API_DEFAULT);
         // D-93 — 채팅 신고도 고비용 쓰기(DB write + 링버퍼 스캔 + 남용 여지).
         assertThat(httpBucket("POST", "/api/chat/reports"))
                 .isEqualTo(RateLimitProperties.EXPENSIVE_WRITE);
