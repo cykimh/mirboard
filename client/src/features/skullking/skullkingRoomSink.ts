@@ -55,7 +55,7 @@ export const skullkingRoomSink: RoomEventSink<
   applyEvent(envelope) {
     const before = useSkullKingStore.getState();
     const result = before.applyEvent(envelope);
-    // D-388 — 나만의 한마디(스컬킹으로 해적 잡기·판 끝 1위). 실제 이벤트에만 — 스냅샷은 이 길을 지나지 않는다.
+    // D-388 — 시그니처 사운드(스컬킹으로 해적 잡기·판 끝 1위). 실제 이벤트에만 — 스냅샷은 이 길을 지나지 않는다.
     if (result === 'applied') playSignatureMoments(skullKingSignatureMoments(envelope, before));
     return result;
   },

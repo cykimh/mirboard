@@ -18,7 +18,7 @@ import java.util.stream.LongStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** D-388 — 나만의 한마디: 크기·형식 검증(앞머리 바이트), 덮어쓰기, 버전 조회 상한. */
+/** D-388 — 시그니처 사운드: 크기·형식 검증(앞머리 바이트), 덮어쓰기, 버전 조회 상한. */
 class VoiceSignatureServiceTest {
 
     private UserVoiceSignatureRepository repo;

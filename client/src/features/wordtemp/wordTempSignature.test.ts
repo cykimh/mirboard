@@ -15,8 +15,8 @@ const revealed = (guesses: { seat: number; correct: boolean; pass?: boolean }[])
   },
 });
 
-describe('낱말 온도 나만의 한마디 순간 (D-388)', () => {
-  it('정답을 맞힌 사람(여럿이면 좌석 순 모두 후보 — 한마디가 있는 첫 사람 하나)', () => {
+describe('낱말 온도 시그니처 사운드 순간 (D-388)', () => {
+  it('정답을 맞힌 사람(여럿이면 좌석 순 모두 후보 — 시그니처 사운드가 있는 첫 사람 하나)', () => {
     expect(
       wordTempSignatureMoments(
         revealed([

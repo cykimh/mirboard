@@ -66,8 +66,8 @@ afterEach(() => {
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
-describe('나만의 한마디 재생 (D-388)', () => {
-  it('미리 받기는 물은 사람의 버전을 기억하고, 순간에 주인공의 한마디를 낸다 — 기본 음성은 내지 않는다', async () => {
+describe('시그니처 사운드 재생 (D-388)', () => {
+  it('미리 받기는 물은 사람의 버전을 기억하고, 순간에 주인공의 시그니처 사운드를 낸다 — 기본 음성은 내지 않는다', async () => {
     versions.mockResolvedValue({ [OTHER]: 7 });
     await preloadSignatures('t', [ME, OTHER]);
     expect(versions).toHaveBeenCalledWith('t', [ME, OTHER]);
@@ -78,7 +78,7 @@ describe('나만의 한마디 재생 (D-388)', () => {
     expect(playVoice).not.toHaveBeenCalled();
   });
 
-  it('한마디가 없으면 기본 음성, 기본 음성이 없는 순간은 무음, 봇 좌석은 주인공이 아니다', async () => {
+  it('시그니처 사운드가 없으면 기본 음성, 기본 음성이 없는 순간은 무음, 봇 좌석은 주인공이 아니다', async () => {
     playSignatureMoments([{ id: '1:called', seats: [1], fallbackKey: 'onecard.call' }]);
     playSignatureMoments([{ id: '2:bomb', seats: [1] }]);
     playSignatureMoments([{ id: '3:called', seats: [2], fallbackKey: 'onecard.call' }]);
@@ -96,7 +96,7 @@ describe('나만의 한마디 재생 (D-388)', () => {
     expect(played).toHaveLength(1);
   });
 
-  it('같은 사람의 한마디는 4초 안에 다시 내지 않는다(1등 완성 직후 판 끝 1위)', async () => {
+  it('같은 사람의 시그니처 사운드는 4초 안에 다시 내지 않는다(1등 완성 직후 판 끝 1위)', async () => {
     vi.useFakeTimers();
     noteSignatureVersion(OTHER, 3);
     playSignatureMoments([{ id: '1:first', seats: [1] }]);
@@ -109,7 +109,7 @@ describe('나만의 한마디 재생 (D-388)', () => {
     expect(played).toHaveLength(2);
   });
 
-  it('"다른 사람 목소리"를 끄면 남의 한마디 대신 기본 음성 — 내 한마디는 그대로', async () => {
+  it('"다른 사람 시그니처 사운드"를 끄면 남의 시그니처 사운드 대신 기본 음성 — 내 시그니처 사운드는 그대로', async () => {
     noteSignatureVersion(OTHER, 3);
     noteSignatureVersion(ME, 4);
     useOthersVoiceStore.getState().toggle();
@@ -122,7 +122,7 @@ describe('나만의 한마디 재생 (D-388)', () => {
     expect(played).toEqual([`/voices/${ME}?v=4`]);
   });
 
-  it('효과음을 끄면 한마디도 기본 음성도 없다', async () => {
+  it('효과음을 끄면 시그니처 사운드도 기본 음성도 없다', async () => {
     window.localStorage.setItem('mirboard.sfxMuted', '1');
     noteSignatureVersion(OTHER, 3);
     playSignatureMoments([{ id: '1:called', seats: [1], fallbackKey: 'onecard.call' }]);
@@ -138,7 +138,7 @@ describe('나만의 한마디 재생 (D-388)', () => {
     expect(playVoice.mock.calls).toEqual([['yacht.made.YACHT']]);
   });
 
-  it('재생이 실패하면 기본 음성으로, 그 사람은 다음 미리 받기까지 한마디가 없는 것으로 친다 — 자동 재생 막힘은 조용히', async () => {
+  it('재생이 실패하면 기본 음성으로, 그 사람은 다음 미리 받기까지 시그니처 사운드가 없는 것으로 친다 — 자동 재생 막힘은 조용히', async () => {
     noteSignatureVersion(OTHER, 3);
     failNext = 'NotSupportedError';
     playSignatureMoments([{ id: '1:called', seats: [1], fallbackKey: 'onecard.call' }]);
@@ -152,7 +152,7 @@ describe('나만의 한마디 재생 (D-388)', () => {
     expect(playVoice).toHaveBeenCalledTimes(1);
   });
 
-  it('팀·정답 여럿이면 한마디가 있는 첫 사람 하나만', async () => {
+  it('팀·정답 여럿이면 시그니처 사운드가 있는 첫 사람 하나만', async () => {
     noteSignatureVersion(ME, 4);
     playSignatureMoments([{ id: '1:correct', seats: [1, 0] }]);
     await flush();

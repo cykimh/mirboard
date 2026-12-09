@@ -378,7 +378,7 @@ export function AdminSoundsPage() {
                 </section>
               );
             })}
-            {/* D-388 — 사람별 나만의 한마디(듣기·지우기). */}
+            {/* D-388 — 사람별 시그니처 사운드(듣기·지우기). */}
             {token && <AdminVoiceSignatures token={token} />}
           </>
         )}

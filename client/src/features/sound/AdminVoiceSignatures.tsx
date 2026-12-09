@@ -10,7 +10,7 @@ function sizeText(bytes: number): string {
 }
 
 /**
- * D-388 — 운영자 음성 관리 화면 맨 아래 "나만의 한마디" 칸. 남이 듣는 소리라 불쾌한 녹음은 운영자가 사람별로 듣고 지운다
+ * D-388 — 운영자 음성 관리 화면 맨 아래 "시그니처 사운드" 칸. 남이 듣는 소리라 불쾌한 녹음은 운영자가 사람별로 듣고 지운다
  * (`GET`/`DELETE /api/admin/voices`). 목록을 못 받으면 칸 안에 한 줄로만 알린다(위쪽 게임 소리 칸은 그대로).
  */
 export function AdminVoiceSignatures({ token }: { token: string }) {
@@ -43,7 +43,7 @@ export function AdminVoiceSignatures({ token }: { token: string }) {
   };
 
   const remove = async (v: AdminVoiceInfo) => {
-    if (!window.confirm(`${v.username} 님의 한마디를 지울까요? 되돌릴 수 없어요.`)) return;
+    if (!window.confirm(`${v.username} 님의 시그니처 사운드를 지울까요? 되돌릴 수 없어요.`)) return;
     setBusy(v.userId);
     try {
       await voicesApi.adminRemove(token, v.userId);
@@ -60,15 +60,15 @@ export function AdminVoiceSignatures({ token }: { token: string }) {
   return (
     <section aria-labelledby="signature-voices-title" data-testid="admin-signature-voices" className="flex flex-col gap-3">
       <h2 id="signature-voices-title" className="text-lg font-semibold">
-        나만의 한마디
+        시그니처 사운드
       </h2>
       <p className="m-0 text-sm text-muted-foreground">
-        가입한 사람이 녹음한 2초 한마디예요. 잘 된 순간에 모두가 들으니 불쾌한 녹음은 지워 주세요.
+        가입한 사람이 녹음한 2초 시그니처 사운드예요. 잘 된 순간에 모두가 들으니 불쾌한 녹음은 지워 주세요.
       </p>
       {failed && <p className="m-0 text-sm text-destructive">목록을 받지 못했어요.</p>}
       {voices && voices.length === 0 && <p className="m-0 text-sm text-muted-foreground">아직 녹음한 사람이 없어요.</p>}
       {voices && voices.length > 0 && (
-        <ul className="m-0 flex list-none flex-col gap-2 p-0" aria-label="나만의 한마디 목록">
+        <ul className="m-0 flex list-none flex-col gap-2 p-0" aria-label="시그니처 사운드 목록">
           {voices.map((v) => (
             <li
               key={v.userId}
@@ -82,7 +82,7 @@ export function AdminVoiceSignatures({ token }: { token: string }) {
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <Button type="button" variant="outline" size="sm" aria-label={`${v.username} 한마디 듣기`} onClick={() => listen(v)}>
+                <Button type="button" variant="outline" size="sm" aria-label={`${v.username} 시그니처 사운드 듣기`} onClick={() => listen(v)}>
                   <Play className="h-4 w-4" aria-hidden="true" />
                   듣기
                 </Button>
@@ -91,7 +91,7 @@ export function AdminVoiceSignatures({ token }: { token: string }) {
                   variant="outline"
                   size="sm"
                   disabled={busy === v.userId}
-                  aria-label={`${v.username} 한마디 지우기`}
+                  aria-label={`${v.username} 시그니처 사운드 지우기`}
                   onClick={() => void remove(v)}
                 >
                   <Trash2 className="h-4 w-4" aria-hidden="true" />

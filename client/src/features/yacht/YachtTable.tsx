@@ -505,7 +505,7 @@ export function YachtTable({
         // 소리는 연출 설정과 무관하게 음소거만 따른다(D-207 과 같다).
         playMade(hand.tier);
         // D-265 — 족보 이름 음성(올린 파일, 없으면 브라우저 읽어 주기). 알림음이 먼저 울리고 0.3초 뒤에.
-        // D-388 — 요트·포카드·라지 스트레이트는 sink 가 나만의 한마디(없으면 이 기본 음성)로 낸다 — 여기서는 건너뛴다.
+        // D-388 — 요트·포카드·라지 스트레이트는 sink 가 시그니처 사운드(없으면 이 기본 음성)로 낸다 — 여기서는 건너뛴다.
         if (!isSignatureHand(hand.category)) playVoice(`yacht.made.${hand.category}` as VoiceKey, { delayMs: 300 });
         const r = rootRef.current?.querySelector('.yt-dice')?.getBoundingClientRect();
         setMade({

@@ -7,10 +7,10 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-/** D-388 — 나만의 한마디 저장소. 조회용 투영은 파일 바이트를 읽지 않는다. */
+/** D-388 — 시그니처 사운드 저장소. 조회용 투영은 파일 바이트를 읽지 않는다. */
 public interface UserVoiceSignatureRepository extends JpaRepository<UserVoiceSignature, Long> {
 
-    /** 버전 조회용 — 물은 사람 중 한마디가 있는 사람만. */
+    /** 버전 조회용 — 물은 사람 중 시그니처 사운드가 있는 사람만. */
     @Query("select v.userId as userId, v.updatedAt as updatedAt from UserVoiceSignature v where v.userId in :userIds")
     List<Version> findVersions(@Param("userIds") Collection<Long> userIds);
 

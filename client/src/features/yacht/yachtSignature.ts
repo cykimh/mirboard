@@ -10,10 +10,10 @@ import {
 import { madeHand } from './yachtLabels';
 import { ROLL_ANIMATION_MS } from './DiceTray';
 
-/** D-388 — 나만의 한마디가 나오는 족보(굴린 사람이 주인공). 나머지 족보(스몰·풀하우스)는 내 굴림의 기본 음성만(D-265 그대로). */
+/** D-388 — 시그니처 사운드가 나오는 족보(굴린 사람이 주인공). 나머지 족보(스몰·풀하우스)는 내 굴림의 기본 음성만(D-265 그대로). */
 const SIGNATURE_HANDS: ReadonlySet<Category> = new Set<Category>(['YACHT', 'FOUR_OF_A_KIND', 'LARGE_STRAIGHT']);
 
-/** 게임판이 내 굴림의 족보 음성을 낼 때 이 족보는 건너뛴다(sink 가 한마디 → 없으면 기본 음성으로 낸다). */
+/** 게임판이 내 굴림의 족보 음성을 낼 때 이 족보는 건너뛴다(sink 가 시그니처 사운드 → 없으면 기본 음성으로 낸다). */
 export function isSignatureHand(category: Category): boolean {
   return SIGNATURE_HANDS.has(category);
 }
@@ -23,7 +23,7 @@ const AFTER_LAND_MS = 300;
 
 /**
  * D-388 — 얏추의 "잘 된 순간"(순간 → 주인공 좌석은 이 파일 한 곳). sink 가 공개 이벤트를 적용한 뒤 부른다(스냅샷은 지나지 않는다).
- * - 굴림에서 요트·포카드·라지 스트레이트(서버 후보 점수가 족보를 정한다) — 굴린 사람. 한마디가 없으면 내 굴림만 기본 음성.
+ * - 굴림에서 요트·포카드·라지 스트레이트(서버 후보 점수가 족보를 정한다) — 굴린 사람. 시그니처 사운드가 없으면 내 굴림만 기본 음성.
  * - 판 끝 1위(여럿 판만 — 혼자 판은 듣는 사람이 나뿐).
  */
 export function yachtSignatureMoments(envelope: MomentEnvelope, motion: boolean): SignatureMoment[] {

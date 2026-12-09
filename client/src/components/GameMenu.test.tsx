@@ -56,8 +56,8 @@ describe('GameMenu', () => {
       ...within(menu()!).getAllByRole('menuitemcheckbox'),
       ...within(menu()!).getAllByRole('menuitem'),
     ];
-    // 다른 사람 목소리(D-388) → 다크 모드 → 연출(D-291 — 모든 게임판 메뉴에 있다) → 규칙 보기 → 게임 종료 → 나가기
-    expect(items.map((x) => x.textContent)).toEqual(['다른 사람 목소리켬', '다크 모드끔', '연출켬', '규칙 보기', '게임 종료', '나가기']);
+    // 다른 사람 시그니처 사운드(D-388) → 다크 모드 → 연출(D-291 — 모든 게임판 메뉴에 있다) → 규칙 보기 → 게임 종료 → 나가기
+    expect(items.map((x) => x.textContent)).toEqual(['다른 사람 시그니처 사운드켬', '다크 모드끔', '연출켬', '규칙 보기', '게임 종료', '나가기']);
     expect(document.activeElement).toBe(items[0]);
 
     fireEvent.keyDown(menu()!, { key: 'ArrowDown' });

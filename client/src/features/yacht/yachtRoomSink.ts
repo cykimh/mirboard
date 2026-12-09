@@ -40,7 +40,7 @@ export const yachtRoomSink: RoomEventSink<YachtTableView, YachtPrivateView> = {
 
   applyEvent(envelope) {
     const result = useYachtStore.getState().applyEvent(envelope);
-    // D-388 — 나만의 한마디(요트·포카드·라지 스트레이트·판 끝 1위). 실제 이벤트에만 — 스냅샷은 이 길을 지나지 않는다.
+    // D-388 — 시그니처 사운드(요트·포카드·라지 스트레이트·판 끝 1위). 실제 이벤트에만 — 스냅샷은 이 길을 지나지 않는다.
     if (result === 'applied') {
       const motion = useCardAnimStore.getState().enabled && !motionReduced();
       playSignatureMoments(yachtSignatureMoments(envelope, motion));

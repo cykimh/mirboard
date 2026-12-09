@@ -50,7 +50,7 @@ export const dambadukRoomSink: RoomEventSink<DambadukTableView, unknown> = {
     // D-267 — 효과음은 실제로 적용한 공개 이벤트에서만(스냅샷은 applySnapshot 길이라 울리지 않는다).
     if (result === 'applied') {
       playCues(dambadukCues(envelope, before, useDambadukStore.getState(), dambadukSfxSeat()));
-      // D-388 — 나만의 한마디(판 끝 1위).
+      // D-388 — 시그니처 사운드(판 끝 1위).
       playSignatureMoments(dambadukSignatureMoments(envelope));
     }
     return result;

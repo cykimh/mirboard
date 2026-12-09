@@ -767,7 +767,7 @@ export function GameHubPage() {
         onClose={() => setSupportOpen(false)}
       />
 
-      {/* D-388 — 가입 직후 첫 메인에서 한 번 "나만의 한마디 녹음하기"(건너뛰기 가능). */}
+      {/* D-388 — 가입 직후 첫 메인에서 한 번 "시그니처 사운드 녹음하기"(건너뛰기 가능). */}
       <SignaturePrompt />
     </div>
   );

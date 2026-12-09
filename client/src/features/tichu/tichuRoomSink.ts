@@ -46,7 +46,7 @@ export const tichuRoomSink: RoomEventSink<TableView, PrivateHand> = {
   applyEvent(envelope) {
     const before = useTichuStore.getState();
     const result = before.applyEvent(envelope);
-    // D-388 — 나만의 한마디(폭탄·티츄 성공·판 끝 1위). 실제 이벤트에만 — 스냅샷은 이 길을 지나지 않는다.
+    // D-388 — 시그니처 사운드(폭탄·티츄 성공·판 끝 1위). 실제 이벤트에만 — 스냅샷은 이 길을 지나지 않는다.
     if (result === 'applied') playSignatureMoments(tichuSignatureMoments(envelope, before));
     return result;
   },

@@ -9,7 +9,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 /**
- * D-388 — 나만의 한마디(시그니처 음성). {@code users} 와 분리된 테이블(아바타 D-80 과 같은 모양)에 사람당 한 개, 올리면 덮어쓴다.
+ * D-388 — 시그니처 사운드. {@code users} 와 분리된 테이블(아바타 D-80 과 같은 모양)에 사람당 한 개, 올리면 덮어쓴다.
  */
 @Entity
 @Table(name = "user_voice_signatures")

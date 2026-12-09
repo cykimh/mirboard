@@ -8,7 +8,7 @@ const thrown = (result: string, seat = 1) => ({
   payload: { seat, sticks: 4, result, forced: false, throwsLeft: 1, results: [result] },
 });
 
-describe('윷마당 나만의 한마디 순간 (D-388)', () => {
+describe('윷마당 시그니처 사운드 순간 (D-388)', () => {
   it('윷·모는 던진 사람 — 없으면 같은 외침, 박자도 외침과 같다', () => {
     const shout = yutMadangVoice(thrown('MO'))!;
     expect(yutMadangSignatureMoments(thrown('MO'))).toEqual([
@@ -17,7 +17,7 @@ describe('윷마당 나만의 한마디 순간 (D-388)', () => {
     expect(yutMadangSignatureMoments(thrown('YUT', 3))[0]).toMatchObject({ seats: [3], fallbackKey: 'yutmadang.throw.YUT' });
   });
 
-  it('빽도·도·개·걸은 한마디 순간이 아니다(빽도는 sink 의 기본 외침 그대로)', () => {
+  it('빽도·도·개·걸은 시그니처 사운드 순간이 아니다(빽도는 sink 의 기본 외침 그대로)', () => {
     expect(yutMadangSignatureMoments(thrown('BACK_DO'))).toEqual([]);
     expect(yutMadangSignatureMoments(thrown('GAE'))).toEqual([]);
     expect(isSignatureShout('yutmadang.throw.BACK_DO')).toBe(false);

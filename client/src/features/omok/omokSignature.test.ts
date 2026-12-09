@@ -7,7 +7,7 @@ const ended = (p: Record<string, unknown>) => ({
   payload: { winnerColor: 'BLACK', winnerSeats: [0, 2], reason: 'FIVE', causeSeat: 2, winLine: [], ...p },
 });
 
-describe('오목 나만의 한마디 순간 (D-388)', () => {
+describe('오목 시그니처 사운드 순간 (D-388)', () => {
   it('5목을 만든 사람이 먼저, 그다음 같은 편', () => {
     expect(omokSignatureMoments(ended({}))[0]).toMatchObject({ id: '21:end', seats: [2, 0] });
   });

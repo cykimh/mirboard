@@ -13,7 +13,7 @@ const units = [
   { seat: 3, team: 1 },
 ];
 
-describe('씨앗포 나만의 한마디 순간 (D-388)', () => {
+describe('씨앗포 시그니처 사운드 순간 (D-388)', () => {
   it('다른 편을 탈락시킨 한 발은 쏜 사람 — 재생이 끝난 뒤', () => {
     expect(artillerySignatureMoments(shot(0, [{ seat: 1, cause: 'KNOCKED_OUT' }]), { units })).toEqual([
       { id: '17:knockout', seats: [0], delayMs: 2600 },

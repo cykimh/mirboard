@@ -9,7 +9,7 @@ const rolled = (dice: number[], candidates: Record<string, number>, seat = 1) =>
   payload: { seat, dice, held: [false, false, false, false, false], rolls: 1, candidates },
 });
 
-describe('얏추 나만의 한마디 순간 (D-388)', () => {
+describe('얏추 시그니처 사운드 순간 (D-388)', () => {
   it('요트·포카드·라지 스트레이트는 굴린 사람 — 기본 음성은 내 굴림만, 굴림이 멈춘 뒤', () => {
     expect(yachtSignatureMoments(rolled([6, 6, 6, 6, 6], { YACHT: 50 }), true)).toEqual([
       { id: '10:made', seats: [1], fallbackKey: 'yacht.made.YACHT', fallbackOnlyMine: true, delayMs: ROLL_ANIMATION_MS + 300 },
@@ -21,7 +21,7 @@ describe('얏추 나만의 한마디 순간 (D-388)', () => {
     expect(isSignatureHand('LARGE_STRAIGHT')).toBe(true);
   });
 
-  it('풀하우스·스몰 스트레이트·족보 없음은 한마디 순간이 아니다(게임판의 기본 음성 그대로)', () => {
+  it('풀하우스·스몰 스트레이트·족보 없음은 시그니처 사운드 순간이 아니다(게임판의 기본 음성 그대로)', () => {
     expect(yachtSignatureMoments(rolled([2, 2, 3, 3, 3], { FULL_HOUSE: 13 }), true)).toEqual([]);
     expect(yachtSignatureMoments(rolled([1, 3, 4, 2, 6], { SMALL_STRAIGHT: 15 }), true)).toEqual([]);
     expect(isSignatureHand('FULL_HOUSE')).toBe(false);

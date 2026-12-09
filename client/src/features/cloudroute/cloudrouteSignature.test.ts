@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cloudRouteSignatureMoments } from './cloudrouteSignature';
 
-describe('구름항로 나만의 한마디 순간 (D-388)', () => {
+describe('구름항로 시그니처 사운드 순간 (D-388)', () => {
   it('남의 땅 인수는 산 사람', () => {
     expect(
       cloudRouteSignatureMoments({

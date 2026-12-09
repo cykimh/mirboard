@@ -831,8 +831,8 @@ export function RoomPage() {
     return () => setSfxGame(null);
   }, [gameType]);
 
-  // D-388 — 나만의 한마디: 좌석 → userId 표를 등록하고(게임 sink 의 순간이 이 표로 주인공을 찾는다), 앉은 사람이 바뀌거나 판이 시작되면
-  // 그 사람들의 한마디를 한 번 물어 미리 받아 둔다. 결과를 쥔 게임판은 얼린 좌석(heldSeats)으로 — 판 끝 뒤 누가 나가도 좌석이 당겨지지 않게.
+  // D-388 — 시그니처 사운드: 좌석 → userId 표를 등록하고(게임 sink 의 순간이 이 표로 주인공을 찾는다), 앉은 사람이 바뀌거나 판이 시작되면
+  // 그 사람들의 시그니처 사운드를 한 번 물어 미리 받아 둔다. 결과를 쥔 게임판은 얼린 좌석(heldSeats)으로 — 판 끝 뒤 누가 나가도 좌석이 당겨지지 않게.
   const signatureSeats = room
     ? {
         roomId: room.roomId,

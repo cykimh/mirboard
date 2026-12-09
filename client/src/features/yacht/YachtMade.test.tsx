@@ -181,7 +181,7 @@ describe('굴림이 족보로 멈춘 순간 (D-208)', () => {
     stop(1);
     expect(sfx.playMade).toHaveBeenCalledTimes(1);
     expect(sfx.playMade).toHaveBeenCalledWith(tier);
-    // D-265 — 족보 이름 음성도 한 번, 알림음 0.3초 뒤에. D-388 — 요트·포카드·라지 스트레이트는 sink 가 나만의 한마디(없으면 같은
+    // D-265 — 족보 이름 음성도 한 번, 알림음 0.3초 뒤에. D-388 — 요트·포카드·라지 스트레이트는 sink 가 시그니처 사운드(없으면 같은
     // 기본 음성)로 낸다(`yachtSignature`) — 게임판은 내지 않는다(이 테스트는 스토어에 바로 넣어 sink 를 지나지 않는다).
     if (isSignatureHand(category)) {
       expect(voice.playVoice).not.toHaveBeenCalled();

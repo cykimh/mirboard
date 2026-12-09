@@ -1,5 +1,5 @@
 /**
- * D-388 — 나만의 한마디(시그니처 음성). 재생은 공개 `/voices/{userId}`(비-`/api` — `<audio>` 는 Bearer 를 못 싣는다), 누구에게 있는지는
+ * D-388 — 시그니처 사운드. 재생은 공개 `/voices/{userId}`(비-`/api` — `<audio>` 는 Bearer 를 못 싣는다), 누구에게 있는지는
  * `/api/voices?userIds=`(로그인), 올리기·지우기는 본인 `/api/me/voice`, 운영자 목록·지우기는 `/api/admin/voices`.
  * 올리기는 multipart 라 apiRequest(JSON 전용)를 쓰지 않는다.
  */
@@ -28,7 +28,7 @@ export interface AdminVoicesResponse {
 /** 서버 상한(`VoiceSignatureService.MAX_BYTES`)과 같은 값 — 올리기 전에 화면이 먼저 본다. */
 export const VOICE_MAX_BYTES = 50 * 1024;
 
-/** 한마디 재생 주소. 버전을 붙여 바뀐 녹음이 캐시에 가리지 않게 한다. */
+/** 시그니처 사운드 재생 주소. 버전을 붙여 바뀐 녹음이 캐시에 가리지 않게 한다. */
 export function voiceSrc(userId: number, version: number): string {
   return `/voices/${userId}?v=${version}`;
 }
@@ -43,7 +43,7 @@ async function errorMessage(res: Response, fallback: string): Promise<string> {
 }
 
 export const voicesApi = {
-  /** 물은 사람 중 한마디가 있는 사람 → 버전. 없는 사람은 빠진다. */
+  /** 물은 사람 중 시그니처 사운드가 있는 사람 → 버전. 없는 사람은 빠진다. */
   async versions(token: string, userIds: readonly number[]): Promise<Record<number, number>> {
     if (userIds.length === 0) return {};
     const res = await apiRequest<{ voices?: Record<string, number> }>(
@@ -63,7 +63,7 @@ export const voicesApi = {
       headers: { Authorization: `Bearer ${token}` },
       body: form,
     });
-    if (!res.ok) throw new Error(await errorMessage(res, '한마디를 저장하지 못했어요'));
+    if (!res.ok) throw new Error(await errorMessage(res, '시그니처 사운드를 저장하지 못했어요'));
     return (await res.json()) as MyVoiceInfo;
   },
 
@@ -72,7 +72,7 @@ export const voicesApi = {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
     });
-    if (!res.ok) throw new Error(await errorMessage(res, '한마디를 지우지 못했어요'));
+    if (!res.ok) throw new Error(await errorMessage(res, '시그니처 사운드를 지우지 못했어요'));
   },
 
   adminList(token: string): Promise<AdminVoicesResponse> {

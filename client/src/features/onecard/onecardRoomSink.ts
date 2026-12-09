@@ -55,7 +55,7 @@ export const onecardRoomSink: RoomEventSink<OneCardTableView, OneCardPrivateView
     // D-267 — 효과음은 실제로 적용한 공개 이벤트에서만(스냅샷은 applySnapshot 길이라 울리지 않는다).
     if (result === 'applied') {
       playCues(onecardCues(envelope, before, useOneCardStore.getState()));
-      // D-388 — 나만의 한마디("원카드!" 외침·판 끝 1위). 한마디가 없으면 외침은 기본 음성.
+      // D-388 — 시그니처 사운드("원카드!" 외침·판 끝 1위). 시그니처 사운드가 없으면 외침은 기본 음성.
       playSignatureMoments(oneCardSignatureMoments(envelope));
     }
     return result;

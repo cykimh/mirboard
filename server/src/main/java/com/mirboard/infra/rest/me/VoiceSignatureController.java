@@ -35,7 +35,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * D-388 — 나만의 한마디(시그니처 음성). 올리기·지우기는 본인({@code /api/me/voice}, 게스트 403 — D-117), 누구에게 있는지는 로그인한
+ * D-388 — 시그니처 사운드. 올리기·지우기는 본인({@code /api/me/voice}, 게스트 403 — D-117), 누구에게 있는지는 로그인한
  * 화면이 판 시작 때 한 번 묻고({@code /api/voices?userIds=}), 재생은 공개 비-{@code /api} 경로({@code /voices/{userId}} —
  * {@code <audio>} 는 Bearer 를 못 싣는다, 아바타 D-80·음성 클립 D-265 와 같은 이유), 운영자는 사람별 목록·지우기
  * ({@code /api/admin/voices}). 검증은 {@link VoiceSignatureService} 가 한다(컨트롤러에 룰 로직 없음).
@@ -73,7 +73,7 @@ public class VoiceSignatureController {
         voices.delete(me.userId());
     }
 
-    /** 물은 사람 중 한마디가 있는 사람 → 버전(ms). 방 화면이 판 시작 때 앉은 사람들 것을 한 번 묻는다. */
+    /** 물은 사람 중 시그니처 사운드가 있는 사람 → 버전(ms). 방 화면이 판 시작 때 앉은 사람들 것을 한 번 묻는다. */
     @GetMapping("/api/voices")
     public VoicesResponse versions(@AuthenticationPrincipal AuthPrincipal me,
                                    @RequestParam(name = "userIds", required = false) List<Long> userIds) {
@@ -85,7 +85,7 @@ public class VoiceSignatureController {
     }
 
     /**
-     * 공개 — 한마디 파일. ETag 가 같으면 304. 본문을 {@code Resource} 로 돌려줘야 Spring 이 Range 요청에 206 으로 답한다 — Safari·iOS 의
+     * 공개 — 시그니처 사운드 파일. ETag 가 같으면 304. 본문을 {@code Resource} 로 돌려줘야 Spring 이 Range 요청에 206 으로 답한다 — Safari·iOS 의
      * {@code <audio>} 는 {@code Range: bytes=0-1} 로 먼저 묻고 206 이 아니면 재생하지 못한다(D-265 와 같다).
      */
     @GetMapping("/voices/{userId}")

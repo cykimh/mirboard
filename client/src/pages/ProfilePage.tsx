@@ -160,9 +160,9 @@ export function ProfilePage() {
           )}
         </section>
 
-        {/* D-388 — 나만의 한마디(시그니처 음성): 듣기·다시 녹음·지우기. */}
+        {/* D-388 — 시그니처 사운드: 듣기·다시 녹음·지우기. */}
         <section aria-labelledby="signature-title" className={PANEL}>
-          <h2 id="signature-title" className="mb-2 mt-0 text-sm font-semibold">나만의 한마디</h2>
+          <h2 id="signature-title" className="mb-2 mt-0 text-sm font-semibold">시그니처 사운드</h2>
           <SignatureVoicePanel token={token} userId={user.userId} guest={!!user.guest} />
         </section>
 

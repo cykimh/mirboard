@@ -4,9 +4,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 /**
- * D-388 — 모든 게임이 "나만의 한마디"를 같은 길로 낸다: 게임 폴더(`*RoomSink.ts` 가 있는 `features/*`)마다 순간 → 주인공 좌석 파일
+ * D-388 — 모든 게임이 "시그니처 사운드"를 같은 길로 낸다: 게임 폴더(`*RoomSink.ts` 가 있는 `features/*`)마다 순간 → 주인공 좌석 파일
  * `*Signature.ts` 하나가 있고, sink 가 그 결과를 공용 `playSignatureMoments` 로 넘긴다. 새 게임도 이 둘을 갖출 것.
- * 게임 폴더에서 한마디 주소(`voiceSrc`)를 직접 쓰거나 `<audio>` 로 한마디를 따로 내지 않는다(공용 함수 하나 — 한 번만·끄기 규칙).
+ * 게임 폴더에서 시그니처 사운드 주소(`voiceSrc`)를 직접 쓰거나 `<audio>` 로 시그니처 사운드를 따로 내지 않는다(공용 함수 하나 — 한 번만·끄기 규칙).
  */
 function here(relative: string): URL {
   return new URL(relative, import.meta.url);
@@ -29,7 +29,7 @@ function gameFolders(): { dir: string; files: string[] }[] {
     .filter(({ files }) => files.some((f) => /RoomSink\.ts$/.test(f)));
 }
 
-describe('나만의 한마디는 모든 게임 sink 가 공용 함수로 낸다 (D-388)', () => {
+describe('시그니처 사운드는 모든 게임 sink 가 공용 함수로 낸다 (D-388)', () => {
   const games = gameFolders();
 
   it('게임 폴더를 디렉터리에서 찾는다', () => {
@@ -45,7 +45,7 @@ describe('나만의 한마디는 모든 게임 sink 가 공용 함수로 낸다 
     expect(sinkSource).toContain(`./${signature!.replace(/\.ts$/, '')}'`);
   });
 
-  it.each(games.map((g) => [g.dir, g] as const))('%s — 게임 폴더는 한마디 주소를 직접 쓰지 않는다', (_, game) => {
+  it.each(games.map((g) => [g.dir, g] as const))('%s — 게임 폴더는 시그니처 사운드 주소를 직접 쓰지 않는다', (_, game) => {
     for (const file of game.files.filter((f) => /\.tsx?$/.test(f) && !/\.test\./.test(f))) {
       const source = read(new URL(`${game.dir}/${file}`, FEATURES));
       expect(source, `${game.dir}/${file}`).not.toMatch(/voiceSrc|\/voices\//);

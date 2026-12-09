@@ -11,7 +11,7 @@ const state = (table: Partial<TableView> | null, firstFinisherSeat = -1) =>
     roundEnded: firstFinisherSeat >= 0 ? { teamAScore: 0, teamBScore: 0, firstFinisherSeat } : null,
   }) as unknown as TichuRoomState;
 
-describe('티츄 나만의 한마디 순간 (D-388)', () => {
+describe('티츄 시그니처 사운드 순간 (D-388)', () => {
   it('폭탄은 낸 사람(기본 음성 없음), 그 밖의 패는 아니다', () => {
     const bomb = { type: 'PLAYED', seq: 3, payload: { seat: 2, hand: { type: 'BOMB', cards: [], rank: 5, length: 4 } } };
     expect(tichuSignatureMoments(bomb, state({}))).toEqual([{ id: '3:bomb', seats: [2], delayMs: 350 }]);

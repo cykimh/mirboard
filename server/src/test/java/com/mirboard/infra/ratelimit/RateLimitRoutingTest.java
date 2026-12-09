@@ -91,7 +91,7 @@ class RateLimitRoutingTest {
         // 정적 자산·SPA 딥링크·<img> 아바타는 그대로 제외.
         assertThat(applies("/assets/index-abc.js")).isFalse();
         assertThat(applies("/avatars/7")).isFalse();
-        // D-388 — 한마디 재생(<audio> 직접 요청)도 제외.
+        // D-388 — 시그니처 사운드 재생(<audio> 직접 요청)도 제외.
         assertThat(applies("/voices/7")).isFalse();
         assertThat(applies("/games/r1")).isFalse();
         // 해석할 수 없거나 인코딩이 섞인 경로는 제외하지 않는다 — 판단이 틀릴 때 무보호보다
@@ -108,7 +108,7 @@ class RateLimitRoutingTest {
                 .isEqualTo(RateLimitProperties.EXPENSIVE_WRITE);
         assertThat(httpBucket("PUT", "/api/me/password"))
                 .isEqualTo(RateLimitProperties.EXPENSIVE_WRITE);
-        // D-388 — 나만의 한마디 올리기·지우기.
+        // D-388 — 시그니처 사운드 올리기·지우기.
         assertThat(httpBucket("POST", "/api/me/voice"))
                 .isEqualTo(RateLimitProperties.EXPENSIVE_WRITE);
         assertThat(httpBucket("DELETE", "/api/me/voice"))

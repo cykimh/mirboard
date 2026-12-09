@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dambadukSignatureMoments } from './dambadukSignature';
 
-describe('담바둑 나만의 한마디 순간 (D-388)', () => {
+describe('담바둑 시그니처 사운드 순간 (D-388)', () => {
   it('판 끝 1위(서버가 정한 winners), 비기면 없다', () => {
     const ended = (p: Record<string, unknown>) => ({
       type: 'MATCH_ENDED',

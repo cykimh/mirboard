@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { starSquareSignatureMoments } from './starSquareSignature';
 
-describe('별자리 수판 나만의 한마디 순간 (D-388)', () => {
+describe('별자리 수판 시그니처 사운드 순간 (D-388)', () => {
   it('퍼즐 1등 완성은 푼 사람, 2등부터는 아니다', () => {
     expect(starSquareSignatureMoments({ type: 'SOLVED', seq: 6, payload: { seat: 2, place: 1, elapsedMs: 30_000 } })).toEqual([
       { id: '6:first', seats: [2], delayMs: 400 },

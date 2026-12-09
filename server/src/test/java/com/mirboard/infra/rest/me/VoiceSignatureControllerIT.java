@@ -40,7 +40,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
 
 /**
- * D-388 — 나만의 한마디: 본인 올리기 → 버전 조회 → 공개 재생(ETag·Range) → 지우기 왕복, 게스트 403, 크기·형식 검증, 운영자 목록·지우기.
+ * D-388 — 시그니처 사운드: 본인 올리기 → 버전 조회 → 공개 재생(ETag·Range) → 지우기 왕복, 게스트 403, 크기·형식 검증, 운영자 목록·지우기.
  * 풀 컨텍스트 기동이 V29 적용 + Hibernate 스키마 대조(BYTEA 매핑)도 검증한다.
  */
 @SpringBootTest
@@ -140,7 +140,7 @@ class VoiceSignatureControllerIT {
                 .andExpect(jsonPath("$.contentType").value("audio/webm"))
                 .andExpect(jsonPath("$.byteSize").value(4096));
 
-        // 다른 사람이 판 시작 때 묻는다 — 한마디가 있는 사람만 버전과 함께.
+        // 다른 사람이 판 시작 때 묻는다 — 시그니처 사운드가 있는 사람만 버전과 함께.
         mockMvc.perform(get("/api/voices").param("userIds", me.getId() + "," + other.getId())
                         .header("Authorization", bearer(other)))
                 .andExpect(status().isOk())

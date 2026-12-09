@@ -873,7 +873,7 @@ wav(`audio/wav`)·m4a(`audio/mp4`)·aac(`audio/aac`)·webm(`audio/webm`). 레이
 
 ---
 
-## 나만의 한마디 *(D-388 — 가입한 사람의 2초 시그니처 음성, 별도 테이블 `user_voice_signatures`)*
+## 시그니처 사운드 *(D-388 — 가입한 사람의 2초 시그니처 음성, 별도 테이블 `user_voice_signatures`)*
 
 한 사람에 하나, 50KB 이하, 형식은 앞머리 바이트로 판정(D-265 와 같은 판정기 — webm·ogg·mp4/m4a·mp3·wav). `users` 테이블은 건드리지 않는다.
 게스트는 올리기·지우기 `GUEST_FORBIDDEN`(403), 봇은 쓰지 않는다. 버전 = 바꾼 시각 ms(재생 주소의 `?v=`).
@@ -886,7 +886,7 @@ wav(`audio/wav`)·m4a(`audio/mp4`)·aac(`audio/aac`)·webm(`audio/webm`). 레이
 응답 `204`(없어도 204). 게스트 `GUEST_FORBIDDEN`(403). 레이트리밋 `EXPENSIVE_WRITE`.
 
 ### GET `/api/voices?userIds=1,2,3`
-판 시작 때 좌석 사람들의 한마디 버전을 한 번에 묻는다(인증). 응답 `200 {voices: {"<userId>": <version>}}` — 없는 사람은 빠진다.
+판 시작 때 좌석 사람들의 시그니처 사운드 버전을 한 번에 묻는다(인증). 응답 `200 {voices: {"<userId>": <version>}}` — 없는 사람은 빠진다.
 한 번에 16명까지(`TOO_MANY_USERS`, 400).
 
 ### GET `/voices/{userId}` *(공개, 비-`/api`)*

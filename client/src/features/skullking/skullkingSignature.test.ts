@@ -9,7 +9,7 @@ const taken = (winningCard: SkullCard, winnerSeat = 2) => ({
   payload: { winnerSeat, winningCard, trickNumber: 3 },
 });
 
-describe('스컬킹 나만의 한마디 순간 (D-388)', () => {
+describe('스컬킹 시그니처 사운드 순간 (D-388)', () => {
   it('스컬킹으로 해적(해적으로 낸 티그리스 포함)을 잡으면 트릭을 딴 사람', () => {
     const trick = [
       { seat: 0, card: special('PIRATE'), declaredAs: null },
@@ -36,7 +36,7 @@ describe('스컬킹 나만의 한마디 순간 (D-388)', () => {
     ).toEqual([]);
   });
 
-  it('판 끝 1위(공동 승리는 한마디가 있는 첫 사람)', () => {
+  it('판 끝 1위(공동 승리는 시그니처 사운드가 있는 첫 사람)', () => {
     const moments = skullKingSignatureMoments(
       { type: 'MATCH_ENDED', seq: 60, payload: { winners: [1, 3], finalScores: {}, roundsPlayed: 10 } },
       { trick: [] },

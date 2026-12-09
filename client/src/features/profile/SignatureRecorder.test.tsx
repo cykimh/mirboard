@@ -56,7 +56,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('나만의 한마디 녹음 창 (D-388)', () => {
+describe('시그니처 사운드 녹음 창 (D-388)', () => {
   it('꾹 눌러 녹음 → 떼면 멈춤 → 저장하면 올리고 버전을 기억한다', async () => {
     upload.mockResolvedValue({ version: 123, contentType: 'audio/webm', byteSize: 2000 });
     const onClose = vi.fn();
@@ -129,7 +129,7 @@ describe('가입 직후 한 번 뜨는 창 (D-388)', () => {
     expect(isSignaturePromptPending(9)).toBe(false);
     unmount();
     render(<SignaturePrompt />);
-    expect(screen.queryByText('나만의 한마디 녹음하기')).toBeNull();
+    expect(screen.queryByText('시그니처 사운드 녹음하기')).toBeNull();
 
     act(() => {
       useAuthStore.setState({ token: 't', user: { userId: 10, username: 'guest-abc', guest: true } });

@@ -44,7 +44,7 @@ export const cloudrouteRoomSink: RoomEventSink<CloudRouteTableView, unknown> = {
     const store = useCloudRouteStore.getState();
     if (!cloudrouteFxBus.attached) {
       const result = store.applyEvent(envelope);
-      // D-388 — 나만의 한마디(남의 땅 인수·판 끝 1위). 실제 이벤트에만 — 스냅샷은 이 길을 지나지 않는다.
+      // D-388 — 시그니처 사운드(남의 땅 인수·판 끝 1위). 실제 이벤트에만 — 스냅샷은 이 길을 지나지 않는다.
       if (result === 'applied') playSignatureMoments(cloudRouteSignatureMoments(envelope));
       return result;
     }

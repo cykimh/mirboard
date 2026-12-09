@@ -11,14 +11,14 @@ import java.util.Optional;
 import org.springframework.stereotype.Service;
 
 /**
- * D-388 — 나만의 한마디 저장·검증. 사람당 한 개(덮어쓰기), 크기는 {@link #MAX_BYTES} 이하, 형식은 요청이 선언한 Content-Type 을 믿지 않고
+ * D-388 — 시그니처 사운드 저장·검증. 사람당 한 개(덮어쓰기), 크기는 {@link #MAX_BYTES} 이하, 형식은 요청이 선언한 Content-Type 을 믿지 않고
  * <b>파일 앞머리 바이트</b>로 판정한다(D-265 {@link SoundClipService#sniff} 재사용 — 브라우저 녹음 webm·ogg opus, iOS Safari mp4/aac).
  * 게스트 금지는 인증 주체를 아는 컨트롤러가 {@code GuestPolicy} 로 막는다.
  */
 @Service
 public class VoiceSignatureService {
 
-    /** 한마디 최대 크기. 2초 녹음(opus 64kbps ≈ 16KB, Safari AAC ≈ 32KB)에 넉넉하다. */
+    /** 시그니처 사운드 최대 크기. 2초 녹음(opus 64kbps ≈ 16KB, Safari AAC ≈ 32KB)에 넉넉하다. */
     public static final int MAX_BYTES = 50 * 1024;
 
     /** 한 번에 물을 수 있는 사람 수 — 한 방 최대 인원의 두 배쯤. */
@@ -32,7 +32,7 @@ public class VoiceSignatureService {
         this.clock = clock;
     }
 
-    /** 올리기(같은 사람은 덮어쓴다). 저장한 한마디를 돌려준다. */
+    /** 올리기(같은 사람은 덮어쓴다). 저장한 시그니처 사운드를 돌려준다. */
     public UserVoiceSignature store(long userId, byte[] data) {
         if (data == null || data.length == 0) {
             throw new InvalidSoundClipException("INVALID_SOUND", "녹음이 비어 있어요");
@@ -62,7 +62,7 @@ public class VoiceSignatureService {
     }
 
     /**
-     * 물은 사람 중 한마디가 있는 사람 → 버전(바뀐 시각 ms). 없는 사람은 빠진다. {@link #MAX_QUERY_USERS} 명을 넘기면 거절한다.
+     * 물은 사람 중 시그니처 사운드가 있는 사람 → 버전(바뀐 시각 ms). 없는 사람은 빠진다. {@link #MAX_QUERY_USERS} 명을 넘기면 거절한다.
      */
     public Map<Long, Long> versions(Collection<Long> userIds) {
         if (userIds.size() > MAX_QUERY_USERS) {

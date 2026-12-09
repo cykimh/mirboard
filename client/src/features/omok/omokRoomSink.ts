@@ -42,7 +42,7 @@ export const omokRoomSink: RoomEventSink<OmokTableView, unknown> = {
     // D-267 — 효과음은 실제로 적용한 공개 이벤트에서만(스냅샷은 applySnapshot 길이라 울리지 않는다).
     if (result === 'applied') {
       playCues(omokCues(envelope, before, useOmokStore.getState(), omokSfxSeat()));
-      // D-388 — 나만의 한마디(5목 완성 = 판 끝 1위).
+      // D-388 — 시그니처 사운드(5목 완성 = 판 끝 1위).
       playSignatureMoments(omokSignatureMoments(envelope));
     }
     return result;

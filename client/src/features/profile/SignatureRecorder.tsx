@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { cn } from '@/lib/utils';
 import { noteSignatureVersion } from '@/features/sound/signatureVoice';
 
-/** 한마디 최대 길이(D-388). 서버는 길이 대신 크기(50KB)로 막는다. */
+/** 시그니처 사운드 최대 길이(D-388). 서버는 길이 대신 크기(50KB)로 막는다. */
 export const SIGNATURE_MAX_MS = 2000;
 /** 이보다 짧으면 실수로 톡 누른 것으로 보고 버린다. */
 const MIN_MS = 300;
@@ -45,7 +45,7 @@ interface SignatureRecorderProps {
 }
 
 /**
- * D-388 — "나만의 한마디" 녹음 창. [꾹 눌러 녹음]을 누르는 동안 `MediaRecorder` 로 녹음하고, 떼거나 2초가 되면 멈춘다 → 들어 보기 →
+ * D-388 — "시그니처 사운드" 녹음 창. [꾹 눌러 녹음]을 누르는 동안 `MediaRecorder` 로 녹음하고, 떼거나 2초가 되면 멈춘다 → 들어 보기 →
  * [저장](`POST /api/me/voice`)/[다시]. 마이크 권한 거부·미지원 브라우저는 토스트로 알리고 창을 닫는다(D-157).
  */
 export function SignatureRecorder({ open, onClose, token, userId, onSaved, firstTime = false }: SignatureRecorderProps) {
@@ -220,7 +220,7 @@ export function SignatureRecorder({ open, onClose, token, userId, onSaved, first
     try {
       const res = await voicesApi.upload(token, blob);
       noteSignatureVersion(userId, res.version);
-      showToast('나만의 한마디를 저장했어요');
+      showToast('시그니처 사운드를 저장했어요');
       onSaved?.(res.version);
       close();
     } catch (e) {
@@ -236,9 +236,9 @@ export function SignatureRecorder({ open, onClose, token, userId, onSaved, first
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
       <DialogContent className="app-shell sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>나만의 한마디 녹음하기</DialogTitle>
+          <DialogTitle>시그니처 사운드 녹음하기</DialogTitle>
           <DialogDescription>
-            2초짜리 한마디를 녹음해 두면, 게임에서 내가 잘 된 순간(요트·원카드!·윷·판 끝 1등 …)에 모두에게 내 목소리가 나와요.
+            2초짜리 시그니처 사운드를 녹음해 두면, 게임에서 내가 잘 된 순간(요트·원카드!·윷·판 끝 1등 …)에 모두에게 내 목소리가 나와요.
           </DialogDescription>
         </DialogHeader>
 

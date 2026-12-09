@@ -4,7 +4,7 @@ import { SignatureRecorder } from './SignatureRecorder';
 import { isSignaturePromptPending, markSignaturePromptDone } from './signaturePromptMemory';
 
 /**
- * D-388 — 가입 직후 첫 메인에서 한 번 "나만의 한마디 녹음하기" 창을 띄운다(가입 화면이 `pending` 을 적는다). 닫거나 저장하면 이 브라우저·
+ * D-388 — 가입 직후 첫 메인에서 한 번 "시그니처 사운드 녹음하기" 창을 띄운다(가입 화면이 `pending` 을 적는다). 닫거나 저장하면 이 브라우저·
  * 이 계정으로는 다시 뜨지 않는다. 게스트는 녹음할 수 없어 뜨지 않는다.
  */
 export function SignaturePrompt() {
