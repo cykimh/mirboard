@@ -159,7 +159,7 @@ class GameCatalogIntegrationTest {
         // D-106 — 배열 순서는 RoomOption 선언 순서다. 클라가 인덱스가 아니라 includes() 로 읽으므로 순서 자체가 기능은 아니지만,
         // 카탈로그는 계약이라 필드명·값 집합·순서가 말없이 바뀌면 클라가 조용히 어긋난다. D-130 — 재정의하지 않은 기본값(최대 인원·끔).
         JsonNode tichu = CatalogJson.game(games, "TICHU");
-        assertThat(CatalogJson.texts(tichu.get("supportedRoomOptions"))).containsExactly("TARGET_SCORE", "TEAMS", "BETTING");
+        assertThat(CatalogJson.texts(tichu.get("supportedRoomOptions"))).containsExactly("TARGET_SCORE", "TEAMS");
         assertThat(tichu.get("roomOptionChoices").isEmpty()).isTrue();
         assertThat(CatalogJson.ints(tichu.get("playerCounts"))).containsExactly(4);
         assertThat(tichu.get("defaultPlayers").asInt()).isEqualTo(4);
@@ -192,7 +192,7 @@ class GameCatalogIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value("TICHU"))
                 // D-106 — 목록과 단건이 같은 record 를 쓴다. 한쪽만 필드가 빠지는 회귀 방지.
-                .andExpect(jsonPath("$.supportedRoomOptions.length()").value(3))
+                .andExpect(jsonPath("$.supportedRoomOptions.length()").value(2)) // D-386 — 판돈(BETTING)을 걷어 TARGET_SCORE·TEAMS
                 .andExpect(jsonPath("$.defaultPlayers").value(4))
                 .andExpect(jsonPath("$.defaultTurnSeconds").value(0))
                 .andExpect(jsonPath("$.playerCounts").value(org.hamcrest.Matchers.contains(4)))

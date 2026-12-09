@@ -51,7 +51,6 @@ export function snapshotOf(table: CloudRouteTableView, over: { turnRemainingMs?:
     tableView: table,
     privateHand: null,
     disconnectedSeats: over.disconnectedSeats ?? [],
-    chips: null,
     turnRemainingMs: over.turnRemainingMs ?? null,
   };
 }

@@ -47,7 +47,7 @@ const KO = {
 
   // --- 트릭 / 손패 ---
   'trick.title': '현재 트릭',
-  'trick.leadWaiting': '(리드 대기)',
+  'trick.leadWaiting': '선을 기다리는 중',
   'hand.title': '내 손패',
   'hand.loading': '(손패 로드 중...)',
   'hand.sort.byRank': '랭크순 정렬',
@@ -58,7 +58,7 @@ const KO = {
   'pass.slot.left': '왼쪽',
   'pass.slot.partner': '파트너',
   'pass.slot.right': '오른쪽',
-  'pass.slot.empty': '(미선택)',
+  'pass.slot.empty': '비어 있음',
   'pass.submit': '패스 제출',
   'pass.clear': '선택 초기화',
   'pass.waiting': '다른 좌석의 패스 제출을 대기 중...',
@@ -85,8 +85,8 @@ const KO = {
   'wish.confirm': '소원 지정하고 내기',
 
   // --- Dragon 트릭 양도 모달 ---
-  'dragon.title': 'Dragon 트릭 양도',
-  'dragon.body': 'Dragon 으로 이긴 트릭은 상대 팀 두 좌석 중 한 명에게 양도해야 합니다.',
+  'dragon.title': '용 트릭 넘기기',
+  'dragon.body': '용으로 이긴 트릭은 상대 팀 한 사람에게 넘겨야 해요. 누구에게 줄까요?',
   'dragon.confirm': '양도',
   'dragon.giveTo': '시트',
 

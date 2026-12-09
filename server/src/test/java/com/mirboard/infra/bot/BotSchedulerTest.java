@@ -64,7 +64,7 @@ class BotSchedulerTest {
     /** 봇(좌석 1)이 있는 진행 중 방인데 지금은 사람(좌석 0) 차례 — 루프는 지연 뒤 락을 잡고 할 일 없이 끝난다. */
     private void humanTurnInABotRoom() {
         when(roomService.getRoom(ROOM)).thenReturn(new Room(ROOM, "방", "ANY", 10L, RoomStatus.IN_GAME, 2, 2,
-                List.of(10L, 20L), Set.of(), TeamPolicy.SEQUENTIAL, 0L, true, List.of(1), 1000, 0, 0, Set.of()));
+                List.of(10L, 20L), Set.of(), TeamPolicy.SEQUENTIAL, 0L, true, List.of(1), 1000, 0, Set.of()));
         when(engines.forRoom(any())).thenReturn(engine);
         when(engine.loadState()).thenReturn(Optional.of(state));
         when(engine.pendingSeats(state)).thenReturn(List.of(0));

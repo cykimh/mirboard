@@ -24,13 +24,13 @@ public final class YachtFixtures {
     /** 좌석 {@code seats} 개, {@code bots} 좌석은 봇. */
     public static YachtEngine timedEngine(int seats, int turnSeconds, Integer... bots) {
         List<Long> players = LongStream.rangeClosed(1, seats).boxed().toList();
-        return new YachtEngine(new GameContext("room-1", players, 0, 0, List.of(bots), Map.of(), turnSeconds));
+        return new YachtEngine(new GameContext("room-1", players, 0, List.of(bots), Map.of(), turnSeconds));
     }
 
     /** D-202 — 동시 진행(방 옵션 {@code TURN_MODE=SIMULTANEOUS}). */
     public static YachtEngine simultaneousEngine(int seats, int turnSeconds, Integer... bots) {
         List<Long> players = LongStream.rangeClosed(1, seats).boxed().toList();
-        return new YachtEngine(new GameContext("room-1", players, 0, 0, List.of(bots),
+        return new YachtEngine(new GameContext("room-1", players, 0, List.of(bots),
                 Map.of(com.mirboard.domain.game.core.RoomOption.TURN_MODE, "SIMULTANEOUS"), turnSeconds));
     }
 

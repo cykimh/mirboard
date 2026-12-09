@@ -101,7 +101,6 @@ function room(roomId: string, gameType: string, capacity: number): Room {
     botSeats: [],
     targetScore: 1000,
     turnSeconds: 0,
-    stake: 0,
     readyUserIds: [],
   };
 }

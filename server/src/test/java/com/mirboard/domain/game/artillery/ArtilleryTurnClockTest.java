@@ -41,7 +41,7 @@ class ArtilleryTurnClockTest {
 
     private ArtilleryGameEngine adapter(long nowMillis, int turnSeconds) {
         Clock clock = Clock.fixed(Instant.ofEpochMilli(nowMillis), ZoneOffset.UTC);
-        GameContext ctx = new GameContext("r1", List.of(1L, 2L, 3L), 0, 0, List.of(), Map.of(), turnSeconds);
+        GameContext ctx = new GameContext("r1", List.of(1L, 2L, 3L), 0, List.of(), Map.of(), turnSeconds);
         return new ArtilleryGameEngine(ctx, ENGINE, store, clock, e -> { });
     }
 

@@ -6,7 +6,7 @@
  * - `next`        바로 다음 순번(lastSeq + 1) — sink 로 넘긴다
  * - `duplicate`   이미 지난 순번 — 버린다
  * - `gap`         순번이 건너뛰었다 — 놓친 이벤트가 있으니 resync 로 권위 스냅샷을 받는다
- * - `unsequenced` 순번 없는 메타 이벤트(접속 배지·칩 정산 등) — 판정 없이 sink 로 넘긴다
+ * - `unsequenced` 순번 없는 메타 이벤트(접속 배지 등) — 판정 없이 sink 로 넘긴다
  */
 export type SeqVerdict = 'next' | 'duplicate' | 'gap' | 'unsequenced';
 

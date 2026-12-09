@@ -7,7 +7,6 @@ import java.util.Map;
  *
  * @param turnSeconds    개인 턴 제한(초, 0 = 끔)
  * @param targetScore    목표 점수({@code TARGET_SCORE} 게임만)
- * @param stake          판돈({@code BETTING} 게임만, 허용값 {@link RoomService#ALLOWED_STAKES})
  * @param raceButtonSize 원카드 경쟁 버튼 크기({@code RACE_BUTTON_SIZE} 게임만, {@link Room#RACE_BUTTON_SIZES})
  * @param raceButtonVisibility 원카드 경쟁 버튼 찾기 난이도(D-165 — {@code RACE_BUTTON_VISIBILITY} 게임만,
  *                             {@link Room#RACE_BUTTON_VISIBILITIES})
@@ -17,7 +16,7 @@ import java.util.Map;
  * @param capacity       D-290 — 최대 인원(정원). 게임이 지금 방 옵션으로 정한 시작 인원~정원 안이어야 하고({@code INVALID_CAPACITY}),
  *                       지금 앉은 인원보다 작으면 {@code TOO_MANY_PLAYERS}.
  */
-public record RoomSettingsUpdate(Integer turnSeconds, Integer targetScore, Integer stake, String raceButtonSize,
+public record RoomSettingsUpdate(Integer turnSeconds, Integer targetScore, String raceButtonSize,
                                  String raceButtonVisibility, Map<String, String> options, Integer capacity) {
 
     public RoomSettingsUpdate {
@@ -34,29 +33,29 @@ public record RoomSettingsUpdate(Integer turnSeconds, Integer targetScore, Integ
     }
 
     /** D-290 이전 모양(정원 없음). */
-    public RoomSettingsUpdate(Integer turnSeconds, Integer targetScore, Integer stake, String raceButtonSize,
+    public RoomSettingsUpdate(Integer turnSeconds, Integer targetScore, String raceButtonSize,
                               String raceButtonVisibility, Map<String, String> options) {
-        this(turnSeconds, targetScore, stake, raceButtonSize, raceButtonVisibility, options, null);
+        this(turnSeconds, targetScore, raceButtonSize, raceButtonVisibility, options, null);
     }
 
     /** D-290 — 정원만 바꾼다. */
     public static RoomSettingsUpdate ofCapacity(int capacity) {
-        return new RoomSettingsUpdate(null, null, null, null, null, null, capacity);
+        return new RoomSettingsUpdate(null, null, null, null, null, capacity);
     }
 
     /** D-176 이전 모양(방 옵션 맵 없음). */
-    public RoomSettingsUpdate(Integer turnSeconds, Integer targetScore, Integer stake, String raceButtonSize,
+    public RoomSettingsUpdate(Integer turnSeconds, Integer targetScore, String raceButtonSize,
                               String raceButtonVisibility) {
-        this(turnSeconds, targetScore, stake, raceButtonSize, raceButtonVisibility, null, null);
+        this(turnSeconds, targetScore, raceButtonSize, raceButtonVisibility, null, null);
     }
 
     /** D-165 이전 모양(찾기 난이도 없음). */
-    public RoomSettingsUpdate(Integer turnSeconds, Integer targetScore, Integer stake, String raceButtonSize) {
-        this(turnSeconds, targetScore, stake, raceButtonSize, null, null, null);
+    public RoomSettingsUpdate(Integer turnSeconds, Integer targetScore, String raceButtonSize) {
+        this(turnSeconds, targetScore, raceButtonSize, null, null, null);
     }
 
     /** D-176 — 방 옵션만 바꾼다. */
     public static RoomSettingsUpdate ofOptions(Map<String, String> options) {
-        return new RoomSettingsUpdate(null, null, null, null, null, options, null);
+        return new RoomSettingsUpdate(null, null, null, null, options, null);
     }
 }

@@ -92,7 +92,7 @@ class YachtBotMatchSimulationIT {
     void an_idle_human_is_carried_by_the_whole_turn_timer_until_the_match_ends() {
         long human = newUser("yt_idle_");
         Room room = roomService.createRoom(human, "yt-idle", YachtGameDefinition.ID, TeamPolicy.SEQUENTIAL, true,
-                RoomService.DEFAULT_TARGET_SCORE, /*turnSeconds*/ 1, RoomService.DEFAULT_STAKE, 2);
+                RoomService.DEFAULT_TARGET_SCORE, /*turnSeconds*/ 1, 2);
         assertThat(room.status()).isEqualTo(RoomStatus.IN_GAME);
 
         YachtState ended = awaitEnded(room.roomId(), 60, Set.of(1));
@@ -114,9 +114,9 @@ class YachtBotMatchSimulationIT {
     void a_simultaneous_room_with_bots_and_an_idle_human_finishes_round_by_round() {
         long human = newUser("yt_sim_");
         Room room = roomService.createRoom(human, "yt-sim", YachtGameDefinition.ID, TeamPolicy.SEQUENTIAL, false,
-                RoomService.DEFAULT_TARGET_SCORE, /*turnSeconds*/ 1, RoomService.DEFAULT_STAKE, null);
+                RoomService.DEFAULT_TARGET_SCORE, /*turnSeconds*/ 1, null);
         roomService.updateSettings(room.roomId(), human,
-                new RoomSettingsUpdate(null, null, null, null, null, Map.of("TURN_MODE", "SIMULTANEOUS")));
+                new RoomSettingsUpdate(null, null, null, null, Map.of("TURN_MODE", "SIMULTANEOUS")));
         roomService.fillBots(room.roomId(), human);
         Room started = roomService.startNow(room.roomId(), human);
         assertThat(started.playerIds()).hasSize(4);
@@ -137,7 +137,7 @@ class YachtBotMatchSimulationIT {
     void a_solo_match_ends_without_any_record_and_returns_to_the_waiting_room() {
         long human = newUser("yt_solo_");
         Room room = roomService.createRoom(human, "yt-solo", YachtGameDefinition.ID, TeamPolicy.SEQUENTIAL, false,
-                RoomService.DEFAULT_TARGET_SCORE, /*turnSeconds*/ 1, RoomService.DEFAULT_STAKE, null);
+                RoomService.DEFAULT_TARGET_SCORE, /*turnSeconds*/ 1, null);
         assertThat(room.status()).isEqualTo(RoomStatus.WAITING);
         Room started = roomService.startNow(room.roomId(), human);
         assertThat(started.status()).isEqualTo(RoomStatus.IN_GAME);
@@ -166,7 +166,7 @@ class YachtBotMatchSimulationIT {
     private void runAllBotMatch(int capacity) {
         long hostBotId = bots.getBotIds().get(0);
         Room room = roomService.createRoom(hostBotId, "yt-bot-sim-" + capacity, YachtGameDefinition.ID,
-                TeamPolicy.SEQUENTIAL, true, RoomService.DEFAULT_TARGET_SCORE, 0, RoomService.DEFAULT_STAKE, capacity);
+                TeamPolicy.SEQUENTIAL, true, RoomService.DEFAULT_TARGET_SCORE, 0, capacity);
         assertThat(room.status()).isEqualTo(RoomStatus.IN_GAME);
         assertThat(room.playerIds()).hasSize(capacity);
 

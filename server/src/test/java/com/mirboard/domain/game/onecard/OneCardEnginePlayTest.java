@@ -52,7 +52,7 @@ class OneCardEnginePlayTest {
 
     private static OneCardEngine engine(int seats, Integer... botSeats) {
         List<Long> ids = LongStream.range(0, seats).map(i -> 100 + i).boxed().toList();
-        return new OneCardEngine(new GameContext("r", ids, 0, 0, List.of(botSeats)), new Random(7));
+        return new OneCardEngine(new GameContext("r", ids, 0, List.of(botSeats)), new Random(7));
     }
 
     private static OneCardState play(OneCardEngine engine, OneCardState state, int seat, PlayingCard card) {

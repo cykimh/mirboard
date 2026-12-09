@@ -113,7 +113,7 @@ describe('GameTable — 관전자 모드', () => {
     const { container } = renderTable({ spectator: true, myUserId: 99 });
 
     expect(container.querySelector('.my-hand')).toBeNull();
-    expect(container.querySelector('.arena-seat-actions')).toBeNull();
+    expect(container.querySelector('.tc-play-actions')).toBeNull();
     // 공개 정보(경기장/좌석)는 관전자에게도 보인다.
     expect(container.querySelector('.table-arena')).not.toBeNull();
     expect(container.querySelectorAll('.seat')).toHaveLength(4);
@@ -128,7 +128,7 @@ describe('GameTable — 관전자 모드', () => {
     const { container } = renderTable();
 
     expect(container.querySelector('.my-hand')).not.toBeNull();
-    expect(container.querySelector('.arena-seat-actions')).not.toBeNull();
+    expect(container.querySelector('.tc-play-actions')).not.toBeNull();
   });
 });
 
@@ -362,7 +362,7 @@ describe('GameTable — 매치 종료', () => {
 
 /**
  * D-240 — 방이 끝났는데(봇 판 FINISHED·탈주·강제 종료) RoomPage 가 게임판을 유지하는 중. 결과 화면을 보이고, 손패·액션·모달·[내보내기]·
- * [게임 종료]는 감춘다. 결과 카드의 나가기 문구는 다른 게임과 같다 — 늘 "나가기"(D-375 공용 MatchEndCard, 판돈 방도).
+ * [게임 종료]는 감춘다. 결과 카드의 나가기 문구는 다른 게임과 같다 — 늘 "나가기"(D-375 공용 MatchEndCard).
  */
 describe('GameTable — 끝난 방 (D-240)', () => {
   const ended = {
@@ -373,11 +373,11 @@ describe('GameTable — 끝난 방 (D-240)', () => {
     mvpStat: null,
   };
 
-  it('봇 판이 끝나면(FINISHED) 결과를 보이고 [나가기]만 — 판돈 방도 같은 문구(D-375 공용 결과 카드)', () => {
+  it('봇 판이 끝나면(FINISHED) 결과를 보이고 [나가기]만(D-375 공용 결과 카드)', () => {
     seed({ tableView: tableView({ phase: 'ROUND_END' }), privateHand: privateHand([]), matchEnded: ended });
     const onExit = vi.fn();
 
-    const { container } = renderTable({ roomFinished: true, onExit, stake: 50 });
+    const { container } = renderTable({ roomFinished: true, onExit });
 
     expect(container.querySelector('.match-ended')).toHaveTextContent('이겼어요!');
     expect(screen.queryByRole('button', { name: '대기실로' })).toBeNull();
@@ -414,7 +414,7 @@ describe('GameTable — 끝난 방 (D-240)', () => {
     fireEvent.click(screen.getByRole('button', { name: '나가기' }));
     expect(onExit).toHaveBeenCalled();
     expect(container.querySelector('.my-hand')).toBeNull();
-    expect(container.querySelector('.arena-seat-actions')).toBeNull();
+    expect(container.querySelector('.tc-play-actions')).toBeNull();
     expect(queryMenuItem('게임 종료')).toBeNull();
     expect(screen.queryByRole('button', { name: /내보내기/ })).toBeNull();
   });
@@ -432,14 +432,13 @@ describe('GameTable — 끝난 방 (D-240)', () => {
 });
 
 describe('GameTable — 헤더', () => {
-  it('연습/턴제한/판돈/관전자 배지를 조건부로 렌더한다', () => {
+  it('연습/턴제한/관전자 배지를 조건부로 렌더한다', () => {
     seed({ tableView: tableView(), privateHand: privateHand([]) });
 
     renderTable({
       fillWithBots: true,
       botSeats: [1, 2, 3],
       turnSeconds: 30,
-      stake: 100,
       spectatorCount: 2,
     });
 
@@ -447,7 +446,6 @@ describe('GameTable — 헤더', () => {
     const info = menuInfoText();
     expect(info).toContain('봇과 연습 (봇 3명)');
     expect(info).toContain('턴 제한 30초');
-    expect(info).toContain('판돈 100칩');
     expect(info).toContain('관전 2명');
   });
 
@@ -457,7 +455,7 @@ describe('GameTable — 헤더', () => {
     renderTable();
 
     const info = menuInfoText();
-    expect(info).not.toMatch(/봇과 연습|턴 제한|판돈|관전/);
+    expect(info).not.toMatch(/봇과 연습|턴 제한|관전/);
   });
 });
 
@@ -509,6 +507,91 @@ describe('GameTable — 좌석 방향 (D-132 시계 방향)', () => {
     expect(pos['#20']).toBe('seat-n');
     expect(pos['#30']).toBe('seat-w');
     expect(container.querySelectorAll('.seat.seat-s')).toHaveLength(1);
+  });
+});
+
+/** D-387 — 패 넘기기 칸은 좌석 자리와 같은 순서·방향·받는 사람 이름, 이번 트릭 이력은 좌석 앞 표와 가운데 줄로. */
+describe('GameTable — 패 넘기기 칸·트릭 이력 (D-387)', () => {
+  const USERNAMES = { 10: '나야', 20: '민수', 30: '영희', 40: '철수' };
+
+  it('칸 순서가 화면 좌석 순서(왼쪽·파트너·오른쪽)이고 받는 사람 이름이 붙는다', () => {
+    seed({
+      tableView: tableView({ phase: 'PASSING' }),
+      privateHand: privateHand([card('JADE', 5), card('SWORD', 9), card('STAR', 3)]),
+    });
+
+    const { container } = renderTable({ usernames: USERNAMES });
+
+    const heads = [...container.querySelectorAll('.pass-slot .tc-pass-head')].map((h) => h.textContent);
+    expect(heads).toEqual(['←왼쪽민수', '↑파트너영희', '→오른쪽철수']);
+    // 왼쪽 칸의 사람(+1)은 실제로 화면 왼쪽 좌석(seat-e)에 앉아 있다.
+    expect(seatPositions(container)['민수']).toBe('seat-e');
+    expect(container.querySelector('.pass-slot.tc-pass-partner .tc-pass-head')?.className).toContain('tc-us');
+  });
+
+  it('패스·티츄 선언·내기는 손패 아래 막대 한 곳에 있고 경기장 안에는 버튼이 없다', () => {
+    seed({
+      tableView: tableView({ phase: 'PLAYING', currentTurnSeat: 0 }),
+      privateHand: privateHand(Array.from({ length: 14 }, (_, i) => card('JADE', (i % 13) + 2))),
+    });
+
+    const { container } = renderTable({ usernames: USERNAMES });
+
+    const bar = container.querySelector('.action-bar.tc-bar-play');
+    expect([...(bar?.querySelectorAll('.tc-play-actions button') ?? [])].map((b) => b.textContent)).toEqual([
+      '패스',
+      '티츄 선언',
+      '내기',
+    ]);
+    expect(bar?.className).toContain('tc-bar-myturn');
+    expect(bar?.querySelector('.combo-hint')?.textContent).toBe('내 차례 — 낼 카드를 고르세요');
+    expect(container.querySelector('.table-arena button:not(.scoreboard)')).toBeNull();
+  });
+
+  it('걸려 있는 소원은 가운데 쟁반 안에 뜬다(선을 기다릴 때도)', () => {
+    seed({ tableView: tableView({ phase: 'PLAYING', activeWishRank: 14 }), privateHand: privateHand([]) });
+
+    const { container } = renderTable({ usernames: USERNAMES });
+
+    const wish = container.querySelector('.table-center-trick .tc-wish-tile');
+    expect(wish?.getAttribute('aria-label')).toBe('소원 A');
+    expect(container.querySelectorAll('.tc-wish-tile')).toHaveLength(1);
+  });
+
+  it('낸 뒤에도 무엇을 누구에게 줬는지 남는다', () => {
+    const hand = [card('JADE', 5), card('SWORD', 9), card('STAR', 3)];
+    seed({
+      tableView: tableView({ phase: 'PASSING', passingSubmittedSeats: [0] }),
+      privateHand: privateHand(hand),
+      passSelection: { left: 'N-JADE-5', partner: 'N-SWORD-9', right: 'N-STAR-3' },
+    });
+
+    const { container } = renderTable({ usernames: USERNAMES });
+
+    const sent = container.querySelector('.tc-pass-sent');
+    expect(sent?.querySelectorAll('.pass-slot.filled .card-chip')).toHaveLength(3);
+    expect(sent?.querySelector('.tc-pass-left .tc-pass-who')?.textContent).toBe('민수');
+  });
+
+  it('이번 트릭에서 낸 조합·패스가 좌석 앞과 가운데 줄에, 직전 트릭이 한 줄로 보인다', () => {
+    const single = (rank: number) => ({ type: 'SINGLE' as const, cards: [card('JADE', rank)], rank, length: 1 });
+    seed({ tableView: tableView({ phase: 'PLAYING', currentTurnSeat: 1 }), privateHand: privateHand([]) });
+    const apply = (type: string, payload: unknown) => act(() => void useTichuStore.getState().applyEvent({ type, payload }));
+    const { container } = renderTable({ usernames: USERNAMES });
+
+    apply('PLAYED', { seat: 1, hand: single(4) });
+    apply('PLAYED', { seat: 2, hand: single(9) });
+    apply('PASSED', { seat: 3 });
+
+    expect(container.querySelector('.seat-e .tc-seat-play-beaten')?.textContent).toBe('4');
+    expect(container.querySelector('.seat-n .tc-seat-play-top')?.textContent).toBe('9');
+    expect(container.querySelector('.seat-w .tc-seat-play-pass')?.textContent).toBe('패스');
+    expect(container.querySelector('.table-center-trick .tc-trail-item')?.textContent).toBe('민수4');
+
+    apply('TRICK_TAKEN', { takerSeat: 2, trickPoints: 10 });
+    expect(container.querySelector('.tc-seat-play')).toBeNull();
+    expect(container.querySelector('.tc-last-trick')?.textContent).toContain('영희');
+    expect(container.querySelector('.tc-last-trick')?.textContent).toContain('+10점');
   });
 });
 

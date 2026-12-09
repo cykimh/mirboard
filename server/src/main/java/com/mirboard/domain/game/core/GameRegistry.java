@@ -59,7 +59,6 @@ public class GameRegistry {
         if (choices == null || !choices.contains(d.defaultTurnSeconds())) {
             throw invalid(id, "defaultTurnSeconds(" + d.defaultTurnSeconds() + ")가 turnSecondsChoices" + choices + " 에 없다");
         }
-        // BETTING 은 티츄만 — 그 검사는 티츄를 아는 칩 정산 쪽(RoomChipService)이 기동 때 한다(D-360, core 에 게임 이름 0).
         for (Map<RoomOption, String> combo : GameDefinition.optionCombinations(d.supportedRoomOptions())) {
             int toStart = d.playersToStart(combo);
             int capacity = d.capacityFor(combo);

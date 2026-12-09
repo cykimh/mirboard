@@ -73,7 +73,6 @@ function snapshot(tableView: TableView) {
     tableView,
     privateHand: { seat: 0, cards: [{ suit: 'JADE', rank: 9, special: null }] },
     disconnectedSeats: [],
-    chips: {},
   };
 }
 

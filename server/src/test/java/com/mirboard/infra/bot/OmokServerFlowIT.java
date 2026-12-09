@@ -91,7 +91,7 @@ class OmokServerFlowIT {
     void two_bots_finish_a_solo_match_and_it_is_recorded() {
         long hostBot = bots.getBotIds().get(0);
         Room room = roomService.createRoom(hostBot, "omok-bots", OmokGameDefinition.ID, TeamPolicy.SEQUENTIAL, true,
-                RoomService.DEFAULT_TARGET_SCORE, 0, RoomService.DEFAULT_STAKE, 2);
+                RoomService.DEFAULT_TARGET_SCORE, 0, 2);
         assertThat(room.status()).isEqualTo(RoomStatus.IN_GAME);
         assertThat(room.playerIds()).hasSize(2);
 
@@ -104,10 +104,10 @@ class OmokServerFlowIT {
     void the_team_mode_setting_makes_a_four_seat_room_that_bots_finish() {
         long hostBot = bots.getBotIds().get(1);
         Room room = roomService.createRoom(hostBot, "omok-team", OmokGameDefinition.ID, TeamPolicy.SEQUENTIAL, false,
-                RoomService.DEFAULT_TARGET_SCORE, 0, RoomService.DEFAULT_STAKE, null);
+                RoomService.DEFAULT_TARGET_SCORE, 0, null);
         assertThat(room.capacity()).as("기본 1:1").isEqualTo(2);
         room = roomService.updateSettings(room.roomId(), hostBot,
-                new RoomSettingsUpdate(null, null, null, null, null, Map.of("TEAM_MODE", "TEAMS_2V2", "BOT_LEVEL", "EASY")));
+                new RoomSettingsUpdate(null, null, null, null, Map.of("TEAM_MODE", "TEAMS_2V2", "BOT_LEVEL", "EASY")));
         assertThat(room.capacity()).as("2:2 정원").isEqualTo(4);
         roomService.fillBots(room.roomId(), hostBot);
         room = roomService.startNow(room.roomId(), hostBot);
@@ -125,9 +125,9 @@ class OmokServerFlowIT {
         long human = users.save(User.create("om" + UUID.randomUUID().toString().substring(0, 8), "x",
                 Clock.systemUTC())).getId();
         Room room = roomService.createRoom(human, "omok-idle", OmokGameDefinition.ID, TeamPolicy.SEQUENTIAL, false,
-                RoomService.DEFAULT_TARGET_SCORE, /*turnSeconds*/ 1, RoomService.DEFAULT_STAKE, null);
+                RoomService.DEFAULT_TARGET_SCORE, /*turnSeconds*/ 1, null);
         roomService.updateSettings(room.roomId(), human,
-                new RoomSettingsUpdate(null, null, null, null, null, Map.of("TEAM_MODE", "TEAMS_2V2")));
+                new RoomSettingsUpdate(null, null, null, null, Map.of("TEAM_MODE", "TEAMS_2V2")));
         roomService.fillBots(room.roomId(), human);
         room = roomService.startNow(room.roomId(), human);
         int humanSeat = room.playerIds().indexOf(human);

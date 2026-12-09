@@ -101,7 +101,7 @@ class OneCardBotMatchSimulationIT {
         long human = users.save(User.create("oc_idle_" + UUID.randomUUID().toString().substring(0, 8), "x",
                 Clock.systemUTC())).getId();
         Room room = roomService.createRoom(human, "oc-idle", "ONE_CARD", TeamPolicy.SEQUENTIAL, true,
-                RoomService.DEFAULT_TARGET_SCORE, /*turnSeconds*/ 1, RoomService.DEFAULT_STAKE, 4);
+                RoomService.DEFAULT_TARGET_SCORE, /*turnSeconds*/ 1, 4);
         // D-136 — 봇과 연습 방은 만들자마자 시작한다(방장 준비까지 서버가 넣는다).
         assertThat(room.status()).isEqualTo(RoomStatus.IN_GAME);
         String roomId = room.roomId();
@@ -119,7 +119,7 @@ class OneCardBotMatchSimulationIT {
     private void runAllBotMatch(int capacity) {
         long hostBotId = bots.getBotIds().get(0);
         Room room = roomService.createRoom(hostBotId, "oc-bot-sim-" + capacity, "ONE_CARD", TeamPolicy.SEQUENTIAL,
-                true, RoomService.DEFAULT_TARGET_SCORE, 0, RoomService.DEFAULT_STAKE, capacity);
+                true, RoomService.DEFAULT_TARGET_SCORE, 0, capacity);
         String roomId = room.roomId();
 
         // capacity 도달 + 봇 전원 자동 ready → IN_GAME → 리스너가 분배.

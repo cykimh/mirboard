@@ -53,24 +53,23 @@ class RoomOptionGatingTest {
         GameDefinition b = bareGame("B");
 
         // EnumSet 은 가변이다. 상수 하나를 공유했다면 여기서 b 까지 오염된다.
-        a.supportedRoomOptions().add(RoomOption.BETTING);
+        a.supportedRoomOptions().add(RoomOption.TARGET_SCORE);
 
         assertThat(b.supportedRoomOptions()).isEmpty();
         assertThat(a.supportedRoomOptions()).isEmpty(); // a 도 매번 새로 만들어 돌려준다
     }
 
     @Test
-    @DisplayName("티츄는 세 옵션을 모두 선언한다")
-    void tichuDeclaresAll() {
+    @DisplayName("티츄는 목표 점수·팀을 선언한다 (판돈은 D-386 에서 걷었다)")
+    void tichuDeclaresTargetScoreAndTeams() {
         var tichu = new TichuGameDefinition(null, null, null, null);
 
         assertThat(tichu.supportedRoomOptions())
-                .containsExactlyInAnyOrder(
-                        RoomOption.TARGET_SCORE, RoomOption.TEAMS, RoomOption.BETTING);
+                .containsExactlyInAnyOrder(RoomOption.TARGET_SCORE, RoomOption.TEAMS);
     }
 
     @Test
-    @DisplayName("스컬킹은 아무 옵션도 선언하지 않는다 — 10R 고정·개인전·칩 미지원")
+    @DisplayName("스컬킹은 아무 옵션도 선언하지 않는다 — 10R 고정·개인전")
     void skullKingDeclaresNone() {
         var skullKing = new SkullKingGameDefinition(null, null, null);
 
@@ -91,23 +90,14 @@ class RoomOptionGatingTest {
     }
 
     @Test
-    @DisplayName("BETTING 은 티츄만 — RoomChipService 가 티츄를 직접 참조하는 예외와 일치")
-    void bettingIsTichuOnly() {
-        assertThat(new TichuGameDefinition(null, null, null, null).supportedRoomOptions())
-                .contains(RoomOption.BETTING);
-        assertThat(new SkullKingGameDefinition(null, null, null).supportedRoomOptions())
-                .doesNotContain(RoomOption.BETTING);
-    }
-
-    @Test
     @DisplayName("예외는 어떤 게임의 어떤 옵션이 막혔는지 담는다")
     void exceptionCarriesContext() {
-        var e = new UnsupportedRoomOptionException("SKULL_KING", RoomOption.BETTING);
+        var e = new UnsupportedRoomOptionException("SKULL_KING", RoomOption.TARGET_SCORE);
 
         assertThat(e.gameType()).isEqualTo("SKULL_KING");
-        assertThat(e.option()).isEqualTo(RoomOption.BETTING);
+        assertThat(e.option()).isEqualTo(RoomOption.TARGET_SCORE);
         assertThatThrownBy(() -> { throw e; })
                 .hasMessageContaining("SKULL_KING")
-                .hasMessageContaining("BETTING");
+                .hasMessageContaining("TARGET_SCORE");
     }
 }

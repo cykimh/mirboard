@@ -128,7 +128,7 @@ class SkullKingRecorderFailureTest {
 
     private static Room room() {
         return new Room(ROOM, "방", "SKULL_KING", 10L, RoomStatus.IN_GAME, 3, 3, PLAYERS, Set.of(),
-                TeamPolicy.SEQUENTIAL, 0L, false, List.of(), 1000, 0, 0, Set.of());
+                TeamPolicy.SEQUENTIAL, 0L, false, List.of(), 1000, 0, Set.of());
     }
 
     private static SkullKingState.RoundEnd roundEnd(int round) {

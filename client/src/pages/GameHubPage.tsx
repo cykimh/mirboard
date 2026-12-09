@@ -8,7 +8,6 @@ import {
 } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  Coins,
   Eye,
   HelpCircle,
   Loader2,
@@ -469,16 +468,6 @@ export function GameHubPage() {
                                 >
                                   {room.name}
                                 </span>
-                                {room.stake > 0 && (
-                                  <Badge
-                                    variant="outline"
-                                    className="h-6 shrink-0 gap-1 bg-card px-2 text-[12.5px] leading-none"
-                                    title={`내기 방 — 판돈 ${room.stake}칩 (가상 칩)`}
-                                  >
-                                    <Coins aria-hidden className="h-3 w-3" />
-                                    {room.stake}
-                                  </Badge>
-                                )}
                               </div>
                               <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[13px] font-bold">
                                 {/* D-130 — 대기실 헤더(D-110)처럼 카탈로그 표시 이름. 모르는 게임·상태는 원문. */}

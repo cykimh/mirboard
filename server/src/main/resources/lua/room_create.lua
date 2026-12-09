@@ -5,7 +5,7 @@
 -- KEYS[1] = room:{roomId}
 -- KEYS[2] = room:{roomId}:players
 -- KEYS[3] = rooms:open
--- ARGV    = roomId, hostId, name, gameType, capacity, createdAt, teamPolicy, fillWithBots, targetScore, turnSeconds, stake,
+-- ARGV    = roomId, hostId, name, gameType, capacity, createdAt, teamPolicy, fillWithBots, targetScore, turnSeconds,
 --           [field, value, ...]  -- D-176 — 맵 방 옵션(opt:<NAME>) 등 추가 해시 필드. 없으면 예전과 같다.
 --
 -- Returns 1 on success. Caller generates a fresh UUID for roomId so duplicates
@@ -21,7 +21,6 @@ local teamPolicy   = ARGV[7]
 local fillWithBots = ARGV[8]  -- "true" / "false"
 local targetScore  = ARGV[9]   -- 매치 종료 목표점수 (예: 300/500/700/1000)
 local turnSeconds  = ARGV[10]  -- 개인 턴 제한 초 (0=끔)
-local stake        = ARGV[11]  -- D-81 판돈(가상 칩). 0=내기 없음. 불변.
 local ttl          = 21600  -- 6h
 
 if redis.call('EXISTS', KEYS[1]) == 1 then
@@ -39,10 +38,9 @@ redis.call('HSET', KEYS[1],
     'teamPolicy',   teamPolicy,
     'fillWithBots', fillWithBots,
     'targetScore',  targetScore,
-    'turnSeconds',  turnSeconds,
-    'stake',        stake)
-if #ARGV > 11 then
-    redis.call('HSET', KEYS[1], unpack(ARGV, 12))
+    'turnSeconds',  turnSeconds)
+if #ARGV > 10 then
+    redis.call('HSET', KEYS[1], unpack(ARGV, 11))
 end
 redis.call('EXPIRE', KEYS[1], ttl)
 

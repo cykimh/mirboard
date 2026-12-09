@@ -53,7 +53,7 @@ class StarSquareGameEngineTest {
     private final ApplicationEventPublisher publisher = published::add;
 
     private StarSquareGameEngine adapter(long now, ApplicationEventPublisher pub) {
-        GameContext ctx = new GameContext("r1", PLAYERS, 0, 0, List.of(2),
+        GameContext ctx = new GameContext("r1", PLAYERS, 0, List.of(2),
                 Map.of(RoomOption.MATCH_LENGTH, "SHORT", RoomOption.DIFFICULTY, "EASY", RoomOption.BOT_LEVEL, "NORMAL"),
                 300);
         return new StarSquareGameEngine(ctx, StarSquareConfig.from(ctx, 1.0), store,
@@ -69,7 +69,7 @@ class StarSquareGameEngineTest {
 
     @Test
     void room_options_become_the_engine_config() {
-        GameContext ctx = new GameContext("r", List.of(1L, 2L), 0, 0, List.of(1),
+        GameContext ctx = new GameContext("r", List.of(1L, 2L), 0, List.of(1),
                 Map.of(RoomOption.MATCH_LENGTH, "LONG", RoomOption.DIFFICULTY, "HARD", RoomOption.BOT_LEVEL, "EASY"), 0);
         StarSquareConfig c = StarSquareConfig.from(ctx, 0.5);
         assertThat(c.puzzleCount()).isEqualTo(5);

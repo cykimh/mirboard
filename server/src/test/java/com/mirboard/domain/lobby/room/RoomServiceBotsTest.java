@@ -50,7 +50,7 @@ class RoomServiceBotsTest {
         when(bots.isBot(anyLong())).thenAnswer(inv -> BOT_POOL.contains((Long) inv.getArgument(0)));
     }
 
-    private Room room(RoomStatus status, long host, int capacity, int stake, Long... players) {
+    private Room room(RoomStatus status, long host, int capacity, Long... players) {
         List<Long> ids = List.of(players);
         List<Integer> botSeats = new ArrayList<>();
         for (int i = 0; i < ids.size(); i++) {
@@ -59,11 +59,11 @@ class RoomServiceBotsTest {
             }
         }
         return new Room(ROOM_ID, "방", "ONE_CARD", host, status, capacity, ids.size(), ids, Set.of(),
-                TeamPolicy.SEQUENTIAL, 0L, false, botSeats, 1000, 0, stake, Set.of());
+                TeamPolicy.SEQUENTIAL, 0L, false, botSeats, 1000, 0, Set.of());
     }
 
     private Room waiting(Long... players) {
-        return room(RoomStatus.WAITING, HOST, 6, 0, players);
+        return room(RoomStatus.WAITING, HOST, 6, players);
     }
 
     // ---------- 앉히기 (D-290 — room_bot_add.lua 한 번) ----------
@@ -72,8 +72,8 @@ class RoomServiceBotsTest {
     @DisplayName("[봇 추가]는 한 명 — 후보는 봇 전체(이미 앉은 봇은 Lua 가 건너뛴다), 준비는 넣지 않는다")
     void adds_one_bot_atomically() {
         when(repository.findById(ROOM_ID)).thenReturn(
-                Optional.of(room(RoomStatus.WAITING, HOST, 4, 0, HOST, 900L)),
-                Optional.of(room(RoomStatus.WAITING, HOST, 4, 0, HOST, 900L, 901L)));
+                Optional.of(room(RoomStatus.WAITING, HOST, 4, HOST, 900L)),
+                Optional.of(room(RoomStatus.WAITING, HOST, 4, HOST, 900L, 901L)));
         when(repository.addBots(eq(ROOM_ID), eq(HOST), eq(1), eq(BOT_POOL), anyLong())).thenReturn(1);
 
         Room after = service.addBots(ROOM_ID, HOST, 1);
@@ -87,7 +87,7 @@ class RoomServiceBotsTest {
     @Test
     @DisplayName("수를 생략하면 정원까지(-1) — 예전 [빈자리 봇으로 채우기]")
     void omitted_count_fills_to_capacity() {
-        when(repository.findById(ROOM_ID)).thenReturn(Optional.of(room(RoomStatus.WAITING, HOST, 4, 0, HOST)));
+        when(repository.findById(ROOM_ID)).thenReturn(Optional.of(room(RoomStatus.WAITING, HOST, 4, HOST)));
         when(repository.addBots(eq(ROOM_ID), eq(HOST), eq(-1), eq(BOT_POOL), anyLong())).thenReturn(3);
 
         service.fillBots(ROOM_ID, HOST);
@@ -98,7 +98,7 @@ class RoomServiceBotsTest {
     @Test
     @DisplayName("한 명도 못 앉혔으면 — 수를 정했을 때는 ROOM_FULL, 정원까지 채우기는 그대로 둔다")
     void nothing_added() {
-        when(repository.findById(ROOM_ID)).thenReturn(Optional.of(room(RoomStatus.WAITING, HOST, 2, 0, HOST, GUEST)));
+        when(repository.findById(ROOM_ID)).thenReturn(Optional.of(room(RoomStatus.WAITING, HOST, 2, HOST, GUEST)));
         when(repository.addBots(eq(ROOM_ID), eq(HOST), anyInt(), eq(BOT_POOL), anyLong())).thenReturn(0);
 
         assertThatThrownBy(() -> service.addBots(ROOM_ID, HOST, 1)).isInstanceOf(RoomFullException.class);
@@ -107,30 +107,26 @@ class RoomServiceBotsTest {
     }
 
     @Test
-    @DisplayName("방장이 아니면 NOT_HOST, 시작된 방이면 GAME_ALREADY_STARTED, 판돈 방이면 STAKED_ROOM_NO_BOTS, 0명은 INVALID_ROOM_SETTING")
-    void only_the_host_of_a_waiting_unstaked_room() {
+    @DisplayName("방장이 아니면 NOT_HOST, 시작된 방이면 GAME_ALREADY_STARTED, 0명은 INVALID_ROOM_SETTING")
+    void only_the_host_of_a_waiting_room() {
         when(repository.findById(ROOM_ID)).thenReturn(Optional.of(waiting(HOST, GUEST)));
         assertThatThrownBy(() -> service.addBots(ROOM_ID, GUEST, 1)).isInstanceOf(NotHostException.class);
         assertThatThrownBy(() -> service.addBots(ROOM_ID, HOST, 0)).isInstanceOf(InvalidRoomSettingException.class);
 
-        when(repository.findById(ROOM_ID)).thenReturn(Optional.of(room(RoomStatus.IN_GAME, HOST, 2, 0, HOST, GUEST)));
+        when(repository.findById(ROOM_ID)).thenReturn(Optional.of(room(RoomStatus.IN_GAME, HOST, 2, HOST, GUEST)));
         assertThatThrownBy(() -> service.addBots(ROOM_ID, HOST, 1)).isInstanceOf(GameAlreadyStartedException.class);
-
-        when(repository.findById(ROOM_ID)).thenReturn(Optional.of(room(RoomStatus.WAITING, HOST, 4, 100, HOST)));
-        assertThatThrownBy(() -> service.addBots(ROOM_ID, HOST, 1)).isInstanceOf(StakedRoomNoBotsException.class);
 
         verify(repository, never()).addBots(anyString(), anyLong(), anyInt(), org.mockito.ArgumentMatchers.anyList(), anyLong());
     }
 
     @Test
-    @DisplayName("확인 뒤 바뀐 방은 Lua 코드가 같은 예외로 — 시작됨(-2)·방장 아님(-3)·판돈(-4)")
+    @DisplayName("확인 뒤 바뀐 방은 Lua 코드가 같은 예외로 — 시작됨(-2)·방장 아님(-3)")
     void lua_codes_become_the_same_exceptions() {
         when(repository.findById(ROOM_ID)).thenReturn(Optional.of(waiting(HOST)));
-        when(repository.addBots(eq(ROOM_ID), eq(HOST), anyInt(), eq(BOT_POOL), anyLong())).thenReturn(-2, -3, -4);
+        when(repository.addBots(eq(ROOM_ID), eq(HOST), anyInt(), eq(BOT_POOL), anyLong())).thenReturn(-2, -3);
 
         assertThatThrownBy(() -> service.addBots(ROOM_ID, HOST, 1)).isInstanceOf(GameAlreadyStartedException.class);
         assertThatThrownBy(() -> service.addBots(ROOM_ID, HOST, 1)).isInstanceOf(NotHostException.class);
-        assertThatThrownBy(() -> service.addBots(ROOM_ID, HOST, 1)).isInstanceOf(StakedRoomNoBotsException.class);
     }
 
     // ---------- 빼기 (D-290 — room_remove_member.lua) ----------
@@ -181,7 +177,7 @@ class RoomServiceBotsTest {
         assertThatThrownBy(() -> service.removeBots(ROOM_ID, GUEST)).isInstanceOf(NotHostException.class);
         assertThatThrownBy(() -> service.removeBot(ROOM_ID, GUEST, 900L)).isInstanceOf(NotHostException.class);
 
-        when(repository.findById(ROOM_ID)).thenReturn(Optional.of(room(RoomStatus.IN_GAME, HOST, 3, 0, HOST, GUEST, 900L)));
+        when(repository.findById(ROOM_ID)).thenReturn(Optional.of(room(RoomStatus.IN_GAME, HOST, 3, HOST, GUEST, 900L)));
         assertThatThrownBy(() -> service.removeBots(ROOM_ID, HOST)).isInstanceOf(GameAlreadyStartedException.class);
         assertThatThrownBy(() -> service.removeBot(ROOM_ID, HOST, 900L)).isInstanceOf(GameAlreadyStartedException.class);
 
@@ -226,7 +222,7 @@ class RoomServiceBotsTest {
         assertThatThrownBy(() -> service.kickFromLobby(ROOM_ID, HOST, 900L)).isInstanceOf(NotInRoomException.class);
         assertThatThrownBy(() -> service.kickFromLobby(ROOM_ID, HOST, 77L)).isInstanceOf(NotInRoomException.class);
 
-        when(repository.findById(ROOM_ID)).thenReturn(Optional.of(room(RoomStatus.IN_GAME, HOST, 3, 0, HOST, GUEST, 900L)));
+        when(repository.findById(ROOM_ID)).thenReturn(Optional.of(room(RoomStatus.IN_GAME, HOST, 3, HOST, GUEST, 900L)));
         assertThatThrownBy(() -> service.kickFromLobby(ROOM_ID, HOST, GUEST)).isInstanceOf(GameAlreadyStartedException.class);
 
         verify(repository, never()).removeMember(anyString(), anyLong(), anyLong(), anyInt());
@@ -264,7 +260,7 @@ class RoomServiceBotsTest {
     @DisplayName("사람이 나가 봇만 남으면 봇을 모두 빼 방을 없앤다")
     void a_room_left_with_only_bots_is_removed() {
         when(repository.findById(ROOM_ID)).thenReturn(
-                Optional.of(room(RoomStatus.WAITING, 900L, 6, 0, 900L, 901L)),
+                Optional.of(room(RoomStatus.WAITING, 900L, 6, 900L, 901L)),
                 Optional.empty());
 
         service.leaveRoom(ROOM_ID, HOST);
@@ -280,8 +276,8 @@ class RoomServiceBotsTest {
     @DisplayName("방장이 나가 봇이 방장이 되면 남은 사람에게 넘긴다")
     void the_host_passes_to_a_human_not_a_bot() {
         when(repository.findById(ROOM_ID)).thenReturn(
-                Optional.of(room(RoomStatus.WAITING, 900L, 6, 0, 900L, GUEST, 901L)),
-                Optional.of(room(RoomStatus.WAITING, GUEST, 6, 0, 900L, GUEST, 901L)));
+                Optional.of(room(RoomStatus.WAITING, 900L, 6, 900L, GUEST, 901L)),
+                Optional.of(room(RoomStatus.WAITING, GUEST, 6, 900L, GUEST, 901L)));
 
         service.leaveRoom(ROOM_ID, HOST);
 
@@ -292,7 +288,7 @@ class RoomServiceBotsTest {
     @Test
     @DisplayName("사람만의 방 나가기는 예전 그대로 — 방장 넘김·봇 빼기를 하지 않는다")
     void a_human_only_room_leave_is_unchanged() {
-        when(repository.findById(ROOM_ID)).thenReturn(Optional.of(room(RoomStatus.WAITING, GUEST, 6, 0, GUEST)));
+        when(repository.findById(ROOM_ID)).thenReturn(Optional.of(room(RoomStatus.WAITING, GUEST, 6, GUEST)));
 
         service.leaveRoom(ROOM_ID, HOST);
 
@@ -309,9 +305,9 @@ class RoomServiceBotsTest {
         when(def.capacityFor(org.mockito.ArgumentMatchers.any())).thenCallRealMethod(); // D-176 기본 = maxPlayers
         RoomService withGames = gamesWith(def);
         when(repository.findById(ROOM_ID)).thenReturn(
-                Optional.of(room(RoomStatus.IN_GAME, 900L, 3, 0, 900L, GUEST, 901L)),
-                Optional.of(room(RoomStatus.WAITING, 900L, 6, 0, 900L, GUEST, 901L)),
-                Optional.of(room(RoomStatus.WAITING, GUEST, 6, 0, 900L, GUEST, 901L)));
+                Optional.of(room(RoomStatus.IN_GAME, 900L, 3, 900L, GUEST, 901L)),
+                Optional.of(room(RoomStatus.WAITING, 900L, 6, 900L, GUEST, 901L)),
+                Optional.of(room(RoomStatus.WAITING, GUEST, 6, 900L, GUEST, 901L)));
         when(repository.returnToWaiting(eq(ROOM_ID), eq(6), anyLong())).thenReturn(0);
 
         Room after = withGames.returnToWaiting(ROOM_ID);

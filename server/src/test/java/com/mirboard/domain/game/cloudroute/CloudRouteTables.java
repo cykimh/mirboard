@@ -23,7 +23,7 @@ final class CloudRouteTables {
     }
 
     static GameContext context(int seats, Integer... bots) {
-        return new GameContext("t", LongStream.range(0, seats).map(i -> 100 + i).boxed().toList(), 0, 0,
+        return new GameContext("t", LongStream.range(0, seats).map(i -> 100 + i).boxed().toList(), 0,
                 Arrays.asList(bots));
     }
 

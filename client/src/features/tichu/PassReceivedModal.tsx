@@ -1,11 +1,14 @@
 import { useEffect } from 'react';
 import type { Card } from '@/types/tichu';
 import { CardChip } from './CardChip';
+import { VIEW_POS_LABEL, viewPosOf } from './seatView';
 
 interface PassReceivedModalProps {
   received: { card: Card; fromSeat: number }[];
   playerIds: number[];
   usernames: Record<number, string>;
+  /** D-387 — 준 사람의 방향(왼쪽·파트너·오른쪽)을 화면 좌석 자리대로 보여 준다. */
+  mySeat?: number;
   onClose: () => void;
 }
 
@@ -17,6 +20,7 @@ export function PassReceivedModal({
   received,
   playerIds,
   usernames,
+  mySeat = 0,
   onClose,
 }: PassReceivedModalProps) {
   useEffect(() => {
@@ -29,18 +33,25 @@ export function PassReceivedModal({
       <div className="pass-received-modal" onClick={(e) => e.stopPropagation()}>
         <h3>받은 카드</h3>
         <div className="pass-received-list">
-          {received.map((r, i) => {
-            const giver =
-              usernames[playerIds[r.fromSeat]] ?? `#${playerIds[r.fromSeat] ?? r.fromSeat}`;
-            return (
-              <div key={i} className="pass-received-item">
-                <CardChip card={r.card} />
-                <span className="pass-received-from">← {giver}</span>
-              </div>
-            );
-          })}
+          {/* D-387 — 화면 좌석 자리 순서(왼쪽·파트너·오른쪽)로 놓고 방향을 단다. */}
+          {[...received]
+            .sort((a, b) => ((a.fromSeat - mySeat + 4) % 4) - ((b.fromSeat - mySeat + 4) % 4))
+            .map((r, i) => {
+              const giver =
+                usernames[playerIds[r.fromSeat]] ?? `#${playerIds[r.fromSeat] ?? r.fromSeat}`;
+              const pos = viewPosOf(r.fromSeat, mySeat);
+              return (
+                <div key={i} className={`pass-received-item tc-${pos === 'n' ? 'us' : 'them'}`}>
+                  <span className="tc-pass-head">
+                    <span className="tc-pass-dir">{VIEW_POS_LABEL[pos].label}</span>
+                  </span>
+                  <CardChip card={r.card} />
+                  <span className="pass-received-from">{giver}</span>
+                </div>
+              );
+            })}
         </div>
-        <button type="button" className="pass-received-close" onClick={onClose}>
+        <button type="button" className="pass-received-close tc-btn tc-btn-gold" onClick={onClose}>
           확인
         </button>
       </div>

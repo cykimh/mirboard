@@ -48,7 +48,7 @@ class RoomServiceDisabledGameTest {
     private void roomIs(RoomStatus status, Long... players) {
         List<Long> ids = List.of(players);
         when(repository.findById(ROOM_ID)).thenReturn(Optional.of(new Room(ROOM_ID, "방", OFF, HOST, status, 4,
-                ids.size(), ids, Set.of(), TeamPolicy.SEQUENTIAL, 0L, false, List.of(), 1000, 0, 0, Set.of())));
+                ids.size(), ids, Set.of(), TeamPolicy.SEQUENTIAL, 0L, false, List.of(), 1000, 0, Set.of())));
     }
 
     @Test
@@ -105,7 +105,7 @@ class RoomServiceDisabledGameTest {
         roomIs(RoomStatus.WAITING, HOST, 10L);
         when(repository.updateSettings(eq(ROOM_ID), anyMap())).thenReturn(1);
 
-        Room after = service.updateSettings(ROOM_ID, HOST, new RoomSettingsUpdate(30, null, null, null, null, null, null));
+        Room after = service.updateSettings(ROOM_ID, HOST, new RoomSettingsUpdate(30, null, null, null, null, null));
 
         assertThat(after.roomId()).isEqualTo(ROOM_ID);
         verify(repository).updateSettings(eq(ROOM_ID), anyMap());

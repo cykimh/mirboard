@@ -49,7 +49,7 @@ class RoomServiceRoomOptionsTest {
     private static Room room(RoomStatus status, int capacity, Map<RoomOption, String> options, Long... players) {
         List<Long> ids = List.of(players);
         return new Room(ROOM_ID, "방", TeamModeTestGame.ID, HOST, status, capacity, ids.size(), ids, Set.of(),
-                TeamPolicy.SEQUENTIAL, 0L, false, List.of(), 1000, 0, 0, Set.of(), Room.DEFAULT_RACE_BUTTON_SIZE,
+                TeamPolicy.SEQUENTIAL, 0L, false, List.of(), 1000, 0, Set.of(), Room.DEFAULT_RACE_BUTTON_SIZE,
                 Room.DEFAULT_RACE_BUTTON_VISIBILITY, options);
     }
 
@@ -73,10 +73,10 @@ class RoomServiceRoomOptionsTest {
         when(repository.findById(anyString())).thenReturn(Optional.of(room(RoomStatus.WAITING, 2, solo(), HOST)));
 
         service.createRoom(HOST, "방", TeamModeTestGame.ID, TeamPolicy.SEQUENTIAL, false,
-                RoomService.DEFAULT_TARGET_SCORE, null, 0, null);
+                RoomService.DEFAULT_TARGET_SCORE, null, null);
 
         verify(repository).create(anyString(), eq(HOST), eq("방"), eq(TeamModeTestGame.ID), eq(2), anyLong(),
-                eq(TeamPolicy.SEQUENTIAL), eq(false), anyInt(), anyInt(), eq(0),
+                eq(TeamPolicy.SEQUENTIAL), eq(false), anyInt(), anyInt(),
                 // D-290 — 정원 범위(시작 인원 2 ~ 1:1 정원 2)도 같이.
                 eq(Map.of("opt:TEAM_MODE", "SOLO", "opt:BOT_LEVEL", "NORMAL", "capMin", "2", "capMax", "2")));
     }
@@ -85,7 +85,7 @@ class RoomServiceRoomOptionsTest {
     @DisplayName("만들 때 요청 인원이 옵션 정원을 넘으면 INVALID_CAPACITY (1:1 기본인데 4명)")
     void create_rejects_capacity_above_option_capacity() {
         assertThatThrownBy(() -> service.createRoom(HOST, "방", TeamModeTestGame.ID, TeamPolicy.SEQUENTIAL, false,
-                RoomService.DEFAULT_TARGET_SCORE, null, 0, 4))
+                RoomService.DEFAULT_TARGET_SCORE, null, 4))
                 .isInstanceOf(InvalidCapacityException.class);
     }
 
@@ -136,12 +136,12 @@ class RoomServiceRoomOptionsTest {
         when(repository.updateSettings(eq(ROOM_ID), anyMap(), eq(4))).thenReturn(1);
 
         service.updateSettings(ROOM_ID, HOST,
-                new RoomSettingsUpdate(null, null, null, null, null, Map.of("TEAM_MODE", "TEAMS_2V2"), 4));
+                new RoomSettingsUpdate(null, null, null, null, Map.of("TEAM_MODE", "TEAMS_2V2"), 4));
 
         verify(repository).updateSettings(ROOM_ID,
                 Map.of("opt:TEAM_MODE", "TEAMS_2V2", "capacity", "4", "capMin", "4", "capMax", "4"), 4);
         assertThatThrownBy(() -> service.updateSettings(ROOM_ID, HOST,
-                new RoomSettingsUpdate(null, null, null, null, null, Map.of("TEAM_MODE", "TEAMS_2V2"), 3)))
+                new RoomSettingsUpdate(null, null, null, null, Map.of("TEAM_MODE", "TEAMS_2V2"), 3)))
                 .isInstanceOf(InvalidCapacityException.class);
     }
 

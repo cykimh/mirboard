@@ -16,7 +16,6 @@
     ".seat-e": "41czai",
     ".seat-n": "1851uu4",
     ".seat-team": "1qhwk1s",
-    ".seat-chips": null,
     ".seat-cardstack": "5wuxsz",
     ".seat-cardstack-fan": "nkmmez",
     ".seat-cardback": "9wts9g",
@@ -50,7 +49,6 @@
     ".room-chat-row": "11udysn",
     ".match-ended": null,
     ".score-history": null,
-    ".chip-standings": null,
     ".error": null,
     ".declared": null,
     ".status-tag": null
@@ -68,7 +66,6 @@
     ".seat-e": "ek2jik",
     ".seat-n": "j9wqjb",
     ".seat-team": "x1u0qw",
-    ".seat-chips": null,
     ".seat-cardstack": "1oudnp8",
     ".seat-cardstack-fan": "21ctzw",
     ".seat-cardback": "2r8cew",
@@ -102,7 +99,6 @@
     ".room-chat-row": "kv9zf7",
     ".match-ended": null,
     ".score-history": null,
-    ".chip-standings": null,
     ".error": null,
     ".declared": null,
     ".status-tag": null
@@ -120,7 +116,6 @@
     ".seat-e": "n5czr6",
     ".seat-n": "ty9ib6",
     ".seat-team": "1wfg9wl",
-    ".seat-chips": null,
     ".seat-cardstack": "zorznn",
     ".seat-cardstack-fan": "1wy8nq4",
     ".seat-cardback": "jrh28y",
@@ -154,7 +149,6 @@
     ".room-chat-row": "1ei14th",
     ".match-ended": null,
     ".score-history": null,
-    ".chip-standings": null,
     ".error": null,
     ".declared": null,
     ".status-tag": null

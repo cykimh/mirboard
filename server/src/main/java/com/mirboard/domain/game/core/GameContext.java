@@ -8,13 +8,11 @@ import java.util.Map;
  * 게임 엔진 생성 시 전달되는 방 정보. per-room 엔진의 유일한 방 지식이다 — 엔진은
  * {@code Room}/{@code RoomService}(lobby 도메인)를 모른다.
  *
- * <p>D-98 에서 매치 종료 판정을 엔진으로 내리면서(D-97 판단 3) 세 필드가 추가됐다.
- * 셋 다 <b>방 설정</b>이지 게임 룰이 아니라서 여기 있다 — 게임은 이 값을 해석만 한다.
+ * <p>D-98 에서 매치 종료 판정을 엔진으로 내리면서(D-97 판단 3) 방 설정 필드가 추가됐다
+ * (판돈 `stake` 는 D-386 에서 걷었다). 모두 <b>방 설정</b>이지 게임 룰이 아니라서 여기 있다 — 게임은 이 값을 해석만 한다.
  *
  * @param targetScore 매치 종료 목표점수. 0 이면 게임이 자기 기본값을 쓴다 (티츄 1000).
  *                    점수제가 아닌 게임(스컬킹 10라운드·요트 12칸)은 무시한다.
- * @param stake       판돈(가상 칩, D-81/82). 0=내기 없음. 칩 정산 자체는 포트 밖이고
- *                    (`docs/game-port.md` §2) 매치 종료 이벤트에 실어 보내기만 한다.
  * @param botSeats    봇이 앉은 좌석. MVP 산정에서 봇을 빼는 등 게임 내부 판단에 쓴다.
  * @param options     D-176 — 이 게임이 선언한 맵 옵션({@link RoomOption#valued()})의 실제 값. 선언한 옵션은 늘 값이 있고
  *                    (고르지 않았으면 기본값), 선언하지 않은 옵션은 없다({@code GameEngineProvider.forRoom} 이
@@ -27,7 +25,6 @@ import java.util.Map;
 public record GameContext(String roomId,
                           List<Long> playerIds,
                           int targetScore,
-                          int stake,
                           List<Integer> botSeats,
                           Map<RoomOption, String> options,
                           int turnSeconds) {
@@ -42,19 +39,19 @@ public record GameContext(String roomId,
     }
 
     /** D-183 이전 모양 — 턴 제한 끔(0). 한 차례 = 한 액션인 게임·테스트가 쓴다. */
-    public GameContext(String roomId, List<Long> playerIds, int targetScore, int stake, List<Integer> botSeats,
+    public GameContext(String roomId, List<Long> playerIds, int targetScore, List<Integer> botSeats,
                        Map<RoomOption, String> options) {
-        this(roomId, playerIds, targetScore, stake, botSeats, options, 0);
+        this(roomId, playerIds, targetScore, botSeats, options, 0);
     }
 
     /** D-176 이전 모양 — 방 옵션 없음(빈 맵). */
-    public GameContext(String roomId, List<Long> playerIds, int targetScore, int stake, List<Integer> botSeats) {
-        this(roomId, playerIds, targetScore, stake, botSeats, Map.of(), 0);
+    public GameContext(String roomId, List<Long> playerIds, int targetScore, List<Integer> botSeats) {
+        this(roomId, playerIds, targetScore, botSeats, Map.of(), 0);
     }
 
     /** 룰 단위 테스트용 — 방 설정이 결과에 영향을 주지 않는 경로에서 쓴다. */
     public GameContext(String roomId, List<Long> playerIds) {
-        this(roomId, playerIds, 0, 0, List.of(), Map.of(), 0);
+        this(roomId, playerIds, 0, List.of(), Map.of(), 0);
     }
 
     /** D-176 — 맵 옵션 값. 게임이 선언하지 않은 옵션이면 null. */

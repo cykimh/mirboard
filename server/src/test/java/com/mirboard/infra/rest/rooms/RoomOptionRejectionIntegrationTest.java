@@ -30,7 +30,7 @@ import org.testcontainers.utility.DockerImageName;
  *
  * <p>클라를 고쳐 안 보내게 했더라도 이 테스트가 필요하다. 클라 입력은 검증 대상이지 신뢰
  * 대상이 아니고(Server-Authoritative), 이 결함의 원인이 정확히 "조용히 통과시킨 것"이었다 —
- * 스컬킹 방에 stake 를 걸면 `RoomChipService` 가 return 해서 칩은 없는데 봇만 금지됐다.
+ * 예전 판돈(stake, D-386 에서 걷음)을 스컬킹 방에 걸면 칩은 없는데 봇만 금지됐다.
  *
  * <p>기본값은 통과해야 한다. 예전 클라가 늘 `targetScore:1000` 을 보냈고, 그 값으로 만든
  * 방은 정상이기 때문이다.
@@ -67,19 +67,6 @@ class RoomOptionRejectionIntegrationTest {
     // ── 거절 ──────────────────────────────────────────────────────────────
 
     @Test
-    @DisplayName("스컬킹 방에 판돈을 걸면 거절한다 (칩 없이 봇만 금지되던 경로)")
-    void rejectsBettingOnSkullKing() throws Exception {
-        String token = registerAndLogin("optbetuser", "validpass1");
-
-        createRoom(token, Map.of(
-                "name", "판돈 스컬킹", "gameType", "SKULL_KING", "stake", 100))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error.code").value("UNSUPPORTED_ROOM_OPTION"))
-                .andExpect(jsonPath("$.error.details.option").value("BETTING"))
-                .andExpect(jsonPath("$.error.details.gameType").value("SKULL_KING"));
-    }
-
-    @Test
     @DisplayName("스컬킹 방에 목표 점수를 지정하면 거절한다 (10라운드 고정)")
     void rejectsTargetScoreOnSkullKing() throws Exception {
         String token = registerAndLogin("optscor3ee", "validpass1");
@@ -96,7 +83,7 @@ class RoomOptionRejectionIntegrationTest {
     // ── 통과 ──────────────────────────────────────────────────────────────
 
     @Test
-    @DisplayName("기본값은 통과한다 — 예전 클라가 보내던 targetScore:1000·stake:0")
+    @DisplayName("기본값은 통과한다 — 예전 클라가 보내던 targetScore:1000·stake:0(D-386 뒤로는 모르는 필드)")
     void acceptsDefaultsOnSkullKing() throws Exception {
         String token = registerAndLogin("optdefacc3", "validpass1");
 
@@ -116,14 +103,25 @@ class RoomOptionRejectionIntegrationTest {
     }
 
     @Test
-    @DisplayName("티츄는 세 옵션을 모두 받는다 — 게이팅이 과하게 먹지 않았는지")
+    @DisplayName("티츄는 목표 점수·좌석 정책을 받는다 — 게이팅이 과하게 먹지 않았는지")
     void acceptsAllOptionsOnTichu() throws Exception {
         String token = registerAndLogin("opttichbbf", "validpass1");
 
         createRoom(token, Map.of(
-                "name", "티츄 내기방", "gameType", "TICHU",
-                "targetScore", 500, "stake", 100, "teamPolicy", "RANDOM"))
+                "name", "티츄 방", "gameType", "TICHU",
+                "targetScore", 500, "teamPolicy", "RANDOM"))
                 .andExpect(status().isCreated());
+    }
+
+    @Test
+    @DisplayName("D-386 — 옛 클라가 보내는 판돈(stake)은 모르는 필드라 무시하고 방을 만든다")
+    void ignoresLegacyStake() throws Exception {
+        String token = registerAndLogin("optstake86", "validpass1");
+
+        createRoom(token, Map.of(
+                "name", "옛 클라 티츄", "gameType", "TICHU", "stake", 100))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.stake").doesNotExist());
     }
 
     @Test
@@ -177,7 +175,7 @@ class RoomOptionRejectionIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.supportedRoomOptions",
                         org.hamcrest.Matchers.containsInAnyOrder(
-                                "TARGET_SCORE", "TEAMS", "BETTING")));
+                                "TARGET_SCORE", "TEAMS")));
 
         mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                         .get("/api/games/SKULL_KING").header("Authorization", "Bearer " + token))

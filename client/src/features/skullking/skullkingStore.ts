@@ -433,7 +433,7 @@ export const useSkullKingStore = create<SkullKingRoomState & SkullKingActions>(
         }
 
         default:
-          // CHIPS_SETTLED 등 스컬킹에 없는 이벤트 — 훅이 resync 로 자기치유한다.
+          // 스컬킹에 없는 이벤트 — 훅이 resync 로 자기치유한다.
           return 'unhandled';
       }
     },

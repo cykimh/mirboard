@@ -64,7 +64,7 @@ public final class WordTempAdapterHarness {
             ids.add(10L + i);
         }
         this.players = List.copyOf(ids);
-        GameContext ctx = new GameContext(ROOM, players, 0, 0, List.copyOf(bots),
+        GameContext ctx = new GameContext(ROOM, players, 0, List.copyOf(bots),
                 Map.of(RoomOption.MATCH_LENGTH, rounds == 1 ? "SHORT" : rounds == 3 ? "LONG" : "NORMAL",
                         RoomOption.BOT_LEVEL, "NORMAL"), 90);
         this.config = WordTempSettings.config(ctx, 60, Set.of("바보"), 1.0);

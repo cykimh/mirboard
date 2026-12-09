@@ -41,7 +41,7 @@ class RoomServiceSettingsTest {
 
     private static Room room(String gameType, RoomStatus status) {
         return new Room(ROOM_ID, "방", gameType, HOST, status, 4, 2, List.of(HOST, 10L), Set.of(),
-                TeamPolicy.SEQUENTIAL, 0L, false, List.of(), 1000, 30, 0, Set.of());
+                TeamPolicy.SEQUENTIAL, 0L, false, List.of(), 1000, 30, Set.of());
     }
 
     @BeforeEach
@@ -55,7 +55,7 @@ class RoomServiceSettingsTest {
         GameDefinition tichu = mock(GameDefinition.class);
         when(tichu.id()).thenReturn("TICHU");
         when(tichu.supportedRoomOptions())
-                .thenReturn(Set.of(RoomOption.TARGET_SCORE, RoomOption.TEAMS, RoomOption.BETTING));
+                .thenReturn(Set.of(RoomOption.TARGET_SCORE, RoomOption.TEAMS));
         when(games.require("TICHU")).thenReturn(tichu);
         when(games.find("TICHU")).thenReturn(Optional.of(tichu));
     }
@@ -66,21 +66,21 @@ class RoomServiceSettingsTest {
         when(repository.findById(ROOM_ID)).thenReturn(Optional.of(room("ONE_CARD", RoomStatus.WAITING)));
         when(repository.updateSettings(ROOM_ID, Map.of("turnSeconds", "10", "raceButtonSize", "LARGE"))).thenReturn(1);
 
-        service.updateSettings(ROOM_ID, HOST, new RoomSettingsUpdate(10, null, null, "LARGE"));
+        service.updateSettings(ROOM_ID, HOST, new RoomSettingsUpdate(10, null, "LARGE"));
 
         verify(repository).updateSettings(ROOM_ID, Map.of("turnSeconds", "10", "raceButtonSize", "LARGE"));
         verify(events).publishEvent(org.mockito.ArgumentMatchers.any(RoomChangedEvent.class));
     }
 
     @Test
-    @DisplayName("티츄는 목표 점수·판돈을 바꾼다")
-    void tichu_target_and_stake() {
+    @DisplayName("티츄는 목표 점수를 바꾼다")
+    void tichu_target() {
         when(repository.findById(ROOM_ID)).thenReturn(Optional.of(room("TICHU", RoomStatus.WAITING)));
-        when(repository.updateSettings(ROOM_ID, Map.of("targetScore", "500", "stake", "100"))).thenReturn(1);
+        when(repository.updateSettings(ROOM_ID, Map.of("targetScore", "500"))).thenReturn(1);
 
-        service.updateSettings(ROOM_ID, HOST, new RoomSettingsUpdate(null, 500, 100, null));
+        service.updateSettings(ROOM_ID, HOST, new RoomSettingsUpdate(null, 500, null));
 
-        verify(repository).updateSettings(ROOM_ID, Map.of("targetScore", "500", "stake", "100"));
+        verify(repository).updateSettings(ROOM_ID, Map.of("targetScore", "500"));
     }
 
     @Test
@@ -88,7 +88,7 @@ class RoomServiceSettingsTest {
     void non_host_is_refused() {
         when(repository.findById(ROOM_ID)).thenReturn(Optional.of(room("ONE_CARD", RoomStatus.WAITING)));
 
-        assertThatThrownBy(() -> service.updateSettings(ROOM_ID, 10L, new RoomSettingsUpdate(10, null, null, null)))
+        assertThatThrownBy(() -> service.updateSettings(ROOM_ID, 10L, new RoomSettingsUpdate(10, null, null)))
                 .isInstanceOf(NotHostException.class);
         verify(repository, never()).updateSettings(anyString(), anyMap());
     }
@@ -98,7 +98,7 @@ class RoomServiceSettingsTest {
     void started_room_is_refused() {
         when(repository.findById(ROOM_ID)).thenReturn(Optional.of(room("ONE_CARD", RoomStatus.IN_GAME)));
 
-        assertThatThrownBy(() -> service.updateSettings(ROOM_ID, HOST, new RoomSettingsUpdate(10, null, null, null)))
+        assertThatThrownBy(() -> service.updateSettings(ROOM_ID, HOST, new RoomSettingsUpdate(10, null, null)))
                 .isInstanceOf(GameAlreadyStartedException.class);
         verify(repository, never()).updateSettings(anyString(), anyMap());
     }
@@ -109,18 +109,16 @@ class RoomServiceSettingsTest {
         when(repository.findById(ROOM_ID)).thenReturn(Optional.of(room("ONE_CARD", RoomStatus.WAITING)));
         when(repository.updateSettings(anyString(), anyMap())).thenReturn(-2);
 
-        assertThatThrownBy(() -> service.updateSettings(ROOM_ID, HOST, new RoomSettingsUpdate(10, null, null, null)))
+        assertThatThrownBy(() -> service.updateSettings(ROOM_ID, HOST, new RoomSettingsUpdate(10, null, null)))
                 .isInstanceOf(GameAlreadyStartedException.class);
     }
 
     @Test
-    @DisplayName("게임이 안 쓰는 설정(원카드 판돈)은 UNSUPPORTED_ROOM_OPTION")
+    @DisplayName("게임이 안 쓰는 설정(원카드 목표 점수)은 UNSUPPORTED_ROOM_OPTION")
     void unsupported_option() {
         when(repository.findById(ROOM_ID)).thenReturn(Optional.of(room("ONE_CARD", RoomStatus.WAITING)));
 
-        assertThatThrownBy(() -> service.updateSettings(ROOM_ID, HOST, new RoomSettingsUpdate(null, null, 100, null)))
-                .isInstanceOf(UnsupportedRoomOptionException.class);
-        assertThatThrownBy(() -> service.updateSettings(ROOM_ID, HOST, new RoomSettingsUpdate(null, 500, null, null)))
+        assertThatThrownBy(() -> service.updateSettings(ROOM_ID, HOST, new RoomSettingsUpdate(null, 500, null)))
                 .isInstanceOf(UnsupportedRoomOptionException.class);
     }
 
@@ -129,23 +127,19 @@ class RoomServiceSettingsTest {
     void race_size_only_for_one_card() {
         when(repository.findById(ROOM_ID)).thenReturn(Optional.of(room("TICHU", RoomStatus.WAITING)));
 
-        assertThatThrownBy(() -> service.updateSettings(ROOM_ID, HOST, new RoomSettingsUpdate(null, null, null, "LARGE")))
+        assertThatThrownBy(() -> service.updateSettings(ROOM_ID, HOST, new RoomSettingsUpdate(null, null, "LARGE")))
                 .isInstanceOf(UnsupportedRoomOptionException.class);
     }
 
     @Test
-    @DisplayName("값이 틀리면 거절한다 — 버튼 크기·턴 제한·판돈")
+    @DisplayName("값이 틀리면 거절한다 — 버튼 크기·턴 제한")
     void invalid_values() {
         when(repository.findById(ROOM_ID)).thenReturn(Optional.of(room("ONE_CARD", RoomStatus.WAITING)));
 
-        assertThatThrownBy(() -> service.updateSettings(ROOM_ID, HOST, new RoomSettingsUpdate(null, null, null, "HUGE")))
+        assertThatThrownBy(() -> service.updateSettings(ROOM_ID, HOST, new RoomSettingsUpdate(null, null, "HUGE")))
                 .isInstanceOf(InvalidRoomSettingException.class);
-        assertThatThrownBy(() -> service.updateSettings(ROOM_ID, HOST, new RoomSettingsUpdate(-1, null, null, null)))
+        assertThatThrownBy(() -> service.updateSettings(ROOM_ID, HOST, new RoomSettingsUpdate(-1, null, null)))
                 .isInstanceOf(InvalidRoomSettingException.class);
-
-        when(repository.findById(ROOM_ID)).thenReturn(Optional.of(room("TICHU", RoomStatus.WAITING)));
-        assertThatThrownBy(() -> service.updateSettings(ROOM_ID, HOST, new RoomSettingsUpdate(null, null, 7, null)))
-                .isInstanceOf(InvalidStakeException.class);
         verify(repository, never()).updateSettings(anyString(), anyMap());
     }
 
@@ -161,13 +155,13 @@ class RoomServiceSettingsTest {
         when(repository.findById(ROOM_ID)).thenReturn(Optional.of(room("ONE_CARD", RoomStatus.WAITING)));
         when(repository.updateSettings(ROOM_ID, Map.of("raceButtonVisibility", "VERY_HARD"))).thenReturn(1);
 
-        service.updateSettings(ROOM_ID, HOST, new RoomSettingsUpdate(null, null, null, null, "VERY_HARD"));
+        service.updateSettings(ROOM_ID, HOST, new RoomSettingsUpdate(null, null, null, "VERY_HARD"));
         verify(repository).updateSettings(ROOM_ID, Map.of("raceButtonVisibility", "VERY_HARD"));
 
-        assertThatThrownBy(() -> service.updateSettings(ROOM_ID, HOST, new RoomSettingsUpdate(null, null, null, null, "GHOST")))
+        assertThatThrownBy(() -> service.updateSettings(ROOM_ID, HOST, new RoomSettingsUpdate(null, null, null, "GHOST")))
                 .isInstanceOf(InvalidRoomSettingException.class);
         when(repository.findById(ROOM_ID)).thenReturn(Optional.of(room("TICHU", RoomStatus.WAITING)));
-        assertThatThrownBy(() -> service.updateSettings(ROOM_ID, HOST, new RoomSettingsUpdate(null, null, null, null, "HARD")))
+        assertThatThrownBy(() -> service.updateSettings(ROOM_ID, HOST, new RoomSettingsUpdate(null, null, null, "HARD")))
                 .isInstanceOf(UnsupportedRoomOptionException.class);
         assertThat(room("ONE_CARD", RoomStatus.WAITING).raceButtonVisibility()).isEqualTo("NORMAL");
     }

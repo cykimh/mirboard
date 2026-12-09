@@ -33,7 +33,7 @@ class GameEngineProviderStatusTest {
 
     private static Room inGame(String gameType) {
         return new Room("r1", "방", gameType, 1L, RoomStatus.IN_GAME, 2, 2, List.of(1L, 2L), Set.of(),
-                TeamPolicy.SEQUENTIAL, 0L, false, List.of(), 1000, 0, 0, Set.of());
+                TeamPolicy.SEQUENTIAL, 0L, false, List.of(), 1000, 0, Set.of());
     }
 
     @ParameterizedTest

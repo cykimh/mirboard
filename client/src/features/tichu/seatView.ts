@@ -18,3 +18,27 @@ const VIEW_POS: readonly SeatViewPos[] = ['s', 'e', 'n', 'w'];
 export function viewPosOf(seat: number, mySeat: number): SeatViewPos {
   return VIEW_POS[(seat - mySeat + 4) % 4];
 }
+
+/** 패 넘기기 칸(D-387). 서버 `PASS_CARDS` 의 `toLeft`·`toPartner`·`toRight` 와 같은 이름이다. */
+export type PassDirection = 'left' | 'partner' | 'right';
+
+/** 화면에 놓는 순서 — 왼쪽 좌석·위(파트너)·오른쪽 좌석과 같은 순서다. */
+export const PASS_DIRECTIONS: readonly PassDirection[] = ['left', 'partner', 'right'];
+
+const PASS_OFFSET: Record<PassDirection, number> = { left: 1, partner: 2, right: 3 };
+
+/**
+ * 패 넘기기 칸이 가리키는 좌석 (D-387). 서버는 "좌" 를 +1(다음 차례), "우" 를 +3 으로 보낸다(`TichuEngine` 의 받는 쪽 계산) —
+ * {@link viewPosOf} 로 +1 이 화면 왼쪽(`e`)이라 "왼쪽" 칸의 카드는 실제로 화면 왼쪽 사람에게 간다.
+ */
+export function passTargetSeat(direction: PassDirection, mySeat: number): number {
+  return (mySeat + PASS_OFFSET[direction] + 4) % 4;
+}
+
+/** 본인 시점 위치 → 방향 말·화살표(패 넘기기 칸·받은 카드·용 넘기기가 같이 쓴다). */
+export const VIEW_POS_LABEL: Record<SeatViewPos, { label: string; arrow: string }> = {
+  e: { label: '왼쪽', arrow: '←' },
+  n: { label: '파트너', arrow: '↑' },
+  w: { label: '오른쪽', arrow: '→' },
+  s: { label: '나', arrow: '↓' },
+};

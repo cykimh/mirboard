@@ -87,7 +87,7 @@ class SkullKingBotMatchSimulationIT {
         long hostBotId = bots.getBotIds().get(0);
         Room room = roomService.createRoom(hostBotId, "sk-bot-history", "SKULL_KING",
                 TeamPolicy.SEQUENTIAL, true, RoomService.DEFAULT_TARGET_SCORE,
-                0, RoomService.DEFAULT_STAKE, capacity);
+                0, capacity);
         String roomId = room.roomId();
 
         Awaitility.await()
@@ -117,7 +117,7 @@ class SkullKingBotMatchSimulationIT {
         // 그대로 표현하려면 기본값을 넘긴다.
         Room room = roomService.createRoom(hostBotId, "sk-bot-sim-" + capacity, "SKULL_KING",
                 TeamPolicy.SEQUENTIAL, true, RoomService.DEFAULT_TARGET_SCORE,
-                0, RoomService.DEFAULT_STAKE, capacity);
+                0, capacity);
         String roomId = room.roomId();
 
         // capacity 도달 + 봇 전원 자동 ready → IN_GAME → 리스너가 1라운드 분배.

@@ -13,7 +13,6 @@ import com.mirboard.domain.game.tichu.persistence.TichuGameStateStore;
 import com.mirboard.domain.lobby.auth.User;
 import com.mirboard.domain.lobby.auth.UserRepository;
 import com.mirboard.domain.lobby.room.RoomChangedEvent;
-import com.mirboard.domain.lobby.room.RoomChipStore;
 import com.mirboard.domain.lobby.room.RoomService;
 import com.mirboard.domain.lobby.room.TeamPolicy;
 import com.mirboard.infra.ws.GameEngineProvider;
@@ -50,7 +49,7 @@ import org.testcontainers.utility.DockerImageName;
  * <p>리스너의 부수효과는 전부 공유 저장소(Redis·Postgres)에 쓰이고, 클라이언트로 나가는
  * 프레임은 {@code StompPublisher} 가 이미 모든 인스턴스로 fan-out 한다. 그러니 도메인
  * 이벤트를 다른 인스턴스에서 <b>다시</b> 처리하면 같은 일이 인스턴스 수만큼 반복될 뿐이다 —
- * 매치 기록·ELO·칩 정산이 두 번, 라운드 딜링이 두 번(나중 패가 먼저 패를 덮어씀).
+ * 매치 기록·ELO 가 두 번, 라운드 딜링이 두 번(나중 패가 먼저 패를 덮어씀).
  *
  * <p>{@code TwoInstanceHandoffIT} 와 같은 방식(같은 Redis/Postgres 를 문 독립 컨텍스트 2개)이되
  * {@code mirboard.messaging.gateway=redis} 로 운영(fly.toml)과 같은 게이트웨이를 켠다.
@@ -83,7 +82,7 @@ class DomainEventSingleDeliveryIT {
         }
     }
 
-    /** 실제 리스너(라운드 시작·매치 기록·칩 정산·로비 갱신)와 같은 이벤트를 듣는 계수기. */
+    /** 실제 리스너(라운드 시작·매치 기록·로비 갱신)와 같은 이벤트를 듣는 계수기. */
     static class DomainEventProbe {
         private final String instance;
 
@@ -150,7 +149,7 @@ class DomainEventSingleDeliveryIT {
     @Test
     void game_start_deals_once_and_other_instance_handles_nothing() {
         List<Long> ids = registerFour();
-        String roomId = startTichuOnA(ids, 0);
+        String roomId = startTichuOnA(ids);
 
         // A 의 로컬 리스너(TichuRoundStarter)는 startNow 안에서 동기로 돌았다 — 패가 이미 있다.
         TichuGameStateStore stateStore = instanceA.getBean(TichuGameStateStore.class);
@@ -167,10 +166,9 @@ class DomainEventSingleDeliveryIT {
     }
 
     @Test
-    void match_completed_is_recorded_and_settled_once() {
+    void match_completed_is_recorded_once() {
         List<Long> ids = registerFour();
-        int stake = 100;
-        String roomId = startTichuOnA(ids, stake);
+        String roomId = startTichuOnA(ids);
 
         // 좌석 1 탈주 → 상대팀(A: 좌석 0·2) 승리로 매치 종료. 실제 탈주 경로와 같은 포트 호출.
         RoomService roomsA = instanceA.getBean(RoomService.class);
@@ -181,7 +179,6 @@ class DomainEventSingleDeliveryIT {
                 .isEqualTo(GameEngine.DesertOutcome.MATCH_ENDED);
 
         JdbcTemplate jdbc = instanceA.getBean(JdbcTemplate.class);
-        RoomChipStore chips = instanceA.getBean(RoomChipStore.class);
 
         await().during(QUIET).atMost(QUIET.plusSeconds(3)).untilAsserted(() -> {
             assertThat(received("mirboard-B")).noneMatch(TichuMatchCompleted.class::isInstance);
@@ -203,21 +200,17 @@ class DomainEventSingleDeliveryIT {
                     List.of(0, 1, 990, 1),
                     List.of(1, 0, 1026, 0),
                     List.of(0, 1, 996, 0));
-
-            // 칩 정산도 한 번만 — 패자 2명이 100씩 → 승자 2명이 100씩.
-            assertThat(chips.stacks(roomId)).containsExactlyInAnyOrderEntriesOf(Map.of(
-                    ids.get(0), 1100L, ids.get(1), 900L, ids.get(2), 1100L, ids.get(3), 900L));
         });
     }
 
     // ---------- helpers ----------
 
     /** A 에서 방 생성 → 4명 입장 → 방장 시작. startNow 가 A 에서 게임을 시작한다. */
-    private static String startTichuOnA(List<Long> ids, int stake) {
+    private static String startTichuOnA(List<Long> ids) {
         RoomService roomsA = instanceA.getBean(RoomService.class);
         String roomId = roomsA.createRoom(ids.get(0), "single-delivery", TichuGameDefinition.ID,
                 TeamPolicy.SEQUENTIAL, false, RoomService.DEFAULT_TARGET_SCORE,
-                RoomService.DEFAULT_TURN_SECONDS, stake).roomId();
+                RoomService.DEFAULT_TURN_SECONDS).roomId();
         for (int i = 1; i < ids.size(); i++) {
             roomsA.joinRoom(roomId, ids.get(i));
         }

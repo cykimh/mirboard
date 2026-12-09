@@ -103,7 +103,7 @@ class DambadukServerFlowIT {
     void a_human_deserting_a_three_player_match_leaves_the_bots_to_finish_it() {
         long human = human("dbdes");
         Room room = roomService.createRoom(human, "db-desert", DambadukGameDefinition.ID, TeamPolicy.SEQUENTIAL, true,
-                RoomService.DEFAULT_TARGET_SCORE, /*turnSeconds*/ 0, RoomService.DEFAULT_STAKE, 3);
+                RoomService.DEFAULT_TARGET_SCORE, /*turnSeconds*/ 0, 3);
         assertThat(room.status()).isEqualTo(RoomStatus.IN_GAME);
         String roomId = room.roomId();
         int humanSeat = room.playerIds().indexOf(human);
@@ -131,7 +131,7 @@ class DambadukServerFlowIT {
     void an_idle_human_is_carried_once_then_loses_on_the_second_timeout() {
         long human = human("dbidle");
         Room room = roomService.createRoom(human, "db-idle", DambadukGameDefinition.ID, TeamPolicy.SEQUENTIAL, true,
-                RoomService.DEFAULT_TARGET_SCORE, /*turnSeconds*/ 1, RoomService.DEFAULT_STAKE, 2);
+                RoomService.DEFAULT_TARGET_SCORE, /*turnSeconds*/ 1, 2);
         int humanSeat = room.playerIds().indexOf(human);
 
         DambadukState ended = awaitEnded(room.roomId(), 60);
@@ -182,7 +182,7 @@ class DambadukServerFlowIT {
     private void runAllBotMatch(int capacity) {
         long hostBot = bots.getBotIds().get(capacity - 2);
         Room room = roomService.createRoom(hostBot, "db-bots-" + capacity, DambadukGameDefinition.ID,
-                TeamPolicy.SEQUENTIAL, true, RoomService.DEFAULT_TARGET_SCORE, 0, RoomService.DEFAULT_STAKE, capacity);
+                TeamPolicy.SEQUENTIAL, true, RoomService.DEFAULT_TARGET_SCORE, 0, capacity);
         assertThat(room.status()).isEqualTo(RoomStatus.IN_GAME);
         assertThat(room.playerIds()).hasSize(capacity);
 

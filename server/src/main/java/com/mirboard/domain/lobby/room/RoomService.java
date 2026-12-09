@@ -66,11 +66,6 @@ public class RoomService {
     public static final int DEFAULT_TARGET_SCORE = 1000;
     /** Phase 13D — 기본 턴 제한 (0=끔). */
     public static final int DEFAULT_TURN_SECONDS = 0;
-    /** D-81 — 기본 판돈 (0=내기 없음). */
-    public static final int DEFAULT_STAKE = 0;
-    /** D-81 — 허용 판돈(가상 칩). 0=내기 없음. 임의값/음수 차단. */
-    public static final java.util.Set<Integer> ALLOWED_STAKES =
-            java.util.Set.of(0, 10, 50, 100, 500);
 
     /**
      * 인원을 받지 않는 짧은 오버로드들은 "생략"의 뜻이 둘로 갈린다 — 받지 않은 턴 제한은 {@link #DEFAULT_TURN_SECONDS}
@@ -105,14 +100,7 @@ public class RoomService {
                            TeamPolicy teamPolicy, boolean fillWithBots, int targetScore,
                            int turnSeconds) {
         return createRoom(hostUserId, name, gameType, teamPolicy, fillWithBots, targetScore,
-                turnSeconds, DEFAULT_STAKE);
-    }
-
-    public Room createRoom(long hostUserId, String name, String gameType,
-                           TeamPolicy teamPolicy, boolean fillWithBots, int targetScore,
-                           int turnSeconds, int stake) {
-        return createRoom(hostUserId, name, gameType, teamPolicy, fillWithBots, targetScore,
-                turnSeconds, stake, null);
+                turnSeconds, null);
     }
 
     /**
@@ -123,8 +111,6 @@ public class RoomService {
      * Phase 12 — `targetScore` 매치 종료 목표점수 (기본 1000).
      * Phase 13D — `turnSeconds` 개인 턴 제한 (0=끔). 타이머는 매치 상태가 아니라
      * 방 메타라 TichuMatchState 까진 흘리지 않고 스케줄러가 room 으로 참조.
-     * D-81 — `stake` 판돈(가상 칩, 0=내기 없음). 허용값 외/음수는 거절하고,
-     * stake>0 이면 봇 채우기 금지(봇=무한 잔액 → 칩 파밍 방지).
      * D-99 — `requestedCapacity` 방 인원. 게임이 정한 `minPlayers()..maxPlayers()` 를 벗어나면
      * InvalidCapacityException. 티츄는 min=max=4 라 4 또는 미지정만 통과한다.
      * D-131 — 생략(null)한 인원·턴 제한은 게임 선언 `def.defaultPlayers()`·`def.defaultTurnSeconds()` 다(방 만들기 모달의
@@ -132,18 +118,12 @@ public class RoomService {
      */
     public Room createRoom(long hostUserId, String name, String gameType,
                            TeamPolicy teamPolicy, boolean fillWithBots, int targetScore,
-                           Integer requestedTurnSeconds, int stake, Integer requestedCapacity) {
+                           Integer requestedTurnSeconds, Integer requestedCapacity) {
         GameDefinition def = games.require(gameType);
         if (def.status() != GameStatus.AVAILABLE) {
             throw new com.mirboard.domain.game.core.GameNotFoundException(gameType);
         }
-        if (!ALLOWED_STAKES.contains(stake)) {
-            throw new InvalidStakeException(stake);
-        }
-        if (stake > 0 && fillWithBots) {
-            throw new StakedRoomNoBotsException();
-        }
-        requireSupportedRoomOptions(def, targetScore, stake);
+        requireSupportedRoomOptions(def, targetScore);
         // D-176 — 게임이 선언한 맵 옵션은 기본값으로 시작한다(값은 늘 맵에 있다 — 봇을 나중에 채워도 그 값을 쓴다).
         // 정원 상한은 그 옵션일 때의 정원이다(기본 maxPlayers — 세 게임은 그대로).
         java.util.Map<RoomOption, String> options = RoomOption.resolve(def.supportedRoomOptions(), java.util.Map.of());
@@ -161,13 +141,13 @@ public class RoomService {
         optionFields.put(CAP_MIN_FIELD, Integer.toString(def.playersToStart(options)));
         optionFields.put(CAP_MAX_FIELD, Integer.toString(maxCapacity));
         repository.create(roomId, hostUserId, name, gameType, capacity, now, teamPolicy,
-                fillWithBots, targetScore, turnSeconds, stake, optionFields);
+                fillWithBots, targetScore, turnSeconds, optionFields);
         Room room = getRoom(roomId);
         events.publishEvent(RoomChangedEvent.updated(room));
         metrics.roomOpened(gameType);
-        log.info("Room created: roomId={} gameType={} hostUserId={} capacity={} teamPolicy={} fillWithBots={} targetScore={} turnSeconds={} stake={}",
+        log.info("Room created: roomId={} gameType={} hostUserId={} capacity={} teamPolicy={} fillWithBots={} targetScore={} turnSeconds={}",
                 roomId, gameType, hostUserId, capacity, teamPolicy, fillWithBots,
-                targetScore, turnSeconds, stake);
+                targetScore, turnSeconds);
 
         if (fillWithBots) {
             int seatsToFill = capacity - 1;  // host 1 명 이미 들어가 있음.
@@ -203,22 +183,17 @@ public class RoomService {
      *
      * <p>기본값은 통과시킨다. 클라가 늘 `targetScore:1000` 을 보내던 시절의 호출부와
      * 기존 테스트를 깨지 않으면서, "의도적으로 설정한 값"만 잡기 위해서다. 예컨대 스컬킹
-     * 방에 stake=100 이 오면 여기서 막힌다 — 예전엔 통과한 뒤 `RoomChipService` 가 조용히
-     * return 해서 칩 없이 봇만 금지된 방이 만들어졌다.
+     * 방에 targetScore=500 이 오면 여기서 막힌다.
      *
      * <p><b>`teamPolicy` 는 검사하지 않는다</b>(D-106 정정). 좌석 정책은 게임 중립이다 —
      * `domain.game` 에 `TeamPolicy` 참조가 0건이고, `RANDOM` 은 {@link #onGameStart} 에서
      * 좌석 순서를 섞을 뿐이다. 개인전에서도 좌석 순서 = 턴 순서라 의미가 있으므로,
      * `TEAMS` 는 UI 라벨("팀 배정" vs "좌석 순서")만 가른다.
      */
-    private static void requireSupportedRoomOptions(GameDefinition def, int targetScore,
-                                                    int stake) {
+    private static void requireSupportedRoomOptions(GameDefinition def, int targetScore) {
         var supported = def.supportedRoomOptions();
         if (targetScore != DEFAULT_TARGET_SCORE && !supported.contains(RoomOption.TARGET_SCORE)) {
             throw new UnsupportedRoomOptionException(def.id(), RoomOption.TARGET_SCORE);
-        }
-        if (stake != DEFAULT_STAKE && !supported.contains(RoomOption.BETTING)) {
-            throw new UnsupportedRoomOptionException(def.id(), RoomOption.BETTING);
         }
     }
 
@@ -275,7 +250,7 @@ public class RoomService {
 
     /**
      * D-161 — 대기실에서 방장이 게임 설정을 바꾼다(부분 갱신 — null 은 그대로). 검증은 만들 때와 같다: 게임이 선언한 방 설정만
-     * (D-106), 판돈 허용값·봇 방 판돈 금지. 시작 여부 확인과 쓰기는 {@code room_update_settings.lua} 한 번이라 확인 뒤 시작된
+     * (D-106). 시작 여부 확인과 쓰기는 {@code room_update_settings.lua} 한 번이라 확인 뒤 시작된
      * 방의 설정은 바뀌지 않는다. 다른 사람 화면은 메타 갱신({@link RoomChangedEvent})으로 바로 바뀐다.
      */
     public Room updateSettings(String roomId, long requesterId, RoomSettingsUpdate update) {
@@ -305,20 +280,6 @@ public class RoomService {
                 throw new InvalidRoomSettingException("targetScore", v);
             }
             fields.put("targetScore", Integer.toString(v));
-        }
-        if (update.stake() != null) {
-            int v = update.stake();
-            if (!supported.contains(RoomOption.BETTING)) {
-                throw new UnsupportedRoomOptionException(def.id(), RoomOption.BETTING);
-            }
-            if (!ALLOWED_STAKES.contains(v)) {
-                throw new InvalidStakeException(v);
-            }
-            // D-174 — 대기실에서 봇으로 채운 방도 판돈을 걸 수 없다(봇 = 무한 잔액, D-81).
-            if (v > 0 && (room.fillWithBots() || !room.botSeats().isEmpty())) {
-                throw new StakedRoomNoBotsException();
-            }
-            fields.put("stake", Integer.toString(v));
         }
         if (update.raceButtonSize() != null) {
             String v = update.raceButtonSize();
@@ -393,7 +354,7 @@ public class RoomService {
                 throw new InvalidRoomSettingException("options." + name, value);
             }
             if (!option.valued()) {
-                // 목표 점수·판돈·버튼 크기 등은 자기 필드로 바꾼다.
+                // 목표 점수·버튼 크기 등은 자기 필드로 바꾼다.
                 throw new InvalidRoomSettingException("options." + name, value);
             }
             if (!supported.contains(option)) {
@@ -474,7 +435,6 @@ public class RoomService {
             // (room_ready.lua), 시작할 수 없는 방의 준비 표시도 받지 않는다. 준비 풀기는 막지 않는다(대기실 끊김 D-134 도 이 길).
             games.require(before.gameType());
         }
-        // D-82 — 방 단위 테이블 칩: ready 전 계정 잔액 검증 없음(게임 시작 시 전원 동일 칩).
         int code = repository.setReady(roomId, userId, ready);
         Room room = getRoom(roomId);
         log.info("Room ready toggle: roomId={} userId={} ready={} started={}",
@@ -545,7 +505,7 @@ public class RoomService {
      * 클라의 첫 resync 가 상태 저장 전에 닿아 404(RESYNC_NOT_AVAILABLE)가 됐다 — 차가운 JVM 에서 자주 그랬다(CI 담바둑 E2E 막힘).
      * 이 전에 방 상태를 IN_GAME 으로 보는 길은 REST 조회뿐이고 그 틈은 클라 resync 가 다시 시도해 메운다.
      *
-     * <p>D-364 — 리스너(라운드 시작기·칩 정산)는 동기 {@code @EventListener} 라 예외가 여기로 올라온다. 그러면 방은 판 상태 없이
+     * <p>D-364 — 리스너(라운드 시작기 등)는 동기 {@code @EventListener} 라 예외가 여기로 올라온다. 그러면 방은 판 상태 없이
      * IN_GAME 으로 남아 탈주·나가기·resync 가 모두 헛돈다(방장 강제 종료로만 풀렸다). 그래서 던지면 ERROR 를 남기고 방을 FINISHED 로
      * 돌린 뒤(room_finish — {@code rooms:playing} 정리 D-298 도 같은 원자 구간) 그 상태로 한 번 알리고 예외를 다시 던진다.
      */
@@ -564,7 +524,7 @@ public class RoomService {
                     effectiveOptions(definitionOf(room), room))); // D-364 — 공개 상태는 시작 전(Lua 앞)에 이미 봤다
         } catch (RuntimeException e) {
             if (matchStateExists(room)) {
-                // 판 상태는 저장됐고 뒷단(봇 예약·턴 재무장·칩 방송)이 던졌다 — 판은 살린다(resync·다음 킥이 다시 돌린다, D-131 꼴).
+                // 판 상태는 저장됐고 뒷단(봇 예약·턴 재무장)이 던졌다 — 판은 살린다(resync·다음 킥이 다시 돌린다, D-131 꼴).
                 log.error("Game start listener failed after the match state was saved — keeping the match: roomId={} gameType={}",
                         roomId, room.gameType(), e);
             } else {
@@ -593,7 +553,7 @@ public class RoomService {
         try {
             GameDefinition def = definitionOf(room);
             com.mirboard.domain.game.core.GameEngine engine = def.newEngine(new com.mirboard.domain.game.core.GameContext(
-                    room.roomId(), room.playerIds(), room.targetScore(), room.stake(), room.botSeats(),
+                    room.roomId(), room.playerIds(), room.targetScore(), room.botSeats(),
                     effectiveOptions(def, room), room.turnSeconds()));
             return engine != null && engine.loadState().isPresent();
         } catch (RuntimeException e) {
@@ -664,14 +624,11 @@ public class RoomService {
 
     /**
      * D-290 — 대기실에서 방장이 봇을 앉힌다. {@code count} 명(생략 = 정원까지)을 방에 없는 봇으로 채운다 — 준비는 넣지 않는다(친구 방의
-     * 준비는 사람만 센다, D-161). 방장·WAITING·판돈 0(D-81)·정원 확인과 앉히기는 {@code room_bot_add.lua} 한 번이라 확인 뒤 사람이
+     * 준비는 사람만 센다, D-161). 방장·WAITING·정원 확인과 앉히기는 {@code room_bot_add.lua} 한 번이라 확인 뒤 사람이
      * 마지막 자리에 먼저 앉아도 정원을 넘지 않는다. 한 명도 못 앉혔으면: 수를 정했을 때는 {@code ROOM_FULL}, 정원까지 채우기는 그대로 둔다.
      */
     public Room addBots(String roomId, long hostUserId, Integer count) {
         Room room = requireHostWhileWaiting(roomId, hostUserId);
-        if (room.stake() > 0) {
-            throw new StakedRoomNoBotsException();
-        }
         if (count != null && count < 1) {
             throw new InvalidRoomSettingException("count", count);
         }
@@ -681,7 +638,6 @@ public class RoomService {
             case -1 -> throw new RoomNotFoundException(roomId);
             case -2 -> throw new GameAlreadyStartedException(roomId);
             case -3 -> throw new NotHostException(roomId);
-            case -4 -> throw new StakedRoomNoBotsException();
             default -> {
                 if (code < 0) {
                     throw new IllegalStateException("room_bot_add.lua returned unexpected: " + code);
