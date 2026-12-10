@@ -54,8 +54,11 @@ COPY --from=server-build --chown=mirboard:mirboard /app/server/build/libs/*.jar 
 EXPOSE 8080
 
 # Spring profile / GC / heap 한도. D-158 — 512MB·공유 1코어 머신용: 산 힙은 60MB 남짓인데 G1·힙 75% 로는 쉬는 상태에서도
-# VM 여유가 43MB 뿐이었다. SerialGC(1코어엔 가장 가볍다)·힙 55%·C1 만(C2 컴파일이 부팅 직후 공유 CPU 를 먹지 않게).
+# VM 여유가 43MB 뿐이었다. SerialGC(1코어엔 가장 가볍다)·C1 만(C2 컴파일이 부팅 직후 공유 CPU 를 먹지 않게).
+# D-389 — 힙 55%→35%(쓸 수 있는 461MB 의 약 160MB). 산 힙은 80MB 남짓인데 상한이 높으면 커밋만 190MB 까지 커져, 클래스·네이티브
+# (약 230MB)와 합쳐 VM 메모리를 다 쓰고 통째로 굳었다. MALLOC_ARENA_MAX=2 는 네이티브 조각. 나머지 안전판은 fly.toml 의 스왑.
 ENV SPRING_PROFILES_ACTIVE=prod \
-    JAVA_TOOL_OPTIONS="-XX:+UseSerialGC -XX:MaxRAMPercentage=55.0 -XX:TieredStopAtLevel=1 -Djava.security.egd=file:/dev/./urandom"
+    MALLOC_ARENA_MAX=2 \
+    JAVA_TOOL_OPTIONS="-XX:+UseSerialGC -XX:MaxRAMPercentage=35.0 -XX:TieredStopAtLevel=1 -Djava.security.egd=file:/dev/./urandom"
 
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

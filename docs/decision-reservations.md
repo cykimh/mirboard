@@ -40,6 +40,7 @@
 | D-386 | 티츄 판돈 제거(`control/tichu-no-stake`) | 2026-12-09 | — | 진행 중 |
 | D-387 | 티츄 게임판 디자인 일관화·트릭 이력(`control/tichu-table-polish`) | 2026-12-09 | — | 진행 중 |
 | D-388 | 시그니처 사운드(`control/signature-voice`) | 2026-12-09 | `docs/plans/signature-voice.md` | 진행 중 |
+| D-389 | 운영 서버 멈춤 — 힙 상한·스왑(`control/server-memory`) | 2026-12-10 | — | 진행 중 |
 
-다음 빈 번호: **D-389** — 새 범위를 잡으면 위 표에 줄을 더하고 이 줄을 고친다.
+다음 빈 번호: **D-390** — 새 범위를 잡으면 위 표에 줄을 더하고 이 줄을 고친다.
 
