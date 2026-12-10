@@ -20,6 +20,10 @@
 app = "mirboard"
 primary_region = "nrt"
 
+# D-389 — 스왑(무료, 부팅 디스크를 쓴다). 512MB 머신이 메모리를 다 쓰면 스왑 없이는 프로세스가 죽지도 않고 VM 이 통째로 굳는다
+# (2026-12-10 낱말 온도 판 도중). 반드시 최상위에 둘 것 — [[vm]] 아래에 두면 무시된다.
+swap_size_mb = 512
+
 # Docker 빌드 — repo 루트의 Dockerfile 사용.
 [build]
   dockerfile = "Dockerfile"
