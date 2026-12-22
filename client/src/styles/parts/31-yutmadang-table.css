@@ -754,7 +754,7 @@
    패턴: YutSticks.tossPlan 이 던지기마다 하나를 골라 루트에 `ym-toss-<이름>` 을 붙인다(`spin` 은 위 D-370 의 ym-stick-toss 그대로).
    모든 패턴이 60%(YUT_LAND_FRACTION)에 처음 닿고 84%(소리의 두 번째 닿음 YUT_LAND_BOUNCE)에 다시 닿고 100% 에 같은 자리(--ym-dx·--ym-rise·--ym-tilt)에 멈춘다 —
    다른 것은 궤적·회전·흩어짐뿐이라 소리 박자는 그대로다. 움직임은 transform·opacity 만. 동작 줄이기·연출 끄기는 17 의 `.ym-table *` 규칙이 모두 끈다.
-   --ym-cx = 가운데(가락 1.5 자리)까지의 거리, --ym-side = 쏟아지는 쪽(±px, YutSticks 가 루트에 넣는다). 흔들기·기다림 중에는 패턴 클래스가 없다. */
+   --ym-cx = 가운데(가락 1.5 자리)까지의 거리, --ym-side = 쏟아지는 쪽(±px, YutSticks 가 루트에 넣는다). --ym-reach = 가로로 나가는 거리의 배율(기본 1 — 휴대폰의 좁은 멍석은 17 이 줄인다, D-395). 흔들기·기다림 중에는 패턴 클래스가 없다. */
 .ym-sticks-landed .ym-stick { --ym-cx: calc((1.5 - var(--ym-i)) * (var(--ym-stick-w) + var(--ym-stick-gap))); }
 .ym-toss-slide.ym-sticks-landed .ym-stick { animation-name: ym-toss-slide; }
 .ym-toss-clash.ym-sticks-landed .ym-stick { animation-name: ym-toss-clash; }
@@ -885,20 +885,20 @@
 /* 한쪽으로 쏠려 쏟아지기 — 한쪽(--ym-side)에서 몰려 낮게 쏟아지고, 닿은 뒤 흘러가는 쪽으로 조금 더 밀렸다 선다 */
 @keyframes ym-toss-pour {
   0% {
-    opacity: 0; transform: translate(calc(var(--ym-side) + var(--ym-cx) * 0.5), -34px) rotate(var(--ym-spin)) scale(1.02);
+    opacity: 0; transform: translate(calc(var(--ym-side) * var(--ym-reach, 1) + var(--ym-cx) * 0.5), -34px) rotate(var(--ym-spin)) scale(1.02);
     animation-timing-function: cubic-bezier(0.25, 0.6, 0.45, 1);
   }
   10% { opacity: 1; }
   30% {
-    transform: translate(calc(var(--ym-side) * 0.55 + var(--ym-cx) * 0.3), var(--ym-peak)) rotate(calc(var(--ym-spin) * 0.5)) scale(1);
+    transform: translate(calc(var(--ym-side) * var(--ym-reach, 1) * 0.55 + var(--ym-cx) * 0.3), var(--ym-peak)) rotate(calc(var(--ym-spin) * 0.5)) scale(1);
     animation-timing-function: cubic-bezier(0.5, 0, 0.85, 0.45);
   }
   60% {
-    transform: translate(calc(var(--ym-dx) + var(--ym-side) * 0.12), var(--ym-rise)) rotate(calc(var(--ym-tilt) * 2 + var(--ym-spin) * 0.06)) scale(1.1, 0.9);
+    transform: translate(calc(var(--ym-dx) + var(--ym-side) * var(--ym-reach, 1) * 0.12), var(--ym-rise)) rotate(calc(var(--ym-tilt) * 2 + var(--ym-spin) * 0.06)) scale(1.1, 0.9);
     animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1);
   }
   84% {
-    transform: translate(calc(var(--ym-dx) - var(--ym-side) * 0.05), var(--ym-rise)) rotate(calc(var(--ym-tilt) * 1.2)) scale(1.03, 0.97);
+    transform: translate(calc(var(--ym-dx) - var(--ym-side) * var(--ym-reach, 1) * 0.05), var(--ym-rise)) rotate(calc(var(--ym-tilt) * 1.2)) scale(1.03, 0.97);
     animation-timing-function: ease-out;
   }
   100% { opacity: 1; transform: translate(var(--ym-dx), var(--ym-rise)) rotate(var(--ym-tilt)) scale(1); }
@@ -910,23 +910,23 @@
     animation-timing-function: cubic-bezier(0.25, 0.6, 0.4, 1);
   }
   22% {
-    transform: translate(calc(var(--ym-side) * 0.4), var(--ym-peak)) rotate(calc(var(--ym-spin) * 0.6)) scale(0.15, 1.04);
+    transform: translate(calc(var(--ym-side) * var(--ym-reach, 1) * 0.4), var(--ym-peak)) rotate(calc(var(--ym-spin) * 0.6)) scale(0.15, 1.04);
     animation-timing-function: cubic-bezier(0.5, 0, 0.85, 0.45);
   }
   40% {
-    transform: translate(calc(var(--ym-side) * 0.35), calc(var(--ym-peak) * 0.45)) rotate(calc(var(--ym-spin) * 0.3)) scale(-1, 1);
+    transform: translate(calc(var(--ym-side) * var(--ym-reach, 1) * 0.35), calc(var(--ym-peak) * 0.45)) rotate(calc(var(--ym-spin) * 0.3)) scale(-1, 1);
     animation-timing-function: cubic-bezier(0.55, 0, 1, 0.5);
   }
   60% {
-    transform: translate(calc(var(--ym-dx) + var(--ym-side) * 0.3), var(--ym-rise)) rotate(calc(var(--ym-tilt) * 1.6)) scale(-1.08, 0.92);
+    transform: translate(calc(var(--ym-dx) + var(--ym-side) * var(--ym-reach, 1) * 0.3), var(--ym-rise)) rotate(calc(var(--ym-tilt) * 1.6)) scale(-1.08, 0.92);
     animation-timing-function: cubic-bezier(0.3, 0.5, 0.6, 1);
   }
   70% {
-    transform: translate(calc(var(--ym-dx) + var(--ym-side) * 0.16), calc(var(--ym-rise) - 5px)) rotate(calc(var(--ym-tilt) * 1.3)) scale(0.1, 1);
+    transform: translate(calc(var(--ym-dx) + var(--ym-side) * var(--ym-reach, 1) * 0.16), calc(var(--ym-rise) - 5px)) rotate(calc(var(--ym-tilt) * 1.3)) scale(0.1, 1);
     animation-timing-function: cubic-bezier(0.4, 0, 0.7, 1);
   }
   84% {
-    transform: translate(calc(var(--ym-dx) - var(--ym-side) * 0.03), var(--ym-rise)) rotate(calc(var(--ym-tilt) * 1.1)) scale(1.04, 0.96);
+    transform: translate(calc(var(--ym-dx) - var(--ym-side) * var(--ym-reach, 1) * 0.03), var(--ym-rise)) rotate(calc(var(--ym-tilt) * 1.1)) scale(1.04, 0.96);
     animation-timing-function: ease-out;
   }
   92% { transform: translate(var(--ym-dx), calc(var(--ym-rise) - 2px)) rotate(var(--ym-tilt)) scale(1); }
@@ -962,7 +962,7 @@
 .ym-sticks-fly .ym-sticks-sticks { animation: ym-toss-far var(--ym-toss-ms) linear both; }
 @keyframes ym-toss-far {
   0% { transform: translateX(0); animation-timing-function: cubic-bezier(0.2, 0.6, 0.35, 1); }
-  32% { transform: translateX(var(--ym-far)); animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.5); }
+  32% { transform: translateX(calc(var(--ym-far) * var(--ym-reach, 1))); animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.5); }
   60% { transform: translateX(0); }
   100% { transform: translateX(0); }
 }
@@ -984,18 +984,18 @@
     animation-timing-function: cubic-bezier(0.2, 0.6, 0.35, 1);
   }
   30% {
-    transform: translate(calc(var(--ym-nak-dir, 1) * 16px), var(--ym-peak)) rotate(calc(var(--ym-spin) * 0.5)) scale(0.55, 1.1);
+    transform: translate(calc(var(--ym-nak-dir, 1) * var(--ym-reach, 1) * 16px), var(--ym-peak)) rotate(calc(var(--ym-spin) * 0.5)) scale(0.55, 1.1);
     animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.4);
   }
   60% {
-    opacity: 1; transform: translate(calc(var(--ym-nak-dir, 1) * 40px), 6px) rotate(calc(var(--ym-nak-dir, 1) * 64deg)) scale(1.08, 0.92);
+    opacity: 1; transform: translate(calc(var(--ym-nak-dir, 1) * var(--ym-reach, 1) * 40px), 6px) rotate(calc(var(--ym-nak-dir, 1) * 64deg)) scale(1.08, 0.92);
     animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
   }
   78% {
-    opacity: 1; transform: translate(calc(var(--ym-nak-dir, 1) * 62px), -70px) rotate(calc(var(--ym-nak-dir, 1) * 150deg)) scale(0.85);
+    opacity: 1; transform: translate(calc(var(--ym-nak-dir, 1) * var(--ym-reach, 1) * 62px), -70px) rotate(calc(var(--ym-nak-dir, 1) * 150deg)) scale(0.85);
     animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5);
   }
-  100% { opacity: 0; transform: translate(calc(var(--ym-nak-dir, 1) * 78px), -150px) rotate(calc(var(--ym-nak-dir, 1) * 230deg)) scale(0.6); }
+  100% { opacity: 0; transform: translate(calc(var(--ym-nak-dir, 1) * var(--ym-reach, 1) * 78px), -150px) rotate(calc(var(--ym-nak-dir, 1) * 230deg)) scale(0.6); }
 }
 .ym-sticks-result-nak {
   background: var(--ym-red); border-color: color-mix(in srgb, var(--ym-red) 65%, #000); color: #fff; font-size: 1.55rem;

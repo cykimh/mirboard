@@ -495,7 +495,7 @@ export function YutMadangTable({
   const trail = s.lastMove?.path ?? [];
 
   return (
-    <div className={`ym-table ${YUT_MADANG_TOKENS_CLASS}${animate ? '' : ' ym-still'}`}>
+    <div className={`ym-table ${YUT_MADANG_TOKENS_CLASS}${animate ? '' : ' ym-still'}${spectator || mySeat < 0 ? ' ym-watching' : ''}`}>
       <header className="ym-header gm-header">
         <div className="ym-header-badges gm-header-info">
           <GameHeaderTitle gameId="YUT_MADANG" name="윷마당" />
@@ -561,9 +561,15 @@ export function YutMadangTable({
               </span>
               <span className="ym-seat-info">
                 {isTurn && dc && <span className="ym-badge ym-badge-warn">끊김</span>}
-                {s.mode === 'TEAMS_2V2' && <span className="ym-seat-team">{sideName(side)} · </span>}
+                {s.mode === 'TEAMS_2V2' && (
+                  <span className="ym-seat-team">
+                    {sideName(side).replace(' 편', '')}
+                    <span className="ym-seat-word"> 편 · </span>
+                  </span>
+                )}
                 <span>
-                  난 말 <b>{done}</b>/{pieces.length}
+                  난 <span className="ym-seat-word">말 </span>
+                  <b>{done}</b>/{pieces.length}
                 </span>
                 <span className="ym-seat-sep"> · </span>
                 <span>대기 {home}</span>

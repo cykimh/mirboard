@@ -50,7 +50,7 @@ async function step(page: Page): Promise<boolean> {
   return false;
 }
 
-test('윷마당 — 봇 셋과 한 판을 끝까지 두고 대기실로 돌아온다', async ({ page }) => {
+test('윷마당 — 봇 셋과 한 판을 끝까지 두고 대기실로 돌아온다', async ({ page }, testInfo) => {
   await page.goto('/login');
   await page.getByRole('button', { name: '게스트로 바로 체험하기' }).click();
   await expect(page).toHaveURL(/\/games$/);
@@ -67,9 +67,19 @@ test('윷마당 — 봇 셋과 한 판을 끝까지 두고 대기실로 돌아�
   await expect(page.locator('.ym-table')).toBeVisible();
   await expect(page.getByRole('dialog', { name: '시작 카드 고르기' })).toBeVisible({ timeout: 10_000 });
 
+  // D-395 — 휴대폰은 주소창을 뺀 실제 높이(390×664)에서도 한 화면이다. 판 내내 가장 컸던 문서 높이를 본다.
+  const phone = testInfo.project.name === 'phone';
+  if (phone) await page.setViewportSize({ width: 390, height: 664 });
+  let tallest = 0;
+  let myThrows = 0;
+
   const result = page.getByRole('region', { name: '판 결과' });
   let acts = 0;
   for (let i = 0; i < 2_000 && !(await result.isVisible()); i++) {
+    if (phone) {
+      tallest = Math.max(tallest, await page.evaluate(() => document.documentElement.scrollHeight));
+      if (await page.locator('.ym-throw-main:not([aria-disabled="true"])').isVisible()) myThrows++;
+    }
     if (await step(page)) {
       acts++;
       await page.waitForTimeout(120);
@@ -79,6 +89,10 @@ test('윷마당 — 봇 셋과 한 판을 끝까지 두고 대기실로 돌아�
   }
   await expect(result).toBeVisible();
   expect(acts).toBeGreaterThan(5);
+  if (phone) {
+    expect(myThrows, '내 차례 화면을 한 번은 쟀다').toBeGreaterThan(0);
+    expect(tallest, '휴대폰 390×664 에서 세로 스크롤이 없다').toBeLessThanOrEqual(664);
+  }
   await result.getByRole('button', { name: '대기실로' }).click();
   await expect(page.getByRole('button', { name: /봇 추가/ })).toBeVisible();
 });
