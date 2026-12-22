@@ -585,7 +585,7 @@
   background: radial-gradient(circle, var(--ym-moon) 0 54%, color-mix(in srgb, var(--ym-moon) 40%, transparent) 55% 66%, transparent 70%); opacity: 0.85;
 }
 /* 안쪽 줄이 달 위에 그려지게 — 접기 손잡이(공용 sticky)는 빼고. */
-.ym-end > :not(.game-end-grip) { position: relative; }
+.ym-end > :not(.game-end-grip):not(.game-end-actions) { position: relative; }
 .ym-end > p { margin: 0; text-align: center; }
 .ym-end-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; }
 .ym-end-row {

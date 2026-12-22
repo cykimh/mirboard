@@ -16,6 +16,7 @@
    D-240 — 바탕이 테마와 무관하게 어두우니 글자도 고정(라이트 테마에서 최종 점수·종료 안내가 바탕에 묻혔다). */
 .match-ended {
   --game-end-bg: linear-gradient(135deg, #3a1f14, #2a1410);
+  --game-end-foot-bg: #2f1912;
   --game-end-fg: #fbe9e7;
   --game-end-accent: #ffd180;
   gap: 6px;

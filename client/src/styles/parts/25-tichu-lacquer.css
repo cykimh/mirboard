@@ -544,6 +544,7 @@ html:not(.dark) .tc-theme-lacquer {
   --game-end-bg:
       radial-gradient(ellipse 80% 90% at 50% -25%, rgba(255, 186, 110, 0.2), transparent 62%),
       linear-gradient(135deg, #4d1613, #210b0a 72%);
+  --game-end-foot-bg: #2b0f0d;
   --game-end-accent: var(--tc-gold-pale);
 }
 

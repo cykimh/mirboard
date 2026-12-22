@@ -1176,6 +1176,7 @@ button.om-badge {
   --game-end-bg:
     linear-gradient(180deg, rgba(255, 255, 255, 0.07), transparent 40%, rgba(0, 0, 0, 0.14)),
     linear-gradient(135deg, var(--om-frame1), var(--om-frame2));
+  --game-end-foot-bg: var(--om-frame2);
   --game-end-fg: #f8ead0;
   --game-end-accent: var(--om-gold);
   --game-btn-primary-bg: var(--om-gold);
