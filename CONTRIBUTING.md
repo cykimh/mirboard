@@ -196,6 +196,9 @@ npm --prefix client run e2e
 E2E_BASE_URL=https://<호스트> npm --prefix client run e2e
 ```
 
+연출·소리·판 끝을 게임째로 재려면 `client/e2e/fxAudit.mjs`(수동 — 봇 판을 끝까지 두며 이벤트·소리·프레임을 기록한다. 계측 빌드
+`fxAudit.vite.mjs` 와 짝이고 쓰는 법은 두 파일 머리 주석).
+
 ### 코드 수정 검증 흐름
 
 **`scripts/check.sh` wrapper** (Phase 11 — D-60) — 자주 쓰는 검증 명령 단축 +
