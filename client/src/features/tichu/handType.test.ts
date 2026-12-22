@@ -1,3 +1,6 @@
+/* eslint-disable @typescript-eslint/ban-ts-comment */
+// @ts-ignore — 클라 tsconfig 에 @types/node 가 없다. vitest 는 Node 에서 돌아 런타임은 안전하다(errorText.test 와 같은 패턴).
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Card, Hand } from '@/types/tichu';
 import {
@@ -95,12 +98,6 @@ describe('detectHandType', () => {
   it('Phoenix best-effort: +1장 → PAIR, +동일 rank 2장 → TRIPLE', () => {
     expect(detectHandType([sp('PHOENIX'), n('JADE', 9)])).toBe('PAIR');
     expect(detectHandType([sp('PHOENIX'), n('JADE', 9), n('SWORD', 9)])).toBe('TRIPLE');
-  });
-
-  it('Phoenix 복잡 케이스 → null (서버 판정 위임)', () => {
-    expect(
-      detectHandType([sp('PHOENIX'), n('JADE', 5), n('SWORD', 6), n('STAR', 7)]),
-    ).toBeNull();
   });
 
   it('비합법 조합 → null', () => {
@@ -252,5 +249,46 @@ describe('isSelectionPlayable (내기 버튼 UI 게이트)', () => {
 
   it('인식 못 한 조합 → false(어차피 selectedCombo "?" 로 비활성)', () => {
     expect(isSelectionPlayable([n('JADE', 5), n('SWORD', 9)], null)).toBe(false);
+  });
+});
+
+/** D-396 — 서버 `HandDetectorSharedCasesTest` 와 같은 표. 화면이 서버가 받는 패를 막지 않게 두 판정을 묶는다. */
+describe('서버와 같은 예시 표 (hand-cases.txt)', () => {
+  const SUITS: Record<string, Card['suit']> = { J: 'JADE', S: 'SWORD', P: 'PAGODA', T: 'STAR' };
+  const SPECIALS: Record<string, Card> = {
+    MJ: { suit: null, rank: 1, special: 'MAHJONG' },
+    PH: { suit: null, rank: 0, special: 'PHOENIX' },
+    DR: { suit: null, rank: 100, special: 'DRAGON' },
+    DG: { suit: null, rank: 0, special: 'DOG' },
+  };
+  const parse = (code: string): Card => SPECIALS[code] ?? n(SUITS[code[0]], Number(code.slice(1)));
+  // 주소를 글자 그대로 `new URL('…', import.meta.url)` 에 쓰면 Vite 가 자원 주소로 바꿔 버린다 — 함수로 감싼다.
+  const here = (relative: string) => new URL(relative, import.meta.url);
+  const file = here('../../../../server/src/test/resources/tichu/hand-cases.txt');
+  const lines = (readFileSync as unknown as (p: URL, enc: string) => string)(file, 'utf8')
+    .split('\n')
+    .filter((line) => line.trim() !== '' && !line.startsWith('#'));
+
+  it.each(lines)('%s', (line) => {
+    const [left, expected] = line.split(' => ');
+    const cards = left.split(' ').map(parse);
+    const hand = analyzeHand(cards);
+    expect(hand ? `${hand.type} ${hand.rank}` : 'NONE').toBe(expected);
+    // 먼저 낼 차례면 서버가 받는 조합은 모두 [내기]가 켜진다.
+    expect(isSelectionPlayable(cards, null)).toBe(expected !== 'NONE');
+  });
+
+  it('봉황 조합도 이름이 나온다', () => {
+    const label = (codes: string) => comboLabel(codes.split(' ').map(parse));
+    expect(label('PH J5 S7 P8 T9')).toBe('스트레이트9');
+    expect(label('PH J5 S6 P7 T8')).toBe('스트레이트9');
+    expect(label('PH J5 S5 J9 S9')).toBe('풀하우스9');
+    expect(label('PH J5 S5 J6')).toBe('연속 페어6');
+  });
+
+  it('바닥 패를 따라 낼 때 봉황이 채운 숫자로 견준다', () => {
+    const cards = 'PH J5 S6 P7 T8'.split(' ').map(parse); // 9 까지
+    expect(isSelectionPlayable(cards, hand('STRAIGHT', 8, 5))).toBe(true);
+    expect(isSelectionPlayable(cards, hand('STRAIGHT', 9, 5))).toBe(false);
   });
 });
