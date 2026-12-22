@@ -42,6 +42,21 @@ test('게스트로 바로 들어가면 허브가 보인다', async () => {
   await expect(page.getByRole('dialog')).toBeHidden();
 });
 
+// D-390 — 낮은 휴대폰 화면에서 목록 위쪽 게임이 화면 밖으로 나가 고를 수 없었다(목록 높이가 남은 자리보다 컸다).
+test('낮은 휴대폰 화면에서도 게임 선택 목록이 화면 안에 있다', async () => {
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.getByRole('button', { name: '새 방 만들기' }).click();
+  await page.getByRole('dialog').getByRole('combobox', { name: '게임 선택' }).click();
+  const list = (await page.getByRole('listbox').boundingBox())!;
+  expect(list.y).toBeGreaterThanOrEqual(0);
+  expect(list.y + list.height).toBeLessThanOrEqual(640);
+  await page.getByRole('option').first().click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  if (viewport) await page.setViewportSize(viewport);
+});
+
 const GAMES = [
   { id: 'ONE_CARD', name: '원카드', board: '.oc-table' },
   // D-207 — 표시 이름은 얏추(코드 이름 YACHT).

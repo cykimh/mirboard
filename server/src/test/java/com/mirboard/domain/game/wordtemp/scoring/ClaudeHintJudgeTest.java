@@ -1,7 +1,10 @@
 package com.mirboard.domain.game.wordtemp.scoring;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.anthropic.models.beta.messages.BetaStopReason;
 import com.anthropic.models.beta.messages.BetaTextBlockParam;
 import com.anthropic.models.beta.messages.MessageCreateParams;
 import com.mirboard.domain.game.wordtemp.words.AnswerEntry;
@@ -18,7 +21,7 @@ class ClaudeHintJudgeTest {
     private static final AnswerEntry PIANO = new AnswerEntry("피아노", "instrument", "건반을 눌러 소리를 내는 큰 악기",
             List.of());
 
-    private final ClaudeHintJudge judge = new ClaudeHintJudge("test-key-not-used", "claude-sonnet-5-5", "score-v3",
+    private final ClaudeHintJudge judge = new ClaudeHintJudge("test-key-not-used", "claude-sonnet-5-6", "score-v3",
             Duration.ofSeconds(5));
 
     @Test
@@ -39,7 +42,18 @@ class ClaudeHintJudgeTest {
         assertThat(params.messages()).hasSize(1);
         String user = params.messages().get(0).content().orElseThrow().asString();
         assertThat(user).isEqualTo("{\"answer\":\"피아노\",\"gloss\":\"건반을 눌러 소리를 내는 큰 악기\",\"hint\":\"쇼팽\"}");
-        assertThat(params.model().asString()).isEqualTo("claude-sonnet-5-5");
+        assertThat(params.model().asString()).isEqualTo("claude-sonnet-5-6");
+    }
+
+    /** D-391 — 답을 읽기 전에 끝난 까닭부터 본다. 5.6 은 스키마를 못 맞추면 200 에 {@code schema_enforcement_failed} 로 끝난다. */
+    @Test
+    void only_a_finished_answer_is_read() {
+        assertThatCode(() -> ClaudeHintJudge.requireFinished(BetaStopReason.END_TURN)).doesNotThrowAnyException();
+        for (BetaStopReason stop : List.of(BetaStopReason.REFUSAL, BetaStopReason.MAX_TOKENS,
+                BetaStopReason.of("schema_enforcement_failed"))) {
+            assertThatThrownBy(() -> ClaudeHintJudge.requireFinished(stop)).as(stop.asString())
+                    .isInstanceOf(HintJudge.JudgeException.class);
+        }
     }
 
     @Test

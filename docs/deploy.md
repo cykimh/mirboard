@@ -372,7 +372,7 @@ FINISHED 전이·대기실 복귀). 대신 Sentry 에 ERROR 가 남는다 —
 | --- | --- | --- |
 | 끄기 스위치 | `fly.toml [env]` `MIRBOARD_WORD_TEMP_LIVE_SCORING` | `"true"`(저장소에 들어 있다). 코드 기본값은 false — 로컬·테스트는 호출 0 |
 | API 키 | **Fly 시크릿** `ANTHROPIC_API_KEY` | 운영자가 넣는다. 저장소·로그·문서에 값을 남기지 않는다 |
-| 모델 | `MIRBOARD_WORD_TEMP_MODEL`(선택) | 기본 `claude-sonnet-5-5`. 바꾸면 캐시 키가 갈려 새로 매긴다 |
+| 모델 | `MIRBOARD_WORD_TEMP_MODEL`(선택) | 기본 `claude-sonnet-5-6`(D-391). 바꾸면 캐시 키가 갈려 새로 매긴다 |
 | 하루 상한 | `MIRBOARD_WORD_TEMP_DAILY_CAP`(선택) | 기본 600회(Asia/Seoul 하루, 최악 약 $1.3) — 닿으면 그날 새 낱말은 표만으로(이미 매긴 낱말은 계속, D-325) |
 
 ```bash

@@ -67,7 +67,7 @@ class WordTempGameDefinitionTest {
         Properties props = yaml.getObject();
         assertThat(props.getProperty("mirboard.wordtemp.status")).isEqualTo("${MIRBOARD_WORD_TEMP_STATUS:AVAILABLE}");
         assertThat(props.getProperty("mirboard.wordtemp.time-scale")).isEqualTo("1.0");
-        assertThat(props.getProperty("mirboard.wordtemp.model")).isEqualTo("${MIRBOARD_WORD_TEMP_MODEL:claude-sonnet-5-5}");
+        assertThat(props.getProperty("mirboard.wordtemp.model")).isEqualTo("${MIRBOARD_WORD_TEMP_MODEL:claude-sonnet-5-6}");
         assertThat(props.getProperty("mirboard.wordtemp.live-scoring.enabled"))
                 .isEqualTo("${MIRBOARD_WORD_TEMP_LIVE_SCORING:false}");
         assertThat(props.getProperty("mirboard.wordtemp.live-scoring.api-key")).isEqualTo("${ANTHROPIC_API_KEY:}");

@@ -28,6 +28,10 @@ public class RoomActionLock {
     private static final int WAIT_RETRIES = 30;
     private static final long WAIT_RETRY_MILLIS = 100L;
 
+    /** {@link #acquireForAction} 의 기다림 상한과 다시 묻는 간격(D-390). */
+    static final Duration ACTION_WAIT = Duration.ofMillis(500);
+    private static final long ACTION_RETRY_MILLIS = 15L;
+
     private static final DefaultRedisScript<Long> RELEASE_SCRIPT = releaseScript();
 
     private final StringRedisTemplate redis;
@@ -49,9 +53,29 @@ public class RoomActionLock {
     }
 
     /**
+     * 사람의 게임 액션(STOMP)의 획득 — 앞 액션은 새 상태를 방송한 <b>뒤에</b> 락을 푸므로, 방송을 보고 바로 둔 수가 그 틈에 온다.
+     * 돌려보내지 않고 최대 {@link #ACTION_WAIT} 기다린다(D-390). 못 잡으면 호출부가 BUSY 로 거절한다.
+     */
+    public boolean acquireForAction(String roomId) {
+        long deadline = System.nanoTime() + ACTION_WAIT.toNanos();
+        while (!tryAcquire(roomId)) {
+            if (System.nanoTime() >= deadline) {
+                return false;
+            }
+            try {
+                Thread.sleep(ACTION_RETRY_MILLIS);
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * 기다려서라도 잡아야 하는 쪽(탈주 확정·강제 종료)의 획득 — 액션 1건이 끝날 때까지 짧게
-     * 재시도한다(최대 약 3초, 락 TTL 2초보다 길다). 액션 경로(STOMP·봇·타임아웃)는 기다리지 않고
-     * {@link #tryAcquire} 로 BUSY/재스케줄한다.
+     * 재시도한다(최대 약 3초, 락 TTL 2초보다 길다). 봇·타임아웃은 기다리지 않고 {@link #tryAcquire} 로
+     * 재스케줄하고, 사람의 액션은 {@link #acquireForAction} 이다.
      *
      * @return 잡았으면 true. 인터럽트·재시도 소진이면 false
      */

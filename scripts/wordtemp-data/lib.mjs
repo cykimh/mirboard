@@ -13,7 +13,7 @@ export const DATA = path.join(ROOT, 'data');
 export const CACHE = path.join(ROOT, 'cache');
 export const RESOURCES = path.resolve(ROOT, '../../server/src/main/resources/wordtemp');
 
-export const MODEL = 'claude-sonnet-5-5'; // 사용자 결정(D-312) — 표와 실시간이 같은 모델
+export const MODEL = 'claude-sonnet-5-5'; // 표 v2 를 매긴 모델(D-312). 실시간 채점은 D-391 부터 Sonnet 5.6 — 표를 다시 만들 때 함께 정한다
 export const EFFORT = 'low';
 export const PROMPT_VERSION = 'score-v3'; // D-322 — v1 표는 score-v1(cache/score.jsonl·data/scores-v1.tsv.gz 에 남아 있다)
 export const TABLE_VERSION = 'v2';

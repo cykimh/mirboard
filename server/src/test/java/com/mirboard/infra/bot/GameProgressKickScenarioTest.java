@@ -169,6 +169,7 @@ class GameProgressKickScenarioTest {
         when(generations.bump(ROOM)).thenAnswer(i -> gen.incrementAndGet());
 
         when(lock.tryAcquire(ROOM)).thenAnswer(i -> locked.compareAndSet(false, true));
+        when(lock.acquireForAction(ROOM)).thenAnswer(i -> locked.compareAndSet(false, true));
         when(lock.acquireWaiting(ROOM)).thenAnswer(i -> locked.compareAndSet(false, true));
         doAnswer(i -> {
             locked.set(false);

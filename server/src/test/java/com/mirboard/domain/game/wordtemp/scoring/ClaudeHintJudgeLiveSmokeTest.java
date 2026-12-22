@@ -32,7 +32,7 @@ class ClaudeHintJudgeLiveSmokeTest {
             "건반을 눌러 줄을 때려 소리를 내는 큰 건반 악기", List.of());
 
     private final ClaudeHintJudge judge = new ClaudeHintJudge(System.getenv("ANTHROPIC_API_KEY"),
-            System.getenv().getOrDefault("MIRBOARD_WORD_TEMP_MODEL", "claude-sonnet-5-5"), "score-v3",
+            System.getenv().getOrDefault("MIRBOARD_WORD_TEMP_MODEL", "claude-sonnet-5-6"), "score-v3",
             Duration.ofSeconds(5));
 
     private Verdict ask(String hint) {
