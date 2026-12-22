@@ -675,7 +675,7 @@ export function YutMadangTable({
             nak={lastThrow?.nak ?? false}
             shakePower={press.current?.shaking ? pressPower : undefined}
           />
-          <div className="ym-results" aria-label="남은 결과">
+          <div className="ym-results" role="group" aria-label="남은 결과">
             {(turn?.results ?? []).map((r, i) => (
               <span key={`${r}-${i}`} className={`ym-result ym-result-${r.toLowerCase()}`}>
                 {RESULT_NAME[r]}

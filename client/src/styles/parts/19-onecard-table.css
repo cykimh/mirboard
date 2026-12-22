@@ -862,7 +862,7 @@ button.oc-card {
 }
 
 .oc-draw {
-  background: #7a6bd0;
+  background: #6f60c6;
 }
 
 /* D-132 — "먹기"는 공격 누적이면 여러 장을 먹는 되돌릴 수 없는 동작이다. 엄지로 "내기"를 누르려다 "먹기"를 누르지 않게
@@ -1057,7 +1057,7 @@ button.oc-card {
 }
 
 .oc-draw:hover:not(:disabled) {
-  background: #7a6bd0;
+  background: #6f60c6;
 }
 
 .oc-race-call:hover:not(:disabled) {
@@ -1360,6 +1360,11 @@ button.oc-pile-draw {
   --oc-accent-3: #ffc94d;
   --oc-accent-4: #b388ff;
   --oc-accent-5: #2fe0d8;
+}
+
+/* D-392 — 네온 좌석 색은 밝아서 "차례" 꼬리표의 흰 글자가 읽히지 않았다(1.6:1). 짙은 글자로(6:1 이상). */
+.oc-theme-neon .oc-seat > .oc-seat-now {
+  color: #10131f;
 }
 
 /* 라이트 — 파스텔 파티. 카드 면은 밝은 종이색, 무늬 색은 한 톤 짙게(대비). */

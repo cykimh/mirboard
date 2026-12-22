@@ -487,6 +487,14 @@ button.sk-card {
 
 .sk-hand-cards {
   min-height: 96px;
+  /* 카드 한 장의 폭(공용 .card-chip) — 17 이 폭마다 같이 바꾼다. */
+  --sk-hand-card: 62px;
+}
+
+/* D-392 — 손패는 한 줄에 다 들어온다. 자리가 넉넉하면 6px 띄우고, 모자라면(휴대폰 7장부터) 그만큼 겹친다 — 예전엔 줄바꿈도 겹침도 없어
+   양 끝 카드가 화면 밖으로 나갔다. `--sk-hand-n` 은 장수(게임판이 단다). */
+.sk-hand .sk-hand-cards.overlap > * + * {
+  margin-left: min(6px, calc((100% - var(--sk-hand-n, 1) * var(--sk-hand-card)) / (var(--sk-hand-n, 2) - 1)));
 }
 
 .sk-hand-empty {

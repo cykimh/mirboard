@@ -46,7 +46,7 @@ export function SkullHandPanel({
 
   return (
     <section className="my-hand sk-hand" aria-label="내 손패">
-      <div className="hand-cards overlap sk-hand-cards">
+      <div className="hand-cards overlap sk-hand-cards" style={{ ['--sk-hand-n' as string]: hand.length }}>
         {hand.map((card, i) => (
           <SkullCardChip
             key={i}

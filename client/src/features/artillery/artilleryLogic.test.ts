@@ -158,7 +158,12 @@ describe('조작 계산', () => {
     expect(uiBoost(1.2).unit).toBe(1);
     expect(uiBoost(0.53).label).toBeGreaterThan(20);
     expect(uiBoost(0.53).unit).toBeCloseTo(1.415, 2);
-    expect(canvasLabel('guest-seq8qe4j', false, true)).toBe('guest…');
+    // D-392 — 폭으로 자른다: 봇·짧은 별명은 온전히, 손님은 `guest-` 를 떼고
+    expect(canvasLabel('guest-seq8qe4j', false, true)).toBe('seq8qe4j');
+    expect(canvasLabel('bot_north', false, true)).toBe('bot_north');
+    expect(canvasLabel('여섯글자이름', false, true)).toBe('여섯글자이름');
+    expect(canvasLabel('일곱글자별명임', false, true)).toBe('일곱글자별…');
+    expect(canvasLabel('guest-seq8qe4j', false, false)).toBe('guest-seq8q…');
     expect(canvasLabel('guest-seq8qe4j', true, true)).toBe('나');
     expect(canvasLabel('보라', true, false)).toBe('보라 (나)');
   });
