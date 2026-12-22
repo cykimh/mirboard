@@ -89,6 +89,10 @@ export type TableCue =
   | 'piece.finish'
   | 'card.use'
   | 'bok.open'
+  // 티츄(D-394) — 폭탄 둘(이름은 운영자 소리 칸 `tichu.sfx.bomb`·`straight-flush` 와 같다)과 티츄·그랜드 티츄 선언 인장.
+  | 'bomb'
+  | 'straight-flush'
+  | 'declare.stamp'
   // 대기실(D-333) — 누가 들어왔다(톡 튀는 두 음), 카운트다운 끝 "시작!". 판 끝(D-331) — 계급 상승 팡파르.
   | 'lobby.join'
   | 'lobby.go'
@@ -102,7 +106,7 @@ export interface TableCueCall {
   count?: number;
   /**
    * `card.attack` — 세기 1~3. `star.line` — 새로 이어진 줄 수 1~3. `temp.scored`·`temp.reveal`·`temp.pass` — 온도 0~100(높을수록 높은 음).
-   * `temp.setter`·`temp.attempt` — 차수 1~5(높을수록 높은 음). `yut.land` — 윷 결과 0~5(빽도·도·개·걸·윷·모 — {@link YUT_LAND_LEVEL}).
+   * `declare.stamp` — 티츄 1·그랜드 티츄 2. `temp.setter`·`temp.attempt` — 차수 1~5(높을수록 높은 음). `yut.land` — 윷 결과 0~5(빽도·도·개·걸·윷·모 — {@link YUT_LAND_LEVEL}).
    */
   level?: number;
   /** 이만큼 뒤에 울린다(초). */
@@ -202,6 +206,13 @@ function gongKkwaeng(ctx: AudioContext, at: number, peak: number, dur: number) {
   [1, 1.48, 2.09, 2.83].forEach((r, i) =>
     tone(ctx, { f: 1150 * r * 1.03, to: 1150 * r, glide: 0.05, at, dur: dur * (1 - i * 0.15), peak: peak * (1 - i * 0.2) }),
   );
+}
+
+/** 티츄 폭탄의 "쿠웅!"(D-394) — 낮은 사인 두 겹 + 터지는 순간의 세모파. 잡음 없이 크기는 음마다 0.3 아래. */
+function boom(ctx: AudioContext, at: number, g: number) {
+  tone(ctx, { f: 190, to: 48, glide: 0.2, at, dur: 0.6, peak: 0.29 * g });
+  tone(ctx, { f: 95, to: 40, glide: 0.25, at, dur: 0.5, peak: 0.22 * g });
+  tone(ctx, { f: 520, to: 110, glide: 0.09, at, dur: 0.18, peak: 0.24 * g, type: 'triangle' });
 }
 
 /** 던질 때마다 가락 소리가 조금씩 다르게(±4%). */
@@ -628,6 +639,28 @@ const RECIPES: Record<TableCue, Recipe> = {
     const len = plucks(ctx, t + 0.05, [783.99, 1046.5, 1318.51], 0.07, 0.1, 0.14 * g, 0.26);
     tone(ctx, { f: 2093, at: t + 0.19, dur: 0.24, peak: 0.04 * g });
     return 0.05 + len;
+  },
+  // ── 티츄(D-394) ──
+  // 폭탄 — "쿠웅!" 둥글게 내려앉는 두 겹의 낮은 몸통 + 터지는 순간의 중간 음(휴대폰 스피커로도 들리게) + 튀어 오르는 파편 방울 셋.
+  bomb: (ctx, t, g) => {
+    boom(ctx, t, g);
+    [880, 1174.66, 1567.98].forEach((f, i) => pop(ctx, t + 0.16 + i * 0.07, f, (0.11 - i * 0.02) * g, 0.07));
+    return 0.62;
+  },
+  // 스트레이트 플러시 폭탄 — 다섯 장이 차르륵 타고 올라간 뒤 "쿠웅!", 위에서 별 가루.
+  'straight-flush': (ctx, t, g) => {
+    plucks(ctx, t, [523.25, 659.25, 783.99, 987.77, 1174.66], 0.045, 0.07, 0.13 * g, 0.1);
+    boom(ctx, t + 0.24, g);
+    [1567.98, 1975.53, 2349.32, 3135.96].forEach((f, i) => tone(ctx, { f, at: t + 0.36 + i * 0.075, dur: 0.24, peak: 0.055 * g }));
+    return 0.9;
+  },
+  // 선언 인장 — 붉은 도장이 "쿵—" 찍히고 맑은 두 음(그랜드는 한 옥타브 위까지 네 음).
+  'declare.stamp': (ctx, t, g, call) => {
+    const grand = (call.level ?? 1) >= 2;
+    tone(ctx, { f: 240, to: 105, glide: 0.07, at: t, dur: 0.24, peak: 0.26 * g });
+    tone(ctx, { f: 520, to: 260, at: t, dur: 0.05, peak: 0.12 * g, type: 'triangle' });
+    const notes = grand ? [587.33, 880, 1174.66, 1760] : [587.33, 880];
+    return 0.1 + plucks(ctx, t + 0.1, notes, 0.08, 0.12, 0.16 * g, 0.36);
   },
 };
 

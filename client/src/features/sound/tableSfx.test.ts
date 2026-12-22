@@ -44,6 +44,9 @@ const ALL_CUES: TableCue[] = [
   'piece.finish',
   'card.use',
   'bok.open',
+  'bomb',
+  'straight-flush',
+  'declare.stamp',
 ];
 
 async function fresh() {

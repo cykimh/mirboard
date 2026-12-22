@@ -41,6 +41,7 @@ const GAMES = [
   game('OMOK', '오목'),
   game('TICHU', '티츄'),
   game('DAMBADUK', '담바둑'),
+  game('NO_SLOTS', '소리 칸 없는 게임'), // 실제 게임은 칸이 생길 수 있어 가짜로
   game('STAR_SQUARE', '별자리 수판'),
   game('WORD_TEMP', '낱말 온도'),
 ];
@@ -152,8 +153,9 @@ describe('AdminSoundsPage (D-265)', () => {
     expect(within(common).queryByRole('list', { name: /음성$/ })).toBeNull();
     expect(within(common).getByTestId('sound-common.sfx.turn')).toHaveTextContent('내 차례 알림');
 
-    // 칸이 없는 게임도 영역은 보인다.
-    expect(screen.getByTestId('sound-section-skullking')).toHaveTextContent('아직 올릴 소리 칸이 없어요');
+    // 스컬킹도 칸이 생겼다(D-394). 칸이 없는 게임도 영역은 보인다.
+    expect(within(screen.getByTestId('sound-section-skullking')).getByRole('list', { name: '스컬킹 효과음' })).toBeInTheDocument();
+    expect(screen.getByTestId('sound-section-noslots')).toHaveTextContent('아직 올릴 소리 칸이 없어요');
   });
 
   it('빈 효과음 칸 듣기는 기본 합성음, 합성 큐가 아닌 칸은 게임에서만 — 올린 칸은 그 파일', async () => {

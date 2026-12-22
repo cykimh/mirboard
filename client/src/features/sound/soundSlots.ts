@@ -4,7 +4,7 @@
  *
  * 키 = `<소속>.sfx.<소리 id>`. 소속은 게임 id 를 소문자로·밑줄을 뺀 것(`YUT_MADANG` → `yutmadang`, {@link gameSoundPrefix})이거나
  * 게임 무관 공용 {@link COMMON_SOUND_PREFIX}. 소리 id 는 그 소리를 내는 공용 경로의 이름이다 — `tableSfx` 의 큐(`'yut.land'`)이거나
- * `useSfx` 의 합성 함수 몫(`turn`·`roll`·`stone.slam`·`five`·`bomb`·`straight-flush`). 재생할 때는 지금 방의 게임 칸 → 공용 칸 순서로 찾는다.
+ * `useSfx` 의 합성 함수 몫(`turn`·`roll`·`stone.slam`·`five`). 재생할 때는 지금 방의 게임 칸 → 공용 칸 순서로 찾는다.
  *
  * 키 목록은 서버 허용 목록(`SoundClipKey`)과 같아야 한다(`voiceClips.test` 가 원문과 대조). 칸은 **실제로 울리는 소리만** 둔다 —
  * 새 칸을 더하면 그 id 를 내는 코드가 있는지 확인할 것.
@@ -55,6 +55,17 @@ export const SFX_SLOTS: readonly SfxSlot[] = [
   // ── 티츄 ──
   { key: 'tichu.sfx.bomb', label: '폭탄', description: '폭탄(포카드)이 나왔을 때' },
   { key: 'tichu.sfx.straight-flush', label: '스트레이트 플러시', description: '스트레이트 플러시 폭탄이 나왔을 때' },
+  { key: 'tichu.sfx.declare.stamp', label: '티츄 선언', description: '누군가 티츄·그랜드 티츄를 선언할 때' },
+  { key: 'tichu.sfx.card.play', label: '카드 내기', description: '카드를 낼 때(남의 것은 작게)' },
+  { key: 'tichu.sfx.stone.slide', label: '트릭 가져감', description: '가운데 카드가 가져간 사람에게 쓸려 갈 때' },
+  // ── 스컬킹 ──
+  { key: 'skullking.sfx.card.play', label: '카드 내기', description: '숫자 카드를 낼 때(남의 것은 작게)' },
+  { key: 'skullking.sfx.card.attack', label: '스컬킹·해적', description: '스컬킹이나 해적을 낼 때' },
+  { key: 'skullking.sfx.card.suit', label: '인어', description: '인어를 낼 때' },
+  { key: 'skullking.sfx.score.commit', label: '트릭 땄을 때', description: '내가 트릭을 가져갈 때' },
+  { key: 'skullking.sfx.score.bonus', label: '포획 보너스', description: '해적·인어·스컬킹을 잡고 트릭을 가져갈 때' },
+  { key: 'skullking.sfx.temp.correct', label: '예측 성공', description: '라운드가 끝나고 내 예측이 맞았을 때' },
+  { key: 'skullking.sfx.temp.wrong', label: '예측 실패', description: '라운드가 끝나고 내 예측이 틀렸을 때' },
   // ── 담바둑 ──
   { key: 'dambaduk.sfx.stone.place', label: '돌 놓기', description: '처음 돌을 놓을 때' },
   { key: 'dambaduk.sfx.stone.slide', label: '돌 옮기기', description: '돌이 판 위를 미끄러져 갈 때' },

@@ -24,6 +24,12 @@ export function captureBonus(cards: PlayedCardView[], winnerSeat: number): numbe
   return 0;
 }
 
+/**
+ * D-394 — 라운드의 마지막 트릭을 더 보여 주는 시간(ms). 트릭 정산 연출(왕관·끌려가기·포획 보너스 ≤ 1.2초)이 끝나는 만큼이다. 서버는 이미
+ * 다음 라운드 예측을 받고 있으므로 길게 잡지 않는다. 판 끝 결과 카드도 같은 시간 뒤에 뜬다.
+ */
+export const SKULL_ROUND_HOLD_MS = 1200;
+
 /** 예측 공개 양피지가 떠 있는 시간(ms). CSS `sk-fx-reveal` 애니메이션 길이와 같다. */
 export const BID_REVEAL_MS = 2200;
 

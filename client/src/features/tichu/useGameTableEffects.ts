@@ -2,7 +2,7 @@ import { motionReduced } from '@/features/theme/cardAnimStore';
 import { useEffect, useRef, useState } from 'react';
 import type { Card, Hand } from '@/types/tichu';
 import { cardKey } from '@/types/tichu';
-import type { EffectKind, EffectTone } from './effectStore';
+import type { EffectKind } from './effectStore';
 import type { TichuRoomState } from './tichuStore';
 import { viewPosOf } from './seatView';
 
@@ -22,8 +22,9 @@ interface UseGameTableEffectsArgs {
   mySeat: number;
   myTeam: 'A' | 'B';
   myTurn: boolean;
+  /** 결과 카드가 뜬 뒤에만 값(D-394 — 그 전에는 마지막 패를 보여 주는 중이라 null). */
   matchEnded: TichuRoomState['matchEnded'];
-  triggerEffect: (kind: EffectKind, text?: string, tone?: EffectTone) => void;
+  triggerEffect: (kind: EffectKind) => void;
   playChime: () => void;
   cardAnimEnabled: boolean;
   currentTop: Hand | null;
@@ -63,15 +64,11 @@ export function useGameTableEffects({
   passCardsBySlot,
   sendAction,
 }: UseGameTableEffectsArgs) {
-  // 매치 종료 시 연출 1회 트리거. mySeat 으로 승/패/관전(중립) 분기 — 패배 시 트로피
-  // 축하가 아니라 차분한 muted 연출(EffectsOverlay 가 tone 으로 렌더).
+  // 판 끝 축하 — 이겼거나 관전자면 결과 카드와 함께 한 번. 졌으면 아무것도 없다(D-394 — 승패는 카드 제목이 말한다).
   useEffect(() => {
     if (!matchEnded) return;
-    const won = mySeat >= 0 ? matchEnded.winningTeam === myTeam : null;
-    const text =
-      won === null ? `Team ${matchEnded.winningTeam} 승리` : won ? '🏆 승리!' : '아쉽게 패배';
-    const tone = won === null ? 'neutral' : won ? 'win' : 'lose';
-    triggerEffect('MATCH_VICTORY', text, tone);
+    if (mySeat >= 0 && matchEnded.winningTeam !== myTeam) return;
+    triggerEffect('MATCH_VICTORY');
   }, [matchEnded, myTeam, mySeat, triggerEffect]);
 
   // P3(9) — 내 차례 진입(상승엣지)에 합성음 + 펄스 배지 1회.

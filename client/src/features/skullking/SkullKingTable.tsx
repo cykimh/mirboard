@@ -2,7 +2,7 @@ import type { Tier } from '@/api/users';
 import { GameEndedNote } from '@/components/game/MatchEndCard';
 import { GameHeaderTitle, SpectatingBadge } from '@/components/game/GameHeaderBadges';
 import { TierBadge } from '@/components/TierBadge';
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuthStore } from '@/features/auth/authStore';
 import { useStompRoom } from '@/ws/useStompRoom';
 import { ReconnectBanner } from '@/components/ReconnectBanner';
@@ -11,6 +11,11 @@ import { GameMenu } from '@/components/GameMenu';
 import { RoomChat } from '@/features/chat/RoomChat';
 import { useRoomChatStore } from '@/features/chat/roomChatStore';
 import { skullkingRoomSink } from './skullkingRoomSink';
+import { useLinger } from '@/components/game/useLinger';
+import { useEndHold } from '@/components/game/useEndHold';
+import { matchOutcomeCue } from '@/components/game/matchEnd';
+import { playTableSfx } from '@/features/sound/tableSfx';
+import { useSfx } from '@/features/sound/useSfx';
 import { bidsRevealed, lastRoundResult, useSkullKingStore } from './skullkingStore';
 import { tableLayout, type TableSide } from '@/components/seatOrder';
 import { leadSuitOf, nextTurnSeat, seatAccent, seatMinWidth } from './seatLayout';
@@ -19,7 +24,7 @@ import { SkullTrickRow } from './SkullTrickRow';
 import { SkullCardChip } from './SkullCardChip';
 import { SkullHandPanel } from './SkullHandPanel';
 import { BidPanel } from './BidPanel';
-import { SkullMatchEndPanel, SkullRoundResultPanel } from './SkullScorePanels';
+import { SkullMatchEndPanel, SkullRoundResultPanel, skullMatchEndView } from './SkullScorePanels';
 import { SkullRoundHistoryModal } from './SkullRoundHistoryModal';
 import { TutorialDialog } from '@/features/tutorial/TutorialDialog';
 import { useTutorialGate } from '@/features/tutorial/useTutorialGate';
@@ -28,7 +33,7 @@ import { useTurnTitleAlert } from '@/features/notify/useTurnTitleAlert';
 import { useSeatChatLines } from '@/features/chat/useSeatChatLines';
 import { SKULL_KING_TUTORIAL } from './tutorial/skullkingTutorial';
 import { cabinTheme, skThemeClass } from './skullKingTheme';
-import { useBidReveal } from './skullFx';
+import { SKULL_ROUND_HOLD_MS, useBidReveal } from './skullFx';
 
 interface Props {
   roomId: string;
@@ -101,7 +106,20 @@ export function SkullKingTable({
   // D-121 — 게임판에서는 수동으로만 연다(자동 노출 없음). 입찰·턴 타이머가 계속 흐른다.
   const rules = useTutorialGate(SKULL_KING_TUTORIAL.seenKey, false);
 
-  const s = useSkullKingStore();
+  const live = useSkullKingStore();
+  // D-394 — 라운드의 마지막 트릭. 스토어(서버 상태)는 이미 다음 라운드지만 잠깐 동안 지난 모습을 그린다. 그동안 차례도 입력도 없다.
+  // 판이 끝났으면 결과 카드 뒤 판에도 그 트릭을 남긴다(손패·점수는 최종값 그대로).
+  const held = useLinger(live.roundTail, SKULL_ROUND_HOLD_MS);
+  const endTail = live.matchEnded && live.roundTail?.roundNumber === live.roundNumber ? live.roundTail : null;
+  const s = useMemo(() => {
+    if (held) {
+      const { roundNumber, handSize, settled, seats, cumulativeScores } = held;
+      const past = { roundNumber, handSize, settledTrick: settled, seats, cumulativeScores };
+      return { ...live, ...past, phase: 'PLAYING' as const, trick: [], hand: [], currentTurnSeat: -1 };
+    }
+    return endTail ? { ...live, phase: 'PLAYING' as const, trick: [], settledTrick: endTail.settled } : live;
+  }, [live, held, endTail]);
+  const { muted, toggleMute, playChime } = useSfx();
   const revealed = bidsRevealed(s);
   const seatCount = s.seats.length || playerIds.length;
   const mySeat = spectator ? -1 : s.mySeat;
@@ -124,6 +142,28 @@ export function SkullKingTable({
     settled.cards[settled.cards.length - 1]?.seat === turnSeat && // .at() 은 iOS 15.4 미만에 없다(빌드가 보완하지 않음)
     settled.winnerSeat !== turnSeat;
   const nextSeat = awaitingLead ? -1 : nextTurnSeat(turnSeat, seatCount, s.trick.length);
+
+  // D-394 — 내 차례 알림(다른 게임과 같은 소리).
+  const wasMyTurn = useRef(myTurn);
+  useEffect(() => {
+    if (myTurn && !wasMyTurn.current) playChime();
+    wasMyTurn.current = myTurn;
+  }, [myTurn, playChime]);
+
+  // D-394 — 판 끝: 마지막 트릭을 보인 뒤 결과 카드, 그 박자에 승패음 하나(공용 표). 붙잡을 트릭이 없으면(탈주) 바로.
+  const endShown = useEndHold(live.matchEnded !== null, held ? SKULL_ROUND_HOLD_MS : 0, live.matchEndedFresh);
+  const cuedMatch = useRef<unknown>(null);
+  useEffect(() => {
+    const match = live.matchEnded;
+    // 마운트 직후의 렌더는 지난 판의 값을 들고 있을 수 있다(스토어는 첫 effect 에서 비운다) — 지금 값과 같을 때만.
+    if (!endShown || !match || !live.matchEndedFresh || cuedMatch.current === match) return;
+    if (useSkullKingStore.getState().matchEnded !== match) return;
+    cuedMatch.current = match;
+    const view = skullMatchEndView(match, mySeat, live.desertedSeats);
+    const cue = matchOutcomeCue(view);
+    if (cue) playTableSfx(cue);
+    else if (view.spectator) playTableSfx('match.win', { gain: 0.8 });
+  }, [endShown, live.matchEnded, live.matchEndedFresh, live.desertedSeats, mySeat]);
 
   // D-231 — 연출 전용 파생값(화면만). 방금 끝난 트릭의 승자(다음 카드가 나오면 사라진다)·예측 공개 순간·좌석이 앉은 쪽.
   const wonSeat = s.phase === 'PLAYING' && s.trick.length === 0 && settled ? settled.winnerSeat : -1;
@@ -261,6 +301,7 @@ export function SkullKingTable({
               connected ? '연결됨' : '연결 끊김',
             ]}
             onRules={rules.show}
+            sound={{ muted, onToggle: toggleMute }}
             views={[{ key: 'history', label: '점수표', onSelect: () => setHistoryOpen(true) }]}
             voice={voice}
             onAbort={onAbort && !roomFinished ? onAbort : undefined}
@@ -320,7 +361,7 @@ export function SkullKingTable({
         {bottomSeat !== null && <div className="sk-felt-bottom">{seatAt(bottomSeat, 'bottom', 0)}</div>}
       </div>
 
-      {s.matchEnded && (
+      {endShown && s.matchEnded && (
         <SkullMatchEndPanel
           match={s.matchEnded}
           mySeat={mySeat}
@@ -335,7 +376,7 @@ export function SkullKingTable({
 
       {/* D-120 — 방은 끝났는데 매치 결과가 없다: 호스트 강제 종료이거나, MATCH_ENDED 가
           도착하기 직전의 찰나다. */}
-      {roomFinished && !s.matchEnded && (
+      {roomFinished && !s.matchEnded && !held && (
         <GameEndedNote className="sk-match-end sk-finished-note" onExit={onExit ? exit : undefined} />
       )}
 

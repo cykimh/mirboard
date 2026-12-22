@@ -1,13 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { playSfxFile } from './sfxFiles';
 
-export type SfxKey = 'bomb' | 'straight-flush';
-
-const SFX_URL: Record<SfxKey, string> = {
-  bomb: '/sfx/bomb.mp3',
-  'straight-flush': '/sfx/straight-flush.mp3',
-};
-
 const MUTE_KEY = 'mirboard.sfxMuted';
 
 /**
@@ -171,13 +164,8 @@ function shimmer(ctx: AudioContext, freq: number, start: number, dur: number, pe
 }
 
 /**
- * Phase 8G — 효과음 재생 hook. mp3 자산은 `/client/public/sfx/` 에 있어야 하며,
- * 없으면 silent fail (onerror). mute 토글은 localStorage 영속화.
- *
- * 브라우저 자동재생 정책 우회: 첫 사용자 클릭이 발생한 이후에만 새 Audio() 가
- * 재생됨. 보장은 useEffect 의 user-gesture-ack 가 아니라 호출 시점이 click 의
- * 직계 후속이라는 점 — applyEvent → trigger → useEffect → play 는 STOMP 수신
- * 이라 자동재생 차단 가능. play() 의 promise 실패는 무시.
+ * 게임판의 합성음 묶음(내 차례 알림·얏추·오목) + 음소거 토글(localStorage 영속). 판 위 일반 동작 소리는 `tableSfx` 가 맡는다 —
+ * 티츄 폭탄도 D-394 부터 그쪽 합성음이다(예전 `/sfx/*.mp3` 는 파일이 저장소에 없어 늘 무음이었다).
  */
 export function useSfx() {
   const [muted, setMuted] = useState<boolean>(() => {
@@ -188,21 +176,6 @@ export function useSfx() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     window.localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
-  }, [muted]);
-
-  const play = useCallback((key: SfxKey) => {
-    if (muted) return;
-    // D-372 — 운영자가 올린 파일(티츄 폭탄 칸 등)이 있으면 그것을.
-    if (playSfxFile(key) !== null) return;
-    try {
-      const audio = new Audio(SFX_URL[key]);
-      audio.volume = 0.75;
-      audio.play().catch(() => {
-        // 자동재생 차단 또는 파일 없음 — silent.
-      });
-    } catch {
-      // 브라우저가 Audio 생성을 거부 — silent.
-    }
   }, [muted]);
 
   /** 내 차례 알림 — 짧은 2음 합성(#9). mp3 불필요. 음소거 시 무음. */
@@ -465,5 +438,5 @@ export function useSfx() {
 
   const toggleMute = useCallback(() => setMuted((v) => !v), []);
 
-  return { play, playChime, playSlam, playFive, playYacht, playMade, playRoll, startShake, muted, toggleMute };
+  return { playChime, playSlam, playFive, playYacht, playMade, playRoll, startShake, muted, toggleMute };
 }

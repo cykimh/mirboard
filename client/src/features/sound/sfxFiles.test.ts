@@ -182,7 +182,7 @@ describe('SFX_SLOTS (D-372)', () => {
         const text = prefix === 'common' ? sharedText + folderText(here('../')) : folderText(here(`../${prefix}/`));
         expect(text.includes(`'${id}'`), `${key} — 그 큐를 내는 코드가 없다`).toBe(true);
       } else {
-        expect(useSfxText.includes(`playSfxFile('${id}'`) || useSfxText.includes('playSfxFile(key)'), key).toBe(true);
+        expect(useSfxText.includes(`playSfxFile('${id}'`), key).toBe(true);
       }
     }
   });

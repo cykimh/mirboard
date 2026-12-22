@@ -2,6 +2,8 @@ import type { RoomEventSink } from '@/ws/roomEventSink';
 import type { StompEnvelope } from '@/types/stomp';
 import type { Card, PrivateHand, TableView } from '@/types/tichu';
 import { useTichuStore } from './tichuStore';
+import { playCues } from '@/features/sound/tableSfx';
+import { tichuCues } from './tichuSfx';
 import { playSignatureMoments } from '@/features/sound/signatureVoice';
 import { tichuSignatureMoments } from './tichuSignature';
 
@@ -46,6 +48,9 @@ export const tichuRoomSink: RoomEventSink<TableView, PrivateHand> = {
   applyEvent(envelope) {
     const before = useTichuStore.getState();
     const result = before.applyEvent(envelope);
+    // D-394 — 효과음. 실제 이벤트에만 — 스냅샷은 이 길을 지나지 않는다. `ROUND_STARTED` 는 리듀서가 없어(상태는 resync 가 맡는다)
+    // 'unhandled' 지만 라운드 결과음이 이 이벤트에 걸려 있다.
+    if (result === 'applied' || envelope.type === 'ROUND_STARTED') playCues(tichuCues(envelope, before));
     // D-388 — 시그니처 사운드(폭탄·티츄 성공·판 끝 1위). 실제 이벤트에만 — 스냅샷은 이 길을 지나지 않는다.
     if (result === 'applied') playSignatureMoments(tichuSignatureMoments(envelope, before));
     return result;

@@ -1096,11 +1096,11 @@
     min-width: 42px;
   }
   .tc-fx-wish-tile {
-    width: 50px;
-    padding: 6px 0 7px;
+    width: 60px;
+    padding: 7px 0 8px;
   }
   .tc-fx-wish-tile b {
-    font-size: 1.5rem;
+    font-size: 1.8rem;
   }
   /* D-387 — 가운데 쟁반이 좁다(좌우 좌석 사이 ≈150px): 긴 조합은 더 작은 카드로 촘촘히, 이력 줄·직전 트릭은 한 단계 작게. */
   .tc-theme-lacquer .table-center-trick .hand-cards.tc-trick-tight .card-chip.tc-card {
