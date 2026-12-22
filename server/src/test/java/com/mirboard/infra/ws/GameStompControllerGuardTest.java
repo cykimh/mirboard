@@ -74,7 +74,7 @@ class GameStompControllerGuardTest {
         when(engine.loadState()).thenReturn(Optional.of(state));
         when(engine.apply(eq(state), anyInt(), any()))
                 .thenReturn(new GameEngine.Result(state, List.of()));
-        when(lock.tryAcquire("r1")).thenReturn(true);
+        when(lock.acquireForAction("r1")).thenReturn(true);
     }
 
     @Test

@@ -233,7 +233,7 @@ mirboard:
     # 1~5개·0~100·뒤 차수가 앞 차수보다 낮지 않아야 한다(어기면 서버가 뜨지 않는다).
     floors: ${MIRBOARD_WORD_TEMP_FLOORS:60,65,70,75,80}
     # 실시간 채점·(나중에) 표 만들기에 쓰는 모델(D-312). 바꾸면 실시간 캐시 키가 갈려 새로 매긴다.
-    model: ${MIRBOARD_WORD_TEMP_MODEL:claude-sonnet-5-5}
+    model: ${MIRBOARD_WORD_TEMP_MODEL:claude-sonnet-5-6}
     live-scoring:
       # 표 밖 힌트의 Claude 실시간 채점(D-312·D-317) — 끄기 스위치. 기본 꺼짐(로컬·테스트는 네트워크 호출 0), 운영은 fly.toml [env] 에서 켠다.
       # 켜져 있어도 ANTHROPIC_API_KEY 가 없으면 꺼진 것과 같다 — 표 밖 힌트는 UNKNOWN_WORD 로 거절되고 게임은 표만으로 진행한다.
@@ -243,7 +243,7 @@ mirboard:
       # 채점 기준문(resources/wordtemp/<버전>.md) — 캐시 키의 일부라 바꾸면 예전 실시간 점수는 다시 쓰이지 않는다.
       # score-v3(D-322): 후한 띠·창의적 연상·고유명사 허용 — 표 v2 도 같은 기준문으로 만들었다(표와 실시간이 같은 감각).
       prompt-version: score-v3
-      # 하루(Asia/Seoul) 호출 상한 — 닿으면 그날 새 낱말은 UNKNOWN_WORD(이미 매긴 낱말은 계속 받는다, D-325). 600회 ≈ 최악 하루 약 $1.3(Sonnet 5.5,
+      # 하루(Asia/Seoul) 호출 상한 — 닿으면 그날 새 낱말은 UNKNOWN_WORD(이미 매긴 낱말은 계속 받는다, D-325). 600회 ≈ 최악 하루 약 $1.3(Sonnet 5.6 — 5.5 와 같은 단가,
       # 기준문 프롬프트 캐시 전). 이 인스턴스가 실제로 부른 횟수(한 번 더 묻기 포함)에 재시작 뒤에는 오늘 캐시에 새로 쓰인 행 수를 더해 잇는다.
       daily-cap: ${MIRBOARD_WORD_TEMP_DAILY_CAP:600}
       # 한 판의 실시간 채점 상한(매치 상태로 센다) — 닿으면 새 낱말은 LIVE_LIMIT(D-325). 이미 매긴 낱말은 상한을 쓰지 않는다.

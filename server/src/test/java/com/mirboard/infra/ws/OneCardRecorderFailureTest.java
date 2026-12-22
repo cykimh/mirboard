@@ -87,7 +87,7 @@ class OneCardRecorderFailureTest {
             stored.set(i.getArgument(1));
             return null;
         }).when(store).save(eq(ROOM), any());
-        when(lock.tryAcquire(ROOM)).thenReturn(true);
+        when(lock.acquireForAction(ROOM)).thenReturn(true);
         when(games.require(anyString())).thenReturn(mock(GameDefinition.class));
         MirboardMetrics metrics = mock(MirboardMetrics.class);
         GameStompController controller = new GameStompController(roomService, engines, new ObjectMapper(),

@@ -62,6 +62,38 @@ class RoomActionLockIT {
         assertThat(lock.tryAcquire("r1")).isTrue();
     }
 
+    /** D-390 — 앞 액션이 방송 뒤 락을 푸는 틈에 온 사람의 수는 버려지지 않는다. */
+    @Test
+    void an_action_waits_for_the_previous_one_to_let_go() throws Exception {
+        redis.opsForValue().set("room:r1:lock", "bot-move", 2, TimeUnit.SECONDS);
+        Thread bot = Thread.ofVirtual().start(() -> {
+            try {
+                Thread.sleep(80);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            redis.delete("room:r1:lock");
+        });
+
+        assertThat(lock.acquireForAction("r1")).isTrue();
+
+        bot.join();
+        lock.release("r1");
+        assertThat(redis.hasKey("room:r1:lock")).as("기다려 잡은 락도 내 것이라 풀린다").isFalse();
+    }
+
+    @Test
+    void an_action_gives_up_when_the_room_stays_locked() {
+        redis.opsForValue().set("room:r1:lock", "stuck", 5, TimeUnit.SECONDS);
+        long started = System.nanoTime();
+
+        assertThat(lock.acquireForAction("r1")).isFalse();
+
+        assertThat(System.nanoTime() - started).isBetween(
+                RoomActionLock.ACTION_WAIT.toNanos(), RoomActionLock.ACTION_WAIT.toNanos() * 4);
+        assertThat(redis.opsForValue().get("room:r1:lock")).as("남의 락은 그대로").isEqualTo("stuck");
+    }
+
     @Test
     void a_late_release_after_expiry_does_not_delete_the_next_holders_lock() {
         assertThat(lock.tryAcquire("r1")).isTrue();

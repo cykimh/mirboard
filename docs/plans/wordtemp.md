@@ -253,7 +253,7 @@ WordTempState
 | 항목 | 값 |
 | --- | --- |
 | SDK | 공식 Anthropic Java SDK(`com.anthropic:anthropic-java`), `AnthropicOkHttpClient` — 키는 Fly secrets `ANTHROPIC_API_KEY` |
-| 모델 | 설정 `mirboard.wordtemp.live.model` — 기본 **`claude-sonnet-5-5`**(사용자 결정 2026-11-25, 아래 측정에 근거. 설정값이라 바꿀 수 있다) |
+| 모델 | 설정 `mirboard.wordtemp.live.model` — 기본 **`claude-sonnet-5-6`**(사용자 결정 D-391 — 처음엔 2026-11-25 아래 측정에 근거해 `claude-sonnet-5-5`, 표 v2 는 5.5 그대로. 설정값이라 바꿀 수 있다) |
 | 출력 | 구조화 출력(`output_config.format`, 클래스에서 스키마 유도) `{isValidNoun: boolean, similarityScore: int, reason: string}` — `reason` 은 로그·검수용, 화면에 안 씀 |
 | thinking·effort | Opus 5.5·Sonnet 5.5 는 thinking 을 끌 수 없다 → `thinking` 은 보내지 않고 `output_config.effort: low` |
 | 거절 대비 | 서버 쪽 `fallbacks`(베타 `server-side-fallback-2026-07-01`, `"default"` 꼴) — Java 빌더 이름은 S2 에서 SDK 저장소로 확인. 그래도 `stop_reason` 이 `refusal` 이면 실패 처리 |
@@ -269,7 +269,7 @@ WordTempState
 | 키 | 기본 | 뜻 |
 | --- | --- | --- |
 | `enabled` | `false`(운영은 secrets 로 켬) | 끄기 스위치 — 끄면 표만으로 진행 |
-| `model` | `claude-sonnet-5-5` | 사용자 결정(2026-11-25) — 바꾸면 캐시 키가 갈려 새로 매긴다 |
+| `model` | `claude-sonnet-5-6` | 사용자 결정(D-391, 처음엔 2026-11-25 `claude-sonnet-5-5`) — 바꾸면 캐시 키가 갈려 새로 매긴다 |
 | `prompt-version` | `score-v1` | 캐시 키의 일부 |
 | `daily-cap` | 500 | 하루(Asia/Seoul) 호출 상한 — 캐시 표의 오늘 행 수 + 이 인스턴스의 실패 수로 센다(머신이 자주 잠들어 메모리 카운터만으로는 안 됨) |
 | `per-match-cap` | 60 | 한 판의 실시간 채점 상한(상태에 센다) |

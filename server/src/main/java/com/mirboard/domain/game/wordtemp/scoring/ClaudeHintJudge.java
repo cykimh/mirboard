@@ -42,13 +42,13 @@ import java.util.Map;
  *   <li><b>보내는 것은 낱말뿐</b> — 시스템 = 채점 기준문(고정), 사용자 = {@code {"answer","gloss","hint"}} JSON 한 덩이. 사용자·방·좌석
  *       식별자는 이 클래스에 오지도 않는다. 힌트는 룰 §5.1(완성형 한글 1~10자)을 통과한 것만 온다.</li>
  *   <li>구조화 출력 — 스키마는 {@link HintVerdict} 에서 SDK 가 만든다. {@code output_config.effort: low}. thinking 은 보내지 않는다
- *       (Sonnet 5.5·Opus 5.5 는 끌 수 없다 — 깊이는 effort 로만).</li>
+ *       (Sonnet 5.6 은 끌 수 없다 — 깊이는 effort 로만).</li>
  *   <li>거절 대비 서버 쪽 fallbacks({@code "default"} 꼴, 베타 {@code server-side-fallback-2026-07-01}). 그래도
- *       {@code stop_reason} 이 {@code refusal} 이면 실패(무효·개수 반환)다 — 내용을 읽기 전에 먼저 본다.</li>
+ *       {@code stop_reason} 이 {@code refusal}·{@code schema_enforcement_failed} 이면 실패(무효·개수 반환)다 — 내용을 읽기 전에 먼저 본다.</li>
  *   <li>SDK 시간 제한 {@code timeout}(기본 5초)·재시도 0 — 엔진 쪽 기다림 상한 8초 안에 끝나야 한다.</li>
  *   <li>클라이언트는 <b>처음 부를 때</b>(또는 판 시작의 {@link #warm})에 만든다 — 실시간 채점을 쓰지 않는 서버는 SDK 클래스를 올리지 않는다
  *       (512MB 머신). 예열은 클라이언트만 만들고 API 를 부르지 않는다(D-325).</li>
- *   <li><b>기준문은 프롬프트 캐시에 올린다</b>(D-325) — 시스템 블록 하나에 {@code cache_control: ephemeral}(5분). 기준문(약 5.7KB)은 Sonnet 5.5 의
+ *   <li><b>기준문은 프롬프트 캐시에 올린다</b>(D-325) — 시스템 블록 하나에 {@code cache_control: ephemeral}(5분). 기준문(약 5.7KB)은 Sonnet 5.6 의
  *       최소 캐시 길이(512토큰)보다 길고, 한 판 안의 표 밖 힌트는 수십 초 간격이라 5분 캐시가 맞는다(읽기 0.05배·쓰기 1.25배). 판과 판 사이의
  *       첫 호출은 늘 쓰기라, 표 밖 힌트가 5분보다 드물면 오히려 25% 비싸다 — 로그의 {@code cacheRead}/{@code cacheWrite} 로 1~2주 적중률을 보고
  *       낮으면 되돌린다. 출력이 바뀌지 않아 기준문 버전은 올리지 않는다.</li>
@@ -58,6 +58,9 @@ public final class ClaudeHintJudge implements HintJudge {
 
     /** thinking 포함. 답은 수십 토큰이라 넉넉하다 — 그래도 잘리면({@code max_tokens}) 실패 처리한다. */
     private static final long MAX_TOKENS = 2_000L;
+
+    /** SDK 3.3.0 에 아직 상수가 없다. */
+    private static final BetaStopReason SCHEMA_ENFORCEMENT_FAILED = BetaStopReason.of("schema_enforcement_failed");
 
     private final String apiKey;
     private final String model;
@@ -136,13 +139,7 @@ public final class ClaudeHintJudge implements HintJudge {
         } catch (AnthropicException e) {
             throw new JudgeException(false, "live scoring response unreadable", e);
         }
-        BetaStopReason stop = message.stopReason().orElse(null);
-        if (BetaStopReason.REFUSAL.equals(stop)) {
-            throw new JudgeException(false, "live scoring refused");
-        }
-        if (BetaStopReason.MAX_TOKENS.equals(stop)) {
-            throw new JudgeException(false, "live scoring truncated");
-        }
+        requireFinished(message.stopReason().orElse(null));
         try {
             for (StructuredContentBlock<HintVerdict> block : message.content()) {
                 if (block.isText()) {
@@ -156,6 +153,19 @@ public final class ClaudeHintJudge implements HintJudge {
             throw new JudgeException(false, "live scoring answer did not match the schema", e);
         }
         throw new JudgeException(false, "live scoring returned no answer");
+    }
+
+    /** 답을 읽어도 되게 끝났는가 — 거절·잘림·스키마 불일치(Sonnet 5.6, D-391)는 실패다. */
+    static void requireFinished(BetaStopReason stop) {
+        if (BetaStopReason.REFUSAL.equals(stop)) {
+            throw new JudgeException(false, "live scoring refused");
+        }
+        if (BetaStopReason.MAX_TOKENS.equals(stop)) {
+            throw new JudgeException(false, "live scoring truncated");
+        }
+        if (SCHEMA_ENFORCEMENT_FAILED.equals(stop)) {
+            throw new JudgeException(false, "live scoring answer did not match the schema");
+        }
     }
 
     private AnthropicClient client() {

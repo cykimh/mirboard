@@ -265,7 +265,7 @@ envelope 없이 **`@action` 판별자를 가진 bare JSON** 을 보낸다(Jackso
    `ERROR(GAME_NOT_IN_PROGRESS)`. 끝난 방의 상태는 resync 용으로 남아 있어 막지 않으면 늦게
    온 액션이 버려진 라운드를 진행시켰다.
 2. `engine.actionType()` 으로 payload 역직렬화 — 실패 시 `ERROR(INVALID_ACTION)`.
-3. 방 락 획득 (`SET NX room:{id}:lock TTL=2s`) — 실패 시 본인 큐 `ERROR(BUSY)`.
+3. 방 락 획득 (`SET NX room:{id}:lock TTL=2s`) — 앞 액션이 쥐고 있으면 최대 0.5초 기다리고(D-390), 그래도 못 잡으면 본인 큐 `ERROR(BUSY)`.
    락을 잡은 뒤 방 상태를 **다시** 확인한다(D-122 — 탈주 MATCH_ENDED 는 이 락 안에서 방을
    FINISHED 로 만든다).
 4. `engine.loadState()` (`room:{id}:state` JSON 역직렬화). 없으면 `ERROR(GAME_NOT_STARTED)`.

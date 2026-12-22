@@ -134,7 +134,7 @@ public class GameStompController {
             return;  // parseAction 이 이미 ERROR 를 보냈다.
         }
 
-        if (!lock.tryAcquire(roomId)) {
+        if (!lock.acquireForAction(roomId)) {
             broadcaster.sendErrorTo(me.userId(), roomId, "BUSY",
                     "Another action is in progress");
             return;
