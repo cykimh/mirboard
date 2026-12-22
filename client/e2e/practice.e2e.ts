@@ -38,6 +38,8 @@ test('게스트로 바로 들어가면 허브가 보인다', async () => {
   const box = (await howTo.boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + 1);
   await expect(page.getByRole('dialog')).toBeVisible();
+  // '불러오는 중…' 창이 받은 설명 창으로 바뀌는 순간의 Esc 는 어느 쪽에도 닿지 않는다 — 다 받은 뒤에 누른다.
+  await expect(page.locator('[role=dialog][aria-busy=true]')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();
 });
