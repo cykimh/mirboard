@@ -1,6 +1,6 @@
 import type { CompletedRoundView, MatchEndedPayload } from '@/types/skullking';
 import { MatchEndCard } from '@/components/game/MatchEndCard';
-import { matchEndTitle } from '@/components/game/matchEnd';
+import { matchEndTitle, type MatchEndView } from '@/components/game/matchEnd';
 import { SkullRoundHistoryTable } from './SkullRoundHistoryTable';
 import { TreasureChestArt } from './SkullCardArt';
 import { cabinTheme } from './skullKingTheme';
@@ -103,6 +103,24 @@ export function SkullRoundResultPanel({
   );
 }
 
+/**
+ * D-375 — 판 끝을 공용 표(D-336)로 읽는다(제목·승패음이 같은 값을 쓴다): 2인 1:1 "이겼어요!"/"졌어요", 3인 이상 "1위!"/"N위"(공동 승리도
+ * "1위!"), 모두 승자면 "비겼어요". 순위 = 나보다 점수가 높은 사람 수 + 1(탈주 좌석은 순위 밖).
+ */
+export function skullMatchEndView(match: MatchEndedPayload, mySeat: number, desertedSeats: number[]): MatchEndView {
+  const seats = Object.keys(match.finalScores).map(Number);
+  const won = match.winners.includes(mySeat);
+  const seated = mySeat >= 0 && match.finalScores[mySeat] !== undefined;
+  const above = seats.filter((seat) => match.finalScores[seat] > match.finalScores[mySeat]).length;
+  return {
+    spectator: !seated,
+    draw: seats.length > 1 && match.winners.length === seats.length,
+    ranked: seats.length >= 3,
+    won,
+    rank: !seated || desertedSeats.includes(mySeat) ? null : won ? 1 : Math.max(2, 1 + above),
+  };
+}
+
 interface MatchEndProps {
   match: MatchEndedPayload;
   mySeat: number;
@@ -133,31 +151,16 @@ export function SkullMatchEndPanel({
   const iWon = match.winners.includes(mySeat);
   const tableSeats =
     seats.length > 0 ? seats : Object.keys(match.finalScores).map(Number).sort((a, b) => a - b);
-  // D-375 — 제목은 공용 표(D-336): 2인 1:1 "이겼어요!"/"졌어요", 3인 이상 "1위!"/"N위"(공동 승리도 "1위!"), 모두 승자면 "비겼어요".
-  // 순위 = 나보다 점수가 높은 사람 수 + 1(탈주 좌석은 순위 밖).
-  const seated = mySeat >= 0 && match.finalScores[mySeat] !== undefined;
-  const myRank =
-    !seated || desertedSeats.includes(mySeat)
-      ? null
-      : iWon
-        ? 1
-        : Math.max(2, 1 + ranked.filter((seat) => match.finalScores[seat] > match.finalScores[mySeat]).length);
-  const title = matchEndTitle({
-    spectator: !seated,
-    draw: ranked.length > 1 && match.winners.length === ranked.length,
-    ranked: ranked.length >= 3,
-    won: iWon,
-    rank: myRank,
-  });
+  const title = matchEndTitle(skullMatchEndView(match, mySeat, desertedSeats));
 
   return (
     <MatchEndCard
       className={`sk-match-end${iWon ? ' sk-match-won' : ''}`}
       ariaLabel="매치 종료"
       art={
-        /* D-231 — 매치 승리 축하: 보물 상자와 금화 비(꾸밈). */
+        /* D-231 — 매치 승리 축하: 보물 상자와 금화 비(꾸밈). D-394 — 이긴 사람의 화면에만(예전엔 꼴찌에게도 내렸다). */
         cabinTheme &&
-        match.winners.length > 0 && (
+        iWon && (
           <div className="sk-fx-treasure" aria-hidden>
             <span className="sk-fx-rain">
               {Array.from({ length: 12 }, (_, i) => (

@@ -6,6 +6,8 @@ import type {
   SkullKingTableView,
 } from '@/types/skullking';
 import { useSkullKingStore } from './skullkingStore';
+import { playCues } from '@/features/sound/tableSfx';
+import { skullKingCues } from './skullkingSfx';
 import { playSignatureMoments } from '@/features/sound/signatureVoice';
 import { skullKingSignatureMoments } from './skullkingSignature';
 
@@ -55,8 +57,11 @@ export const skullkingRoomSink: RoomEventSink<
   applyEvent(envelope) {
     const before = useSkullKingStore.getState();
     const result = before.applyEvent(envelope);
-    // D-388 — 시그니처 사운드(스컬킹으로 해적 잡기·판 끝 1위). 실제 이벤트에만 — 스냅샷은 이 길을 지나지 않는다.
-    if (result === 'applied') playSignatureMoments(skullKingSignatureMoments(envelope, before));
+    // 소리는 실제로 적용한 공개 이벤트에만 — 스냅샷은 이 길을 지나지 않는다.
+    if (result === 'applied') {
+      playCues(skullKingCues(envelope, before)); // D-394
+      playSignatureMoments(skullKingSignatureMoments(envelope, before)); // D-388 — 스컬킹으로 해적 잡기·판 끝 1위
+    }
     return result;
   },
 

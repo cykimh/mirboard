@@ -47,4 +47,11 @@ describe('씨앗포 시그니처 사운드 순간 (D-388)', () => {
     );
     expect(moments[0]).toMatchObject({ id: '70:end', seats: [0] });
   });
+
+  it('D-397 — 마지막 한 발이 아직 재생 중이면 이긴 사람 소리를 그만큼 미룬다', () => {
+    const ended = { type: 'MATCH_ENDED', seq: 71, payload: { reason: 'LAST_STANDING', placements: [{ seat: 0, rank: 1, hp: 40, deserted: false }] } };
+    const [plain] = artillerySignatureMoments(ended, { units });
+    const [late] = artillerySignatureMoments(ended, { units, replay: { report: { durationMs: 4200 } } });
+    expect(late.delayMs! - plain.delayMs!).toBe(4200);
+  });
 });

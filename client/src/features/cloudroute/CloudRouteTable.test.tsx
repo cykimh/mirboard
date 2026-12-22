@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CloudRouteTable } from './CloudRouteTable';
 import { STALE_TURN_GRACE_MS, STALE_TURN_JITTER_MS } from '@/components/game/turnClock';
+import { cloudrouteRoomSink } from './cloudrouteRoomSink';
 import { useCloudRouteStore } from './cloudrouteStore';
 import { useAuthStore } from '@/features/auth/authStore';
 import { useCardAnimStore } from '@/features/theme/cardAnimStore';
@@ -23,6 +24,12 @@ vi.mock('@/ws/useStompRoom', () => ({
     chatPanelOpenRef: { current: false },
     requestResync,
   }),
+}));
+
+const playTableSfx = vi.hoisted(() => vi.fn((..._a: unknown[]) => true));
+vi.mock('@/features/sound/tableSfx', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/sound/tableSfx')>()),
+  playTableSfx: (...a: unknown[]) => playTableSfx(...a),
 }));
 
 const USERS = { 10: '나', 20: '민' };
@@ -402,5 +409,111 @@ describe('CloudRouteTable — 연출 설정을 판 도중 바꾸면 따라간다
     act(() => useCardAnimStore.getState().setEnabled(false));
     expect(cancel).toHaveBeenCalled();
     expect(layer.childElementCount).toBe(0);
+  });
+
+  /** 내가 굴려 민의 땅에 도착 → 통행료 → 인수 질문까지 한꺼번에 온다. */
+  function land() {
+    let seq = 100;
+    const ev = (type: string, payload: unknown) => act(() => void cloudrouteRoomSink.applyEvent({ type, seq: ++seq, payload }));
+    ev('DICE_ROLLED', { seat: 0, die1: 3, die2: 4, doubles: false, doublesThisTurn: 0 });
+    ev('TOKEN_MOVED', { seat: 0, from: 0, to: 7, kind: 'ROLL', salary: 0, cash: 1500 });
+    ev('TOLL_PAID', { payer: 0, owner: 1, tile: 7, amount: 140, monopoly: false, festival: false, payerCash: 1360, ownerCash: 1640 });
+    ev('DECISION_REQUIRED', { seat: 0, pending: { kind: 'TAKEOVER', tile: 7, owner: 1, price: 300 } });
+  }
+
+  it('도착해서 생기는 질문은 연출이 끝난 뒤에 뜬다 (D-397)', async () => {
+    vi.useFakeTimers();
+    try {
+      seed(tableOf({ tiles: tilesOf({ 7: [1, 2] }) }));
+      renderTable();
+      land();
+      expect(screen.queryByRole('button', { name: '인수 300G' })).toBeNull();
+      expect(screen.getByText('말이 움직이는 중…')).toBeInTheDocument();
+      // 진짜 값은 이미 와 있다.
+      expect(useCloudRouteStore.getState().pending?.kind).toBe('TAKEOVER');
+      await act(() => vi.advanceTimersByTimeAsync(1500));
+      expect(screen.queryByRole('button', { name: '인수 300G' })).toBeNull();
+      await act(() => vi.advanceTimersByTimeAsync(4000));
+      expect(screen.getByRole('button', { name: '인수 300G' })).toBeEnabled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('턴 제한이 짧으면 연출이 남아도 상한에서 버튼이 나온다 — 재접속·연출 끔은 바로 (D-397)', async () => {
+    vi.useFakeTimers();
+    try {
+      seed(tableOf({ tiles: tilesOf({ 7: [1, 2] }) }));
+      const { unmount } = renderTable({ turnSeconds: 5 });
+      land();
+      expect(screen.queryByRole('button', { name: '인수 300G' })).toBeNull();
+      await act(() => vi.advanceTimersByTimeAsync(1050));
+      fireEvent.click(screen.getByRole('button', { name: '인수 300G' }));
+      expect(sendAction).toHaveBeenCalledWith({ '@action': 'TAKEOVER' });
+      unmount();
+
+      seed(tableOf({ tiles: tilesOf({ 7: [1, 2] }) }));
+      renderTable();
+      land();
+      act(() =>
+        cloudrouteRoomSink.applySnapshot(
+          snapshotOf(tableOf({ tiles: tilesOf({ 7: [1, 2] }), pending: { kind: 'TAKEOVER', tile: 7, owner: 1, price: 300 } })),
+        ),
+      );
+      expect(screen.getByRole('button', { name: '인수 300G' })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('연출을 끄면 질문은 바로 뜬다 (D-397)', () => {
+    useCardAnimStore.setState({ enabled: false, forced: false });
+    seed(tableOf({ tiles: tilesOf({ 7: [1, 2] }) }));
+    renderTable();
+    land();
+    expect(screen.getByRole('button', { name: '인수 300G' })).toBeInTheDocument();
+  });
+
+  it('승패음은 마지막 연출이 끝나 결과 카드가 뜰 때 한 번, 스냅샷 결과는 조용하다 (D-397)', async () => {
+    const result = {
+      reason: 'LAST_STANDING' as const,
+      rounds: 9,
+      standings: [
+        { seat: 0, rank: 1, totalAssets: 3400, cash: 900, status: 'ALIVE' as const },
+        { seat: 1, rank: 2, totalAssets: 0, cash: 0, status: 'BANKRUPT' as const },
+      ],
+    };
+    const wins = () => playTableSfx.mock.calls.filter((c) => c[0] === 'match.win').length;
+    vi.useFakeTimers();
+    try {
+      playTableSfx.mockClear();
+      seed(tableOf());
+      const { unmount } = renderTable();
+      act(() => {
+        cloudrouteRoomSink.applyEvent({
+          type: 'PLAYER_ELIMINATED', seq: 101,
+          payload: { seat: 1, reason: 'BANKRUPT', creditor: 0, returnedTiles: [], cashForfeited: 0 },
+        });
+        cloudrouteRoomSink.applyEvent({ type: 'MATCH_ENDED', seq: 102, payload: { result } });
+      });
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+      expect(wins()).toBe(0);
+      expect(screen.queryByRole('region', { name: '판 종료' })).toBeNull();
+      // 연출이 끝나고(다시 그린 뒤) 한 박자 — act 하나 안에서는 effect 가 끝에 돌므로 나눠 감는다.
+      await act(() => vi.advanceTimersByTimeAsync(2000));
+      await act(() => vi.advanceTimersByTimeAsync(700));
+      expect(screen.getByRole('region', { name: '판 종료' })).toBeInTheDocument();
+      expect(wins()).toBe(1);
+      unmount();
+
+      playTableSfx.mockClear();
+      seed(tableOf({ pending: null, turnSeat: -1, result }));
+      renderTable();
+      expect(screen.getByRole('region', { name: '판 종료' })).toBeInTheDocument();
+      await act(() => vi.advanceTimersByTimeAsync(3000));
+      expect(wins()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -197,10 +197,11 @@ describe('28-game-surface.css — 결과 아래 시트(D-384)', () => {
       'max-height: 60dvh',
       'overflow-y: auto',
       'overflow-x: hidden',
-      'env(safe-area-inset-bottom, 0px)',
     ]) {
       expect(sheet, decl).toContain(decl);
     }
+    // D-394 — 아래 여백(안전 영역)은 맨 끝에 붙는 버튼 줄이 가진다.
+    expect(bodyOf('.game-end-actions')).toContain('env(safe-area-inset-bottom, 0px)');
   });
 
   it('층은 게임판 위·다이얼로그(z-50) 아래', () => {
@@ -228,6 +229,15 @@ describe('28-game-surface.css — 결과 아래 시트(D-384)', () => {
     const grip = bodyOf('.game-end-grip');
     expect(grip).toContain('position: sticky');
     expect(grip).toContain('top: 0');
+  });
+
+  it('결과가 길어 시트 안에서 스크롤해도 버튼 줄은 맨 아래에 붙어 있다 (D-394 — 티츄 3라운드 이상에서 [대기실로]가 잘렸다)', () => {
+    const actions = bodyOf('.game-end-actions');
+    expect(actions).toContain('position: sticky');
+    expect(actions).toContain('bottom: 0');
+    expect(actions).toContain('var(--game-end-foot-bg');
+    // 접힌 시트는 한 줄이라 붙일 것이 없다.
+    expect(bodyOf('.game-end-folded > .game-end-actions')).toContain('position: static');
   });
 
   it('레이팅 카드는 시트가 있으면 시트 높이(--game-end-sheet-h) 위에 쌓인다(30-app-fx)', () => {

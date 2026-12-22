@@ -13,6 +13,16 @@ export interface NodeMark {
   onPick: () => void;
 }
 
+/** 잡은 자리의 표시(D-397) — "잡았다!"(내 편이 잡혔으면 "잡혔다!") + 누구 말 몇 개. */
+export interface CaptureNote {
+  /** 잡기마다 다른 번호(연출을 새로 건다). */
+  id: number;
+  node: number;
+  lost: boolean;
+  title: string;
+  text: string;
+}
+
 export interface StackRef {
   side: number;
   piece: number;
@@ -36,6 +46,10 @@ interface Props {
   lastMove?: PieceMovedPayload | null;
   /** 마지막 카드(연출) — 카드로 자리가 바뀐 말이 짧게 미끄러진다(D-378). 연출이 꺼져 있으면 null. */
   lastCard?: CardUsedPayload | null;
+  /** 잡은 자리의 "잡았다!"(D-397) — 언제 걷을지는 게임판이 정한다. 연출이 꺼져 있으면 움직임 없이 글자만. */
+  capture?: CaptureNote | null;
+  /** 닿는 시각·머무는 시간 CSS 변수(`--ym-arrive`·`--ym-show`) — 좌석 표식과 같은 값. */
+  captureStyle?: CSSProperties;
   onStack: (ref: StackRef) => void;
 }
 
@@ -138,6 +152,33 @@ const ms = (n: number) => `${Math.round(n)}ms`;
 const px = (n: number) => `${n.toFixed(2)}px`;
 const vars = (o: Record<string, string>) => o as CSSProperties;
 
+/** 잡은 자리 표시(D-397) — 고리가 퍼지고 이름표가 튀어나온다. 판 안으로 당기고 눌림을 받지 않는다. */
+function CaptureMark({ note, style }: { note: CaptureNote; style?: CSSProperties }) {
+  const [nx, ny] = NODE_XY[note.node];
+  const w = Math.min(94, Math.max(31, note.text.length * 4 + 5));
+  const x = Math.min(98.5 - w / 2, Math.max(1.5 + w / 2, nx));
+  const y = ny > 28 ? ny - 16 : ny + 16;
+  return (
+    <g className={`ym-capture${note.lost ? ' ym-capture-lost' : ''}`} style={style} aria-hidden="true">
+      <g transform={`translate(${nx} ${ny})`}>
+        <circle className="ym-capture-ring" r={R + 2.4} />
+        <circle className="ym-capture-ring ym-capture-ring-late" r={R + 2.4} />
+      </g>
+      <g transform={`translate(${x} ${y})`}>
+        <g className="ym-capture-note">
+          <rect x={-w / 2} y={-8} width={w} height={16} rx={4.5} />
+          <text className="ym-capture-title" y={-0.6} textAnchor="middle">
+            {note.title}
+          </text>
+          <text className="ym-capture-text" y={5} textAnchor="middle">
+            {note.text}
+          </text>
+        </g>
+      </g>
+    </g>
+  );
+}
+
 /**
  * 뛰어가는 말(D-378) — 도착 자리에 두고, 구간마다 한 겹씩 `translate(이전 칸 − 이 칸)` → 0 으로 푸는 CSS 사슬로 그린다(구간 k 는 앞 구간이
  * 끝난 뒤 시작하고, 시작 전에는 시작 값을 붙잡는다 — 겹의 합이 늘 지금 구간의 자리). 타이머·상태 없음. 기본 투명도가 0 이고 연출 동안만
@@ -206,7 +247,7 @@ function Traveler({
  * <p>D-378 — 말은 서버가 보낸 지난 칸(`lastMove.path`)을 따라 한 칸씩 뛰어 도착한다(계획 `yutMadangMotion.movePlan`). 도착 말뭉치는 그동안
  * 숨어 있지만 제자리에서 누를 수 있고, 잡힌 말·내려앉기는 도착 시각(`--ym-total`)부터. 연출은 표시만이다 — 판 상태는 이미 서버 값.
  */
-export function YutBoard({ board, mySide, pickable, selected, marks, trail, fxSeq, lastMove = null, lastCard = null, onStack }: Props) {
+export function YutBoard({ board, mySide, pickable, selected, marks, trail, fxSeq, lastMove = null, lastCard = null, capture = null, captureStyle, onStack }: Props) {
   const stacks = stacksOf(board);
   const byNode = new Map<number, Stack[]>();
   for (const st of stacks) {
@@ -416,8 +457,8 @@ export function YutBoard({ board, mySide, pickable, selected, marks, trail, fxSe
           const [x, y] = NODE_XY[lastMove.to];
           const out = Math.hypot(x - 50, y - 50) || 1;
           const spread = (i - (capturedSides.length - 1) / 2) * 9;
-          const gx = ((x - 50) / out) * 16 + spread + (out < 2 ? 14 : 0);
-          const gy = ((y - 50) / out) * 16 - 9;
+          const gx = ((x - 50) / out) * 24 + spread + (out < 2 ? 18 : 0);
+          const gy = ((y - 50) / out) * 24 - 11;
           return (
             <g
               key={`ghost-${moveId}-${side}`}
@@ -463,6 +504,8 @@ export function YutBoard({ board, mySide, pickable, selected, marks, trail, fxSe
           </g>
         );
       })}
+
+      {capture && <CaptureMark key={`cap-${capture.id}`} note={capture} style={captureStyle} />}
     </svg>
   );
 }

@@ -3,7 +3,9 @@ import { t } from '@/i18n/messages';
 import type { Card } from '@/types/tichu';
 import { cardKey } from '@/types/tichu';
 import { comboLabel, isSelectionPlayable } from './handType';
+import { useLinger } from '@/components/game/useLinger';
 import { sortedHand, useTichuStore } from './tichuStore';
+import { TICHU_ROUND_HOLD_MS, TICHU_ROUND_SWEEP_MS } from './tichuRoundTail';
 
 interface UseGameTableModelArgs {
   playerIds: number[];
@@ -22,8 +24,15 @@ interface UseGameTableModelArgs {
  * 분기에서 걸러내므로 그때 값은 쓰이지 않는다.
  */
 export function useGameTableModel({ playerIds, myUserId }: UseGameTableModelArgs) {
-  const tableView = useTichuStore((s) => s.tableView);
-  const privateHand = useTichuStore((s) => s.privateHand);
+  // D-394 — 라운드의 마지막 패. 스토어(서버 상태)는 이미 다음 라운드지만 잠깐 동안 지난 모습(`held`)을 그린다. 차례가 없어(−1) 낼 수도
+  // 넘길 수도 없다. `sweeping` 은 그 뒷부분 — 가운데 패가 가져간 좌석으로 쓸려 가는 동안.
+  const roundTail = useTichuStore((s) => s.roundTail);
+  const held = useLinger(roundTail, TICHU_ROUND_HOLD_MS);
+  const sweeping = useLinger(roundTail, TICHU_ROUND_SWEEP_MS) === null ? held : null;
+  const liveTable = useTichuStore((s) => s.tableView);
+  const liveHand = useTichuStore((s) => s.privateHand);
+  const tableView = held ? held.table : liveTable;
+  const privateHand = held ? held.privateHand : liveHand;
   const selectedCardKeys = useTichuStore((s) => s.selectedCardKeys);
   const toggleCardSelection = useTichuStore((s) => s.toggleCardSelection);
   const clearSelection = useTichuStore((s) => s.clearSelection);
@@ -33,7 +42,7 @@ export function useGameTableModel({ playerIds, myUserId }: UseGameTableModelArgs
   const assignPassSlot = useTichuStore((s) => s.assignPassSlot);
   const clearPassSelection = useTichuStore((s) => s.clearPassSelection);
   const reorderHand = useTichuStore((s) => s.reorderHand);
-  const orderedHand = useTichuStore(sortedHand);
+  const orderedHand = useTichuStore((s) => sortedHand(held ? { ...s, privateHand: held.privateHand } : s));
   const errorMessage = useTichuStore((s) => s.errorMessage);
   const errorSeq = useTichuStore((s) => s.errorSeq);
   const errorSticky = useTichuStore((s) => s.errorSticky);
@@ -42,7 +51,8 @@ export function useGameTableModel({ playerIds, myUserId }: UseGameTableModelArgs
   const roundHistory = useTichuStore((s) => s.roundHistory);
   const disconnectedSeats = useTichuStore((s) => s.disconnectedSeats);
   const lastReceived = useTichuStore((s) => s.lastReceived);
-  const trickPlays = useTichuStore((s) => s.trickPlays);
+  const liveTrickPlays = useTichuStore((s) => s.trickPlays);
+  const trickPlays = held ? held.trickPlays : liveTrickPlays;
   const lastTrick = useTichuStore((s) => s.lastTrick);
   const clearReceived = useTichuStore((s) => s.clearReceived);
   const setError = useTichuStore((s) => s.setError);
@@ -135,6 +145,8 @@ export function useGameTableModel({ playerIds, myUserId }: UseGameTableModelArgs
     : '';
 
   return {
+    held,
+    sweeping,
     // 스토어 값
     tableView,
     privateHand,

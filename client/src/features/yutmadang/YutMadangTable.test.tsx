@@ -655,13 +655,13 @@ describe('YutMadangTable — 힘 게이지·낙 (D-382)', () => {
     }
   });
 
-  it('내 낙 — 가락 하나가 튕겨 나가고 "낙!" 도장, 상태 줄이 알린다. 던질 게 남았으면 다시 던지라고', () => {
+  it('내 낙 — 가락 하나가 튕겨 나가고 "낙!" 도장, 떨어진 뒤(D-397) 상태 줄이 알린다. 던질 게 남았으면 다시 던지라고', async () => {
     seed({});
     const { container } = renderTable();
     act(() => {
       useYutMadangStore.getState().applyEvent({ type: 'YUT_NAK', seq: 12, payload: { seat: 0, power: 0.93, throwsLeft: 1, results: [] } });
     });
-    expect(screen.getByText('낙! 던지기 하나를 잃었어요 — 다시 던지세요')).toBeInTheDocument();
+    expect(await screen.findByText('낙! 던지기 하나를 잃었어요 — 다시 던지세요', {}, { timeout: 2000 })).toBeInTheDocument();
     expect(container.querySelector('.ym-sticks-result-nak')).toHaveTextContent('낙!');
     expect(container.querySelectorAll('.ym-stick-nak')).toHaveLength(1);
     expect(container.querySelector('.ym-mat > .ym-sticks')).toHaveAttribute('aria-label', '윷 결과 낙');
@@ -676,13 +676,13 @@ describe('YutMadangTable — 힘 게이지·낙 (D-382)', () => {
     expect(screen.queryByText(/낙!/)).toBeNull();
   });
 
-  it('남의 낙은 이름과 함께 알린다', () => {
+  it('남의 낙은 이름과 함께 알린다', async () => {
     seed({ turn: turn({ seat: 1 }) });
     renderTable();
     act(() => {
       useYutMadangStore.getState().applyEvent({ type: 'YUT_NAK', seq: 7, payload: { seat: 1, power: 1, throwsLeft: 0, results: ['DO'] } });
     });
-    expect(screen.getByText('나래 — 낙! 던지기 하나를 잃었어요')).toBeInTheDocument();
+    expect(await screen.findByText('나래 — 낙! 던지기 하나를 잃었어요', {}, { timeout: 2000 })).toBeInTheDocument();
   });
 });
 

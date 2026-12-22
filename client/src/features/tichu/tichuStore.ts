@@ -3,6 +3,7 @@ import type { Card, Hand, PrivateHand, TableView, TichuDeclaration } from '@/typ
 import { cardKey } from '@/types/tichu';
 import type { ApplyEventResult } from '@/types/stomp';
 import { effectForHandType, useEffectStore } from './effectStore';
+import { roundIsOver, roundTailOf, type ClosedTrick, type RoundTail } from './tichuRoundTail';
 import { errorNoticePatch } from '@/components/notice/errorNotice';
 import {
   EMPTY_TRICK_LOG,
@@ -63,6 +64,10 @@ export interface TichuRoomState {
   trickPlays: TrickPlay[];
   /** D-387 — 직전 트릭을 누가 몇 점 가져갔는지. */
   lastTrick: LastTrick | null;
+  /** D-394 — 방금 걷힌 트릭(다음 카드가 나오면 비운다). `roundTail` 의 재료. */
+  closedTrick: ClosedTrick | null;
+  /** D-394 — 방금 끝난 라운드의 마지막 모습. 게임판이 `useLinger` 로 잠깐 더 그린다. */
+  roundTail: RoundTail | null;
 }
 
 export interface TichuActions {
@@ -227,6 +232,8 @@ export const useTichuStore = create<TichuRoomState & TichuActions>((set, get) =>
   lastReceived: null,
   trickPlays: [],
   lastTrick: null,
+  closedTrick: null,
+  roundTail: null,
 
   reset(roomId) {
     set({
@@ -245,6 +252,8 @@ export const useTichuStore = create<TichuRoomState & TichuActions>((set, get) =>
       disconnectedSeats: new Set(),
       lastReceived: null,
       ...EMPTY_TRICK_LOG,
+      closedTrick: null,
+      roundTail: null,
     });
   },
 
@@ -269,6 +278,8 @@ export const useTichuStore = create<TichuRoomState & TichuActions>((set, get) =>
       // D-82 — 리매치로 새 매치가 시작되면 resync 가 들어오므로 종료 배너를 정리.
       // (매치 중 재접속 시엔 어차피 null 이라 무해.)
       ...(newMatch ? { matchEnded: null, roundEnded: null } : {}),
+      // D-394 — 라운드가 끝나자마자 다음 라운드 분배가 resync 로 온다. 마지막 패를 보여 주는 도중이라 같은 값을 지키고, 그 뒤로는 비운다.
+      ...(tableView.phase === 'DEALING' || tableView.phase === 'ROUND_END' ? {} : { roundTail: null }),
     });
   },
 
@@ -286,7 +297,12 @@ export const useTichuStore = create<TichuRoomState & TichuActions>((set, get) =>
         const p = envelope.payload as PlayedPayload;
         let next = withHandCountDelta(table, p.seat, -p.hand.cards.length);
         next = { ...next, currentTop: p.hand, currentTopSeat: p.seat };
-        set({ tableView: next, ...trickAfterPlayed(get(), p.seat, p.hand, table.currentTop === null) });
+        set({
+          tableView: next,
+          ...trickAfterPlayed(get(), p.seat, p.hand, table.currentTop === null),
+          closedTrick: null,
+          roundTail: null,
+        });
         // Phase 8G — 하이핸드 (BOMB / STRAIGHT_FLUSH_BOMB) 시 화면 이펙트 trigger.
         const fx = effectForHandType(p.hand.type);
         if (fx) useEffectStore.getState().trigger(fx);
@@ -316,7 +332,8 @@ export const useTichuStore = create<TichuRoomState & TichuActions>((set, get) =>
         if (!table) return 'unhandled';
         const p = envelope.payload as TrickTakenPayload;
         // D-241 — 가운데 카드 더미가 가져간 좌석으로 쓸려 가는 연출(화면만 — 상태 갱신은 아래 그대로).
-        if (table.currentTop) {
+        // D-394 — 라운드의 마지막 트릭은 게임판이 마지막 패를 보여 준 뒤에 쓸어 간다.
+        if (table.currentTop && !roundIsOver(table.finishingOrder)) {
           useEffectStore.getState().pushArenaFx({
             kind: 'TRICK_SWEEP',
             seat: p.takerSeat,
@@ -332,6 +349,13 @@ export const useTichuStore = create<TichuRoomState & TichuActions>((set, get) =>
         set({
           tableView: { ...table, currentTop: null, currentTopSeat: -1, roundScores: nextScores },
           ...trickAfterTaken(get(), p.takerSeat, p.trickPoints),
+          closedTrick: table.currentTop && {
+            top: table.currentTop,
+            topSeat: table.currentTopSeat,
+            plays: get().trickPlays,
+            takerSeat: p.takerSeat,
+            points: p.trickPoints,
+          },
         });
         return 'applied';
       }
@@ -354,7 +378,6 @@ export const useTichuStore = create<TichuRoomState & TichuActions>((set, get) =>
         useEffectStore.getState().trigger(
           'TICHU_DECLARED',
           `${p.kind === 'GRAND_TICHU' ? '👑 그랜드 티츄!' : '🔔 티츄!'} · 시트 ${p.seat}`,
-          undefined,
           p.kind === 'GRAND_TICHU',
         );
         // D-241 — 선언한 좌석에 인장이 찍힌다.
@@ -409,6 +432,8 @@ export const useTichuStore = create<TichuRoomState & TichuActions>((set, get) =>
       case 'ROUND_ENDED': {
         const p = envelope.payload as RoundEndedPayload;
         set((s) => ({
+          roundTail: roundTailOf(s.tableView, s.closedTrick, s.privateHand, s.trickPlays),
+          closedTrick: null,
           // D-126 — 서버 ROUND_END 뷰와 같게. 비최종 라운드는 같은 배치의 ROUND_STARTED resync 가
           // 곧 덮지만, 최종 라운드는 resync 가 없어 마지막에 낸 좌석이 차례로 남았다.
           tableView: s.tableView && {

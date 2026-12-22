@@ -30,6 +30,7 @@ import type {
 } from '@/types/yutmadang';
 import { errorNoticePatch } from '@/components/notice/errorNotice';
 import type { TurnClock } from '@/components/game/turnClock';
+import { moveFromOf, movePlan } from './yutMadangMotion';
 
 /** 차례 시계 기준(공용 `turnClock` — D-360). remainingMs null 이면 차례 전체(D-183). */
 export type Clock = TurnClock;
@@ -58,6 +59,39 @@ export interface LastThrow {
   power: number;
   /** 낙(D-382 — `YUT_NAK`). */
   nak: boolean;
+  /** 이 던지기의 연출 번호 — 그 뒤 다른 연출 이벤트가 오면 떨어지기를 기다리지 않는다(D-397). */
+  fxSeq: number;
+  /** 던지기 직전의 남은 결과·남은 던지기 — 가락이 공중에 있는 동안 화면이 보여 주는 값(D-397). */
+  before: { results: YutPhaseResult[]; throwsLeft: number };
+}
+
+/** 마지막 잡기(D-397) — 잡은 자리의 "잡았다!"와 두 좌석의 표식용. 다음 연출 이벤트가 와도 남고(게임판이 시간으로 걷는다) 스냅샷은 비운다. */
+export interface LastCapture {
+  seat: number;
+  side: number;
+  node: number;
+  /** 잡힌 편 → 말 수. */
+  lost: Array<{ side: number; count: number }>;
+  /** 말이 뛰어 도착할 때까지(ms, 이동 연출이 켜져 있을 때 — D-378 과 같은 계획). */
+  arriveMs: number;
+}
+
+/** 던지기 직전 값(D-397). */
+function beforeThrow(turn: YutTurnView | null): LastThrow['before'] {
+  return { results: turn?.results ?? [], throwsLeft: turn?.throwsLeft ?? 0 };
+}
+
+function captureOf(p: PieceMovedPayload, prev: YutBoardView): LastCapture | null {
+  if (p.captured.length === 0 || p.to < 0) return null;
+  const count = new Map<number, number>();
+  for (const [side] of p.captured) count.set(side, (count.get(side) ?? 0) + 1);
+  return {
+    seat: p.seat,
+    side: p.side,
+    node: p.to,
+    lost: [...count].map(([side, n]) => ({ side, count: n })),
+    arriveMs: movePlan(p, moveFromOf(prev, p.side, p.pieces))?.totalMs ?? 0,
+  };
 }
 
 /** 마지막 낙(D-382) — 상태 줄 문구용. `fxSeq` 가 그대로이고 같은 차례인 동안만 "방금" 낙이다. */
@@ -122,6 +156,7 @@ export interface YutMadangRoomState {
   lastThrow: LastThrow | null;
   lastNak: LastNak | null;
   lastMove: PieceMovedPayload | null;
+  lastCapture: LastCapture | null;
   lastCard: CardUsedPayload | null;
   lastDiscard: CardDiscardedPayload | null;
   fxSeq: number;
@@ -185,6 +220,7 @@ const INITIAL: YutMadangRoomState = {
   lastThrow: null,
   lastNak: null,
   lastMove: null,
+  lastCapture: null,
   lastCard: null,
   lastDiscard: null,
   fxSeq: 0,
@@ -248,6 +284,7 @@ export const useYutMadangStore = create<YutMadangRoomState & YutMadangActions>((
       lastThrow: null,
       lastNak: null,
       lastMove: null,
+      lastCapture: null,
       lastCard: null,
       lastDiscard: null,
       ...UI_CLEAR,
@@ -329,7 +366,7 @@ export const useYutMadangStore = create<YutMadangRoomState & YutMadangActions>((
             afterThrowWindow: p.throwsLeft === 0 && p.results.length > 0,
           }),
           handover: p.forced ? null : st.handover,
-          lastThrow: { seat: p.seat, sticks: p.sticks, result: p.result, forced: p.forced, seq, power: powerOf(p.power), nak: false },
+          lastThrow: { seat: p.seat, sticks: p.sticks, result: p.result, forced: p.forced, seq, power: powerOf(p.power), nak: false, fxSeq: st.fxSeq + 1, before: beforeThrow(st.turn) },
           shaking: { ...st.shaking, [p.seat]: { shaking: false, n: st.shaking[p.seat]?.n ?? 0, at: now } },
           fxSeq: st.fxSeq + 1,
           ...UI_CLEAR,
@@ -349,7 +386,7 @@ export const useYutMadangStore = create<YutMadangRoomState & YutMadangActions>((
             thrown: st.turn.thrown + 1,
             afterThrowWindow: p.throwsLeft === 0 && p.results.length > 0,
           }),
-          lastThrow: { seat: p.seat, sticks: nakSticks(seq, p.seat), result: null, forced: false, seq, power: powerOf(p.power), nak: true },
+          lastThrow: { seat: p.seat, sticks: nakSticks(seq, p.seat), result: null, forced: false, seq, power: powerOf(p.power), nak: true, fxSeq, before: beforeThrow(st.turn) },
           lastNak: { seat: p.seat, turnNo: st.turn.no, fxSeq },
           shaking: { ...st.shaking, [p.seat]: { shaking: false, n: st.shaking[p.seat]?.n ?? 0, at: now } },
           fxSeq,
@@ -369,7 +406,7 @@ export const useYutMadangStore = create<YutMadangRoomState & YutMadangActions>((
             throwsLeft: Math.max(0, st.turn.throwsLeft - 1),
           }),
           handover: null,
-          lastThrow: { seat: p.seat, sticks: p.sticks[1], result: p.results[1], forced: false, seq, power: powerOf(p.power), nak: false },
+          lastThrow: { seat: p.seat, sticks: p.sticks[1], result: p.results[1], forced: false, seq, power: powerOf(p.power), nak: false, fxSeq: st.fxSeq + 1, before: beforeThrow(st.turn) },
           shaking: { ...st.shaking, [p.seat]: { shaking: false, n: st.shaking[p.seat]?.n ?? 0, at: now } },
           fxSeq: st.fxSeq + 1,
           pendingAt: null,
@@ -410,6 +447,7 @@ export const useYutMadangStore = create<YutMadangRoomState & YutMadangActions>((
                 : st.seats,
           moves: [],
           lastMove: p,
+          lastCapture: captureOf(p, st.board) ?? st.lastCapture,
           fxSeq: st.fxSeq + 1,
           ...UI_CLEAR,
           pendingAt: null,
@@ -441,7 +479,7 @@ export const useYutMadangStore = create<YutMadangRoomState & YutMadangActions>((
           lastCard: p,
           lastThrow:
             p.rethrow && p.rethrowSticks !== null
-              ? { seat: p.seat, sticks: p.rethrowSticks, result: p.rethrow, forced: false, seq, power: 0, nak: false }
+              ? { seat: p.seat, sticks: p.rethrowSticks, result: p.rethrow, forced: false, seq, power: 0, nak: false, fxSeq: st.fxSeq + 1, before: beforeThrow(st.turn) }
               : st.lastThrow,
           fxSeq: st.fxSeq + 1,
           ...UI_CLEAR,

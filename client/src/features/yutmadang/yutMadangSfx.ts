@@ -21,7 +21,7 @@ function sideOfSeat(state: YutMadangRoomState, seat: number): number {
   return state.seats.find((s) => s.seat === seat)?.side ?? seat;
 }
 
-/** 끝난 판의 내 결과 → 승패음(공용 표 D-336). */
+/** 끝난 판의 내 결과 → 승패음(공용 표 D-336). 게임판이 결과 카드와 함께 한 번 낸다(D-397). */
 export function outcomeCue(result: YutMatchResult, mySeat: number, mode: YutMadangRoomState['mode']): TableCueCall[] {
   const me = result.standings.find((s) => s.seat === mySeat);
   const ranked = mode === 'SOLO' && result.standings.length > 2;
@@ -59,7 +59,7 @@ export const AFTER_STEP_SEC = 0.16;
  * CARD_GAINED     받았으면 card.draw(안 받기는 조용)
  * CARD_DISCARDED  card.skip
  * SEAT_OUT        seat.out
- * MATCH_ENDED     승패음(공용 표 D-336)
+ * MATCH_ENDED     조용 — 승패음({@link outcomeCue}, 공용 표 D-336)은 게임판이 결과 카드가 뜰 때 낸다(D-397)
  * </pre>
  * 남의 동작은 {@link OTHERS_GAIN} 으로 작게. 한 이벤트에 주인공 소리(`priority`)는 하나만.
  */
@@ -125,10 +125,6 @@ export function yutMadangCues(
       return [{ cue: 'card.skip', gain: OTHERS_GAIN }];
     case 'SEAT_OUT':
       return [{ cue: 'seat.out' }];
-    case 'MATCH_ENDED': {
-      const r = after.result;
-      return r && before.result === null ? outcomeCue(r, mySeat, after.mode) : [];
-    }
     default:
       return [];
   }

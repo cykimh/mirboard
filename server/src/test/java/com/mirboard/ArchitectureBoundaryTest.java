@@ -63,7 +63,8 @@ class ArchitectureBoundaryTest {
             "com/mirboard/domain/game/core/RoomOption.java", Set.of("omok"),
             // 음성·효과음 클립 키 허용 목록 — 클라 VOICE_CLIPS·SFX_SLOTS 와 같은 값(D-265). 키 접두어가 게임 소속이다(D-372 효과음 칸).
             "com/mirboard/domain/sound/SoundClipKey.java",
-            Set.of("yacht", "onecard", "yutmadang", "omok", "tichu", "dambaduk", "starsquare", "wordtemp"));
+            Set.of("yacht", "onecard", "yutmadang", "omok", "tichu", "skullking", "dambaduk", "starsquare", "wordtemp", "cloudroute",
+                    "artillery"));
 
     /** 규칙 3 의 허용 — 라운드 스타터(파일 이름 규칙). */
     private static final Pattern ROUND_STARTER =

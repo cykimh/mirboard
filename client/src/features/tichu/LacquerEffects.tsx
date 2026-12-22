@@ -48,14 +48,12 @@ function DeclareFx({ grand }: { grand: boolean }) {
   );
 }
 
-/** 매치 끝 — 이기면 금가루가 내리고 등불이 오른다. 지면 등불 하나만 조용히. */
-function VictoryFx({ effect }: { effect: ActiveEffect }) {
-  const lose = effect.tone === 'lose';
-  const text = (effect.text ?? '승리!').replace(/^🏆\s*/u, '');
+/** 판 끝 축하(이긴 쪽·관전자) — 금가루가 내리고 등불이 오른다. 승패는 결과 카드 제목이 말하므로 글은 없다(D-394). */
+function VictoryFx() {
   return (
-    <div className={`tc-fx-screen tc-fx-victory${lose ? ' tc-fx-victory-lose' : ''}`}>
+    <div className="tc-fx-screen tc-fx-victory">
       <span className="tc-fx-victory-glow" />
-      {(lose ? [50] : LANTERNS).map((left, i) => (
+      {LANTERNS.map((left, i) => (
         <span
           key={left}
           className="tc-fx-lantern"
@@ -64,28 +62,26 @@ function VictoryFx({ effect }: { effect: ActiveEffect }) {
           <LanternArt className="tc-fx-lantern-art" />
         </span>
       ))}
-      {!lose &&
-        Array.from({ length: DUST }, (_, i) => (
-          <span
-            key={i}
-            className="tc-fx-dust"
-            style={
-              {
-                '--tc-x': `${(rand(i, 11) * 100).toFixed(1)}%`,
-                '--tc-d': `${Math.round(rand(i, 12) * 1000)}ms`,
-                '--tc-s': (0.5 + rand(i, 13) * 1.1).toFixed(2),
-                '--tc-w': `${(rand(i, 14) * 12 - 6).toFixed(1)}vw`,
-              } as CSSProperties
-            }
-          />
-        ))}
-      <span className="tc-fx-plaque">{text}</span>
+      {Array.from({ length: DUST }, (_, i) => (
+        <span
+          key={i}
+          className="tc-fx-dust"
+          style={
+            {
+              '--tc-x': `${(rand(i, 11) * 100).toFixed(1)}%`,
+              '--tc-d': `${Math.round(rand(i, 12) * 1000)}ms`,
+              '--tc-s': (0.5 + rand(i, 13) * 1.1).toFixed(2),
+              '--tc-w': `${(rand(i, 14) * 12 - 6).toFixed(1)}vw`,
+            } as CSSProperties
+          }
+        />
+      ))}
     </div>
   );
 }
 
 /**
- * 옻칠 테마의 화면 전역 연출 (D-241). `EffectsOverlay` 가 테마일 때 이쪽으로 넘긴다 — 노출 시간·소리·자동 해제는
+ * 옻칠 테마의 화면 전역 연출 (D-241). `EffectsOverlay` 가 테마일 때 이쪽으로 넘긴다 — 노출 시간·자동 해제는
  * `EffectsOverlay` 가 그대로 맡고, 여기는 그림만 바꾼다. 모양은 `25-tichu-lacquer.css` 의 `.tc-fx-*`.
  */
 export function LacquerEffect({ effect }: { effect: ActiveEffect }) {
@@ -97,7 +93,7 @@ export function LacquerEffect({ effect }: { effect: ActiveEffect }) {
         </div>
       );
     case 'MATCH_VICTORY':
-      return <VictoryFx key={effect.id} effect={effect} />;
+      return <VictoryFx key={effect.id} />;
     case 'TICHU_DECLARED':
       return <DeclareFx key={effect.id} grand={effect.grand ?? /그랜드/.test(effect.text ?? '')} />;
     case 'STRAIGHT_FLUSH_BOMB':

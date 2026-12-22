@@ -8,16 +8,11 @@ export type EffectKind =
   | 'MATCH_VICTORY'
   | 'MY_TURN';
 
-/** MATCH_VICTORY 연출 톤 — 본인 승/패/관전(중립)에 따라 다르게 렌더. */
-export type EffectTone = 'win' | 'lose' | 'neutral';
-
 export interface ActiveEffect {
   id: number;
   kind: EffectKind;
   /** TICHU_DECLARED 전용 — 배너에 표시할 문구 (예: "🔔 티츄! · 시트 2"). */
   text?: string;
-  /** MATCH_VICTORY 전용 — 승/패/중립 톤. */
-  tone?: EffectTone;
   /** TICHU_DECLARED 전용(D-241) — 그랜드 티츄면 true. 옻칠 테마의 인장이 문구를 고른다. */
   grand?: boolean;
   /** 자동 해제 epoch ms. */
@@ -59,7 +54,7 @@ interface EffectState {
   active: ActiveEffect | null;
   /** D-241 — 경기장 연출 줄. 넣을 때마다 만료분을 걷고 최대 {@link ARENA_FX_MAX}개만 둔다. */
   arenaFx: ArenaFx[];
-  trigger: (kind: EffectKind, text?: string, tone?: EffectTone, grand?: boolean) => void;
+  trigger: (kind: EffectKind, text?: string, grand?: boolean) => void;
   clear: () => void;
   pushArenaFx: (fx: ArenaFxInput) => void;
   /** 만료된 경기장 연출을 걷는다(연출 층의 타이머가 부른다). */
@@ -72,7 +67,7 @@ const DURATION_BY_KIND: Record<EffectKind, number> = {
   BOMB: 1800,
   STRAIGHT_FLUSH_BOMB: 1800,
   TICHU_DECLARED: 2000,
-  // 매치 종료 승리 연출 — MVP 카드로 시선이 넘어갈 시간까지 약간 길게.
+  // 판 끝 축하(이긴 쪽·관전자) — 등불이 다 오를 만큼.
   MATCH_VICTORY: 3500,
   // 내 차례 — 매 차례라 짧고 비차단.
   MY_TURN: 1300,
@@ -98,10 +93,10 @@ let nextId = 1;
 export const useEffectStore = create<EffectState>((set) => ({
   active: null,
   arenaFx: [],
-  trigger: (kind, text, tone, grand) => {
+  trigger: (kind, text, grand) => {
     const id = nextId++;
     set({
-      active: { id, kind, text, tone, grand, expiresAt: Date.now() + DURATION_BY_KIND[kind] },
+      active: { id, kind, text, grand, expiresAt: Date.now() + DURATION_BY_KIND[kind] },
     });
   },
   clear: () => set({ active: null }),

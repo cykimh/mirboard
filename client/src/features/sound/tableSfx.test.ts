@@ -44,6 +44,19 @@ const ALL_CUES: TableCue[] = [
   'piece.finish',
   'card.use',
   'bok.open',
+  // D-397 — 구름항로·씨앗포
+  'coin.pay',
+  'coin.gain',
+  'cloud.dice',
+  'cloud.hop',
+  'cloud.fly',
+  'seed.fire',
+  'seed.boom',
+  'seed.hit',
+  // D-394 — 티츄
+  'bomb',
+  'straight-flush',
+  'declare.stamp',
 ];
 
 async function fresh() {
@@ -115,6 +128,21 @@ describe('tableSfx — 소리', () => {
     sfx.resetTableSfx();
     sfx.playTableSfx('card.play');
     expect(attackPeak).toBeGreaterThan(Math.max(...audioLog.tones.map((t) => t.peak)));
+  });
+
+  it('D-397 — 칸을 갈수록 한 음씩 오르고, 큰 탄일수록 터짐이 길고 낮다', async () => {
+    const sfx = await fresh();
+    const tonesOf = (cue: TableCue, level: number) => {
+      audioLog.reset();
+      sfx.resetTableSfx();
+      sfx.playTableSfx(cue, { level });
+      return [...audioLog.tones];
+    };
+    const hop = [1, 2, 3, 6, 12].map((l) => tonesOf('cloud.hop', l)[0].freq);
+    expect([...hop].sort((a, b) => a - b)).toEqual(hop);
+    const end = (l: number) => Math.max(...tonesOf('seed.boom', l).map((t) => t.stop));
+    expect(end(3)).toBeGreaterThan(end(1));
+    expect(tonesOf('seed.boom', 3)[0].freq).toBeLessThan(tonesOf('seed.boom', 1)[0].freq);
   });
 
   it('gain 으로 남의 동작을 작게, delaySec 로 늦게 울린다', async () => {

@@ -61,6 +61,8 @@ interface MyHandPanelProps {
   /** D-387 — 패 넘기기 칸이 받는 사람을 가리키게: 내 좌석과 좌석 → 이름. 없으면 방향 말만 보인다. */
   mySeat?: number;
   nameOf?: (seat: number) => string;
+  /** D-394 — 끝난 라운드의 마지막 모습을 보여 주는 중(서버는 이미 다음 라운드). 고르기·선언을 받지 않는다. */
+  roundOver?: boolean;
 }
 
 /**
@@ -104,9 +106,10 @@ export function MyHandPanel({
   onPlay,
   mySeat = 0,
   nameOf,
+  roundOver = false,
 }: MyHandPanelProps) {
   const showActionBar = isInDealing || isInPassing || isInPlaying;
-  const canDeclare = myDeclaration === 'NONE' && (privateHand?.cards.length ?? 0) === 14;
+  const canDeclare = !roundOver && myDeclaration === 'NONE' && (privateHand?.cards.length ?? 0) === 14;
 
   return (
     <>
@@ -124,7 +127,7 @@ export function MyHandPanel({
               isInPassing,
               pendingPassCardKey,
             )}
-            onCardClick={onCardClick}
+            onCardClick={roundOver ? () => {} : onCardClick}
             onReorder={onReorder}
             // 플레이 단계만 겹침 허용(공간 남으면 안 겹침, #1). 패스/딜링은 펼침(#2).
             overlap={isInPlaying}
@@ -230,7 +233,9 @@ export function MyHandPanel({
             <>
               {/* 안내 줄은 늘 한 줄 — 고른 조합이 생겨도 막대 높이가 바뀌지 않는다. */}
               <span className={`combo-hint${selectedCards.length === 0 ? ' tc-hint-idle' : ''}`} aria-live="polite">
-                {selectedCards.length > 0 ? (
+                {roundOver ? (
+                  '라운드 끝'
+                ) : selectedCards.length > 0 ? (
                   <>
                     선택: {selectedCombo}
                     {' '}({selectedCards.length}{t('seat.handCardsSuffix')})

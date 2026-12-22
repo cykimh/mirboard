@@ -303,11 +303,14 @@
   `RateLimitRoutingTest`, 클라 `signatureVoice.test`(10)·`signatureCoverage.test`(23 — 모든 게임 sink 가 공용 함수로)·게임별 `*Signature.test`·
   `SignatureRecorder.test`(5). 휴대폰 실기기 녹음·재생은 사람이 확인.
 - ✅ **게임별 영역·효과음 칸**(D-372): `/admin/sounds` 가 공용 → 게임별(메인 화면 순서) 영역으로 나뉘고 영역마다 음성·효과음 칸.
-  효과음 칸 45개(`<소속>.sfx.<소리 id>` — 공용 5·윷마당 7·원카드 6·얏추 5·오목 4·티츄 2·담바둑 4·별자리 수판 6·낱말 온도 6, 스컬킹·
-  구름항로·씨앗포는 칸 없음)를 서버 `SoundClipKey`·클라 `soundSlots.SFX_SLOTS` 에 같이 두고, 올린 파일은 `sfxFiles.playSfxFile` 한 곳이
+  효과음 칸 55개(`<소속>.sfx.<소리 id>` — 공용 5·윷마당 7·원카드 6·얏추 5·오목 4·티츄 5·스컬킹 7·담바둑 4·별자리 수판 6·낱말 온도 6,
+  구름항로·씨앗포는 칸 없음 — 티츄 3·스컬킹 7 은 D-394)를 서버 `SoundClipKey`·클라 `soundSlots.SFX_SLOTS` 에 같이 두고, 올린 파일은 `sfxFiles.playSfxFile` 한 곳이
   합성음 대신 울린다(`tableSfx.playTableSfx`·`useSfx` 합성 함수가 먼저 부름, 지금 방 게임 칸 → 공용 칸, 음량·지연·음소거 그대로, 방에 들어올 때
   Web Audio 버퍼로 미리 받음). 목록 캐시는 음성과 같은 `clipVersions`. 스키마 무변경. 테스트: `sfxFiles.test`(8)·`AdminSoundsPage.test`(8)·
   `SoundClipControllerIT` 효과음 키 왕복 1.
+- ✅ **티츄·스컬킹 소리와 판 끝**(D-394): 이벤트 → 소리는 `tichuSfx`·`skullkingSfx`(순수 함수), 라운드의 마지막 트릭은 스토어 `roundTail` +
+  공용 `useLinger` 로 스컬킹 1.2초·티츄 1.5초 더 보임, 판 끝은 공용 `useEndHold`·`matchOutcomeCue`. 테스트: `tichuSfx`·`skullkingSfx`·
+  `tichuRoundTail`·`skullRoundTail`·`useLinger`. 서버 규칙 무변경.
 - **메인 랭킹 = 리셋 없는 누적 전적**(D-199·D-376, D-209 의 이번 달은 걷음): `user_game_stats`(전체 = 통합 행 `'*'`)를 그대로 읽는다
   (`UserGameStatsService.ranking`). 최근 5결과는 V28 의 `user_game_stats.recent`(월간 행으로 채움)에 `record`·`recordDraw` 의 upsert 가
   같은 문장에서 쌓는다. 랭킹 순서는 누적 승수 → 승률 → 판수, 계급은 통합 레이팅. `user_monthly_stats`(V19)는 읽기·쓰기 멈춤(표만 남김).

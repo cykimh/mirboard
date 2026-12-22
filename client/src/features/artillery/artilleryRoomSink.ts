@@ -4,6 +4,8 @@ import type { StompEnvelope } from '@/types/stomp';
 import type { ArtilleryPrivateView, ArtilleryTableView } from '@/types/artillery';
 import { useArtilleryStore } from './artilleryStore';
 import { playSignatureMoments } from '@/features/sound/signatureVoice';
+import { playCues } from '@/features/sound/tableSfx';
+import { artilleryCues, artillerySfxSeat } from './artillerySfx';
 import { artillerySignatureMoments } from './artillerySignature';
 
 interface ErrorPayload {
@@ -42,7 +44,11 @@ export const artilleryRoomSink: RoomEventSink<ArtilleryTableView, ArtilleryPriva
     const before = useArtilleryStore.getState();
     const result = before.applyEvent(envelope);
     // D-388 — 시그니처 사운드(남을 탈락시킨 한 발·판 끝 1위). 실제 이벤트에만 — 스냅샷은 이 길을 지나지 않는다.
-    if (result === 'applied') playSignatureMoments(artillerySignatureMoments(envelope, before));
+    if (result === 'applied') {
+      // D-397 — 발사 소리는 여기가 아니라 탄 재생 시계(`ArtilleryField`)가 낸다.
+      playCues(artilleryCues(envelope, before, artillerySfxSeat()));
+      playSignatureMoments(artillerySignatureMoments(envelope, before));
+    }
     return result;
   },
 

@@ -544,6 +544,7 @@ html:not(.dark) .tc-theme-lacquer {
   --game-end-bg:
       radial-gradient(ellipse 80% 90% at 50% -25%, rgba(255, 186, 110, 0.2), transparent 62%),
       linear-gradient(135deg, #4d1613, #210b0a 72%);
+  --game-end-foot-bg: #2b0f0d;
   --game-end-accent: var(--tc-gold-pale);
 }
 
@@ -769,12 +770,12 @@ html:not(.dark) .tc-theme-lacquer {
   100% { opacity: 0; transform: scale(2.4); }
 }
 
-/* 소원 — 가운데 쟁반 위쪽에 마작 패가 튀어나왔다 쟁반 머리 줄로 내려앉으며 사라진다(걸려 있는 동안은 `.tc-wish-tile` 이 남는다).
-   한가운데에 띄우면 방금 낸 카드를 덮는다(D-387). */
+/* 소원 — 오른쪽 아래 빈 구석에 마작 패가 튀어나왔다가 쟁반 쪽으로 기울며 사라진다(걸려 있는 동안은 쟁반 머리 줄의 `.tc-wish-tile` 이 남는다).
+   가운데는 방금 낸 카드를(D-387), 쟁반 위쪽은 맞은편 좌석의 카드 뒷면·장수를 가린다(D-394). */
 .tc-fx-wish {
   position: absolute;
-  left: 50%;
-  top: 27%;
+  left: 84%;
+  top: 82%;
   animation: tc-wish-pop 1750ms ease-out both;
 }
 .tc-fx-wish-tile {
@@ -794,7 +795,7 @@ html:not(.dark) .tc-theme-lacquer {
   14%  { opacity: 1; transform: translate(-50%, -50%) scale(1.15) rotate(4deg); }
   22%  { transform: translate(-50%, -50%) scale(1) rotate(0deg); }
   78%  { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(0deg); }
-  100% { opacity: 0; transform: translate(-50%, calc(-50% + 12cqh)) scale(0.4) rotate(0deg); }
+  100% { opacity: 0; transform: translate(calc(-50% - 12cqw), calc(-50% - 10cqh)) scale(0.4) rotate(0deg); }
 }
 
 /* 폭탄 — 경기장이 흔들린다. 연달아 터져도 다시 흔들리게 이름 둘을 번갈아 쓴다(내용은 같다). */
@@ -974,9 +975,6 @@ html:not(.dark) .tc-theme-lacquer {
   background: radial-gradient(ellipse at 50% 45%, rgba(255, 200, 110, 0.3), transparent 62%);
   animation: tc-fade-io 3500ms both;
 }
-.tc-fx-victory-lose .tc-fx-victory-glow {
-  background: radial-gradient(ellipse at 50% 45%, rgba(70, 70, 84, 0.32), transparent 62%);
-}
 @keyframes tc-fade-io {
   0%   { opacity: 0; }
   12%  { opacity: 1; }
@@ -992,9 +990,6 @@ html:not(.dark) .tc-theme-lacquer {
   opacity: 0;
   filter: drop-shadow(0 0 12px rgba(255, 170, 80, 0.7));
   animation: tc-lantern-rise 3250ms ease-out var(--tc-d, 0ms) both;
-}
-.tc-fx-victory-lose .tc-fx-lantern {
-  filter: grayscale(0.55) brightness(0.8);
 }
 .tc-fx-lantern-art {
   display: block;
@@ -1024,38 +1019,6 @@ html:not(.dark) .tc-theme-lacquer {
   10%  { opacity: 1; }
   80%  { opacity: 0.9; }
   100% { opacity: 0; transform: translate(var(--tc-w, 0), 104vh); }
-}
-.tc-fx-plaque {
-  position: relative;
-  padding: 16px 44px;
-  border-radius: 14px;
-  color: #ffe9a8;
-  background: linear-gradient(160deg, #3d2622, #120a09);
-  box-shadow:
-      inset 0 0 0 2px #17100f,
-      inset 0 0 0 4px rgba(246, 226, 164, 0.9),
-      0 0 50px 8px rgba(240, 170, 60, 0.45),
-      0 14px 40px rgba(0, 0, 0, 0.55);
-  font-size: clamp(1.7rem, 9vw, 3.2rem);
-  font-weight: 900;
-  letter-spacing: 0.08em;
-  white-space: nowrap;
-  animation: tc-plaque 3500ms both;
-}
-.tc-fx-victory-lose .tc-fx-plaque {
-  color: #d9d2c4;
-  font-size: clamp(1.4rem, 7vw, 2.4rem);
-  box-shadow:
-      inset 0 0 0 2px #17100f,
-      inset 0 0 0 4px rgba(200, 190, 170, 0.5),
-      0 14px 40px rgba(0, 0, 0, 0.55);
-}
-@keyframes tc-plaque {
-  0%   { opacity: 0; transform: scale(0.5); }
-  10%  { opacity: 1; transform: scale(1.1); }
-  16%  { transform: scale(1); }
-  86%  { opacity: 1; transform: scale(1); }
-  100% { opacity: 0; transform: scale(1.04); }
 }
 
 /* 내 차례 — 작은 칠기 알약(매 차례라 가볍게). 화면 위쪽에 뜬다 — 한가운데는 휴대폰에서 내 명패 자리다(D-387). */

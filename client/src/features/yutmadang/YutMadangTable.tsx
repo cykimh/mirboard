@@ -14,16 +14,16 @@ import { useSeatChatLines } from '@/features/chat/useSeatChatLines';
 import { TutorialDialog } from '@/features/tutorial/TutorialDialog';
 import { useTutorialGate } from '@/features/tutorial/useTutorialGate';
 import { useSfx } from '@/features/sound/useSfx';
-import { playTableSfx } from '@/features/sound/tableSfx';
-import { useCardAnimStore } from '@/features/theme/cardAnimStore';
+import { YUT_LAND_FINISH_SEC, playCues, playTableSfx } from '@/features/sound/tableSfx';
+import { motionReduced, useCardAnimStore } from '@/features/theme/cardAnimStore';
 import { useEndHold } from '@/components/game/useEndHold';
 import { useStaleTurnRecovery } from '@/components/game/turnClock';
 import { useTurnTitleAlert } from '@/features/notify/useTurnTitleAlert';
 import type { YutCard, YutMoveOption, YutUseCard } from '@/types/yutmadang';
 import { yutMadangRoomSink } from './yutMadangRoomSink';
 import { PENDING_GUARD_MS, SHAKE_STALE_MS, useYutMadangStore } from './yutMadangStore';
-import { CARD_READY_CUE, claimCardChance, setYutMadangSfxSeat } from './yutMadangSfx';
-import { YutBoard, type NodeMark, type StackRef } from './YutBoard';
+import { CARD_READY_CUE, claimCardChance, outcomeCue, setYutMadangSfxSeat } from './yutMadangSfx';
+import { YutBoard, type CaptureNote, type NodeMark, type StackRef } from './YutBoard';
 import { YutPieceTray } from './YutPieceTray';
 import { HOP_TOTAL_MAX_MS } from './yutMadangMotion';
 import { YutSticks } from './YutSticks';
@@ -37,6 +37,15 @@ import { YUT_MADANG_TUTORIAL } from './tutorial/yutMadangTutorial';
 
 /** 판 끝 붙잡기(D-336) — 마지막 이동 연출(말이 뛰어 도착하는 데 최대 {@link HOP_TOTAL_MAX_MS}, D-378)과 도착 연출이 끝날 때까지. */
 export const END_HOLD_MS = HOP_TOTAL_MAX_MS + 300;
+/** 던진 결과(남은 결과 칩·안내·오곡밥 고르기)를 보여 주기까지(ms, D-397) — 가락이 다 떨어지고 결과 소리가 나는 때. */
+export const THROW_REVEAL_MS = Math.round(YUT_LAND_FINISH_SEC * 1000);
+/**
+ * 던진 사람의 차례가 넘어간 뒤에도 멍석의 가락·결과 도장을 두는 시간(ms, 던진 때부터 — D-397). 봇은 던지고 0.7초면 말을 옮겨 차례를 넘겨서,
+ * 없으면 떨어지던 가락이 도장도 찍히기 전에 사라져 무엇이 나왔는지 알 수 없다. 내가 던지면 바로 물러난다.
+ */
+export const THROW_LINGER_MS = 1800;
+/** "잡았다!"와 좌석 표식이 말이 닿은 뒤 머무는 시간(ms, D-397). */
+export const CAPTURE_SHOW_MS = 1700;
 /** 흔들기 유지 프레임 간격(얏추 D-268 과 같은 생각 — 받는 쪽은 {@link SHAKE_STALE_MS} 뒤 저절로 멈춘다). */
 export const SHAKE_KEEPALIVE_MS = 1200;
 /** 이만큼 넘게 누르면 흔들기로 본다(짧은 톡은 바로 던지기). 흔들기가 시작되면 힘 게이지가 0 에서 출발한다(D-382). */
@@ -204,6 +213,43 @@ export function YutMadangTable({
   });
 
   const showEnd = useEndHold(s.result !== null, END_HOLD_MS, s.resultFromEvent);
+  // D-397 — 승패음은 결과 카드가 뜰 때 한 번(스냅샷으로 받은 결과는 조용).
+  const cuedResult = useRef<object | null>(null);
+  useEffect(() => {
+    const r = s.result;
+    if (!r || !showEnd || !s.resultFromEvent || cuedResult.current === r) return;
+    cuedResult.current = r;
+    playCues(outcomeCue(r, mySeat, s.mode));
+  }, [s.result, s.resultFromEvent, s.mode, showEnd, mySeat]);
+
+  // D-397 — 가락이 공중에 있는 동안: 결과를 말하는 곳(칩·안내·오곡밥 창)만 던지기 직전 값으로 둔다. 할 수 있는 일은 서버 상태를 따르고,
+  // 다른 연출 이벤트가 오거나(fxSeq) 연출이 꺼져 있거나 스냅샷이면(lastThrow 없음) 붙잡지 않는다.
+  const throwId = useIdentitySeq(s.lastThrow);
+  const [landedThrow, setLandedThrow] = useState(throwId);
+  const [clearedThrow, setClearedThrow] = useState(throwId);
+  useEffect(() => {
+    const land = window.setTimeout(() => setLandedThrow(throwId), THROW_REVEAL_MS);
+    const clear = window.setTimeout(() => setClearedThrow(throwId), THROW_LINGER_MS);
+    return () => {
+      window.clearTimeout(land);
+      window.clearTimeout(clear);
+    };
+  }, [throwId]);
+  const still = !animate || motionReduced();
+  const landing =
+    !still && s.lastThrow !== null && landedThrow !== throwId && s.lastThrow.fxSeq === s.fxSeq && turn?.seat === s.lastThrow.seat;
+  const shownResults = landing ? s.lastThrow!.before.results : (turn?.results ?? []);
+  const shownThrowsLeft = landing ? Math.max(0, s.lastThrow!.before.throwsLeft - 1) : (turn?.throwsLeft ?? 0);
+
+  // D-397 — 잡기: 말이 닿을 때 잡은 자리에 "잡았다!"(내 편이 잡혔으면 "잡혔다!"), 잡은·잡힌 좌석에 표식. 다음 일이 일어나도 잠시 남는다.
+  const captureId = useIdentitySeq(s.lastCapture);
+  const [doneCapture, setDoneCapture] = useState(captureId);
+  const captureArriveMs = still ? 0 : (s.lastCapture?.arriveMs ?? 0);
+  useEffect(() => {
+    const t = window.setTimeout(() => setDoneCapture(captureId), captureArriveMs + CAPTURE_SHOW_MS);
+    return () => window.clearTimeout(t);
+  }, [captureId]); // eslint-disable-line react-hooks/exhaustive-deps -- 그 잡기의 시간만
+  const capture = s.lastCapture !== null && doneCapture !== captureId ? s.lastCapture : null;
 
   const nameOf = (seat: number) => {
     const uid = playerIds[seat];
@@ -211,6 +257,18 @@ export function YutMadangTable({
     return usernames[uid] ?? `#${uid ?? seat}`;
   };
   const sideName = (side: number) => (s.mode === 'TEAMS_2V2' ? SIDE_NAME[side] : '');
+  const captureNote: CaptureNote | null = useMemo(() => {
+    if (!capture) return null;
+    const lost = capture.lost.some((l) => l.side === mySide);
+    const total = capture.lost.reduce((n, l) => n + l.count, 0);
+    const whoOf = (side: number) =>
+      s.mode === 'TEAMS_2V2' ? SIDE_NAME[side] : nameOf(s.seats.find((x) => x.side === side)?.seat ?? side);
+    const text = lost
+      ? `${nameOf(capture.seat)}에게 말 ${total}개`
+      : `${capture.lost.length === 1 ? `${whoOf(capture.lost[0].side)} ` : ''}말 ${total}개`;
+    return { id: captureId, node: capture.node, lost, title: lost ? '잡혔다!' : '잡았다!', text };
+  }, [capture, captureId, mySide]); // eslint-disable-line react-hooks/exhaustive-deps -- 이름·편은 판 도중 바뀌지 않는다
+  const captureVars = { '--ym-arrive': `${captureArriveMs}ms`, '--ym-show': `${CAPTURE_SHOW_MS}ms` } as CSSProperties;
 
   // 던지기를 보내고 답을 기다리는 동안(가락이 들린 채 흔들린다 — D-370). 보낸 때의 pendingAt 으로 가린다(다른 액션의 기다림과 섞지 않게).
   const throwPendingAt = useRef<number | null>(null);
@@ -448,6 +506,7 @@ export function YutMadangTable({
   else if (targeting?.card === 'NEOLTTWIGI')
     status = targeting.first === null ? '널뛰기 — 내 말뭉치를 고르세요' : '널뛰기 — 자리를 바꿀 상대 말뭉치를 고르세요';
   else if (targeting) status = `${CARD_INFO[targeting.card].name} — 대상을 고르세요`;
+  else if (landing && s.selected === null && !holding) status = '윷이 떨어지는 중…';
   else if (choosingThrow) status = '오곡밥 — 두 결과 중 하나를 고르세요';
   else if (choosingBok) status = '복 칸! 카드 한 장을 고르세요';
   else if (nakFresh && myTurn)
@@ -466,9 +525,9 @@ export function YutMadangTable({
     (press.current?.shaking ?? false) ||
     (remoteShake !== undefined && remoteShake.shaking && Date.now() - remoteShake.at < SHAKE_STALE_MS);
   const throwWaiting = myTurn && s.pendingAt !== null && s.pendingAt === throwPendingAt.current;
-  const lastThrow = !throwWaiting && s.lastThrow && turn && s.lastThrow.seat === turn.seat ? s.lastThrow : null;
-  // 떨어지는 연출은 새 던지기에만 다시 돈다(`fxSeq` 는 이동·카드에도 오른다).
-  const throwId = useIdentitySeq(s.lastThrow);
+  const lingering = clearedThrow !== throwId && !shakingNow;
+  const lastThrow = !throwWaiting && s.lastThrow && turn && (s.lastThrow.seat === turn.seat || lingering) ? s.lastThrow : null;
+  // 떨어지는 연출은 새 던지기에만 다시 돈다(`throwId` — `fxSeq` 는 이동·카드에도 오른다).
   // D-377 — 던지기 패턴의 시드는 서버 순번 + 좌석(모든 화면에서 같은 장면). 순번이 없으면 YutSticks 가 fxKey 로.
   const throwSeed = lastThrow && lastThrow.seq > 0 ? lastThrow.seq * 8 + lastThrow.seat : undefined;
   // D-377 — 던지기 버튼: 앉은 사람에게 늘(관전자 없음). 숫자는 내 차례의 남은 던지기 수(남의 차례엔 0).
@@ -592,6 +651,19 @@ export function YutMadangTable({
                   {CARD_INFO[targeting.card].name} 보내기
                 </button>
               )}
+              {/* D-397 — 잡은 사람·잡힌 사람 표식(카드 위 겹침 층, 자리 안 밀림) */}
+              {capture && (capture.seat === seat || capture.lost.some((l) => l.side === side)) && (
+                <span
+                  key={`cap-${captureId}`}
+                  className={`ym-seat-capture${capture.seat === seat ? '' : ' ym-seat-capture-lost'}`}
+                  style={captureVars}
+                  aria-hidden="true"
+                >
+                  {capture.seat === seat
+                    ? `${capture.lost.reduce((n, l) => n + l.count, 0)}개 잡음`
+                    : `${capture.lost.find((l) => l.side === side)!.count}개 잡힘`}
+                </span>
+              )}
               {chatLines[seat] && (
                 <span key={chatLines[seat].id} className="ym-seat-chat" title={chatLines[seat].text}>
                   {chatLines[seat].text}
@@ -658,6 +730,8 @@ export function YutMadangTable({
             fxSeq={s.fxSeq}
             lastMove={animate ? s.lastMove : null}
             lastCard={animate ? s.lastCard : null}
+            capture={captureNote}
+            captureStyle={captureVars}
             onStack={onStack}
           />
           <YutFinalCount
@@ -682,12 +756,12 @@ export function YutMadangTable({
             shakePower={press.current?.shaking ? pressPower : undefined}
           />
           <div className="ym-results" role="group" aria-label="남은 결과">
-            {(turn?.results ?? []).map((r, i) => (
+            {shownResults.map((r, i) => (
               <span key={`${r}-${i}`} className={`ym-result ym-result-${r.toLowerCase()}`}>
                 {RESULT_NAME[r]}
               </span>
             ))}
-            {turn && turn.throwsLeft > 0 && <span className="ym-result ym-result-more">던지기 {turn.throwsLeft}</span>}
+            {shownThrowsLeft > 0 && <span className="ym-result ym-result-more">던지기 {shownThrowsLeft}</span>}
             {s.handover && <span className="ym-result ym-result-handover">떠넘김 {RESULT_NAME[s.handover.result]} → {nameOf(s.handover.toSeat)}</span>}
           </div>
           {/* 버튼 자리 — 높이 고정(D-370). 버튼이 없어도 자리는 남는다. */}
@@ -769,7 +843,7 @@ export function YutMadangTable({
         </div>
       )}
 
-      {choosingThrow && (
+      {choosingThrow && !landing && (
         <div className="ym-dialog" role="dialog" aria-label="오곡밥 — 결과 고르기">
           <h2 className="ym-dialog-title">오곡밥 — 하나를 골라요</h2>
           <div className="ym-offer">

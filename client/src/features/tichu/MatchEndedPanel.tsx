@@ -1,6 +1,6 @@
 import { t } from '@/i18n/messages';
 import { MatchEndCard } from '@/components/game/MatchEndCard';
-import { matchEndTitle } from '@/components/game/matchEnd';
+import { matchEndTitle, type MatchEndView } from '@/components/game/matchEnd';
 import { SeatAvatar } from './SeatAvatar';
 import { RoundHistoryTable } from './RoundHistoryTable';
 import type { TichuRoomState } from './tichuStore';
@@ -19,6 +19,15 @@ interface MatchEndedPanelProps {
   onExit?: () => void;
   /** D-153 — 판이 끝나 방이 대기실로 돌아왔다(결과 화면 유지 중). [대기실로]가 부른다. 없으면 나가기만. */
   onBackToRoom?: () => void;
+}
+
+/** 판 끝을 공용 표(D-336)로 읽는다 — 결과 카드 제목과 승패음이 같은 값을 쓴다. */
+export function tichuEndView(
+  match: NonNullable<TichuRoomState['matchEnded']>,
+  mySeat: number,
+  myTeam: 'A' | 'B',
+): MatchEndView {
+  return { spectator: mySeat < 0, draw: false, ranked: false, won: match.winningTeam === myTeam, rank: null };
 }
 
 /**
@@ -40,24 +49,29 @@ export function MatchEndedPanel({
   onBackToRoom,
 }: MatchEndedPanelProps) {
   // D-375 — 제목은 공용 표(D-336 — 2:2 팀전 "이겼어요!"/"졌어요", 관전 "판이 끝났어요"), 이긴 팀은 끝난 까닭 줄. 틀·버튼은 MatchEndCard.
-  const title = matchEndTitle({
-    spectator: mySeat < 0,
-    draw: false,
-    ranked: false,
-    won: matchEnded.winningTeam === myTeam,
-    rank: null,
-  });
+  const title = matchEndTitle(tichuEndView(matchEnded, mySeat, myTeam));
+  // D-394 — 앉은 사람에게는 점수판과 같은 우리/상대(우리가 왼쪽), 관전자에게는 1팀/2팀 + 이긴 사람 이름.
+  const spectating = mySeat < 0;
+  const leftTeam = spectating ? 'A' : myTeam;
+  const rightTeam = leftTeam === 'A' ? 'B' : 'A';
+  const labels = spectating ? { left: '1팀', right: '2팀' } : { left: '우리', right: '상대' };
+  const totals = { left: matchEnded.finalScores[leftTeam] ?? 0, right: matchEnded.finalScores[rightTeam] ?? 0 };
+  const winnerLabel = matchEnded.winningTeam === leftTeam ? labels.left : labels.right;
+  const winnerNames = playerIds
+    .filter((_, seat) => (seat % 2 === 0 ? 'A' : 'B') === matchEnded.winningTeam)
+    .map((id) => usernames[id] ?? `#${id}`)
+    .join('·');
   return (
     <MatchEndCard
       className="match-ended"
       ariaLabel="매치 종료"
       title={title}
-      reason={`Team ${matchEnded.winningTeam} ${t('match.ended.titleSuffix')}`}
+      reason={`${winnerLabel}${spectating ? `(${winnerNames})` : ' 팀'} ${t('match.ended.titleSuffix')}`}
       onBackToRoom={onBackToRoom}
       onExit={onExit}
     >
       <p>
-        {t('match.ended.finalScore')} A {matchEnded.finalScores.A ?? 0} : {matchEnded.finalScores.B ?? 0} B
+        {t('match.ended.finalScore')} {labels.left} {totals.left} : {totals.right} {labels.right}
       </p>
       {matchEnded.mvpUserId != null && (() => {
         const mvpId = matchEnded.mvpUserId;
@@ -82,20 +96,16 @@ export function MatchEndedPanel({
         );
       })()}
       {roundHistory.length > 0 && (
-        // D-108 — 표는 공용 컴포넌트로. 이 패널은 Team A/B 관점을 유지한다
-        // (첫 완주자 배지는 게임판 모달 전용 — 여기 마크업은 이동 전과 동일).
+        // D-108 — 표는 공용 컴포넌트로(첫 완주자 배지는 게임판 모달 전용).
         <RoundHistoryTable
           rows={roundHistory.map((r, i) => ({
             round: i + 1,
-            left: r.teamAScore,
-            right: r.teamBScore,
+            left: leftTeam === 'A' ? r.teamAScore : r.teamBScore,
+            right: leftTeam === 'A' ? r.teamBScore : r.teamAScore,
             doubleVictory: r.doubleVictory,
           }))}
-          labels={{ left: 'Team A', right: 'Team B' }}
-          totals={{
-            left: matchEnded.finalScores.A ?? 0,
-            right: matchEnded.finalScores.B ?? 0,
-          }}
+          labels={labels}
+          totals={totals}
         />
       )}
       <p>

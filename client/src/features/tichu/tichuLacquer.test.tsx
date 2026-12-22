@@ -9,8 +9,6 @@ import { LACQUER_MIN_VISIBLE_STEP, TICHU_THEME, lacquerTheme, tichuCardClass, ti
 import { MIN_VISIBLE_STEP, shouldWrapHand } from './useHandOverlap';
 import type { TableView } from '@/types/tichu';
 
-vi.mock('@/features/sound/useSfx', () => ({ useSfx: () => ({ play: vi.fn(), muted: true, toggleMute: vi.fn(), playChime: vi.fn() }) }));
-
 const fx = () => useEffectStore.getState();
 
 beforeEach(() => {
@@ -68,7 +66,7 @@ describe('effectStore — 경기장 연출 줄(arenaFx)', () => {
   });
 
   it('화면 전역 배너(active)와 따로 돈다 — 그랜드 여부가 실린다', () => {
-    fx().trigger('TICHU_DECLARED', '그랜드', undefined, true);
+    fx().trigger('TICHU_DECLARED', '그랜드', true);
     fx().pushArenaFx({ kind: 'DECLARE_STAMP', seat: 2, grand: true });
     expect(fx().active?.grand).toBe(true);
     fx().clear();
@@ -209,22 +207,18 @@ describe('EffectsOverlay (옻칠 테마 그림)', () => {
 
   it('선언 — 큰 인장, 그랜드는 한 줄 더', () => {
     const { container } = render(<EffectsOverlay />);
-    act(() => fx().trigger('TICHU_DECLARED', '🔔 티츄! · 시트 1', undefined, false));
+    act(() => fx().trigger('TICHU_DECLARED', '🔔 티츄! · 시트 1', false));
     expect(container.querySelector('.tc-fx-declare .tc-seal-big')?.textContent).toBe('티츄');
-    act(() => fx().trigger('TICHU_DECLARED', '👑 그랜드 티츄! · 시트 1', undefined, true));
+    act(() => fx().trigger('TICHU_DECLARED', '👑 그랜드 티츄! · 시트 1', true));
     expect(container.querySelector('.tc-fx-declare-grand .tc-seal-big')?.textContent).toBe('그랜드티츄');
   });
 
-  it('매치 끝 — 이기면 금가루·등불, 지면 등불 하나만. 노출 시간이 지나면 걷힌다', () => {
+  it('판 끝 축하 — 금가루·등불, 글은 없다(제목은 결과 카드가 말한다). 노출 시간이 지나면 걷힌다', () => {
     const { container } = render(<EffectsOverlay />);
-    act(() => fx().trigger('MATCH_VICTORY', '🏆 승리!', 'win'));
-    expect(container.querySelector('.tc-fx-plaque')?.textContent).toBe('승리!');
+    act(() => fx().trigger('MATCH_VICTORY'));
+    expect(container.querySelector('.tc-fx-victory')?.textContent).toBe('');
     expect(container.querySelectorAll('.tc-fx-dust').length).toBeGreaterThan(20);
     expect(container.querySelectorAll('.tc-fx-lantern')).toHaveLength(5);
-    act(() => fx().trigger('MATCH_VICTORY', '아쉽게 패배', 'lose'));
-    expect(container.querySelector('.tc-fx-victory-lose .tc-fx-plaque')?.textContent).toBe('아쉽게 패배');
-    expect(container.querySelectorAll('.tc-fx-dust')).toHaveLength(0);
-    expect(container.querySelectorAll('.tc-fx-lantern')).toHaveLength(1);
     act(() => {
       vi.advanceTimersByTime(3600);
     });

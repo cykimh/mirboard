@@ -134,4 +134,11 @@ describe('25-tichu-lacquer.css — 테마 내용', () => {
     const deal = /animation:\s*tc-deal-fly\s+(\d+)ms/.exec(bodyOf('.tc-fx-deal-card'));
     expect(Number(deal?.[1]) + 11 * 45).toBeLessThanOrEqual(ARENA_FX_DURATION.DEAL);
   });
+
+  // D-394 — 위쪽 좌석(카드 뒷면·장수)·쟁반·내 명패를 가리지 않는 곳은 오른쪽 아래 빈 구석뿐이다(세 화면 크기에서 실측).
+  it('소원 패는 오른쪽 아래 구석에 뜬다', () => {
+    const rule = /\.tc-fx-wish\s*\{([^}]*)\}/.exec(noComments)![1];
+    expect(Number(/left:\s*(\d+)%/.exec(rule)![1])).toBeGreaterThanOrEqual(80);
+    expect(Number(/top:\s*(\d+)%/.exec(rule)![1])).toBeGreaterThanOrEqual(78);
+  });
 });
