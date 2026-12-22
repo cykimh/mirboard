@@ -411,7 +411,7 @@ export function SkullKingTable({
 
           {s.phase === 'BIDDING' && s.hand.length > 0 && (
             <section className="my-hand sk-hand" aria-label="내 손패 (예측 중)">
-              <div className="hand-cards overlap sk-hand-cards">
+              <div className="hand-cards overlap sk-hand-cards" style={{ ['--sk-hand-n' as string]: s.hand.length }}>
                 {s.hand.map((card, i) => (
                   <SkullCardChip key={i} card={card} />
                 ))}

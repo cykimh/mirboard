@@ -51,6 +51,8 @@
   --db-paper: #fbf3df;
   --db-border: var(--color-border);
   --db-muted: var(--color-text-muted);
+  /* D-392 — 차례 좌석은 바탕에 인주 빛이 섞여 --db-muted 가 4.5:1 에 못 미친다(라이트 4.28·다크 4.49). */
+  --db-turn-muted: #52607a;
   --db-surface: var(--color-bg-surface);
   --db-surface-2: var(--color-bg-surface-elevated);
   --db-board-shadow: rgba(46, 26, 4, 0.28);
@@ -66,6 +68,7 @@
   --db-wood: #ddb576;
   --db-wood-hi: #ecd09a;
   --db-accent-ink: #f08a63;
+  --db-turn-muted: #a3a3ad;
   --db-board-shadow: rgba(0, 0, 0, 0.55);
 }
 
@@ -1161,6 +1164,9 @@
 /* 좌석 카드 — 차례인 자리는 종이 빛. */
 .db-theme-classic .db-seat-turn {
   background: color-mix(in srgb, var(--db-accent) 7%, var(--db-surface));
+}
+.db-seat-turn .db-seat-score {
+  color: var(--db-turn-muted);
 }
 
 /* 단추 — 살짝 도드라진 나무 패. 누르면 내려앉는다. */

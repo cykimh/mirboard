@@ -53,7 +53,9 @@ vi.mock("@/api/users", () => ({ usersApi: { stats } }));
 const isAdmin = vi.hoisted(() => vi.fn<() => boolean | null>(() => false));
 vi.mock("@/features/auth/useIsAdmin", () => ({ useIsAdmin: () => isAdmin() }));
 vi.mock("@/features/stats/RankingCard", () => ({
-  RankingCard: () => <section data-testid="ranking" />,
+  RankingCard: ({ collapseEmpty }: { collapseEmpty?: boolean }) => (
+    <section data-testid="ranking" data-collapse-empty={String(!!collapseEmpty)} />
+  ),
 }));
 // D-363 — 튜토리얼은 진짜 로더로 받되, 허브가 누르기 전에는 받지 않는지 볼 수 있게 받기만 감싼다.
 vi.mock("@/features/tutorial/gameTutorials", async (importOriginal) => {
@@ -107,6 +109,36 @@ function room(roomId: string, gameType: string, capacity: number): Room {
 
 function RoomStub() {
   return <div>ROOM_PAGE:{useParams().roomId}</div>;
+}
+
+/** 넓은 화면(두 단, 1024px 이상) 흉내 — jsdom 에는 matchMedia 가 없어 기본은 휴대폰이다. {@link clearWide} 로 걷는다. */
+function stubWide() {
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    writable: true,
+    value: (query: string) => ({
+      matches: query === "(min-width: 1024px)",
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }),
+  });
+}
+
+function clearWide() {
+  delete (window as { matchMedia?: unknown }).matchMedia;
+}
+
+/** a 가 b 보다 문서에서 앞에 있나(= 보이는 순서·키보드·읽기 순서 — 화면은 CSS order 를 쓰지 않는다). */
+function comesBefore(a: Element, b: Element) {
+  return !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+}
+
+/** 폴링 한 번(다시 보임 = 바로 새로고침). */
+function refresh() {
+  act(() => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
 }
 
 function renderHub() {
@@ -577,7 +609,7 @@ describe("GameHubPage — 로비 정리 (D-146)", () => {
   });
 });
 
-/** D-154 — 메인 순서는 랭킹 → 대기 중인 방 → 게임 소개 카드. 위쪽에는 내 아바타만 두고 누르면 내 프로필로 간다. */
+/** D-154·D-393 — 메인 순서: 넓은 화면은 랭킹 → 열린 방 → 게임 소개, 휴대폰은 열린 방 → 게임 소개 → 랭킹. 위쪽에는 내 아바타만 두고 누르면 내 프로필로 간다. */
 describe("GameHubPage — 배치와 아바타 (D-154)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -591,25 +623,48 @@ describe("GameHubPage — 배치와 아바타 (D-154)", () => {
     });
   });
 
-  it("랭킹 → 열린 방 → 게임 소개 순서다", async () => {
+  afterEach(clearWide);
+
+  it("넓은 화면은 랭킹 → 열린 방 → 게임 소개 순서 그대로다", async () => {
+    stubWide();
     renderHub();
     const gameCard = await screen.findByRole("button", {
       name: "티츄 게임 방법",
     });
     const ranking = screen.getByTestId("ranking");
-    const rooms = screen.getByText("열린 방");
+    const rooms = screen.getByRole("heading", { level: 2, name: "열린 방" });
 
-    expect(
-      ranking.compareDocumentPosition(rooms) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(
-      rooms.compareDocumentPosition(gameCard) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(comesBefore(ranking, rooms)).toBe(true);
+    expect(comesBefore(rooms, gameCard)).toBe(true);
+    expect(ranking).toHaveAttribute("data-collapse-empty", "false");
+  });
+
+  it("휴대폰은 열린 방([새 방 만들기]) → 게임 소개 → 랭킹 순서다 — 방이 있든 없든 (D-393)", async () => {
+    for (const rooms of [[], [room("w", "TICHU", 4)]]) {
+      list.mockResolvedValue({ rooms });
+      const { container, unmount } = renderHub();
+      const games = await screen.findAllByRole("button", {
+        name: /게임 방법$/,
+      });
+      const create = screen.getByRole("button", { name: "새 방 만들기" });
+      const ranking = screen.getByTestId("ranking");
+
+      expect(comesBefore(screen.getByTestId("room-list"), games[0])).toBe(true);
+      expect(comesBefore(create, games[0])).toBe(true);
+      expect(comesBefore(games[games.length - 1], ranking)).toBe(true);
+      expect(ranking).toHaveAttribute("data-collapse-empty", "true");
+      // 보이는 순서를 CSS 로 뒤집지 않는다(키보드·읽기 순서가 어긋난다).
+      const reordered = [...container.querySelectorAll("main *")].filter((el) =>
+        /(^|[\s:])-?order-/.test(el.getAttribute("class") ?? ""),
+      );
+      expect(reordered).toEqual([]);
+      unmount();
+    }
   });
 
   /** D-199 — 목록 길이가 바뀌어도(5초 새로고침) 아래 카드가 밀리지 않는다: 방 목록은 고정 높이 + 안쪽 스크롤. */
   it("대기 중인 방 목록은 비었을 때도 많을 때도 같은 고정 높이 스크롤 상자다", async () => {
+    stubWide();
     renderHub();
     await screen.findByRole("button", { name: "티츄 게임 방법" });
     const box = screen.getByTestId("room-list");
@@ -1064,8 +1119,7 @@ describe("GameHubPage — 휴대폰 제목 접기 (D-366)", () => {
   });
 
   afterEach(() => {
-    // 넓은 화면 흉내를 걷는다(jsdom 에는 원래 matchMedia 가 없다).
-    delete (window as { matchMedia?: unknown }).matchMedia;
+    clearWide();
   });
 
   it('"열린 방" 제목을 누르면 방 목록·방 ID 관전이 접히고, 다시 누르면 펴진다 — [새 방 만들기]는 그대로', async () => {
@@ -1147,16 +1201,7 @@ describe("GameHubPage — 휴대폰 제목 접기 (D-366)", () => {
       "mirboard.hub.folded",
       JSON.stringify({ rooms: true, light: true }),
     );
-    Object.defineProperty(window, "matchMedia", {
-      configurable: true,
-      writable: true,
-      value: (query: string) => ({
-        matches: query === "(min-width: 1024px)",
-        media: query,
-        addEventListener: () => {},
-        removeEventListener: () => {},
-      }),
-    });
+    stubWide();
     renderHub();
     await screen.findByRole("button", { name: "티츄 참여하기" });
     expect(screen.queryByRole("button", { name: "열린 방" })).toBeNull();
@@ -1190,6 +1235,129 @@ describe("GameHubPage — 휴대폰 제목 접기 (D-366)", () => {
       spy.mockRestore();
       set.mockRestore();
     }
+  });
+});
+
+/** D-393 — 휴대폰에서 방이 하나도 없으면 "열린 방"은 접힌 한 줄, 방이 생기면 펼친다. 넓은 화면은 늘 펼친 카드다. */
+describe("GameHubPage — 휴대폰 빈 열린 방 한 줄 (D-393)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    catalog.mockResolvedValue({ games: CATALOG });
+    list.mockReset();
+    list.mockResolvedValue({ rooms: [] });
+    stats.mockResolvedValue({ userId: 1, username: "me", games: [] });
+    useAuthStore.setState({
+      token: "tok",
+      user: { userId: 1, username: "me" } as never,
+    });
+  });
+
+  afterEach(clearWide);
+
+  const toggle = () => screen.getByRole("button", { name: "열린 방" });
+  const foldBody = () =>
+    screen.getByTestId("room-list").closest("[data-fold]") as HTMLElement;
+
+  it("방이 없으면 접혀 있고, 폴링으로 방이 생기면 펴지고, 없어지면 다시 접힌다 — 기억은 남기지 않는다", async () => {
+    renderHub();
+    await screen.findByRole("button", { name: "티츄 참여하기" });
+    expect(foldBody()).toHaveAttribute("data-folded");
+    expect(toggle()).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("button", { name: "새 방 만들기" })).toBeEnabled();
+
+    list.mockResolvedValue({ rooms: [room("w", "TICHU", 4)] });
+    refresh();
+    await screen.findByText("방 w");
+    expect(foldBody()).not.toHaveAttribute("data-folded");
+    expect(screen.getByTestId("room-list")).toHaveClass("h-[13rem]");
+
+    list.mockResolvedValue({ rooms: [] });
+    refresh();
+    await waitFor(() => expect(foldBody()).toHaveAttribute("data-folded"));
+    // 말리는 동안 높이가 먼저 줄지 않게 목록 상자는 제 높이를 지킨다.
+    expect(screen.getByTestId("room-list")).toHaveClass("h-[13rem]");
+    expect(localStorage.getItem("mirboard.hub.folded")).toBeNull();
+  });
+
+  it("게임 중인 방만 있어도 펼친다", async () => {
+    listPlaying.mockResolvedValue({
+      rooms: [{ ...room("p", "TICHU", 4), status: "IN_GAME" }],
+    });
+    renderHub();
+    await screen.findByText("방 p");
+    expect(foldBody()).not.toHaveAttribute("data-folded");
+  });
+
+  it("빈 줄의 제목을 누르면 방 ID 관전이 열리고, 쓰는 중에 방이 생겼다 없어져도 접히지 않는다", async () => {
+    renderHub();
+    await screen.findByRole("button", { name: "티츄 참여하기" });
+    fireEvent.click(toggle());
+    expect(foldBody()).not.toHaveAttribute("data-folded");
+    expect(screen.getByTestId("room-list")).toHaveClass("h-auto");
+    const input = screen.getByRole("textbox", { name: "방 ID 로 관전" });
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "r9" } });
+
+    list.mockResolvedValue({ rooms: [room("w", "TICHU", 4)] });
+    refresh();
+    await screen.findByText("방 w");
+    list.mockResolvedValue({ rooms: [] });
+    refresh();
+    await screen.findByText("아직 방이 없습니다.");
+    expect(foldBody()).not.toHaveAttribute("data-folded");
+    expect(input).toHaveValue("r9");
+
+    fireEvent.click(toggle());
+    expect(foldBody()).toHaveAttribute("data-folded");
+  });
+
+  it("사용자가 접어 둔 기억은 방이 있을 때만 따르고, 빈 줄을 여닫아도 바뀌지 않는다", async () => {
+    localStorage.setItem("mirboard.hub.folded", JSON.stringify({ rooms: true }));
+    renderHub();
+    await screen.findByRole("button", { name: "티츄 참여하기" });
+    fireEvent.click(toggle());
+    expect(foldBody()).not.toHaveAttribute("data-folded");
+
+    list.mockResolvedValue({ rooms: [room("w", "TICHU", 4)] });
+    refresh();
+    await screen.findByText("방 w");
+    // 펴 둔 채 방이 생겼으면 그대로 보이고, 한 번 누르면 접힌다.
+    expect(foldBody()).not.toHaveAttribute("data-folded");
+    fireEvent.click(toggle());
+    expect(foldBody()).toHaveAttribute("data-folded");
+    expect(JSON.parse(localStorage.getItem("mirboard.hub.folded")!)).toEqual({
+      rooms: true,
+    });
+    fireEvent.click(toggle());
+    expect(foldBody()).not.toHaveAttribute("data-folded");
+  });
+
+  it("방 목록의 첫 답이 오기 전에는 게임 카드 대신 자리표시 — 카드가 나온 뒤 밀리지 않는다. 답이 실패여도 카드는 나온다", async () => {
+    let fail!: (e: unknown) => void;
+    list.mockReturnValue(new Promise((_, rej) => (fail = rej)));
+    const { container } = renderHub();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "새 방 만들기" })).toBeEnabled(),
+    );
+    expect(screen.queryByRole("button", { name: "티츄 참여하기" })).toBeNull();
+    expect(container.querySelector(".ui-skeleton")).not.toBeNull();
+    expect(screen.getByRole("img", { name: "불러오는 중" })).toBeInTheDocument();
+
+    await act(async () => fail(new Error("down")));
+    expect(
+      await screen.findByRole("button", { name: "티츄 참여하기" }),
+    ).toBeInTheDocument();
+    expect(foldBody()).toHaveAttribute("data-folded");
+  });
+
+  it("넓은 화면은 방이 없어도 펼친 카드이고, 방 목록을 기다리지 않고 게임 카드를 그린다", async () => {
+    stubWide();
+    list.mockReturnValue(new Promise(() => {}));
+    renderHub();
+    await screen.findByRole("button", { name: "티츄 참여하기" });
+    expect(foldBody()).not.toHaveAttribute("data-folded");
+    expect(screen.getByText("아직 방이 없습니다.")).toBeInTheDocument();
   });
 });
 

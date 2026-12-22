@@ -162,6 +162,35 @@ describe('RankingCard (D-199·D-376 — 누적 랭킹, 전체·게임별)', () =
     expect(within(box).getByRole('table')).toBeTruthy();
   });
 
+  it('collapseEmpty(휴대폰 메인) — 받는 중·전체 기록 없음은 표 없이 한 줄, 기록이 오면 표가 된다 (D-393)', async () => {
+    const { unmount } = render(<RankingCard token="tok" games={CATALOG} collapseEmpty />);
+    const line = screen.getByTestId('ranking-empty');
+    expect(within(line).getByRole('heading', { level: 2, name: '랭킹' })).toBeTruthy();
+    expect(within(line).getByText('불러오는 중…')).toBeTruthy();
+    expect(screen.queryByTestId('ranking-scroll')).toBeNull();
+    expect(await screen.findByText('all_top')).toBeTruthy();
+    expect(screen.queryByTestId('ranking-empty')).toBeNull();
+    unmount();
+
+    ranking.mockResolvedValue({ gameType: 'ALL', entries: [] });
+    render(<RankingCard token="tok" games={CATALOG} collapseEmpty />);
+    expect(await screen.findByText('아직 기록이 없어요')).toBeTruthy();
+    expect(screen.getByTestId('ranking-empty')).toBeTruthy();
+    expect(screen.queryByTestId('ranking-scroll')).toBeNull();
+    expect(screen.getByRole('button', { name: '계급표' })).toBeTruthy();
+  });
+
+  it('collapseEmpty 여도 고른 게임만 비었으면 표 높이와 고르는 상자를 지킨다 (D-393)', async () => {
+    render(<RankingCard token="tok" games={CATALOG} collapseEmpty />);
+    await screen.findByText('all_top');
+    ranking.mockResolvedValue({ gameType: 'TICHU', entries: [] });
+    fireEvent.change(select(), { target: { value: 'TICHU' } });
+
+    expect(await screen.findByText('아직 기록이 없어요')).toBeTruthy();
+    expect(screen.getByTestId('ranking-scroll')).toBeTruthy();
+    expect(select().value).toBe('TICHU');
+  });
+
   it('내 줄은 강조하고 별명 옆에 "나" 칩을 단다 (D-361)', async () => {
     render(<RankingCard token="tok" games={CATALOG} myUserId={1} />);
 

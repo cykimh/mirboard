@@ -13,6 +13,11 @@ interface Props {
   /** 게임 선택지. 게임 이름을 클라에 박지 않는다(D-106). 순서는 많이 한 게임부터(D-160), 판수 없는 게임은 이 순서로 뒤에. */
   games: GameSummary[];
   myUserId?: number;
+  /**
+   * D-393 — 받는 중이거나 "전체"에 기록이 하나도 없으면 표 자리를 잡지 않고 한 줄로 줄인다(휴대폰 메인 — 맨 아래라 밀 카드가 없다).
+   * 기록이 있는데 고른 게임만 비었으면 줄이지 않는다 — 고르는 상자가 손가락 밑에서 움직이지 않게.
+   */
+  collapseEmpty?: boolean;
 }
 
 const RECENT_SLOTS = 5;
@@ -82,7 +87,7 @@ const NARROW_LAST = 'rounded-r-[14px] border-r-2 pr-2 sm:rounded-r-none sm:borde
  * D-199·D-376 — 랭킹(리셋 없는 누적 전적). 오른쪽 위에서 게임을 고른다 — 기본은 "전체"(모든 게임 합), 선택지는 많이 한 게임부터(D-160).
  * 순서는 서버가 정한다(누적 승수 → 승률 → 판수, 기간 없음). 계급은 통합 레이팅 것(D-305 — 어느 게임을 골라도 같다)이라 별명 왼쪽에 아이콘으로만 둔다.
  */
-export function RankingCard({ token, games, myUserId }: Props) {
+export function RankingCard({ token, games, myUserId, collapseEmpty = false }: Props) {
   const [gameType, setGameType] = useState<string>(RANKING_ALL);
   /** null = 아직 한 번도 못 받았다(받는 중). 게임을 바꾸는 동안에는 앞 목록을 그대로 둔다 — 깜빡이지 않게. */
   const [entries, setEntries] = useState<RankEntry[] | null>(null);
@@ -144,6 +149,18 @@ export function RankingCard({ token, games, myUserId }: Props) {
       .then(setMyStats)
       .catch(() => {});
   };
+
+  if (collapseEmpty && (entries === null || (entries.length === 0 && gameType === RANKING_ALL))) {
+    return (
+      <Card data-testid="ranking-empty" className="flex min-w-0 items-center gap-2 px-4 py-3.5 sm:px-[18px]">
+        <h2 className="m-0 whitespace-nowrap font-display text-[26px] leading-none">랭킹</h2>
+        <p className="m-0 min-w-0 flex-1 text-sm font-bold text-muted-foreground">
+          {entries === null ? '불러오는 중…' : '아직 기록이 없어요'}
+        </p>
+        <TierTableButton myTier={myTier} rating={myRating} onOpen={loadMyStats} className="h-11 px-3 text-[15px]" />
+      </Card>
+    );
+  }
 
   return (
     // D-361 — 굵은 외곽선 카드(Card 의 B2 꼴). 표는 고정 높이 상자 안에서만 스크롤한다(D-199).

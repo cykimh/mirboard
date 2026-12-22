@@ -24,6 +24,8 @@
   --ar-cloud-edge: #cfe0ee;
   --ar-label: #1d2a36;
   --ar-fire: #e8613c;
+  /* D-392 — 마지막 몇 초의 시계 글자(흰 카드·HUD 배지 위 4.5:1 이상). */
+  --ar-urgent: #b92d1c;
 
   position: relative;
   display: flex;
@@ -44,6 +46,7 @@ html.dark .ar-table {
   --ar-cloud: #c9d3e6;
   --ar-cloud-edge: #95a3bf;
   --ar-label: #f3f6fb;
+  --ar-urgent: #ff9a8f;
 }
 
 /* ── 헤더 ─────────────────────────────────────────────────────────── */
@@ -103,8 +106,8 @@ button.ar-badge {
 }
 
 .ar-countdown-urgent {
-  border-color: #ef5a4c;
-  color: #ef5a4c;
+  border-color: var(--ar-urgent);
+  color: var(--ar-urgent);
   font-weight: 700;
 }
 
@@ -203,6 +206,10 @@ button.ar-badge {
   max-width: 7em;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.ar-seat-me {
+  flex: none;
 }
 
 .ar-seat-ammo {
@@ -882,8 +889,8 @@ html.dark .ar-table {
 }
 
 .ar-hud .ar-countdown-urgent {
-  border-color: #ef5a4c;
-  color: #ef5a4c;
+  border-color: var(--ar-urgent);
+  color: var(--ar-urgent);
 }
 
 /* 내 탄·아이템 칩 — 전장 아래쪽 가운데(구름 바다 위). */
@@ -973,6 +980,53 @@ html.dark .ar-layout-portrait .ar-field-clay {
 
 .ar-layout-portrait .ar-pad {
   padding: 4px 6px;
+}
+
+/* D-392 — 세로 화면 3·4인: 한 줄이면 이름이 "bot_n…"처럼 몇 글자만 남아 누가 누군지 몰랐다. 두 칸씩 두 줄로 나누고, 판이 시작되면 칸마다
+   윗줄은 이름(+탈락·끊김·내보내기), 아랫줄은 남은 탄·딜레이. 높이는 좌석 수와 단계로만 정해져 차례·태그가 바뀌어도 전장이 움직이지
+   않는다(D-253). */
+.ar-layout-portrait .ar-seats:has(> :nth-child(3)) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 6px;
+  height: auto;
+  overflow: visible;
+}
+
+.ar-layout-portrait .ar-seats:has(> :nth-child(3)) .ar-seat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-columns: auto;
+  align-content: center;
+  gap: 0 4px;
+  height: 30px;
+}
+
+.ar-layout-portrait .ar-seats:has(> :nth-child(3)) .ar-seat:has(> .ar-seat-ammo) {
+  height: 40px;
+}
+
+.ar-layout-portrait .ar-seats:has(> :nth-child(3)) .ar-seat > :not(.ar-seat-chat, .ar-seat-reaction) {
+  grid-row: 1;
+}
+
+.ar-layout-portrait .ar-seats:has(> :nth-child(3)) .ar-seat > .ar-seat-ammo {
+  grid-row: 2;
+  grid-column: 1;
+}
+
+.ar-layout-portrait .ar-seats:has(> :nth-child(3)) .ar-seat > .ar-seat-delay {
+  grid-row: 2;
+  grid-column: 2 / span 3;
+  justify-self: end;
+}
+
+.ar-layout-portrait .ar-seats:has(> :nth-child(3)) .ar-seat-kick {
+  min-height: 24px;
+}
+
+.ar-layout-portrait .ar-seat-label {
+  max-width: none;
 }
 
 /* ── 가로 휴대폰: 게임판이 화면을 덮고 전장은 높이에 꽉, 나머지는 위·양옆에 겹친다 ── */

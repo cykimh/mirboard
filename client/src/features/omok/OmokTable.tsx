@@ -420,7 +420,8 @@ export function OmokTable({
               >
                 <span
                   className={`om-dot om-dot-${color === 'BLACK' ? 'black' : 'white'}`}
-                  aria-label={color ? COLOR_LABEL[color] : ''}
+                  role={color ? 'img' : undefined}
+                  aria-label={color ? COLOR_LABEL[color] : undefined}
                 />
                 {tiers[uid] && <TierBadge tier={tiers[uid]} size={16} />}
                 <span className="om-seat-name">

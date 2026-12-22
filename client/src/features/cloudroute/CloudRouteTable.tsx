@@ -380,7 +380,7 @@ export function CloudRouteTable({
               <div className="cr-center-top">
                 {counting && <TurnCountdown turnSeconds={turnSeconds} />}
                 {lastDice.length === 2 && (
-                  <span className="cr-dice" aria-label={`주사위 ${lastDice[0]}, ${lastDice[1]}`}>
+                  <span className="cr-dice" role="img" aria-label={`주사위 ${lastDice[0]}, ${lastDice[1]}`}>
                     <Die value={lastDice[0]} roll={fx.dice.n} ms={fx.dice.ms} />
                     <Die value={lastDice[1]} roll={fx.dice.n} ms={fx.dice.ms} />
                   </span>
