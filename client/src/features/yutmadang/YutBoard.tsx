@@ -68,8 +68,8 @@ function stacksOf(board: YutBoardView): Stack[] {
 /** 말 반지름(판 좌표). */
 export const PIECE_R = 4.2;
 const R = PIECE_R;
-/** 눌림 넓이(반지름) — 휴대폰 390px 에서 지름 약 44px. 이웃 칸(16.8 간격)과 겹치지 않는다. */
-const HIT_R = 6.1;
+/** 눌림 넓이(반지름) — 휴대폰(판 한 변 308~404px)에서 지름 43~57px(D-395). 이웃 칸(16.8 간격)과 겹치지 않는다. */
+const HIT_R = 7;
 /** 업힌 말을 몇 겹까지 그리나(그 위는 숫자 배지가 말한다). */
 const MAX_LAYERS = 3;
 const LAYER_DY = 1.25;

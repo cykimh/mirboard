@@ -2083,29 +2083,415 @@
 /* motion-off:end */
 
 /* D-350 — 윷마당(31 은 미디어 0개라 여기 둔다).
-   ① 휴대폰(≤480px): 마당이 화면 폭을 다 쓴다(둥근 모서리·옆 여백 줄임), 좌석 띠·카드 글자를 조금 줄인다. 아주 좁으면(≤359px) 버튼 폭도 줄이고
+   ① 휴대폰(≤480px): 한 화면 배치는 아래 D-395 블록. 아주 좁으면(≤359px) 버튼 폭도 줄이고
       [쓰기]가 얹힌 내 카드는 문양을 뺀다(D-385 — 내 카드 줄은 휴대폰에서도 좌석 띠 아래 한 줄 두 칸).
    ② 넓은 화면(≥900px): 왼쪽 윷판 · 오른쪽 멍석 2단.
    ③ 마우스: 누를 수 있는 것에만 떠오름.
    ④ 동작 줄이기: 움직임을 모두 끄고 결과만 남긴다 — 잡힌 말이 튕겨 나가는 그림, 윷가락 먼지 자국·윷·모 빛 번짐·불티(D-370)는 그리지 않고,
       흔들기·기다리는 동안 들린 가락도 제자리(D-291 — `:root:not(.motion-forced)` 아래 + 바로 뒤 motion-off 짝). */
 @media (max-width: 480px) {
-  .ym-table {
-    padding: 8px 10px 16px;
-    border-radius: 0;
-  }
-  .ym-seat {
-    font-size: 0.8rem;
-  }
-  .ym-seat-name {
-    max-width: 7.5em;
-  }
-  .ym-mat {
-    gap: 6px 8px;
-    padding: 8px 8px 10px;
-  }
   .ym-card-text {
     font-size: 0.74rem;
+  }
+}
+
+/* D-395 — 윷마당 휴대폰은 스크롤 없이 한 화면(기준 390×664·360×640 — 주소창을 뺀 높이). 줄 높이를 모두 여기서 정하고(D-370 — 단계가 바뀌어도
+   판이 움직이지 않는다) 남는 높이를 윷판과 멍석이 나눠 쓴다:
+     머리 40 / 좌석 한 줄 58(위 8 은 칸 위 테두리에 걸친 배지 자리) / 내 카드 46 / 윷판 그림(한 변 × 1.07 — 아래 7% 나기 띠에 안내 줄을 겹친다) / 멍석.
+   `--ym-room` = 윷판 그림 + 멍석이 쓸 높이(174 = 위아래 여백 8 + 위 세 줄 157 + 멍석 앞 4 + 카드 줄과 판 사이 5). 한 변은 300px 아래로 내리지 않는다
+   (더 낮은 화면은 스크롤). 멍석은 2단 — 왼쪽 윷가락, 오른쪽 남은 결과 / [던지기] / [다시 고르기]·대기 말. */
+@media (max-width: 480px) {
+  #root:has(.ym-table) {
+    padding: 0;
+  }
+  .ym-table {
+    --ym-vh: 100vh;
+    --ym-w: calc(100vw - 8px);
+    --ym-room: calc(var(--ym-vh) - 174px);
+    --ym-mat-min: clamp(136px, calc(0.4 * var(--ym-vh) - 120px), 230px);
+    --ym-len: clamp(min(300px, var(--ym-w)), calc((var(--ym-room) - var(--ym-mat-min)) / 1.07), var(--ym-w));
+    --ym-mat-h: clamp(136px, calc(var(--ym-room) - 1.07 * var(--ym-len)), 320px);
+    --ym-throw-h: calc(46px + (var(--ym-mat-h) - 136px) * 0.08);
+    --ym-foot-h: 42px;
+    --ym-hand-row: 51px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 40px 66px var(--ym-hand-row) calc(1.07 * var(--ym-len) + 5px) calc(var(--ym-mat-h) + 4px);
+    align-items: end;
+    gap: 0;
+    width: 100%;
+    min-height: var(--ym-vh);
+    align-content: start;
+    padding: 4px;
+    border-radius: 0;
+    /* 날아가는 가락·윷/모 빛 번짐이 화면 밖으로 나가 스크롤을 만들지 않게(화면 끝 = 게임판 끝) */
+    overflow: hidden;
+    overflow: clip;
+  }
+  @supports (height: 100dvh) {
+    .ym-table {
+      --ym-vh: 100dvh;
+    }
+  }
+  /* 관전자는 카드 줄이 없다 — 그 높이를 판·멍석이 쓴다. */
+  .ym-table.ym-watching {
+    --ym-room: calc(var(--ym-vh) - 123px);
+    --ym-hand-row: 0px;
+  }
+  .ym-header {
+    grid-row: 1;
+  }
+  .ym-strip {
+    grid-row: 2;
+  }
+  .ym-hand {
+    grid-row: 3;
+  }
+  .ym-stage {
+    display: contents;
+  }
+  .ym-board-wrap {
+    grid-row: 4;
+    grid-column: 1;
+    width: var(--ym-len);
+    max-width: none;
+  }
+  /* 안내 줄 — 판 그림 아래 나기 띠의 왼쪽(나기 표시는 오른쪽 끝에 이 줄 위로 뜬다). */
+  .ym-status {
+    grid-row: 4;
+    grid-column: 1;
+    justify-self: center;
+    width: var(--ym-len);
+    height: calc(0.066 * var(--ym-len));
+    margin: 0;
+    padding: 0 10px;
+    border: 0;
+    font-size: 0.8rem;
+    line-height: calc(0.066 * var(--ym-len));
+    text-align: left;
+  }
+  .ym-mat {
+    grid-row: 5;
+  }
+
+  /* 좌석 — 인원수만큼 한 줄. 이름 / 난 말·대기 / 손 갈래. 남은 초·나감·끊김(오른쪽)과 계급·편(왼쪽)은 위 테두리에 걸친 배지라 이름 폭을 먹지 않는다. */
+  .ym-strip {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .ym-seat {
+    grid-template-rows: 17px 31px;
+    row-gap: 1px;
+    height: 58px;
+    padding: 4px 3px 3px 7px;
+    overflow: visible;
+    border-radius: 9px;
+    font-size: 0.75rem;
+  }
+  .ym-seat::before {
+    width: 4px;
+    border-radius: 8px 0 0 8px;
+  }
+  .ym-seat-top {
+    gap: 3px;
+  }
+  .ym-dot {
+    width: 10px;
+    height: 10px;
+  }
+  .ym-seat-name {
+    letter-spacing: -0.02em;
+  }
+  .ym-seat-me-tag {
+    font-size: 0.68rem;
+  }
+  .ym-seat-slot,
+  .ym-seat-info > .ym-badge,
+  .ym-seat-team,
+  .ym-seat-top > :not(.ym-dot, .ym-seat-name, .ym-seat-me-tag, .ym-seat-slot) {
+    position: absolute;
+    top: -11px;
+    z-index: 2;
+  }
+  .ym-seat-slot {
+    right: 2px;
+    min-width: 0;
+    height: 17px;
+    margin: 0;
+  }
+  .ym-seat-slot .ym-badge,
+  .ym-seat-info > .ym-badge {
+    min-height: 17px;
+    padding: 0 5px;
+    font-size: 0.7rem;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .ym-seat-slot .ym-countdown > span {
+    display: none;
+  }
+  .ym-seat-info > .ym-badge {
+    left: 2px;
+    z-index: 3;
+  }
+  .ym-seat-top > :not(.ym-dot, .ym-seat-name, .ym-seat-me-tag, .ym-seat-slot) {
+    left: 1px;
+  }
+  .ym-seat-team {
+    top: -10px;
+    left: 18px;
+    padding: 0 3px;
+    border: 1px solid var(--ym-side);
+    border-radius: 6px;
+    background: var(--ym-surface);
+    font-size: 0.6rem;
+    line-height: 13px;
+  }
+  .ym-seat-word,
+  .ym-seat-sep {
+    display: none;
+  }
+  .ym-seat-info {
+    flex-wrap: wrap;
+    align-content: space-between;
+    gap: 0 4px;
+    font-size: 0.7rem;
+    line-height: 14px;
+  }
+  .ym-seat-info .ym-card-backs {
+    flex: 0 0 100%;
+    height: 15px;
+    margin: 0;
+    padding: 0;
+  }
+  .ym-card-back.ym-card-back-g {
+    height: 15px;
+    padding: 0 2px;
+    font-size: 0.6rem;
+    letter-spacing: -0.03em;
+  }
+  .ym-seat-kick {
+    left: 3px;
+    right: 3px;
+    bottom: 2px;
+    justify-content: center;
+    min-height: 32px;
+    padding: 0;
+    font-size: 0.75rem;
+  }
+  .ym-seat-chat {
+    top: 21px;
+    left: 7px;
+    right: 3px;
+    bottom: auto;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    padding: 1px 4px;
+    font-size: 0.68rem;
+    line-height: 1.2;
+    white-space: normal;
+  }
+  .ym-target-seat {
+    padding: 0 2px;
+    font-size: 0.78rem;
+    line-height: 1.2;
+    white-space: normal;
+    word-break: keep-all;
+  }
+
+  /* 내 카드 줄 — 높이만 줄인다([쓰기] 40px). */
+  .ym-hand {
+    gap: 6px;
+  }
+  .ym-hand .ym-card,
+  .ym-card-slot {
+    height: 46px;
+  }
+  .ym-hand .ym-card {
+    padding: 3px 6px 3px 11px;
+  }
+  .ym-hand .ym-card.ym-card-has-use {
+    padding-right: 64px;
+  }
+  .ym-hand .ym-card-art {
+    width: 32px;
+    height: 32px;
+  }
+  .ym-card-slot {
+    padding: 2px 6px;
+    font-size: 0.68rem;
+    line-height: 1.25;
+  }
+  .ym-card-use {
+    top: 3px;
+    right: 4px;
+    height: 40px;
+  }
+  .ym-hand-guide .ym-hand-guide-stop {
+    min-height: 40px;
+  }
+  .ym-hand-alert {
+    bottom: -11px;
+  }
+
+  /* 멍석 2단 — 오른쪽 단 폭 고정. 결과·버튼은 윷가락 연출 위에 그린다(날아가는 가락·도장 빛이 글자를 덮지 않게). */
+  .ym-mat,
+  .ym-mat.ym-mat-throw {
+    container: ym-mat / size;
+    grid-template-columns: minmax(0, 1fr) 150px;
+    grid-template-rows: minmax(0, 1fr) var(--ym-throw-h) var(--ym-foot-h);
+    grid-template-areas:
+      'sticks results'
+      'sticks throw'
+      'sticks actions';
+    gap: 4px 6px;
+    height: var(--ym-mat-h);
+    padding: 5px 6px 6px;
+  }
+  .ym-mat:not(.ym-mat-throw) {
+    grid-template-rows: minmax(0, 1fr) var(--ym-foot-h);
+    grid-template-areas:
+      'sticks results'
+      'sticks actions';
+  }
+  .ym-mat > .ym-sticks {
+    --ym-reach: 0.4;
+    --ym-stick-h: clamp(76px, calc(var(--ym-mat-h) - 56px), 23vw);
+    --ym-stick-w: calc(0.267 * var(--ym-stick-h));
+    --ym-stick-gap: calc(0.1 * var(--ym-stick-h));
+    --ym-stamp: calc(0.6 * var(--ym-stick-h));
+    height: 100%;
+    padding: 0;
+  }
+  .ym-mat .ym-sticks-row {
+    gap: 8px;
+  }
+  .ym-mat .ym-sticks-result {
+    font-size: calc(0.44 * var(--ym-stamp));
+  }
+  .ym-mat .ym-sticks-result-yut,
+  .ym-mat .ym-sticks-result-mo {
+    font-size: calc(0.5 * var(--ym-stamp));
+  }
+  .ym-mat .ym-sticks-result-back_do,
+  .ym-mat .ym-sticks-result-nak {
+    font-size: calc(0.34 * var(--ym-stamp));
+  }
+  .ym-results {
+    position: relative;
+    z-index: 1;
+    gap: 3px;
+  }
+  .ym-result {
+    min-width: 24px;
+    min-height: 24px;
+    padding: 0 6px;
+    font-size: 0.85rem;
+    line-height: 1.2;
+  }
+  .ym-result-more,
+  .ym-result-handover {
+    padding: 0 4px;
+    font-size: 0.72rem;
+  }
+  .ym-result-handover {
+    display: block;
+    max-width: 123px;
+    overflow: hidden;
+    letter-spacing: -0.04em;
+    line-height: 21px;
+    text-overflow: ellipsis;
+  }
+  /* 남은 던지기 수는 [던지기]의 숫자가 말한다 — 자리가 모자랄 때(떠넘김·결과 여럿)는 결과에 자리를 준다. */
+  .ym-results:has(> .ym-result-handover) .ym-result-more,
+  .ym-results:has(> :nth-child(5)) .ym-result-more {
+    display: none;
+  }
+  .ym-results:has(> :nth-child(5)) {
+    gap: 2px;
+  }
+  .ym-results:has(> :nth-child(5)) .ym-result:not(.ym-result-handover) {
+    min-width: 19px;
+    padding: 0 1px;
+    font-size: 0.75rem;
+  }
+  .ym-throw.ym-throw-main {
+    z-index: 1;
+    width: 100%;
+    height: var(--ym-throw-h);
+    gap: 6px;
+    padding: 0 6px;
+    font-size: 1rem;
+  }
+  .ym-throw-hint {
+    font-size: 0.6rem;
+  }
+  /* 힘 게이지 — 결과 줄을 덮지 않게 그 위(안내 줄 오른쪽)에. 멍석이 넉넉하면(아래 컨테이너 규칙) 버튼 바로 위. */
+  .ym-gauge {
+    left: -2px;
+    right: -2px;
+    bottom: calc(100% + var(--ym-mat-h) - var(--ym-throw-h) - var(--ym-foot-h) - 9px);
+  }
+  .ym-actions {
+    justify-content: flex-start;
+    height: var(--ym-foot-h);
+  }
+  .ym-actions .ym-secondary {
+    width: 56px;
+    min-height: 40px;
+    padding: 0 2px;
+    font-size: 0.75rem;
+    line-height: 1.15;
+    white-space: normal;
+    word-break: keep-all;
+  }
+  .ym-tray {
+    top: auto;
+    right: 6px;
+    bottom: 5px;
+  }
+  @container ym-mat (min-height: 172px) {
+    .ym-results {
+      align-self: start;
+      height: calc(100% - 32px);
+    }
+    .ym-gauge {
+      bottom: calc(100% + 8px);
+    }
+  }
+  /* 화면이 길면(390×844 이상) 가락을 더 키우고 도장은 가락 아래로. */
+  @container ym-mat (min-height: 211px) {
+    .ym-mat > .ym-sticks {
+      --ym-stick-h: clamp(90px, calc(var(--ym-mat-h) - 126px), 33vw);
+      --ym-stamp: 60px;
+    }
+    .ym-results {
+      flex-wrap: wrap;
+      align-content: center;
+      justify-content: center;
+      gap: 5px;
+    }
+    .ym-results > .ym-result {
+      margin: 0;
+    }
+    .ym-results .ym-result:not(.ym-result-more, .ym-result-handover) {
+      min-width: 32px;
+      min-height: 32px;
+      padding: 0 7px;
+      font-size: 1rem;
+    }
+    .ym-mat .ym-sticks-row {
+      flex-direction: column;
+      gap: 10px;
+    }
+  }
+
+  /* 판 끝 시트(D-384) 아래 빈 자리를 두지 않는다 — 시트를 접으면 판이 다 보인다. */
+  .game-surface:has(.ym-table .game-end)::after {
+    display: none;
   }
 }
 

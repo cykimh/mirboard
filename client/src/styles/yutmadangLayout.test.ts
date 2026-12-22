@@ -274,3 +274,57 @@ describe('31-yutmadang-table.css — 대기 말 트레이·말 이동 연출(D-3
     }
   });
 });
+
+describe('17-responsive.css — 윷마당 휴대폰은 스크롤 없이 한 화면(D-395)', () => {
+  const start = responsiveCssSource.indexOf('/* D-395');
+  const phone = responsiveCssSource.slice(start, responsiveCssSource.indexOf('/* 판 끝 시트(D-384) 아래 빈 자리를 두지 않는다', start) + 400).replace(/\/\*[\s\S]*?\*\//g, '');
+  const rule = (selector: string) => {
+    const esc = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const m = new RegExp(`(?:^|[{}])\\s*${esc}\\s*\\{([^{}]*)\\}`).exec(phone);
+    expect(m, `규칙 없음: ${selector}`).not.toBeNull();
+    return m![1];
+  };
+
+  it('480px 이하에서만 — 높이는 dvh(못 쓰면 vh), 판 줄은 모두 정해진 높이라 단계가 바뀌어도 움직이지 않는다', () => {
+    expect(start).toBeGreaterThan(-1);
+    expect(phone).toMatch(/^\s*@media \(max-width: 480px\)/);
+    const table = rule('.ym-table');
+    expect(table).toMatch(/--ym-vh:\s*100vh/);
+    expect(phone).toMatch(/@supports \(height: 100dvh\)\s*\{\s*\.ym-table\s*\{\s*--ym-vh:\s*100dvh/);
+    const rows = /grid-template-rows:\s*([^;]+);/.exec(table)![1];
+    expect(rows).not.toMatch(/auto|fr|content/);
+  });
+
+  it('윷판 한 변은 300px 아래로 내리지 않고, 남는 높이는 멍석이 받는다', () => {
+    const table = rule('.ym-table');
+    expect(table).toMatch(/--ym-len:\s*clamp\(min\(300px, var\(--ym-w\)\)/);
+    expect(table).toMatch(/--ym-mat-h:\s*clamp\(\d+px, calc\(var\(--ym-room\) - 1\.07 \* var\(--ym-len\)\)/);
+    expect(rule('.ym-board-wrap')).toMatch(/width:\s*var\(--ym-len\)/);
+  });
+
+  it('줄 높이의 합이 `--ym-room` 에서 뺀 값과 같다(어긋나면 스크롤이 생긴다)', () => {
+    const table = rule('.ym-table');
+    const [header, strip] = /grid-template-rows:\s*(\d+)px (\d+)px/.exec(table)!.slice(1).map(Number);
+    const hand = Number(/--ym-hand-row:\s*(\d+)px/.exec(table)![1]);
+    const pad = Number(/padding:\s*(\d+)px;/.exec(table)![1]);
+    const gaps = 5 + 4; // 판 앞 5, 멍석 앞 4 (grid-template-rows 의 뒤 두 줄)
+    expect(table).toMatch(/calc\(1\.07 \* var\(--ym-len\) \+ 5px\) calc\(var\(--ym-mat-h\) \+ 4px\)/);
+    const room = Number(/--ym-room:\s*calc\(var\(--ym-vh\) - (\d+)px\)/.exec(table)![1]);
+    expect(room).toBe(header + strip + hand + gaps + pad * 2);
+    const watching = Number(/--ym-room:\s*calc\(var\(--ym-vh\) - (\d+)px\)/.exec(rule('.ym-table.ym-watching'))![1]);
+    expect(watching).toBe(room - hand);
+  });
+
+  it('좌석은 한 줄, 멍석은 2단 고정 폭, [쓰기]는 40px 이상', () => {
+    expect(rule('.ym-strip')).toBeTruthy();
+    expect(phone).toMatch(/grid-auto-flow:\s*column;\s*grid-auto-columns:\s*minmax\(0, 1fr\)/);
+    expect(phone).toMatch(/grid-template-columns:\s*minmax\(0, 1fr\) \d+px;/);
+    expect(Number(/height:\s*(\d+)px/.exec(rule('.ym-card-use'))![1])).toBeGreaterThanOrEqual(40);
+  });
+
+  it('던지기의 가로 거리는 --ym-reach 배율(기본 1)로만 줄인다', () => {
+    expect(phone).toMatch(/--ym-reach:\s*0\.\d+/);
+    expect(css).toMatch(/var\(--ym-far\) \* var\(--ym-reach, 1\)/);
+    expect(css).not.toMatch(/var\(--ym-side\) (\+|\* -?0)/);
+  });
+});
