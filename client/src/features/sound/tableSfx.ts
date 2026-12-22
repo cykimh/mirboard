@@ -92,7 +92,18 @@ export type TableCue =
   // 대기실(D-333) — 누가 들어왔다(톡 튀는 두 음), 카운트다운 끝 "시작!". 판 끝(D-331) — 계급 상승 팡파르.
   | 'lobby.join'
   | 'lobby.go'
-  | 'tier.up';
+  | 'tier.up'
+  // 동전(D-397 구름항로) — 돈이 나감(내려가는 짤랑)·들어옴(올라가는 짤랑).
+  | 'coin.pay'
+  | 'coin.gain'
+  // 구름항로(D-397) — 주사위가 구르는 달그락, 열기구가 한 칸씩 통통, 구름길 비행.
+  | 'cloud.dice'
+  | 'cloud.hop'
+  | 'cloud.fly'
+  // 씨앗포(D-397) — 쏘는 "퐁", 땅에 떨어져 터지는 "퍼엉"(구멍 크기만큼), 새싹에 맞음.
+  | 'seed.fire'
+  | 'seed.boom'
+  | 'seed.hit';
 
 export interface TableCueCall {
   cue: TableCue;
@@ -103,6 +114,7 @@ export interface TableCueCall {
   /**
    * `card.attack` — 세기 1~3. `star.line` — 새로 이어진 줄 수 1~3. `temp.scored`·`temp.reveal`·`temp.pass` — 온도 0~100(높을수록 높은 음).
    * `temp.setter`·`temp.attempt` — 차수 1~5(높을수록 높은 음). `yut.land` — 윷 결과 0~5(빽도·도·개·걸·윷·모 — {@link YUT_LAND_LEVEL}).
+   * `cloud.hop` — 몇 번째 칸인지 1~12(5음계로 한 음씩 오른다). `seed.boom` — 터진 크기 1~3.
    */
   level?: number;
   /** 이만큼 뒤에 울린다(초). */
@@ -628,6 +640,60 @@ const RECIPES: Record<TableCue, Recipe> = {
     const len = plucks(ctx, t + 0.05, [783.99, 1046.5, 1318.51], 0.07, 0.1, 0.14 * g, 0.26);
     tone(ctx, { f: 2093, at: t + 0.19, dur: 0.24, peak: 0.04 * g });
     return 0.05 + len;
+  },
+  // ── 동전(D-397) ──
+  // 냄 — 동전 셋이 내려가며 "짤랑-랑".
+  'coin.pay': (ctx, t, g) => plucks(ctx, t, [1318.51, 1046.5, 783.99], 0.055, 0.07, 0.11 * g, 0.14),
+  // 받음 — 같은 동전이 올라가며, 끝에 반짝 한 방울.
+  'coin.gain': (ctx, t, g) => {
+    const len = plucks(ctx, t, [987.77, 1318.51, 1760], 0.055, 0.07, 0.12 * g, 0.18);
+    tone(ctx, { f: 2637.02, at: t + 0.12, dur: 0.14, peak: 0.03 * g });
+    return len;
+  },
+  // ── 구름항로(D-397) ──
+  // 주사위 굴림 — 나무 주사위 둘이 구르는 달그락 여섯 번(점점 뜸해진다). 멈춤은 감독이 `stone.place` 로 따로 낸다.
+  'cloud.dice': (ctx, t, g) => {
+    [0, 0.06, 0.13, 0.22, 0.33, 0.47].forEach((d, i) =>
+      woodClack(ctx, t + d, [980, 1240, 900, 1160, 860, 1080][i] * grain(), (0.12 - i * 0.008) * g, 0.04),
+    );
+    return 0.52;
+  },
+  // 한 칸 — 풍선이 통 튀는 아주 짧은 방울. 갈수록 5음계로 한 음씩 오른다(칸 수가 들리게).
+  'cloud.hop': (ctx, t, g, call) => {
+    const step = Math.max(1, Math.min(12, Math.round(call.level ?? 1))) - 1;
+    const semis = Math.floor(step / 5) * 12 + [0, 2, 4, 7, 9][step % 5];
+    pop(ctx, t, 392 * Math.pow(2, semis / 12), 0.12 * g, 0.06);
+    return 0.06;
+  },
+  // 비행 — 바람을 타고 올랐다 내려오는 긴 휘파람 + 다섯 도 위 메아리.
+  'cloud.fly': (ctx, t, g) => {
+    tone(ctx, { f: 392, to: 880, at: t, dur: 0.42, peak: 0.1 * g });
+    tone(ctx, { f: 880, to: 523.25, at: t + 0.38, dur: 0.44, peak: 0.09 * g });
+    tone(ctx, { f: 587.33, to: 1318.51, at: t + 0.06, dur: 0.4, peak: 0.03 * g });
+    return 0.82;
+  },
+  // ── 씨앗포(D-397) ──
+  // 쏘기 — 통에서 튀어 나가는 "퐁" + 날아오르는 짧은 휘파람.
+  'seed.fire': (ctx, t, g) => {
+    tone(ctx, { f: 250, to: 110, glide: 0.06, at: t, dur: 0.13, peak: 0.24 * g });
+    pop(ctx, t, 560, 0.15 * g, 0.07);
+    tone(ctx, { f: 660, to: 1320, at: t + 0.04, dur: 0.2, peak: 0.055 * g });
+    return 0.24;
+  },
+  // 터짐 — 흙이 튀는 둥근 "퍼엉": 낮게 내려앉는 몸통 + 통통 흩어지는 흙덩이. 큰 탄일수록 낮고 길다.
+  'seed.boom': (ctx, t, g, call) => {
+    const level = Math.max(1, Math.min(3, Math.round(call.level ?? 1)));
+    const dur = 0.2 + level * 0.07;
+    tone(ctx, { f: 230 - level * 25, to: 70, glide: 0.12, at: t, dur, peak: (0.2 + level * 0.025) * g });
+    tone(ctx, { f: 460 - level * 40, to: 170, at: t, dur: 0.09, peak: 0.14 * g, type: 'triangle' });
+    for (let i = 0; i < level + 1; i++) pop(ctx, t + 0.09 + i * 0.05, 520 - i * 70, 0.07 * g, 0.05);
+    return dur + 0.04;
+  },
+  // 맞음 — 새싹이 움찔하는 "뽀잉"(위로 튀었다 처진다).
+  'seed.hit': (ctx, t, g) => {
+    tone(ctx, { f: 500, to: 940, glide: 0.04, at: t, dur: 0.08, peak: 0.17 * g });
+    tone(ctx, { f: 860, to: 330, at: t + 0.07, dur: 0.17, peak: 0.14 * g, type: 'triangle' });
+    return 0.24;
   },
 };
 

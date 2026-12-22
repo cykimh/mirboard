@@ -9,6 +9,8 @@ import { useStompRoom } from '@/ws/useStompRoom';
 import { ReconnectBanner } from '@/components/ReconnectBanner';
 import { ErrorNotice } from '@/components/notice/FloatingNotice';
 import { GameMenu } from '@/components/GameMenu';
+import { matchOutcomeCue } from '@/components/game/matchEnd';
+import { useEndHold } from '@/components/game/useEndHold';
 import { useStaleTurnRecovery } from '@/components/game/turnClock';
 import { RoomChat } from '@/features/chat/RoomChat';
 import { useRoomChatStore } from '@/features/chat/roomChatStore';
@@ -16,6 +18,7 @@ import { TutorialDialog } from '@/features/tutorial/TutorialDialog';
 import { useTutorialGate } from '@/features/tutorial/useTutorialGate';
 import { useLiveReactions } from '@/features/chat/reactionStore';
 import { useSeatChatLines } from '@/features/chat/useSeatChatLines';
+import { playTableSfx } from '@/features/sound/tableSfx';
 import { useSfx } from '@/features/sound/useSfx';
 import { useTurnTitleAlert } from '@/features/notify/useTurnTitleAlert';
 import { useVoiceChat, voiceStatusOf } from '@/features/voice/useVoiceChat';
@@ -28,9 +31,11 @@ import {
   type Shell,
   type ShotReport,
   type UnitKind,
+  type UnitView,
 } from '@/types/artillery';
 import { artilleryRoomSink } from './artilleryRoomSink';
-import { useArtilleryStore } from './artilleryStore';
+import { artilleryEndView, setArtillerySfxSeat } from './artillerySfx';
+import { useArtilleryStore, type Replay } from './artilleryStore';
 import { ArtilleryField } from './ArtilleryField';
 import { ArtilleryControls } from './ArtilleryControls';
 import { ArtilleryLoadout } from './ArtilleryLoadout';
@@ -67,6 +72,19 @@ interface Props {
   onBackToRoom?: () => void;
   onKick?: (userId: number) => void;
   tiers?: Record<number, Tier>;
+}
+
+/** 마지막 한 발의 재생이 끝난 뒤 결과 카드까지의 한 박자(ms, D-397). */
+const END_HOLD_MS = 700;
+
+/**
+ * D-397 — 좌석 띠에 보여 줄 포대. 대본을 재생하는 동안은 맞기 전 체력·상태다(포탄이 떨어지기 전에 "시듦"이 뜨지 않게). 진짜 값은 스토어에
+ * 이미 있고 액션 판정은 그것을 본다. 이 대본과 무관하게 빠진 포대(탈주·구름)는 진짜 값 그대로.
+ */
+function shownUnit(u: UnitView, replay: Replay | null): UnitView {
+  const b = replay?.before.find((x) => x.seat === u.seat);
+  if (!replay || !b || (!u.alive && !replay.report.eliminated.some((e) => e.seat === u.seat))) return u;
+  return { ...u, hp: b.hp, alive: b.alive, outCause: b.alive ? null : u.outCause };
 }
 
 const OUT_LABEL: Record<string, string> = { KNOCKED_OUT: '시듦', CLOUD_SEA: '추락', DESERTED: '탈주' };
@@ -242,16 +260,27 @@ export function ArtilleryTable({
   }, [myTurn, playChime, muted, me]);
 
   // 대본이 오면 쏜 사람의 각도를 기억(포신 방향)하고 낭독 문장을 만든다.
+  // D-397 — 문장은 재생이 끝난 뒤에(결과가 귀로 먼저 새지 않게). 재생이 곧바로 끝나도(연출 끔 — 전장의 effect 가 먼저 돈다) 이 그리기의
+  // 대본을 붙들어 두므로 놓치지 않는다.
   const [announcement, setAnnouncement] = useState('');
   const replayNonce = s.replay?.nonce;
+  const toAnnounce = useRef<ShotReport | null>(null);
   useEffect(() => {
-    const r = useArtilleryStore.getState().replay?.report;
-    if (!r) return;
-    setLastAngles((prev) => ({ ...prev, [r.seat]: r.angle }));
-    if (r.seat === mySeat) setLastPower(r.power);
-    setAnnouncement(shotSummary(r, nameOf));
+    const r = s.replay?.report;
+    if (r) {
+      setLastAngles((prev) => ({ ...prev, [r.seat]: r.angle }));
+      if (r.seat === mySeat) setLastPower(r.power);
+      toAnnounce.current = r;
+    } else if (toAnnounce.current) {
+      setAnnouncement(shotSummary(toAnnounce.current, nameOf));
+      toAnnounce.current = null;
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [replayNonce]);
+  useEffect(() => {
+    setArtillerySfxSeat(mySeat);
+    return () => setArtillerySfxSeat(-1);
+  }, [mySeat]);
   useEffect(() => {
     if (!s.notice) return;
     const t = s.notice.text;
@@ -322,6 +351,16 @@ export function ArtilleryTable({
     return list.length > 0 ? list : null;
   }, [result]);
 
+  // D-397 — 결과 카드는 마지막 한 발의 재생이 끝나고 한 박자 뒤에, 승패음은 그때 한 번(D-336 공용 표). 스냅샷 결과는 바로·조용히.
+  const endShown = useEndHold(result !== null && s.replay === null, reducedMotion ? 0 : END_HOLD_MS, s.resultFromEvent);
+  const cuedResult = useRef<object | null>(null);
+  useEffect(() => {
+    if (!result || !endShown || !s.resultFromEvent || cuedResult.current === result) return;
+    cuedResult.current = result;
+    const cue = matchOutcomeCue(artilleryEndView(result, mySeat));
+    if (cue) playTableSfx(cue);
+  }, [result, endShown, s.resultFromEvent, mySeat]);
+
   const windText = s.wind === 0 ? '바람 없음' : `바람 ${s.wind < 0 ? '←' : '→'} ${Math.abs(s.wind)}`;
   const suddenDeath = s.turnNo >= s.suddenDeathTurn && s.suddenDeathTurn > 0;
 
@@ -358,7 +397,8 @@ export function ArtilleryTable({
       <ReconnectBanner connected={connected} />
 
       <ol className="ar-seats" aria-label="좌석">
-        {s.units.map((u) => {
+        {s.units.map((real) => {
+          const u = shownUnit(real, s.replay);
           const uid = playerIds[u.seat];
           const isTurn = u.seat === turnSeat;
           const disconnected = s.disconnectedSeats.has(u.seat);
@@ -396,7 +436,7 @@ export function ArtilleryTable({
               {!u.alive && <span className="ar-seat-tag">{OUT_LABEL[u.outCause ?? ''] ?? '탈락'}</span>}
               {disconnected && u.alive && <span className="ar-seat-tag">끊김</span>}
               {v === 'on' && <span aria-label="음성 참여 중">🎧</span>}
-              {onKick && disconnected && !roomFinished && u.seat !== mySeat && u.alive && (
+              {onKick && disconnected && !roomFinished && u.seat !== mySeat && real.alive && (
                 <button type="button" className="ar-seat-kick" onClick={() => onKick(uid)}>
                   내보내기
                 </button>
@@ -536,8 +576,8 @@ export function ArtilleryTable({
         />
       )}
 
-      {s.result && !s.replay && (
-        <ArtilleryMatchEnd result={s.result} mySeat={mySeat} nameOf={nameOf} onExit={onExit} onBackToRoom={onBackToRoom} />
+      {result && endShown && (
+        <ArtilleryMatchEnd result={result} mySeat={mySeat} nameOf={nameOf} onExit={onExit} onBackToRoom={onBackToRoom} />
       )}
 
       {roomFinished && !s.result && (

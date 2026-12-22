@@ -55,6 +55,8 @@ export interface ArtilleryRoomState {
   suddenDeathTurn: number;
   replay: Replay | null;
   result: MatchResult | null;
+  /** D-397 — 결과를 이 세션이 이벤트로 받았는지(스냅샷이면 false — 붙잡지도 소리 내지도 않는다). */
+  resultFromEvent: boolean;
   turnClock: TurnClock | null;
   disconnectedSeats: Set<number>;
   errorMessage: string | null;
@@ -119,6 +121,7 @@ const INITIAL: Omit<ArtilleryRoomState, 'disconnectedSeats'> = {
   suddenDeathTurn: 0,
   replay: null,
   result: null,
+  resultFromEvent: false,
   turnClock: null,
   errorMessage: null,
   errorSeq: 0,
@@ -166,6 +169,7 @@ export const useArtilleryStore = create<ArtilleryRoomState & ArtilleryActions>((
       cloudLevel: t.cloudLevel,
       suddenDeathTurn: t.suddenDeathTurn,
       result: t.result,
+      resultFromEvent: false,
       teams: t.teams ?? false,
       queue: t.queue ?? [],
       delayTable: t.delays ?? null,
@@ -370,7 +374,7 @@ export const useArtilleryStore = create<ArtilleryRoomState & ArtilleryActions>((
 
       case 'MATCH_ENDED': {
         const p = payload as MatchEndedPayload;
-        set({ phase: 'ENDED', result: p, turnSeat: -1, turnClock: null, pending: false });
+        set({ phase: 'ENDED', result: p, resultFromEvent: true, turnSeat: -1, turnClock: null, pending: false });
         return 'applied';
       }
 

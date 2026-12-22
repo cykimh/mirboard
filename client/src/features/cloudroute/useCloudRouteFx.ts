@@ -15,8 +15,10 @@ import type {
   TokenMoved,
   TollPaid,
 } from '@/types/cloudroute';
+import { playCues } from '@/features/sound/tableSfx';
 import { partnerOf } from './board';
 import { cloudrouteFxBus, type FxItem, type FxView } from './cloudrouteFxBus';
+import { cloudRouteCues, walkSteps, type CloudRouteBeat } from './cloudrouteSfx';
 import { g } from './describe';
 import { burst, clearParticles, coinCount, coins, pop, puffs, ring, twinkle, type BurstKind, type PopTone, type Px } from './fxParticles';
 import { CLOUD_ROUTE_FX_LEVEL } from './theme';
@@ -28,13 +30,16 @@ import { stepPath, tokenPoint } from './tokenLayout';
  *
  * <h3>조작을 늦추지 않는 약속</h3>
  * <ul>
- *   <li>결정 패널·차례·타이머는 늘 스토어를 본다. 연출은 그 위에 겹쳐 돌 뿐이다.</li>
+ *   <li>차례·타이머·할 수 있는 일은 늘 스토어를 본다. 연출은 그 위에 겹쳐 돌 뿐이다. 다만 말이 도착해야 생기는 질문은 게임판이 감독이
+ *       도는 동안({@link CloudRouteFx.isBusy}) 상한 안에서만 늦게 보여 준다(D-397 `useHeldQuestion`).</li>
  *   <li>밀리면 따라잡는다(D-219, {@link paceFor}) — 밀린 연출이 {@link CATCH_UP_LOAD}개를 넘으면 3배 이상으로 빨리 감고 지금 기다리던
  *       걸음도 새 배속으로 줄인다. 새 묶음이 오래 기다릴수록도 빨라진다. 내 결정이 와 있는데 남의 연출이 남았으면 3.4배 이상.</li>
  *   <li>{@link SKIP_LOAD}개 이상 밀리거나 새 묶음이 {@link SKIP_WAIT_MS}ms 넘게 기다리면 그 연출은 건너뛰고 최신 화면 값만 그린다.
  *       내가 결정을 보내거나({@link CloudRouteFx.skip}) 탭이 가려져도 남은 연출을 건너뛴다.</li>
  *   <li>권위 스냅샷(resync)이 오면 버리고 진짜 값으로. 큐가 비면 늘 스토어(최신)를 그린다.</li>
  * </ul>
+ *
+ * <p>D-397 — 소리도 여기서 낸다: 걸음마다 `cloudRouteCues`(순수 표)를 그 박자에 부른다. 건너뛴 연출은 주인공 소리(`priority`)만 남긴다.
  */
 
 export type TokenMode = 'idle' | 'hop' | 'land' | 'fly' | 'spin' | 'wig' | 'out';
@@ -67,6 +72,8 @@ export interface FxState {
 export interface CloudRouteFx extends FxState {
   /** 남은 연출을 모두 건너뛴다 — 내가 결정을 보낼 때 부른다. */
   skip: () => void;
+  /** 연출이 남았는지 — 상태(`busy`)는 한 박자 늦게 서므로, 이벤트가 온 그 순간을 물을 때는 이것을 쓴다. */
+  isBusy: () => boolean;
 }
 
 const IDLE: FxState = { view: null, tokens: {}, dice: { n: 0, ms: 0 }, card: null, route: null, busy: false };
@@ -170,6 +177,11 @@ export function useCloudRouteFx(rootRef: RefObject<HTMLElement | null>, options:
     if (!c.running && c.queue.length === 0) return;
     c.skip = true;
     c.wake?.();
+  }, []);
+
+  const isBusy = useCallback(() => {
+    const c = ctl.current;
+    return c.running || c.starting || c.queue.length > 0;
   }, []);
 
   // 내 결정이 왔다 — 남의 연출이 기다리던 걸음을 서두르는 배속으로 줄인다.
@@ -332,7 +344,15 @@ export function useCloudRouteFx(rootRef: RefObject<HTMLElement | null>, options:
       const release = (seat: number, mode: TokenMode = 'idle') =>
         set((s) => ({ tokens: { ...s.tokens, [seat]: { mode, n: (s.tokens[seat]?.n ?? 0) + 1, ms: 220 } } }));
       const { before, after } = item;
+      /** 이 박자의 소리 — 건너뛰는 중이면 주인공 소리만. */
+      const sound = (beat: CloudRouteBeat, step?: number) => {
+        if (!live()) return;
+        const cues = cloudRouteCues(item.type, item.payload, beat, opts.current.mySeat, step);
+        playCues(quiet() ? cues.filter((x) => x.priority) : cues);
+      };
       if (quiet()) {
+        sound('start');
+        sound('hit');
         // 건너뛰기 — 움직임 없이 그 이벤트 뒤의 화면 값만 그린다.
         set({ view: after, tokens: {}, card: null, route: null });
         return;
@@ -348,10 +368,12 @@ export function useCloudRouteFx(rootRef: RefObject<HTMLElement | null>, options:
           const p = item.payload as DiceRolled;
           const ms = dur(rich ? 780 : 620);
           set((s) => ({ view: { ...after, log: before.log }, dice: { n: s.dice.n + 1, ms } }));
+          sound('start');
           // 굴러 들어온 주사위가 처음 바닥을 치는 때에 솜구름 한 번.
           later(ms * 0.5, () => fx.puffs(find('.cr-dice'), 2, 0.4));
           await sleep(ms);
           if (!live()) return;
+          sound('hit');
           const dice = find('.cr-dice');
           fx.burst(dice, 'dust');
           fx.puffs(dice, 3, 0.4);
@@ -369,21 +391,22 @@ export function useCloudRouteFx(rootRef: RefObject<HTMLElement | null>, options:
             set({ view: after });
             return;
           }
-          const fwd = (p.to - p.from + 24) % 24;
-          const back = (p.from - p.to + 24) % 24;
-          const dir = p.kind === 'ROLL' ? 1 : p.kind === 'LETTER' ? (fwd <= 3 ? 1 : back <= 3 ? -1 : 0) : 0;
+          const { dir } = walkSteps(p);
           set({ view: before });
           if (dir !== 0) {
             const path = stepPath(p.from, p.to, dir);
             const base = path.length <= 6 ? 190 : path.length <= 9 ? 160 : 140;
+            let step = 0;
             for (const tile of path) {
               if (!live()) return;
               const ms = dur(base);
               fx.puffs(tokenEl(p.seat), 2, 0.3);
               token(p.seat, { pos: tile, mode: 'hop', ms });
               await sleep(ms * 0.82);
+              sound('hop', ++step);
               mark(tileEl(tile), tile === p.to ? 'land' : 'pass', 600);
               if (tile === 0 && p.salary > 0 && dir === 1) {
+                sound('salary');
                 set((s) => ({ view: s.view ? cashView(s.view, { [p.seat]: p.cash }) : s.view }));
                 fx.burst(tileEl(0), 'stars');
                 if (rich) fx.coins(tileEl(0), cashEl(p.seat), coinCount(p.salary), dur(520));
@@ -403,6 +426,7 @@ export function useCloudRouteFx(rootRef: RefObject<HTMLElement | null>, options:
               route: { d: `M${a.x.toFixed(2)} ${a.y.toFixed(2)}Q${mx.toFixed(2)} ${my.toFixed(2)} ${b.x.toFixed(2)} ${b.y.toFixed(2)}`, n: (s.route?.n ?? 0) + 1, ms },
             }));
             token(p.seat, { pos: p.from, mode: 'fly', ms });
+            sound('start');
             await frame();
             const el = tokenEl(p.seat);
             for (let i = 1; i <= 6; i++) later((ms * i) / 7, () => fx.puffs(tokenEl(p.seat), 1, 0.3));
@@ -424,6 +448,7 @@ export function useCloudRouteFx(rootRef: RefObject<HTMLElement | null>, options:
             anim?.cancel();
             mark(tileEl(p.to), 'land', 600);
             if (p.salary > 0) {
+              sound('salary');
               fx.burst(tileEl(0), 'stars');
               if (rich) fx.coins(tileEl(0), cashEl(p.seat), coinCount(p.salary), dur(520));
               fx.pop(cashEl(p.seat), `급여 +${g(p.salary)}`, 'gain');
@@ -461,6 +486,7 @@ export function useCloudRouteFx(rootRef: RefObject<HTMLElement | null>, options:
           set({ view: after });
           await frame();
           const el = tileEl(p.tile);
+          sound('hit');
           mark(el, p.level > 0 ? 'claim-build' : 'claim', 900);
           fx.burst(el, 'confetti');
           fx.burst(el, 'sparkle');
@@ -469,6 +495,7 @@ export function useCloudRouteFx(rootRef: RefObject<HTMLElement | null>, options:
           const partner = partnerOf(p.tile);
           if (partner >= 0 && after.tiles.find((t) => t.tile === partner)?.owner === p.seat) {
             await wait(380);
+            sound('bonus');
             for (const t of [p.tile, partner]) {
               mark(tileEl(t), 'mono', 1100);
               fx.ring(tileEl(t), '#ffd34d');
@@ -494,6 +521,7 @@ export function useCloudRouteFx(rootRef: RefObject<HTMLElement | null>, options:
           set({ view: after });
           await frame();
           const el = tileEl(p.tile);
+          sound('hit');
           mark(el, 'build', 900);
           fx.burst(el, 'stars');
           fx.burst(el, 'sparkle');
@@ -510,6 +538,7 @@ export function useCloudRouteFx(rootRef: RefObject<HTMLElement | null>, options:
           fx.pop(el, `통행료 ${g(p.amount)}`, 'loss', 14);
           await wait(260);
           if (!live()) return;
+          sound('start');
           set((s) => ({ view: cashView(s.view ?? before, { [p.payer]: p.payerCash }) }));
           fx.pop(cashEl(p.payer), `−${g(p.amount)}`, 'loss');
           const ms = dur(640);
@@ -521,6 +550,7 @@ export function useCloudRouteFx(rootRef: RefObject<HTMLElement | null>, options:
             ms,
           );
           await sleep(ms + 80);
+          sound('end');
           set({ view: after });
           fx.pop(cashEl(p.owner), `+${g(p.amount)}`, 'gain');
           await wait(120);
@@ -530,6 +560,7 @@ export function useCloudRouteFx(rootRef: RefObject<HTMLElement | null>, options:
           const p = item.payload as TakenOver;
           const el = tileEl(p.tile);
           mark(el, 'toll', 700);
+          sound('start');
           const ms = dur(650);
           fx.coins(cashEl(p.buyer), cashEl(p.seller), rich ? coinCount(p.price) : 7, ms);
           mark(cashEl(p.buyer), 'paid', 600);
@@ -537,6 +568,7 @@ export function useCloudRouteFx(rootRef: RefObject<HTMLElement | null>, options:
           await sleep(ms * 0.7);
           set({ view: after });
           await frame();
+          sound('hit');
           mark(el, 'claim', 900);
           fx.burst(el, 'confetti');
           fx.pop(el, '인수!', 'note', 14);
@@ -546,6 +578,7 @@ export function useCloudRouteFx(rootRef: RefObject<HTMLElement | null>, options:
         }
         case 'LETTER_DRAWN': {
           const p = item.payload as LetterDrawn;
+          sound('start');
           set((s) => ({
             view: { ...before, deckCount: after.deckCount },
             card: { letter: p.letter, seat: p.seat, phase: 'in', n: (s.card?.n ?? 0) + 1 },
@@ -554,6 +587,7 @@ export function useCloudRouteFx(rootRef: RefObject<HTMLElement | null>, options:
           if (!live()) return;
           set((s) => ({ card: s.card ? { ...s.card, phase: 'flip' } : null }));
           await wait(300);
+          sound('hit');
           fx.burst(find('.cr-card'), 'sparkle');
           set({ view: after });
           await wait(950);
@@ -566,6 +600,7 @@ export function useCloudRouteFx(rootRef: RefObject<HTMLElement | null>, options:
           const p = item.payload as MoneyChanged;
           set({ view: after });
           if (p.delta === 0) return;
+          sound('start');
           const cash = cashEl(p.seat);
           const bank = find('.cr-deck-pile');
           if (p.delta > 0) {
@@ -587,11 +622,13 @@ export function useCloudRouteFx(rootRef: RefObject<HTMLElement | null>, options:
         case 'MONEY_TRANSFERRED': {
           const p = item.payload as MoneyTransferred;
           const ms = dur(600);
+          sound('start');
           fx.coins(cashEl(p.from), cashEl(p.to), rich ? coinCount(p.amount) : 5, ms);
           mark(cashEl(p.from), 'paid', 600);
           fx.pop(cashEl(p.from), `−${g(p.amount)}`, 'loss');
           set((s) => ({ view: cashView(s.view ?? before, { [p.from]: p.fromCash }) }));
           await sleep(ms * 0.45);
+          sound('end');
           set({ view: after });
           fx.pop(cashEl(p.to), `+${g(p.amount)}`, 'gain');
           await wait(140);
@@ -601,6 +638,7 @@ export function useCloudRouteFx(rootRef: RefObject<HTMLElement | null>, options:
           const p = item.payload as SeatOnly;
           const ms = dur(620);
           token(p.seat, { mode: 'spin', ms });
+          sound('start');
           mark(tileEl(6), 'toll', 700);
           set({ view: after });
           await sleep(ms);
@@ -610,6 +648,7 @@ export function useCloudRouteFx(rootRef: RefObject<HTMLElement | null>, options:
           const p = item.payload as SeatOnly;
           const ms = dur(420);
           token(p.seat, { mode: 'wig', ms });
+          sound('start');
           set({ view: after });
           await sleep(ms);
           return;
@@ -618,6 +657,7 @@ export function useCloudRouteFx(rootRef: RefObject<HTMLElement | null>, options:
           const p = item.payload as SeatOnly;
           set({ view: after });
           token(p.seat, { mode: 'land', ms: 0 });
+          sound('start');
           fx.burst(tokenEl(p.seat), 'sparkle');
           await wait(280);
           return;
@@ -628,6 +668,7 @@ export function useCloudRouteFx(rootRef: RefObject<HTMLElement | null>, options:
           await frame();
           const el = tileEl(p.tile);
           mark(el, 'claim', 900);
+          sound('hit');
           fx.ring(el, '#ff8f6b');
           fx.burst(el, 'stars');
           fx.pop(el, '등불 축제 ×2', 'gain', 14);
@@ -639,6 +680,7 @@ export function useCloudRouteFx(rootRef: RefObject<HTMLElement | null>, options:
           for (const sale of p.sales) {
             if (!live()) return;
             mark(tileEl(sale.tile), 'release', 600);
+            sound('sale');
             fx.coins(tileEl(sale.tile), cashEl(p.seat), rich ? coinCount(sale.received) : 3, dur(480));
             await wait(170);
           }
@@ -653,6 +695,7 @@ export function useCloudRouteFx(rootRef: RefObject<HTMLElement | null>, options:
           const ms = dur(rich ? 1800 : 1250);
           set({ view: { ...before, log: after.log } });
           token(p.seat, { mode: 'out', ms });
+          sound('start');
           mark(seatEl(p.seat), 'lost', 900);
           // 바람이 빠진다 — 이리저리 쏠리는 동안 솜구름이 새어 나온다.
           for (let i = 0; i < 6; i++) later(ms * (0.08 + i * 0.09), () => fx.puffs(tokenEl(p.seat), 2, -0.1));
@@ -743,5 +786,5 @@ export function useCloudRouteFx(rootRef: RefObject<HTMLElement | null>, options:
     };
   }, [enabled, rootRef]);
 
-  return { ...state, skip };
+  return { ...state, skip, isBusy };
 }

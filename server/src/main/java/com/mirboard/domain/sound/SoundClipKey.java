@@ -67,7 +67,30 @@ public final class SoundClipKey {
             "wordtemp.sfx.temp.pass",
             "wordtemp.sfx.temp.call",
             "wordtemp.sfx.temp.correct",
-            "wordtemp.sfx.temp.wrong");
+            "wordtemp.sfx.temp.wrong",
+            "cloudroute.sfx.cloud.dice",
+            "cloudroute.sfx.stone.place",
+            "cloudroute.sfx.cloud.hop",
+            "cloudroute.sfx.cloud.fly",
+            "cloudroute.sfx.coin.pay",
+            "cloudroute.sfx.coin.gain",
+            "cloudroute.sfx.score.commit",
+            "cloudroute.sfx.score.bonus",
+            "cloudroute.sfx.wall.build",
+            "cloudroute.sfx.race.called",
+            "cloudroute.sfx.race.caught",
+            "cloudroute.sfx.card.draw",
+            "cloudroute.sfx.card.use",
+            "cloudroute.sfx.card.reverse",
+            "cloudroute.sfx.bok.open",
+            "cloudroute.sfx.seat.out",
+            "artillery.sfx.seed.fire",
+            "artillery.sfx.seed.boom",
+            "artillery.sfx.seed.hit",
+            "artillery.sfx.wall.build",
+            "artillery.sfx.home.made",
+            "artillery.sfx.stone.slide",
+            "artillery.sfx.seat.out");
 
     private SoundClipKey() {
     }

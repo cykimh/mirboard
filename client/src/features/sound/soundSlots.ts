@@ -74,6 +74,31 @@ export const SFX_SLOTS: readonly SfxSlot[] = [
   { key: 'wordtemp.sfx.temp.call', label: '추리 시작', description: '내가 추리할 차례가 됐을 때' },
   { key: 'wordtemp.sfx.temp.correct', label: '정답', description: '정답을 맞혔을 때' },
   { key: 'wordtemp.sfx.temp.wrong', label: '모두 오답', description: '아무도 못 맞혔을 때' },
+  // ── 구름항로(D-397) ──
+  { key: 'cloudroute.sfx.cloud.dice', label: '주사위 굴림', description: '주사위가 구르는 동안(남의 굴림은 작게)' },
+  { key: 'cloudroute.sfx.stone.place', label: '주사위 멈춤', description: '주사위가 바닥에 멈출 때' },
+  { key: 'cloudroute.sfx.cloud.hop', label: '한 칸 이동', description: '말이 한 칸씩 갈 때마다(짧고 작은 소리가 좋다)' },
+  { key: 'cloudroute.sfx.cloud.fly', label: '비행', description: '정류장·편지·소용돌이로 날아갈 때' },
+  { key: 'cloudroute.sfx.coin.pay', label: '돈 냄', description: '통행료·벌금을 낼 때' },
+  { key: 'cloudroute.sfx.coin.gain', label: '돈 받음', description: '통행료·급여·상금을 받을 때' },
+  { key: 'cloudroute.sfx.score.commit', label: '땅 사기', description: '땅을 샀을 때' },
+  { key: 'cloudroute.sfx.score.bonus', label: '섬 독점', description: '섬의 땅을 모두 가졌을 때' },
+  { key: 'cloudroute.sfx.wall.build', label: '건물 짓기', description: '건물을 지었을 때' },
+  { key: 'cloudroute.sfx.race.called', label: '인수', description: '누군가 남의 땅을 인수했을 때' },
+  { key: 'cloudroute.sfx.race.caught', label: '내 땅을 뺏김', description: '남이 내 땅을 인수했을 때' },
+  { key: 'cloudroute.sfx.card.draw', label: '편지 뽑기', description: '구름 편지를 뽑을 때' },
+  { key: 'cloudroute.sfx.card.use', label: '편지 열림', description: '편지가 뒤집혀 내용이 보일 때' },
+  { key: 'cloudroute.sfx.card.reverse', label: '소용돌이', description: '소용돌이에 빠졌을 때' },
+  { key: 'cloudroute.sfx.bok.open', label: '등불 축제', description: '축제를 열었을 때' },
+  { key: 'cloudroute.sfx.seat.out', label: '탈락', description: '누군가 파산하거나 나갔을 때' },
+  // ── 씨앗포(D-397) ──
+  { key: 'artillery.sfx.seed.fire', label: '발사', description: '씨앗을 쏘는 순간(남의 것은 작게)' },
+  { key: 'artillery.sfx.seed.boom', label: '터짐', description: '씨앗이 땅에 떨어져 터질 때' },
+  { key: 'artillery.sfx.seed.hit', label: '명중', description: '새싹이 맞아 체력이 깎일 때' },
+  { key: 'artillery.sfx.wall.build', label: '덩굴 쌓기', description: '덩굴탄이 흙을 쌓을 때' },
+  { key: 'artillery.sfx.home.made', label: '물뿌리개', description: '체력을 채울 때' },
+  { key: 'artillery.sfx.stone.slide', label: '바람 바뀜', description: '차례가 바뀌며 바람이 달라질 때' },
+  { key: 'artillery.sfx.seat.out', label: '시듦', description: '누군가 시들어 빠질 때' },
 ];
 
 /** 게임 id(카탈로그 `YUT_MADANG`) → 소리 키의 소속(`yutmadang`). */

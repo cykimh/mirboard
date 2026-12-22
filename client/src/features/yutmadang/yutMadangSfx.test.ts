@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { YutBoardView, YutPieceView } from '@/types/yutmadang';
 import { YUT_LAND_FINISH_SEC } from '@/features/sound/tableSfx';
-import { OTHERS_GAIN, RETHROW_DELAY_SEC, yutMadangCues, yutMadangVoice } from './yutMadangSfx';
+import { OTHERS_GAIN, RETHROW_DELAY_SEC, outcomeCue, yutMadangCues, yutMadangVoice } from './yutMadangSfx';
 import { useYutMadangStore, type YutMadangRoomState } from './yutMadangStore';
 import { movePlan } from './yutMadangMotion';
 
@@ -111,6 +111,17 @@ describe('윷마당 효과음 표', () => {
     expect(used('MO')).toEqual({ key: 'yutmadang.throw.MO', delayMs: Math.round((YUT_LAND_FINISH_SEC + RETHROW_DELAY_SEC) * 1000) });
     expect(used('GEOL')).toBeNull();
     expect(used(null)).toBeNull();
+  });
+});
+
+describe('판 끝 (D-397)', () => {
+  it('이벤트가 온 때는 조용하고, 승패음은 게임판이 결과 카드와 함께 낸다', () => {
+    const row = (seat: number, rank: number) => ({ seat, side: seat, rank, finished: 0, steps: 0, out: false });
+    const result = { reason: 'FINISHED' as const, winnerSide: 0, standings: [row(0, 1), row(1, 2)] } as unknown as Parameters<typeof outcomeCue>[0];
+    const s = state(EMPTY);
+    expect(yutMadangCues({ type: 'MATCH_ENDED', payload: { result } }, s, { ...s, result }, 0)).toEqual([]);
+    expect(outcomeCue(result, 0, 'SOLO')).toEqual([{ cue: 'match.win', priority: true }]);
+    expect(outcomeCue(result, 1, 'SOLO')).toEqual([{ cue: 'match.lose', priority: true }]);
   });
 });
 

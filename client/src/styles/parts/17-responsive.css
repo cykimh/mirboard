@@ -2294,6 +2294,15 @@
     line-height: 1.2;
     white-space: normal;
   }
+  /* D-397 — 잡은·잡힌 표식은 말 줄 두 줄(난 말·카드 뒷면)을 통째로 덮는다(글자를 반만 가리지 않게) */
+  .ym-seat-capture {
+    top: 21px;
+    left: 7px;
+    right: 3px;
+    bottom: 2px;
+    height: auto;
+    font-size: 0.8rem;
+  }
   .ym-target-seat {
     padding: 0 2px;
     font-size: 0.78rem;
@@ -2582,6 +2591,7 @@
   }
   /* 잡힌 말이 튕겨 나가는 그림·뛰어가는 말(D-378)은 사라지는 연출이 끝이다 — 움직임이 꺼지면 그리지 않는다(판은 이미 서버 값) */
   :root:not(.motion-forced) .ym-ghost,
+  :root:not(.motion-forced) .ym-capture-ring,
   :root:not(.motion-forced) .ym-traveler {
     display: none;
   }
@@ -2614,6 +2624,7 @@
 }
 /* 잡힌 말이 튕겨 나가는 그림·뛰어가는 말(D-378)은 사라지는 연출이 끝이다 — 움직임이 꺼지면 그리지 않는다(판은 이미 서버 값) */
 :root.motion-off .ym-ghost,
+:root.motion-off .ym-capture-ring,
 :root.motion-off .ym-traveler {
   display: none;
 }

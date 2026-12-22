@@ -7,6 +7,8 @@ import { drawScene, toCanvas, type Palette } from './draw';
 import { poseAt, poseScript, type PoseScript, type PoseState } from './unitPose';
 import { skinSource, type ArtillerySkin } from './skins';
 import { FOLLOW_MS, easeAngle, followPosition, type WalkFollow } from './liveMove';
+import { playCues } from '@/features/sound/tableSfx';
+import { artilleryShotCues, artilleryShotSummaryCues } from './artillerySfx';
 import { fxEndMs, fxScript, type FxEvent } from './effects';
 
 /** 승리 축포 길이(ms) — 그 뒤로는 루프를 멈춘다(배터리). */
@@ -274,22 +276,38 @@ export function ArtilleryField({
   const replayStart = useRef<number | null>(null);
   const doneRef = useRef(onReplayDone);
   doneRef.current = onReplayDone;
+  // D-397 — 소리는 재생 시계를 따른다. 한 대본에 한 번만(재생 도중 연출을 끄면 effect 가 다시 돈다). 대본 객체로 가린다 — nonce 는
+  // 재생이 끝날 때마다 다시 1 부터라 다음 발이 조용해진다.
+  const soundedReport = useRef<object | null>(null);
   useEffect(() => {
     if (!replay) {
       replayStart.current = null;
       return;
     }
     const hidden = typeof document !== 'undefined' && document.hidden;
+    const firstTime = soundedReport.current !== replay.report;
+    soundedReport.current = replay.report;
     if (reducedMotion || hidden || replayLengthMs(replay.report) <= 0) {
+      if (firstTime && !hidden) playCues(artilleryShotSummaryCues(replay.report, replay.before, latest.current.mySeat));
       doneRef.current();
       return;
     }
     replayStart.current = performance.now();
     const events = fxScript(replay.report, replay.before);
     fxRef.current = { nonce: replay.nonce, events, startedAt: replayStart.current, endMs: fxEndMs(events, latest.current.skin.fxTailMs) };
+    const cues = firstTime ? artilleryShotCues(replay.report, replay.before, latest.current.mySeat) : [];
+    const soundUntil = (ms: number) => {
+      while (cues.length > 0 && cues[0].atMs <= ms) {
+        const { atMs: _at, ...cue } = cues.shift()!;
+        playCues([cue]);
+      }
+    };
+    const startedAt = replayStart.current;
     let raf = 0;
     const step = (now: number) => {
+      soundUntil(now - startedAt);
       if (render(now)) {
+        soundUntil(Infinity);
         replayStart.current = null;
         doneRef.current();
         return;

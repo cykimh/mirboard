@@ -158,6 +158,14 @@
   padding: 1px 8px; border-radius: 8px 8px 8px 2px; background: color-mix(in srgb, var(--ym-moon) 40%, var(--ym-surface));
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.16);
 }
+/* 잡은·잡힌 좌석 표식(D-397) — 말 줄 위 겹침 층. 말이 닿을 때 같이 뜬다 */
+.ym-seat-capture {
+  position: absolute; left: 12px; right: 6px; bottom: 4px; z-index: 2; height: 24px; pointer-events: none;
+  display: flex; align-items: center; justify-content: center; border-radius: 7px; white-space: nowrap;
+  background: var(--ym-surface); border: 2px solid var(--ym-fire); color: var(--ym-ink); font-size: 0.85rem; font-weight: 800;
+  animation: ym-capture-note var(--ym-show) cubic-bezier(0.3, 0.7, 0.4, 1) var(--ym-arrive) both;
+}
+.ym-seat-capture-lost { background: var(--ym-ink); border-color: var(--ym-ink); color: var(--ym-surface); }
 .ym-dot { flex: none; width: 13px; height: 13px; border-radius: 50%; background: var(--ym-side); }
 .ym-dot.ym-side-blue { border-radius: 0; clip-path: polygon(50% 4%, 100% 96%, 0 96%); }
 .ym-dot.ym-side-yellow { border-radius: 2.5px; }
@@ -241,7 +249,20 @@
 .ym-stack-landed { animation: ym-piece-land 0.34s cubic-bezier(0.3, 0.7, 0.4, 1) var(--ym-total, 0ms) both; }
 /* 잡힌 말 — 판 밖으로 튕겨 나가며 사라진다(연출이 꺼지면 그리지 않는다) */
 .ym-ghost { pointer-events: none; }
-.ym-ghost-body { opacity: 0; transform-box: fill-box; transform-origin: center; animation: ym-ghost-fly 0.62s cubic-bezier(0.2, 0.7, 0.4, 1) calc(var(--ym-total, 0ms) + 0.12s) both; }
+.ym-ghost-body { opacity: 0; transform-box: fill-box; transform-origin: center; animation: ym-ghost-fly 0.95s cubic-bezier(0.2, 0.7, 0.4, 1) calc(var(--ym-total, 0ms) + 0.12s) both; }
+/* 잡기(D-397) — 말이 닿을 때(--ym-arrive) 잡은 자리에서 고리가 퍼지고 "잡았다!" 이름표가 튀어나온다(판 위 겹침 층, --ym-show 동안).
+   내 편이 잡히면 먹빛 "잡혔다!". 연출이 꺼지면 이름표만 가만히 보인다. */
+.ym-capture { pointer-events: none; --ym-cap: var(--ym-fire); }
+.ym-capture-lost { --ym-cap: var(--ym-ink); }
+.ym-capture-ring {
+  fill: none; stroke: var(--ym-cap); stroke-width: 1.5; opacity: 0; transform-box: fill-box; transform-origin: center;
+  animation: ym-capture-ring 0.75s cubic-bezier(0.15, 0.7, 0.3, 1) var(--ym-arrive) both;
+}
+.ym-capture-ring-late { animation-delay: calc(var(--ym-arrive) + 0.16s); }
+.ym-capture-note { transform-box: fill-box; transform-origin: center; animation: ym-capture-note var(--ym-show) cubic-bezier(0.3, 0.7, 0.4, 1) var(--ym-arrive) both; }
+.ym-capture-note rect { fill: var(--ym-surface); stroke: var(--ym-cap); stroke-width: 1; }
+.ym-capture-title { font-size: 7.2px; font-weight: 800; fill: var(--ym-ink); }
+.ym-capture-text { font-size: 3.9px; font-weight: 700; fill: var(--ym-ink); }
 /* 말 이동(D-378) — 뛰어가는 말은 도착 자리에 두고 구간 겹(`--ym-dx/dy` → 0)을 차례로 푼다(박자 변수는 YutBoard 가 yutMadangMotion 으로 넣는다).
    기본 투명도 0 — 연출 동안만 보이고, 그동안 도착 말뭉치는 숨는다(누를 수는 있다). 잡힌 말·내려앉기는 --ym-total 뒤에. */
 .ym-traveler { opacity: 0; pointer-events: none; animation: ym-travel-show var(--ym-total) linear; }
@@ -644,6 +665,16 @@
 @keyframes ym-ghost-fly {
   0% { opacity: 0.95; transform: translate(0, 0) rotate(0deg) scale(1); }
   100% { opacity: 0; transform: translate(var(--ym-gx), var(--ym-gy)) rotate(260deg) scale(0.55); }
+}
+@keyframes ym-capture-ring {
+  0% { opacity: 1; transform: scale(0.6); }
+  100% { opacity: 0; transform: scale(2.6); }
+}
+@keyframes ym-capture-note {
+  0% { opacity: 0; transform: scale(0.4); }
+  10% { opacity: 1; transform: scale(1.16); }
+  18%, 84% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1); }
 }
 @keyframes ym-stick-drop {
   0% { opacity: 0; transform: translateY(-48px) rotate(calc(var(--ym-tilt) - 70deg)) scale(1.18); }

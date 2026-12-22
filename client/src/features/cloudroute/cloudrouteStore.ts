@@ -54,6 +54,9 @@ export interface CloudRouteRoomState {
   deckCount: number;
   discard: CloudRouteLetter[];
   result: CloudRouteMatchResult | null;
+  /** D-397 — 지금 질문·결과를 이 세션이 이벤트로 받았는지(스냅샷이면 false — 붙잡지도 소리 내지도 않는다). */
+  pendingFromEvent: boolean;
+  resultFromEvent: boolean;
   /** 마지막으로 뽑힌 편지(가운데 칸에 잠깐 보인다). */
   lastLetter: CloudRouteLetter | null;
   log: LogEntry[];
@@ -95,6 +98,8 @@ const INITIAL: Omit<CloudRouteRoomState, 'disconnectedSeats'> = {
   deckCount: 0,
   discard: [],
   result: null,
+  pendingFromEvent: false,
+  resultFromEvent: false,
   lastLetter: null,
   log: [],
   errorMessage: null,
@@ -151,6 +156,8 @@ export const useCloudRouteStore = create<CloudRouteRoomState & CloudRouteActions
         deckCount: t.deckCount,
         discard: t.discard,
         result: t.result,
+        pendingFromEvent: false,
+        resultFromEvent: false,
         disconnectedSeats: new Set(snap.disconnectedSeats ?? []),
         errorMessage: null,
         turnClock:
@@ -304,14 +311,14 @@ export const useCloudRouteStore = create<CloudRouteRoomState & CloudRouteActions
         }
         case 'DECISION_REQUIRED': {
           const p = payload as DecisionRequired;
-          set({ pending: p.pending, turnSeat: p.seat });
+          set({ pending: p.pending, pendingFromEvent: true, turnSeat: p.seat });
           // 서버는 성공한 전이마다 턴 데드라인을 처음부터 다시 건다 — 결정이 바뀌면 다시 센다.
           restartClock();
           return 'applied';
         }
         case 'MATCH_ENDED': {
           const p = payload as { result: CloudRouteMatchResult };
-          set({ phase: 'ENDED', result: p.result, turnSeat: -1, pending: null, turnClock: null });
+          set({ phase: 'ENDED', result: p.result, resultFromEvent: true, turnSeat: -1, pending: null, turnClock: null });
           return 'applied';
         }
         default:

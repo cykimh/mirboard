@@ -1,6 +1,7 @@
 import { MatchEndCard } from '@/components/game/MatchEndCard';
 import { matchEndTitle } from '@/components/game/matchEnd';
 import type { MatchResult } from '@/types/artillery';
+import { artilleryEndView } from './artillerySfx';
 import { teamName } from './delay';
 
 const REASON_TEXT: Record<MatchResult['reason'], string> = {
@@ -32,17 +33,7 @@ const TEAM_REASON_TEXT: Record<MatchResult['reason'], string> = {
 export function ArtilleryMatchEnd({ result, mySeat, nameOf, onExit, onBackToRoom }: Props) {
   const teams = result.teams === true;
   const winnerTeam = result.winnerTeam ?? null;
-  const me = result.placements.find((p) => p.seat === mySeat);
-  const iWon = teams
-    ? winnerTeam !== null && mySeat >= 0 && mySeat % 2 === winnerTeam && !me?.deserted
-    : !!me && me.rank === 1 && !me.deserted;
-  const title = matchEndTitle({
-    spectator: !me,
-    draw: teams && winnerTeam === null,
-    ranked: !teams && result.placements.length >= 3,
-    won: iWon,
-    rank: me && !me.deserted ? me.rank : null,
-  });
+  const title = matchEndTitle(artilleryEndView(result, mySeat));
   const why = (teams ? TEAM_REASON_TEXT : REASON_TEXT)[result.reason];
   const reason = teams && winnerTeam !== null ? `${teamName(winnerTeam)} 승리 · ${why}` : why;
   return (

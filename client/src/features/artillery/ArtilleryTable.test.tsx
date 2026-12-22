@@ -4,6 +4,7 @@ import { ArtilleryTable, shotSummary } from './ArtilleryTable';
 import { useArtilleryStore } from './artilleryStore';
 import { artilleryRoomSink } from './artilleryRoomSink';
 import { useAuthStore } from '@/features/auth/authStore';
+import { useCardAnimStore } from '@/features/theme/cardAnimStore';
 import { DELAY_TABLE, flatRuns, hitReport, hitShot, hitStage, seedStore, unit, view } from './testFixtures';
 import { ArtilleryMatchEnd } from './ArtilleryMatchEnd';
 import { STALE_TURN_GRACE_MS, STALE_TURN_JITTER_MS } from '@/components/game/turnClock';
@@ -25,6 +26,13 @@ vi.mock('@/ws/useStompRoom', () => ({
     chatPanelOpenRef: { current: false },
     requestResync,
   }),
+}));
+
+const playTableSfx = vi.hoisted(() => vi.fn((..._a: unknown[]) => true));
+vi.mock('@/features/sound/tableSfx', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/sound/tableSfx')>()),
+  playTableSfx: (...a: unknown[]) => playTableSfx(...a),
+  playCues: (cues: { cue: string }[]) => cues.forEach((c) => playTableSfx(c.cue)),
 }));
 
 const PLAYERS = [10, 20];
@@ -158,12 +166,12 @@ describe('ArtilleryTable', () => {
     expect(screen.getByRole('radio', { name: /호박탄 ×0/ })).toBeDisabled();
   });
 
-  it('대본이 오면 낭독 문장을 만들고, 거절은 문구로 보인다', () => {
+  it('대본이 끝나면 낭독 문장을 만들고, 거절은 문구로 보인다', async () => {
     renderTable();
     act(() => {
       useArtilleryStore.getState().applyEvent({ type: 'SHOT_RESOLVED', payload: { report: hitReport() } });
     });
-    expect(screen.getByText('보라의 콩알 — 민수 30 피해(직격)')).toBeInTheDocument();
+    expect(await screen.findByText('보라의 콩알 — 민수 30 피해(직격)')).toBeInTheDocument();
     act(() => {
       artilleryRoomSink.applyPrivateEvent({ type: 'ERROR', payload: { code: 'NO_AMMO', message: 'x' } } as never);
     });
@@ -619,5 +627,120 @@ describe('ArtilleryTable', () => {
       expect(moves).toBeLessThanOrEqual(40);
       expect(sendPreview.mock.calls.length).toBeLessThanOrEqual(1 + 4 * 10);
     });
+  });
+});
+
+/** D-397 — 결과(시듦·체력·낭독·결과 카드)와 소리는 포탄이 떨어지는 때를 따른다. */
+describe('ArtilleryTable — 재생이 끝나야 결과가 보인다 (D-397)', () => {
+  const kill = () =>
+    hitReport({
+      stages: [
+        hitStage({
+          shots: [hitShot({ ticks: 120 })],
+          damages: [{ seat: 1, amount: 100, hpAfter: 0, direct: true }],
+          falls: [],
+        }),
+      ],
+      eliminated: [{ seat: 1, cause: 'KNOCKED_OUT' }],
+      units: [
+        { seat: 0, x: 102, footY: 299, hp: 100, alive: true },
+        { seat: 1, x: 500, footY: 299, hp: 0, alive: false },
+      ],
+      durationMs: 2700,
+    });
+  const end = {
+    reason: 'LAST_STANDING' as const,
+    placements: [
+      { seat: 0, rank: 1, hp: 100, deserted: false },
+      { seat: 1, rank: 2, hp: 0, deserted: false },
+    ],
+  };
+  const cues = () => playTableSfx.mock.calls.map((c) => c[0] as string);
+  const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+  // 재생 루프가 돌려면 그릴 수 있는 캔버스가 있어야 한다 — 무엇을 불러도 받아 주는 가짜 붓과 폭 640.
+  const brush: unknown = new Proxy(function () {}, {
+    get: (_t, key) => (key === Symbol.toPrimitive ? () => 0 : key === 'data' ? new Uint8ClampedArray(640 * 720 * 4) : brush),
+    apply: () => brush,
+    set: () => true,
+  });
+
+  beforeEach(() => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(brush as never);
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(640);
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'Date'],
+    });
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} }));
+    playTableSfx.mockClear();
+    useCardAnimStore.setState({ enabled: true, forced: false });
+    useAuthStore.setState({ token: 't' } as never);
+    seedStore();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    useCardAnimStore.setState({ enabled: true, forced: false });
+  });
+
+  it('포탄이 나는 동안 좌석 띠는 맞기 전 체력이고, 소리는 발사 → 터짐 → 명중 → 시듦 → (결과 카드와 함께) 이김', async () => {
+    renderTable();
+    act(() => {
+      artilleryRoomSink.applyEvent({ type: 'SHOT_RESOLVED', seq: 2, payload: { report: kill() } });
+      artilleryRoomSink.applyEvent({ type: 'MATCH_ENDED', seq: 3, payload: end });
+    });
+    const seat = () => screen.getAllByRole('listitem').find((el) => el.className.includes('ar-seat') && el.textContent?.includes('민수'))!;
+    await advance(1000);
+    // 진짜 값은 이미 0 이다 — 보여 주는 것만 늦다.
+    expect(useArtilleryStore.getState().units[1]).toMatchObject({ hp: 0, alive: false });
+    expect(seat()).toHaveAccessibleName(/체력 100\/100/);
+    expect(seat()).not.toHaveTextContent('시듦');
+    expect(document.querySelector('.ar-sr-only')).not.toHaveTextContent('시듦');
+    expect(cues()).toEqual(['seed.fire']);
+    await advance(3000);
+    expect(seat()).toHaveAccessibleName(/체력 0\/100/);
+    expect(seat()).toHaveTextContent('시듦');
+    expect(document.querySelector('.ar-sr-only')).toHaveTextContent('시듦');
+    expect(cues()).toEqual(['seed.fire', 'seed.boom', 'seed.hit', 'seat.out']);
+    expect(screen.queryByRole('region', { name: '게임 결과' })).toBeNull();
+    await advance(1000);
+    expect(screen.getByRole('region', { name: '게임 결과' })).toBeInTheDocument();
+    expect(cues().filter((c) => c === 'match.win')).toHaveLength(1);
+  });
+
+  it('다음 발도 울린다 — 재생이 끝날 때마다 대본 번호(nonce)는 다시 1 부터다', async () => {
+    renderTable();
+    const miss = () => ({
+      ...kill(),
+      stages: kill().stages.map((st) => ({ ...st, damages: [] })),
+      eliminated: [],
+      units: kill().units.map((u) => ({ ...u, hp: 100, alive: true })),
+    });
+    act(() => void artilleryRoomSink.applyEvent({ type: 'SHOT_RESOLVED', seq: 2, payload: { report: miss() } }));
+    await advance(4000);
+    expect(cues()).toEqual(['seed.fire', 'seed.boom']);
+    expect(useArtilleryStore.getState().replay).toBeNull();
+    act(() => void artilleryRoomSink.applyEvent({ type: 'SHOT_RESOLVED', seq: 3, payload: { report: miss() } }));
+    await advance(4000);
+    expect(cues()).toEqual(['seed.fire', 'seed.boom', 'seed.fire', 'seed.boom']);
+  });
+
+  it('연출을 끄면 결과가 바로 보이고, 결과 소리는 한 번에', async () => {
+    useCardAnimStore.setState({ enabled: false, forced: false });
+    renderTable();
+    act(() => void artilleryRoomSink.applyEvent({ type: 'SHOT_RESOLVED', seq: 2, payload: { report: kill() } }));
+    expect(screen.getByText('시듦')).toBeInTheDocument();
+    expect(document.querySelector('.ar-sr-only')).toHaveTextContent('시듦');
+    expect(cues()).toEqual(['seed.boom', 'seed.hit', 'seat.out']);
+  });
+
+  it('스냅샷으로 받은 결과는 바로, 소리 없이', async () => {
+    renderTable();
+    seedStore({ phase: 'ENDED', turnSeat: -1, result: end });
+    await advance(50);
+    expect(screen.getByRole('region', { name: '게임 결과' })).toBeInTheDocument();
+    await advance(3000);
+    expect(cues()).toEqual([]);
   });
 });

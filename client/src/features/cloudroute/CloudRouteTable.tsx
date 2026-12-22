@@ -1,6 +1,7 @@
 import { motionReduced, useCardAnimStore } from '@/features/theme/cardAnimStore';
 import { GameEndedNote, MatchEndCard } from '@/components/game/MatchEndCard';
-import { matchEndTitle } from '@/components/game/matchEnd';
+import { matchEndTitle, matchOutcomeCue } from '@/components/game/matchEnd';
+import { useEndHold } from '@/components/game/useEndHold';
 import { GameHeaderTitle, SpectatingBadge } from '@/components/game/GameHeaderBadges';
 import type { Tier } from '@/api/users';
 import { TierBadge } from '@/components/TierBadge';
@@ -15,6 +16,7 @@ import { RoomChat } from '@/features/chat/RoomChat';
 import { useRoomChatStore } from '@/features/chat/roomChatStore';
 import { TutorialDialog } from '@/features/tutorial/TutorialDialog';
 import { useTutorialGate } from '@/features/tutorial/useTutorialGate';
+import { playTableSfx } from '@/features/sound/tableSfx';
 import { useSfx } from '@/features/sound/useSfx';
 import { useTurnTitleAlert } from '@/features/notify/useTurnTitleAlert';
 import type {
@@ -28,6 +30,7 @@ import type {
 import { Balloon, Building, CardBack, DieFace, Icon, LetterArt, TileArt } from './art';
 import { ISLAND_NAME, KIND_HINT, LEVEL_NAME, LETTER_TEXT, TILES, gridOf, partnerOf, tollOf } from './board';
 import { cloudrouteRoomSink } from './cloudrouteRoomSink';
+import { cloudRouteEndView, setCloudRouteSfxSeat } from './cloudrouteSfx';
 import { useCloudRouteStore } from './cloudrouteStore';
 import { describe, g } from './describe';
 import { burst, confettiFall } from './fxParticles';
@@ -36,6 +39,7 @@ import { CLOUD_ROUTE_FX_LEVEL, CLOUD_ROUTE_THEME } from './theme';
 import { tokenPoint } from './tokenLayout';
 import { CLOUD_ROUTE_TUTORIAL } from './tutorial/cloudrouteTutorial';
 import { useCloudRouteFx, type CardFx, type TokenFx } from './useCloudRouteFx';
+import { useHeldQuestion } from './useHeldQuestion';
 
 interface Props {
   roomId: string;
@@ -71,7 +75,8 @@ function motionAllowed(): boolean {
  * 판의 후보 칸을 눌러 고르고, 그 밖에는 칸을 누르면 칸 시트(이름·주인·통행료표)가 열린다.
  *
  * <p>D-218 — 그림책 테마에서는 연출 감독({@link useCloudRouteFx})이 **보여 주는 값**(말 위치·현금·칸 주인·사건 줄)을 한 걸음씩 따라
- * 그린다. 결정 패널·차례 판정·타이머는 늘 스토어(진짜 값)를 본다 — 연출이 조작을 늦추지 않는다.
+ * 그린다. 차례 판정·타이머·할 수 있는 일은 늘 스토어(진짜 값)를 본다. D-397 — 말이 도착해야 생기는 질문과 결과 카드만 연출이 끝난 뒤에
+ * 보인다(상한 안에서, {@link useHeldQuestion}). 연출이 꺼졌거나 재접속이면 바로 보인다.
  */
 export function CloudRouteTable({
   roomId,
@@ -110,7 +115,7 @@ export function CloudRouteTable({
   const iAmOut = me?.eliminated != null;
   const turnSeat = roomFinished ? -1 : s.turnSeat;
   const myTurn = mySeat >= 0 && !iAmOut && s.result === null && !roomFinished && turnSeat === mySeat;
-  const pending = myTurn ? s.pending : null;
+  const realPending = myTurn ? s.pending : null;
 
   // ── 연출(D-218) — 보여 주는 값은 감독이 붙잡은 것, 없으면 스토어 그대로. ──
   const rootRef = useRef<HTMLDivElement>(null);
@@ -121,7 +126,14 @@ export function CloudRouteTable({
   const animForced = useCardAnimStore((st) => st.forced);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- animForced 가 바뀌면 motionReduced() 의 답이 바뀐다.
   const motion = useMemo(() => animOn && motionAllowed(), [animOn, animForced]);
-  const fx = useCloudRouteFx(rootRef, { enabled: motion, hurry: pending !== null, mySeat });
+  const fx = useCloudRouteFx(rootRef, { enabled: motion, hurry: realPending !== null, mySeat });
+  // D-397 — 도착해서 생기는 질문은 말이 도착한 뒤에. 누를 수 있는 칸·결정 패널이 모두 이 값을 본다(차례 시계·알림음은 진짜 값).
+  const arriving = useHeldQuestion(s.pending, { isBusy: fx.isBusy, fromEvent: s.pendingFromEvent, motion, turnSeconds });
+  const pending = arriving ? null : realPending;
+  useEffect(() => {
+    setCloudRouteSfxSeat(mySeat);
+    return () => setCloudRouteSfxSeat(-1);
+  }, [mySeat]);
   const shown = fx.view;
   const seats = shown?.seats ?? s.seats;
   const tiles = shown?.tiles ?? s.tiles;
@@ -132,8 +144,17 @@ export function CloudRouteTable({
   const shownRound = shown?.round ?? s.round;
   const deckCount = shown?.deckCount ?? s.deckCount;
   const logEntries = shown?.log ?? s.log;
-  // 결과 화면은 마지막 연출(파산 등)이 끝난 뒤에 올린다.
-  const result = s.result && !fx.busy ? s.result : null;
+  // 결과 화면은 마지막 연출(파산 등)이 끝나고 한 박자 뒤에 올린다(D-336 공용 붙잡기 — 스냅샷·연출 끔은 바로). 승패음은 그때 한 번(D-397).
+  const endShown = useEndHold(s.result !== null && !fx.isBusy(), motion ? END_HOLD_MS : 0, s.resultFromEvent);
+  const result = endShown ? s.result : null;
+  const cuedResult = useRef<CloudRouteMatchResult | null>(null);
+  const resultFromEvent = s.resultFromEvent;
+  useEffect(() => {
+    if (!result || !resultFromEvent || cuedResult.current === result) return;
+    cuedResult.current = result;
+    const cue = matchOutcomeCue(cloudRouteEndView(result, mySeat));
+    if (cue) playTableSfx(cue);
+  }, [result, resultFromEvent, mySeat]);
   // 하늘 시간대(D-219) — 보여 주는 라운드를 따라 아침 → 낮 → 노을 → 밤. 화면 전용.
   const skyPhase = skyPhaseOf(shownRound, s.roundLimit);
 
@@ -221,7 +242,7 @@ export function CloudRouteTable({
   useEffect(() => {
     setLevel(null);
     if (myTurn) setSheetTile(null);
-  }, [pendingKey, myTurn]);
+  }, [pendingKey, myTurn, arriving]);
 
   // 내 차례가 되면 알림음 + 휴대폰 진동 한 번(원카드 D-160 과 같은 약속).
   const wasMyTurn = useRef(myTurn);
@@ -387,7 +408,7 @@ export function CloudRouteTable({
                 )}
               </div>
               <p className="cr-center-turn">
-                {s.result ? '판 종료' : shownTurn >= 0 ? `${nameOf(shownTurn)}의 차례` : ''}
+                {result ? '판 종료' : shownTurn >= 0 ? `${nameOf(shownTurn)}의 차례` : ''}
               </p>
               {lastLetter && (
                 <p className="cr-letter" title={LETTER_TEXT[lastLetter].effect}>
@@ -478,6 +499,7 @@ export function CloudRouteTable({
           {!s.result && !roomFinished && (
             <DecisionPanel
               pending={pending}
+              arriving={arriving}
               waitingOn={turnSeat >= 0 && !myTurn ? nameOf(turnSeat) : null}
               othersPending={!myTurn ? s.pending : null}
               me={me}
@@ -910,6 +932,7 @@ function TileButton({
 
 function DecisionPanel({
   pending,
+  arriving,
   waitingOn,
   othersPending,
   me,
@@ -922,6 +945,8 @@ function DecisionPanel({
   send,
 }: {
   pending: CloudRoutePending | null;
+  /** 말이 아직 움직이는 중 — 도착해서 생기는 질문을 잠깐 미룬다(D-397). */
+  arriving: boolean;
   waitingOn: string | null;
   othersPending: CloudRoutePending | null;
   me: CloudRouteSeatView | null;
@@ -936,7 +961,13 @@ function DecisionPanel({
   if (!pending) {
     return (
       <section className="cr-panel cr-panel-wait" aria-label="결정">
-        <p>{waitingOn ? `${waitingOn} — ${PENDING_TEXT[othersPending?.kind ?? 'ROLL']}` : ''}</p>
+        <p>
+          {arriving
+            ? `${waitingOn ? `${waitingOn} — ` : ''}말이 움직이는 중…`
+            : waitingOn
+              ? `${waitingOn} — ${PENDING_TEXT[othersPending?.kind ?? 'ROLL']}`
+              : ''}
+        </p>
       </section>
     );
   }
@@ -1258,6 +1289,9 @@ const REASON_TEXT: Record<EndReason, string> = {
 /** D-384 — 결과 시트(28 `.game-end`)가 아래에서 다 올라오는 시간(ms, 등장 0.38s + 여유) — 축포는 그 뒤에 시트 자리를 잰다. */
 const END_SHEET_RISE_MS = 400;
 
+/** 마지막 연출이 끝난 뒤 결과 카드까지의 한 박자(ms, D-397). */
+const END_HOLD_MS = 600;
+
 function MatchEnd({
   result,
   mySeat,
@@ -1272,15 +1306,8 @@ function MatchEnd({
   onBackToRoom?: () => void;
 }) {
   const standings = [...result.standings].sort((a, b) => a.rank - b.rank || a.seat - b.seat);
-  const mine = standings.find((x) => x.seat === mySeat);
   // D-375 — 제목은 공용 표(D-336 — 2인 1:1 "이겼어요!"/"졌어요", 3인 이상 "1위!"/"N위", 모두 1위면 "비겼어요"), 틀·버튼은 MatchEndCard.
-  const title = matchEndTitle({
-    spectator: mine === undefined,
-    draw: standings.length > 0 && standings.every((x) => x.rank === 1),
-    ranked: standings.length >= 3,
-    won: mine?.rank === 1,
-    rank: mine?.rank ?? null,
-  });
+  const title = matchEndTitle(cloudRouteEndView(result, mySeat));
   return (
     <MatchEndCard
       className="cr-match-end"
