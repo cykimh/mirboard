@@ -34,6 +34,7 @@ import {
   FoldChevron,
   FoldTitle,
   useHubFold,
+  type HubFold,
 } from "@/features/lobby/HubFold";
 import { ICON_STICKER } from "@/features/lobby/iconSticker";
 import {
@@ -44,6 +45,7 @@ import {
 import { WAKING_LABEL, useSlowNotice } from "@/features/lobby/useSlowNotice";
 import { ROOM_STATUS_LABEL } from "@/features/lobby/roomStatusLabel";
 import { markSpectateNoticeSeen } from "@/features/lobby/SpectateNotice";
+import { useKeepScroll } from "@/features/lobby/useKeepScroll";
 import { useStickyTop } from "@/features/lobby/useStickyTop";
 import { t } from "@/i18n/messages";
 import type { GameSummary, Room } from "@/types/api";
@@ -107,6 +109,8 @@ function RoomStatusChip({
 /**
  * Phase 16(#5–#7) — 통합 메인페이지. Phase 20b(D-76): shadcn/ui 재디자인. D-361 — "캐주얼 팝"(시안 B2): 넓은 화면은 두 단
  * (왼쪽 랭킹·열린 방, 오른쪽 게임 묶음), 휴대폰은 한 줄로 쌓는다. 상태/effect/API/핸들러는 불변, 마크업만 교체.
+ * D-393 — 휴대폰은 열린 방([새 방 만들기]) → 게임 묶음 → 랭킹 순서이고, 비어 있는 열린 방·랭킹은 한 줄이다. 보이는 순서와
+ * 키보드·읽기 순서가 같도록 CSS `order` 가 아니라 DOM 자체를 폭에 맞춰 그린다.
  */
 export function GameHubPage() {
   const token = useAuthStore((s) => s.token);
@@ -122,6 +126,8 @@ export function GameHubPage() {
   const [rooms, setRooms] = useState<Room[]>([]);
   // D-298 — 게임 중인 방(관전용). 대기 목록과 같은 5초 주기로 같이 받는다.
   const [playingRooms, setPlayingRooms] = useState<Room[]>([]);
+  // D-393 — 방 목록의 첫 답(실패 포함)이 왔나. 휴대폰은 그때까지 게임 자리에 자리표시를 둔다.
+  const [roomsReady, setRoomsReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -145,6 +151,7 @@ export function GameHubPage() {
       setError(errorText(waiting.reason, "방 목록을 불러오지 못했어요"));
     }
     if (playing.status === "fulfilled") setPlayingRooms(playing.value.rooms);
+    setRoomsReady(true);
   }, [token]);
 
   useEffect(() => {
@@ -288,6 +295,39 @@ export function GameHubPage() {
   const gameGroups = groupGames(games ?? []);
   // D-366 — 휴대폰에서 "열린 방"·게임 묶음 제목을 눌러 접는다(넓은 화면은 늘 펼침).
   const fold = useHubFold();
+  const wide = !fold.foldable;
+
+  // D-393 — 휴대폰에서 방이 하나도 없으면 "열린 방"은 접힌 한 줄이다. 제목을 누르면(또는 방 ID 를 쓰고 있으면) 펴지는데, 이 펼침은
+  // 이번 방문에만 산다 — 사용자가 접어 둔 기억(HubFold)은 방이 있을 때의 것이라 건드리지 않는다.
+  const roomCount = rooms.length + playingList.length;
+  const noRooms = roomCount === 0;
+  const [emptyOpen, setEmptyOpen] = useState(false);
+  const roomsFold: HubFold = {
+    foldable: fold.foldable,
+    isFolded: (key) =>
+      fold.foldable && !emptyOpen && (noRooms || fold.isFolded(key)),
+    toggle: (key) => {
+      if (noRooms) {
+        setEmptyOpen((v) => !v);
+        return;
+      }
+      // 펼침이 겹쳐 있던 칸(방이 없을 때 폈는데 그사이 방이 생김)도 한 번 누르면 보이는 대로 접힌다.
+      setEmptyOpen(false);
+      if (!(emptyOpen && fold.isFolded(key))) fold.toggle(key);
+    },
+  };
+  const roomsCard = useKeepScroll<HTMLDivElement>();
+
+  // 랭킹 — D-199·D-376 리셋 없는 누적, 전체·게임별. 넓은 화면은 카탈로그를 받기 전에도 자리를 잡아 둔다(나중에 끼어들어 아래
+  // 카드를 밀지 않게). D-393 — 휴대폰은 맨 아래라 밀 것이 없어, 받는 중·기록 없음이면 한 줄이다.
+  const ranking = token && (
+    <RankingCard
+      token={token}
+      games={availableGames}
+      myUserId={user?.userId}
+      collapseEmpty={!wide}
+    />
+  );
 
   return (
     <div className="app-shell hub-page min-h-screen text-foreground">
@@ -383,35 +423,40 @@ export function GameHubPage() {
           </Alert>
         )}
 
-        {/* D-154 — 순서: 랭킹 → 열린 방(D-298 — 대기 중 + 게임 중) → 게임 소개. D-361 — 넓은 화면은 앞의 둘이 왼쪽 단, 게임 소개가 오른쪽 단. */}
-        <main className="grid grid-cols-1 items-start gap-[18px] lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)] lg:gap-6 xl:grid-cols-[500px_minmax(0,1fr)]">
+        {/* D-361 — 넓은 화면은 랭킹 → 열린 방(D-298 — 대기 중 + 게임 중)이 왼쪽 단, 게임 소개가 오른쪽 단.
+            D-393 — 휴대폰은 열린 방 → 게임 소개 → 랭킹. */}
+        <main className="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)] lg:gap-6 xl:grid-cols-[500px_minmax(0,1fr)]">
           <div
             ref={side.ref}
             style={{ top: side.top }}
             className="flex min-w-0 flex-col gap-[18px] lg:sticky lg:gap-5"
           >
-            {/* 랭킹 — D-199·D-376 리셋 없는 누적, 전체·게임별. 카탈로그를 받기 전에도 자리를 잡아 둔다(나중에 끼어들어 아래 카드를 밀지 않게). */}
-            {token && (
-              <RankingCard
-                token={token}
-                games={availableGames}
-                myUserId={user?.userId}
-              />
-            )}
+            {wide && ranking}
 
             {/* 열린 방 — D-298 대기 중인 방(위)과 게임 중인 방(아래)을 한 카드에. D-146 — 로비 채팅은 없다. */}
-            <Card className="flex flex-col px-3 pb-3.5 pt-4 sm:px-3.5">
+            <Card
+              ref={roomsCard}
+              className="flex flex-col px-3 pb-3.5 pt-3.5 sm:px-3.5 lg:pt-4"
+            >
               {/* D-366 — 휴대폰은 제목 줄 어디를 눌러도 목록·방 ID 관전이 접힌다([새 방 만들기]는 줄 위에 따로 눌린다). */}
               <div className="relative flex items-center gap-2 px-1">
                 <FoldTitle
-                  fold={fold}
+                  fold={roomsFold}
                   foldKey="rooms"
                   className="m-0 whitespace-nowrap font-display text-[26px] leading-none"
                 >
                   열린 방
                 </FoldTitle>
-                <CountChip>{rooms.length + playingList.length}</CountChip>
-                <FoldChevron fold={fold} foldKey="rooms" />
+                <CountChip>
+                  {roomsReady || wide ? (
+                    roomCount
+                  ) : (
+                    <span role="img" aria-label="불러오는 중">
+                      …
+                    </span>
+                  )}
+                </CountChip>
+                <FoldChevron fold={roomsFold} foldKey="rooms" />
                 <span className="flex-1" />
                 <Button
                   type="button"
@@ -423,100 +468,40 @@ export function GameHubPage() {
                   <Plus />새 방 만들기
                 </Button>
               </div>
-              <FoldBody
-                fold={fold}
-                foldKey="rooms"
-                className="flex flex-col gap-3 pt-3"
-              >
-                {/* D-199 — 방 목록은 5초마다 길이가 바뀐다. 높이를 고정하고 안에서만 스크롤해 아래 카드가 밀리지 않게 한다.
-                  D-366 — 휴대폰은 방 두 줄 + 다음 줄이 살짝 보이는 높이(D-361 의 세 줄은 메인을 너무 길게 밀었다), 넓은 화면은 그대로. */}
-                <div
-                  data-testid="room-list"
-                  className={cn(
-                    "flex h-[13rem] flex-col gap-2 pr-1 lg:h-[24rem]",
-                    HUB_SCROLL,
-                  )}
+              {/* D-393 — 휴대폰은 첫 답이 온 뒤에 그린다: 처음부터 제 모습(목록 또는 접힌 한 줄)이라 말림이 끼지 않는다. */}
+              {(wide || roomsReady) && (
+                <FoldBody
+                  fold={roomsFold}
+                  foldKey="rooms"
+                  className="flex flex-col gap-3 pt-3"
                 >
-                  {rooms.length === 0 && playingList.length === 0 && (
-                    <p className="m-0 flex flex-1 items-center justify-center rounded-[18px] border-2 border-dashed border-muted-foreground/60 p-4 text-center text-sm font-bold text-muted-foreground">
-                      아직 방이 없습니다.
-                    </p>
-                  )}
-                  {rooms.length > 0 && (
-                    <>
-                      <h3 className="m-0 shrink-0 px-1 font-display text-sm text-muted-foreground">
-                        대기 중 {rooms.length}
-                      </h3>
-                      <ul className="m-0 flex list-none flex-col gap-2 p-0">
-                        {rooms.map((room) => (
-                          <li
-                            key={room.roomId}
-                            data-room-kind="waiting"
-                            className="flex shrink-0 items-center gap-2.5 rounded-[18px] border-2 border-line bg-row px-2.5 pb-3 pt-2"
-                          >
-                            <GameIcon
-                              gameId={room.gameType}
-                              size={40}
-                              className={STICKER}
-                            />
-                            {/* 이름은 잘라 줄 높이가 늘지 않게(고정 높이 목록). */}
-                            <div className="min-w-0 flex-1">
-                              <div className="flex min-w-0 items-center gap-1.5">
-                                <span
-                                  className="min-w-0 truncate font-display text-[17px] leading-tight"
-                                  title={room.name}
-                                >
-                                  {room.name}
-                                </span>
-                              </div>
-                              <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[13px] font-bold">
-                                {/* D-130 — 대기실 헤더(D-110)처럼 카탈로그 표시 이름. 모르는 게임·상태는 원문. */}
-                                <span className="min-w-0 truncate whitespace-nowrap">
-                                  {gameName(room.gameType)} · {room.playerCount}
-                                  /{room.capacity}
-                                </span>
-                                <RoomStatusChip playing={false}>
-                                  {ROOM_STATUS_LABEL[room.status] ??
-                                    room.status}
-                                </RoomStatusChip>
-                              </div>
-                            </div>
-                            <Button
-                              type="button"
-                              className="h-11 shrink-0 px-4 text-base"
-                              onClick={() => handleJoin(room.roomId)}
-                              disabled={
-                                room.status !== "WAITING" ||
-                                room.playerCount >= room.capacity
-                              }
-                            >
-                              입장
-                            </Button>
-                          </li>
-                        ))}
-                      </ul>
-                    </>
-                  )}
-                  {/* D-298 — 게임 중인 방. 앉아 있던 사람(허브로 잠깐 나온 플레이어)은 관전이 아니라 제자리로 돌아간다. */}
-                  {playingList.length > 0 && (
-                    <>
-                      <h3
-                        className={cn(
-                          "m-0 shrink-0 px-1 font-display text-sm text-muted-foreground",
-                          rooms.length > 0 && "mt-1",
-                        )}
-                      >
-                        게임 중 {playingList.length}
-                      </h3>
-                      <ul className="m-0 flex list-none flex-col gap-2 p-0">
-                        {playingList.map((room) => {
-                          const seated =
-                            !!user && room.playerIds.includes(user.userId);
-                          const botCount = room.botSeats.length;
-                          return (
+                  {/* D-199 — 방 목록은 5초마다 길이가 바뀐다. 높이를 고정하고 안에서만 스크롤해 아래 카드가 밀리지 않게 한다.
+                    D-366 — 휴대폰은 방 두 줄 + 다음 줄이 살짝 보이는 높이(D-361 의 세 줄은 메인을 너무 길게 밀었다), 넓은 화면은 그대로. */}
+                  <div
+                    data-testid="room-list"
+                    className={cn(
+                      "flex flex-col gap-2 pr-1 lg:h-[24rem]",
+                      // D-393 — 방이 없는데 편 칸(방 ID 관전을 쓰려고)은 안내 한 줄 높이면 된다. 접힌 동안은 방 목록 높이를 지켜
+                      // 방이 생기고 없어질 때 처음부터 끝까지 매끄럽게 말린다.
+                      noRooms && emptyOpen ? "h-auto" : "h-[13rem]",
+                      HUB_SCROLL,
+                    )}
+                  >
+                    {rooms.length === 0 && playingList.length === 0 && (
+                      <p className="m-0 flex flex-1 items-center justify-center rounded-[18px] border-2 border-dashed border-muted-foreground/60 p-4 text-center text-sm font-bold text-muted-foreground">
+                        아직 방이 없습니다.
+                      </p>
+                    )}
+                    {rooms.length > 0 && (
+                      <>
+                        <h3 className="m-0 shrink-0 px-1 font-display text-sm text-muted-foreground">
+                          대기 중 {rooms.length}
+                        </h3>
+                        <ul className="m-0 flex list-none flex-col gap-2 p-0">
+                          {rooms.map((room) => (
                             <li
                               key={room.roomId}
-                              data-room-kind="playing"
+                              data-room-kind="waiting"
                               className="flex shrink-0 items-center gap-2.5 rounded-[18px] border-2 border-line bg-row px-2.5 pb-3 pt-2"
                             >
                               <GameIcon
@@ -524,81 +509,150 @@ export function GameHubPage() {
                                 size={40}
                                 className={STICKER}
                               />
+                              {/* 이름은 잘라 줄 높이가 늘지 않게(고정 높이 목록). */}
                               <div className="min-w-0 flex-1">
-                                <span
-                                  className="block min-w-0 truncate font-display text-[17px] leading-tight"
-                                  title={room.name}
-                                >
-                                  {room.name}
-                                </span>
-                                <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[13px] font-bold">
-                                  <span className="min-w-0 truncate whitespace-nowrap">
-                                    {gameName(room.gameType)} ·{" "}
-                                    {room.playerCount}명
-                                    {botCount > 0 ? `(봇 ${botCount})` : ""} ·
-                                    관전 {room.spectatorIds.length}
+                                <div className="flex min-w-0 items-center gap-1.5">
+                                  <span
+                                    className="min-w-0 truncate font-display text-[17px] leading-tight"
+                                    title={room.name}
+                                  >
+                                    {room.name}
                                   </span>
-                                  <RoomStatusChip playing>
-                                    {ROOM_STATUS_LABEL.IN_GAME}
+                                </div>
+                                <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[13px] font-bold">
+                                  {/* D-130 — 대기실 헤더(D-110)처럼 카탈로그 표시 이름. 모르는 게임·상태는 원문. */}
+                                  <span className="min-w-0 truncate whitespace-nowrap">
+                                    {gameName(room.gameType)} · {room.playerCount}
+                                    /{room.capacity}
+                                  </span>
+                                  <RoomStatusChip playing={false}>
+                                    {ROOM_STATUS_LABEL[room.status] ??
+                                      room.status}
                                   </RoomStatusChip>
                                 </div>
                               </div>
                               <Button
                                 type="button"
-                                variant={seated ? "default" : "outline"}
-                                className="h-11 shrink-0 px-3.5 text-base"
-                                aria-label={`${room.name} ${seated ? "돌아가기" : "관전"}`}
-                                onClick={() =>
-                                  seated
-                                    ? handleJoin(room.roomId)
-                                    : spectateRoom(room.roomId)
+                                className="h-11 shrink-0 px-4 text-base"
+                                onClick={() => handleJoin(room.roomId)}
+                                disabled={
+                                  room.status !== "WAITING" ||
+                                  room.playerCount >= room.capacity
                                 }
                               >
-                                {seated ? (
-                                  <Undo2 aria-hidden />
-                                ) : (
-                                  <Eye aria-hidden />
-                                )}
-                                {seated ? "돌아가기" : "관전"}
+                                입장
                               </Button>
                             </li>
-                          );
-                        })}
-                      </ul>
-                    </>
-                  )}
-                </div>
+                          ))}
+                        </ul>
+                      </>
+                    )}
+                    {/* D-298 — 게임 중인 방. 앉아 있던 사람(허브로 잠깐 나온 플레이어)은 관전이 아니라 제자리로 돌아간다. */}
+                    {playingList.length > 0 && (
+                      <>
+                        <h3
+                          className={cn(
+                            "m-0 shrink-0 px-1 font-display text-sm text-muted-foreground",
+                            rooms.length > 0 && "mt-1",
+                          )}
+                        >
+                          게임 중 {playingList.length}
+                        </h3>
+                        <ul className="m-0 flex list-none flex-col gap-2 p-0">
+                          {playingList.map((room) => {
+                            const seated =
+                              !!user && room.playerIds.includes(user.userId);
+                            const botCount = room.botSeats.length;
+                            return (
+                              <li
+                                key={room.roomId}
+                                data-room-kind="playing"
+                                className="flex shrink-0 items-center gap-2.5 rounded-[18px] border-2 border-line bg-row px-2.5 pb-3 pt-2"
+                              >
+                                <GameIcon
+                                  gameId={room.gameType}
+                                  size={40}
+                                  className={STICKER}
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <span
+                                    className="block min-w-0 truncate font-display text-[17px] leading-tight"
+                                    title={room.name}
+                                  >
+                                    {room.name}
+                                  </span>
+                                  <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[13px] font-bold">
+                                    <span className="min-w-0 truncate whitespace-nowrap">
+                                      {gameName(room.gameType)} ·{" "}
+                                      {room.playerCount}명
+                                      {botCount > 0 ? `(봇 ${botCount})` : ""} ·
+                                      관전 {room.spectatorIds.length}
+                                    </span>
+                                    <RoomStatusChip playing>
+                                      {ROOM_STATUS_LABEL.IN_GAME}
+                                    </RoomStatusChip>
+                                  </div>
+                                </div>
+                                <Button
+                                  type="button"
+                                  variant={seated ? "default" : "outline"}
+                                  className="h-11 shrink-0 px-3.5 text-base"
+                                  aria-label={`${room.name} ${seated ? "돌아가기" : "관전"}`}
+                                  onClick={() =>
+                                    seated
+                                      ? handleJoin(room.roomId)
+                                      : spectateRoom(room.roomId)
+                                  }
+                                >
+                                  {seated ? (
+                                    <Undo2 aria-hidden />
+                                  ) : (
+                                    <Eye aria-hidden />
+                                  )}
+                                  {seated ? "돌아가기" : "관전"}
+                                </Button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </>
+                    )}
+                  </div>
 
-                <form
-                  className="m-0 flex gap-2 border-t-2 border-dashed border-muted-foreground/60 pt-3"
-                  onSubmit={handleSpectate}
-                >
-                  <Input
-                    type="text"
-                    value={spectateInput}
-                    placeholder="방 ID 로 관전 진입"
-                    aria-label="방 ID 로 관전"
-                    className="h-11 min-w-0 flex-1 text-[15px]"
-                    onChange={(e) => setSpectateInput(e.target.value)}
-                  />
-                  <Button
-                    type="submit"
-                    variant="outline"
-                    className="h-11 shrink-0 px-3.5 text-base"
-                    disabled={!spectateInput.trim()}
+                  <form
+                    className="m-0 flex gap-2 border-t-2 border-dashed border-muted-foreground/60 pt-3"
+                    onSubmit={handleSpectate}
                   >
-                    <Eye aria-hidden />
-                    구경하기
-                  </Button>
-                </form>
-              </FoldBody>
+                    <Input
+                      type="text"
+                      value={spectateInput}
+                      placeholder="방 ID 로 관전 진입"
+                      aria-label="방 ID 로 관전"
+                      className="h-11 min-w-0 flex-1 text-[15px]"
+                      // D-393 — 쓰는 중에 마지막 방이 없어져도 칸이 접히지 않게(접히면 입력란이 사라진다).
+                      onFocus={() => setEmptyOpen(true)}
+                      onChange={(e) => setSpectateInput(e.target.value)}
+                    />
+                    <Button
+                      type="submit"
+                      variant="outline"
+                      className="h-11 shrink-0 px-3.5 text-base"
+                      disabled={!spectateInput.trim()}
+                    >
+                      <Eye aria-hidden />
+                      구경하기
+                    </Button>
+                  </form>
+                </FoldBody>
+              )}
             </Card>
           </div>
 
           {/* 게임 소개 — D-361 묶음(features/lobby/gameGroups 표 한 곳, 표에 없는 게임은 "새로 나온 게임"). */}
           <div className="flex min-w-0 flex-col gap-3">
-            {games === null && !error ? (
-              <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+            {/* D-393 — 휴대폰은 열린 방의 높이가 정해질 때까지(첫 답) 기다린다 — 카드가 나온 뒤 아래로 밀리면 엉뚱한 곳을 누른다. */}
+            {(games === null && !error) || (!wide && !roomsReady) ? (
+              <div className="grid grid-cols-1 gap-x-4 gap-y-3 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                 {Array.from({ length: 4 }).map((_, i) => (
                   <Card key={i} className="flex flex-col gap-2 p-3">
                     <div className="flex items-center gap-2.5">
@@ -638,7 +692,7 @@ export function GameHubPage() {
                   <FoldBody
                     fold={fold}
                     foldKey={def.key}
-                    className="grid grid-cols-1 gap-x-4 gap-y-3.5 pt-3 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2"
+                    className="grid grid-cols-1 gap-x-4 gap-y-3 pt-2 md:gap-y-3.5 lg:pt-3 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2"
                   >
                     {groupGamesList.map((game) => {
                       const available = game.status === "AVAILABLE";
@@ -726,6 +780,9 @@ export function GameHubPage() {
               ))
             )}
           </div>
+
+          {/* 게임 묶음과 한 덩어리로 보이지 않게 조금 띄운다. */}
+          {!wide && ranking && <div className="min-w-0 pt-2">{ranking}</div>}
         </main>
 
         {/* D-368 — 서버비 후원은 맨 아래 작은 한 줄(늘 있음, 떠 있지 않음). 누르면 후원 창. */}
