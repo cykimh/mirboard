@@ -11,9 +11,9 @@ import java.net.URI;
 import java.util.Map;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -141,17 +141,18 @@ class StompLobbyIntegrationTest {
             StompHeaders connect = new StompHeaders();
             connect.add("Authorization", "Bearer " + token);
             connect.setHeartbeat(new long[] {10_000, 10_000});
-            AtomicReference<StompHeaders> connected = new AtomicReference<>();
+            // connectAsync 의 future 는 afterConnected 보다 먼저 끝난다 — 헤더는 따로 기다린다.
+            CompletableFuture<StompHeaders> connected = new CompletableFuture<>();
 
             StompSession session = client.connectAsync(URI.create(wsUrl()), new WebSocketHttpHeaders(), connect,
                     new StompSessionHandlerAdapter() {
                         @Override
                         public void afterConnected(StompSession s, StompHeaders headers) {
-                            connected.set(headers);
+                            connected.complete(headers);
                         }
                     }).get(5, TimeUnit.SECONDS);
 
-            assertThat(connected.get().getHeartbeat()).containsExactly(10_000, 10_000);
+            assertThat(connected.get(5, TimeUnit.SECONDS).getHeartbeat()).containsExactly(10_000, 10_000);
             session.disconnect();
         } finally {
             scheduler.shutdown();

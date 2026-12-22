@@ -837,7 +837,7 @@ multipart `file` — 서버가 128px PNG 로 정규화해 BYTEA 저장(upsert). 
 `onecard.call`·`onecard.catch`·`yutmadang.throw.YUT`·`yutmadang.throw.MO`·`yutmadang.throw.BACK_DO`(D-371). 올린 파일이 없는 음성 키는 클라가 브라우저 읽어 주기(`speechSynthesis`)로 대신한다.
 
 효과음 칸(D-372)은 `<소속>.sfx.<소리 id>` 꼴이다 — 소속은 게임 id 를 소문자로·밑줄을 뺀 것(`YUT_MADANG` → `yutmadang`)이거나 게임 무관
-`common`, 소리 id 는 클라 효과음 큐 이름(`yut.land`·`card.play` 등)이나 합성 함수 몫(`turn`·`roll`·`stone.slam`·`five`·`bomb`·`straight-flush`).
+`common`, 소리 id 는 클라 효과음 큐 이름(`yut.land`·`card.play` 등)이나 합성 함수 몫(`turn`·`roll`·`stone.slam`·`five`).
 예: `common.sfx.turn`·`yutmadang.sfx.yut.land`·`tichu.sfx.straight-flush`. 전체 목록은 `SoundClipKey`·클라 `features/sound/soundSlots.ts`.
 올린 파일이 없는 칸은 클라가 지금 합성음을 낸다(재생할 때 지금 방 게임의 칸 → `common` 칸 순서로 찾는다). 관리 화면은 키 접두어로 게임별 영역을 나눈다.
 

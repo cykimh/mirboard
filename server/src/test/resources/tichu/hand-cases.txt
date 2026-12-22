@@ -1,0 +1,47 @@
+# D-396 — 티츄 조합 판정 예시. 서버(HandDetectorSharedCasesTest)와 클라(handType.test.ts)가 같은 표를 읽는다.
+# 화면은 버튼을 켜고 끄려고 서버 HandDetector 를 따라 판정하므로, 한쪽만 고치면 여기서 실패한다.
+# 형식: 카드들 => 조합 대표숫자  (낼 수 없으면 NONE). 카드: J옥 S검 P탑 T별 + 숫자(11=J … 14=A), MJ 마작 PH 봉황 DR 용 DG 개
+J5 => SINGLE 5
+MJ => SINGLE 1
+J7 S7 => PAIR 7
+J7 S7 P7 => TRIPLE 7
+J7 S7 P7 T7 => BOMB 7
+J5 S5 P5 J9 S9 => FULL_HOUSE 5
+J5 S5 J6 S6 => CONSECUTIVE_PAIRS 6
+J5 S6 P7 T8 J9 => STRAIGHT 9
+MJ S2 P3 T4 J5 => STRAIGHT 5
+J5 J6 J7 J8 J9 => STRAIGHT_FLUSH_BOMB 9
+J5 S6 P7 T8 => NONE
+J5 S5 J7 S7 => NONE
+DR J5 => NONE
+MJ J2 => NONE
+# 봉황 — 페어·트리플
+PH J9 => PAIR 9
+PH J9 S9 => TRIPLE 9
+PH MJ => NONE
+PH J9 S8 => NONE
+# 봉황 — 스트레이트(가운데 구멍 메우기 / 끝에 붙으면 높은 쪽 / A 가 있으면 아래쪽 / 마작)
+PH J5 S7 P8 T9 => STRAIGHT 9
+PH J5 S6 P7 T8 => STRAIGHT 9
+PH J11 S12 P13 T14 => STRAIGHT 14
+PH MJ S2 P3 T4 => STRAIGHT 5
+PH MJ S3 P4 T5 => STRAIGHT 5
+PH J2 S3 P4 T5 J6 S7 P8 T9 J10 S11 P12 T13 J14 => NONE
+PH J5 S6 P7 T10 => NONE
+PH J5 S6 P7 => NONE
+# 봉황 — 같은 무늬여도 폭탄이 아니라 스트레이트, 같은 숫자 셋 + 봉황은 낼 수 없음
+PH J5 J6 J7 J8 => STRAIGHT 9
+PH J7 S7 P7 => NONE
+# 봉황 — 풀하우스(두 페어면 높은 쪽이 셋)
+PH J5 S5 J9 S9 => FULL_HOUSE 9
+PH J5 S5 P5 J9 => FULL_HOUSE 5
+PH J9 S9 P9 J5 => FULL_HOUSE 9
+PH J5 S5 P5 T5 => NONE
+PH MJ J5 S5 P5 => NONE
+# 봉황 — 연속 페어
+PH J5 S5 J6 => CONSECUTIVE_PAIRS 6
+PH J5 S5 J6 S6 J7 => CONSECUTIVE_PAIRS 7
+PH J5 S5 J7 => NONE
+# 봉황 — 용·개와는 못 섞음
+PH DR => NONE
+PH DG J5 => NONE

@@ -1700,6 +1700,7 @@ html:not(.dark) .sk-table.sk-theme-cabin {
   --game-end-bg:
     radial-gradient(120% 90% at 0% 0%, rgba(255, 255, 255, 0.3), transparent 60%),
     linear-gradient(170deg, var(--sk-parch), var(--sk-parch-2));
+  --game-end-foot-bg: var(--sk-parch-2);
   --game-end-fg: var(--sk-ink);
 }
 

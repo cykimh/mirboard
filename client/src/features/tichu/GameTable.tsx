@@ -1,6 +1,10 @@
 import type { Tier } from '@/api/users';
 import { GameEndedNote } from '@/components/game/MatchEndCard';
-import { useState } from 'react';
+import { matchOutcomeCue } from '@/components/game/matchEnd';
+import { useEndHold } from '@/components/game/useEndHold';
+import { playTableSfx } from '@/features/sound/tableSfx';
+import { motionReduced } from '@/features/theme/cardAnimStore';
+import { useEffect, useRef, useState } from 'react';
 import { useAuthStore } from '@/features/auth/authStore';
 import { useStompRoom } from '@/ws/useStompRoom';
 import { tichuRoomSink } from './tichuRoomSink';
@@ -20,7 +24,9 @@ import { useRoomChatStore } from '@/features/chat/roomChatStore';
 import { useGameTableModel } from './useGameTableModel';
 import { useGameActions } from './useGameActions';
 import { useGameTableEffects } from './useGameTableEffects';
-import { MatchEndedPanel } from './MatchEndedPanel';
+import { MatchEndedPanel, tichuEndView } from './MatchEndedPanel';
+import { useTichuStore } from './tichuStore';
+import { TICHU_ROUND_HOLD_MS } from './tichuRoundTail';
 import { MyHandPanel } from './MyHandPanel';
 import { GameTableHeader } from './GameTableHeader';
 import { TableArena } from './TableArena';
@@ -111,6 +117,28 @@ export function GameTable({
   const m = useGameTableModel({ playerIds, myUserId });
   // D-240 — 끝난 방에서는 진행 중 단계로 그리지 않는다(카드·버튼·타이머·차례 알림이 끝난 방에 남지 않게).
   const live = !roomFinished;
+  // D-394 — 판 끝: 마지막 패를 보인 뒤 결과 카드, 그 박자에 승패음 하나(공용 표)와 축하. 붙잡을 패가 없으면(탈주) 바로. 티츄의 결과는
+  // 이벤트로만 온다(스냅샷에 결과가 없다).
+  const endShown = useEndHold(m.matchEnded !== null, m.held ? TICHU_ROUND_HOLD_MS : 0, true);
+  const cuedMatch = useRef<unknown>(null);
+  useEffect(() => {
+    const match = m.matchEnded;
+    // 마운트 직후의 렌더는 지난 판의 값을 들고 있을 수 있다(스토어는 첫 effect 에서 비운다) — 지금 값과 같을 때만.
+    if (!endShown || !match || cuedMatch.current === match || useTichuStore.getState().matchEnded !== match) return;
+    cuedMatch.current = match;
+    const cue = matchOutcomeCue(tichuEndView(match, m.mySeat, m.myTeam));
+    if (cue) playTableSfx(cue);
+    else playTableSfx('match.win', { gain: 0.8 }); // 관전자는 누군가의 승리를 작게
+  }, [endShown, m.matchEnded, m.mySeat, m.myTeam]);
+
+  // D-394 — 라운드의 마지막 트릭은 마지막 패를 보인 뒤에 쓸어 간다. 연출을 끄면 쓸지 않고 패만 두었다가 넘어간다.
+  const sweep = m.sweeping && cardAnimEnabled && !motionReduced() ? m.sweeping : null;
+  useEffect(() => {
+    if (!sweep || sweep.takerSeat < 0) return;
+    const { table, takerSeat, points } = sweep;
+    useEffectStore.getState().pushArenaFx({ kind: 'TRICK_SWEEP', seat: takerSeat, cards: table.currentTop?.cards.slice(0, 6), points });
+  }, [sweep]);
+  const playing = (live || m.held !== null) && m.isInPlaying;
   // D-332 — 다른 탭에 가 있는 동안 내가 할 일이 오면 탭 제목이 깜빡인다: 플레이 차례, 그리고 모두가 같이 하는 단계(그랜드 티츄·준비,
   // 카드 넘기기)에서 아직 안 한 것.
   useTurnTitleAlert(
@@ -125,13 +153,13 @@ export function GameTable({
     mySeat: m.mySeat,
     myTeam: m.myTeam,
     myTurn: live && m.myTurn,
-    matchEnded: m.matchEnded,
+    matchEnded: endShown ? m.matchEnded : null,
     triggerEffect,
     playChime,
     cardAnimEnabled,
     currentTop: m.tableView?.currentTop ?? null,
     currentTopSeat: m.tableView?.currentTopSeat ?? -1,
-    isInPlaying: m.isInPlaying,
+    isInPlaying: m.isInPlaying && !sweep,
     spectator,
     isInPassing: m.isInPassing,
     iAmPassSubmitted: m.iAmPassSubmitted,
@@ -217,10 +245,10 @@ export function GameTable({
         disconnectedSeats={m.disconnectedSeats}
         onKickSeat={onKick && live ? (seat) => onKick(playerIds[seat]) : undefined}
         tiers={tiers}
-        turnSeconds={turnSeconds}
+        turnSeconds={m.held ? 0 : turnSeconds}
         isInDealing={live && m.isInDealing}
         isInPassing={live && m.isInPassing}
-        isInPlaying={live && m.isInPlaying}
+        isInPlaying={playing && !sweep}
         arenaTint={m.arenaTint}
         cardAnimEnabled={cardAnimEnabled}
         fly={fly}
@@ -241,8 +269,9 @@ export function GameTable({
         usernames={usernames}
       />
 
-      {!spectator && live && (
+      {!spectator && (live || m.held) && (
         <MyHandPanel
+          roundOver={m.held !== null}
           privateHand={m.privateHand}
           handCards={m.handCards}
           selectedCardKeys={m.selectedCardKeys}
@@ -302,7 +331,8 @@ export function GameTable({
         onConfirm={a.handleGiveDragon}
       />
 
-      {m.matchEnded ? (
+      {/* D-394 — 마지막 패를 보여 주는 동안은 결과도 라운드 정산도 아직이다. */}
+      {m.held || (m.matchEnded && !endShown) ? null : m.matchEnded ? (
         <MatchEndedPanel
           matchEnded={m.matchEnded}
           roundHistory={m.roundHistory}

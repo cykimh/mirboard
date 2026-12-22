@@ -53,6 +53,10 @@ const ALL_CUES: TableCue[] = [
   'seed.fire',
   'seed.boom',
   'seed.hit',
+  // D-394 — 티츄
+  'bomb',
+  'straight-flush',
+  'declare.stamp',
 ];
 
 async function fresh() {

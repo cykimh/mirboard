@@ -22,9 +22,9 @@ interface RoundHistoryModalProps {
 /**
  * 게임판 점수 칩 → 라운드별 획득 점수 (D-108).
  *
- * 표기를 **내 팀 기준 우리/상대로 스왑**한다. 점수 칩이 이미 그 관점이라, Team A/B 를
- * 그대로 쓰면 같은 화면에서 두 관점이 부딪힌다. 매치 종료 패널은 Team A/B 를 유지하므로
- * 공용 표(`RoundHistoryTable`)는 관점을 모르고, 스왑은 여기서만 한다.
+ * 표기를 **내 팀 기준 우리/상대로 스왑**한다. 점수 칩이 이미 그 관점이라, A/B 를
+ * 그대로 쓰면 같은 화면에서 두 관점이 부딪힌다(결과 패널도 D-394 부터 같다). 공용 표
+ * (`RoundHistoryTable`)는 관점을 모르고, 스왑은 부르는 쪽이 한다.
  */
 export function RoundHistoryModal({
   open,

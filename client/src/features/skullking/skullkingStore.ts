@@ -31,6 +31,20 @@ export interface SettledTrick {
   winningCard: SkullCard;
 }
 
+/**
+ * D-394 — 방금 끝난 라운드의 마지막 모습. 서버는 마지막 카드부터 다음 라운드 예측까지 1~2ms 안에 보내므로, 상태를 바로 넘기되 이 값만
+ * 남겨 게임판이 마지막 트릭을 잠깐 더 그린다(`useLinger`). 이벤트로만 생긴다 — 재접속한 화면에는 없다.
+ */
+export interface RoundTail {
+  roundNumber: number;
+  handSize: number;
+  settled: SettledTrick;
+  /** 라운드가 끝난 순간의 좌석(예측·획득 — 다음 라운드가 비우기 전). */
+  seats: SeatView[];
+  /** 이 라운드 점수가 더해지기 전. */
+  cumulativeScores: Record<number, number>;
+}
+
 export interface SkullKingRoomState {
   roomId: string | null;
 
@@ -44,6 +58,7 @@ export interface SkullKingRoomState {
   seats: SeatView[];
   trick: PlayedCardView[];
   settledTrick: SettledTrick | null;
+  roundTail: RoundTail | null;
   cumulativeScores: Record<number, number>;
   desertedSeats: number[];
   roundScores: Record<number, RoundScoreView>;
@@ -72,6 +87,8 @@ export interface SkullKingRoomState {
   errorSeq: number;
   errorSticky: boolean;
   matchEnded: MatchEndedPayload | null;
+  /** D-394 — 판 결과를 이 세션이 이벤트로 받았다(스냅샷으로 받은 결과면 false — 붙잡기·승패음이 없다). */
+  matchEndedFresh: boolean;
   turnStartedAt: number;
 }
 
@@ -101,6 +118,7 @@ const INITIAL: SkullKingRoomState = {
   seats: [],
   trick: [],
   settledTrick: null,
+  roundTail: null,
   cumulativeScores: {},
   desertedSeats: [],
   roundScores: {},
@@ -115,6 +133,7 @@ const INITIAL: SkullKingRoomState = {
   errorSeq: 0,
   errorSticky: false,
   matchEnded: null,
+  matchEndedFresh: false,
   turnStartedAt: 0,
 };
 
@@ -213,6 +232,7 @@ export const useSkullKingStore = create<SkullKingRoomState & SkullKingActions>(
 
     applySnapshot(snap) {
       const t = snap.tableView;
+      const { roundTail, matchEnded, matchEndedFresh } = get();
       set({
         phase: t.phase,
         roundNumber: t.roundNumber,
@@ -238,6 +258,14 @@ export const useSkullKingStore = create<SkullKingRoomState & SkullKingActions>(
         // D-120 — 매치 결과도 서버 권위값이다. 예전엔 null 로 덮어 재접속·탭 전환 뒤
         // 종료 패널이 사라졌다.
         matchEnded: t.matchResult ?? null,
+        matchEndedFresh: t.matchResult != null && matchEnded !== null && matchEndedFresh,
+        // D-394 — 라운드가 바뀔 때마다 resync 가 한 번 온다(비공개 손패가 태운 순번). 마지막 트릭을 보여 주는 도중이라 같은 값을 지킨다.
+        roundTail:
+          roundTail &&
+          ((t.phase === 'BIDDING' && t.roundNumber === roundTail.roundNumber + 1) ||
+            (t.phase === 'ROUND_END' && t.roundNumber === roundTail.roundNumber))
+            ? roundTail
+            : null,
       });
     },
 
@@ -343,6 +371,7 @@ export const useSkullKingStore = create<SkullKingRoomState & SkullKingActions>(
           const { leadSeat } = payload as PlayingStartedPayload;
           set({
             phase: 'PLAYING',
+            roundTail: null,
             currentTurnSeat: leadSeat,
             turnStartedAt: Date.now(),
           });
@@ -399,6 +428,13 @@ export const useSkullKingStore = create<SkullKingRoomState & SkullKingActions>(
           const scores = toScoreViews(p.scores);
           set({
             phase: 'ROUND_END',
+            roundTail: state.settledTrick && {
+              roundNumber: p.roundNumber,
+              handSize: state.handSize,
+              settled: state.settledTrick,
+              seats: state.seats,
+              cumulativeScores: state.cumulativeScores,
+            },
             roundScores: scores,
             cumulativeScores: p.cumulativeScores,
             // 라이브 패치 — 권위값은 resync 의 completedRounds 다. 같은 라운드를 다시
@@ -426,6 +462,7 @@ export const useSkullKingStore = create<SkullKingRoomState & SkullKingActions>(
           const p = payload as MatchEndedPayload;
           set({
             matchEnded: p,
+            matchEndedFresh: true,
             cumulativeScores: p.finalScores,
             currentTurnSeat: -1,
           });

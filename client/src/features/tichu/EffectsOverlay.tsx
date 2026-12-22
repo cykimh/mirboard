@@ -1,12 +1,11 @@
 import { useEffect } from 'react';
 import { useEffectStore } from './effectStore';
-import { useSfx } from '@/features/sound/useSfx';
 import { LacquerEffect } from './LacquerEffects';
 import { lacquerTheme } from './tichuTheme';
 
 /**
  * Phase 8G — 화면 전역 이펙트 오버레이. effectStore.active 가 셋팅되면 CSS
- * 애니메이션 + 사운드를 1.8초 동안 노출 후 자동 clear.
+ * 애니메이션을 잠깐 노출 후 자동 clear. 소리는 여기서 내지 않는다(D-394 — `tichuSfx` 가 이벤트에서).
  *
  * BOMB → 빨강 플래시 + 폭발 SVG.
  * STRAIGHT_FLUSH_BOMB → 보라 + 별 trail.
@@ -14,20 +13,17 @@ import { lacquerTheme } from './tichuTheme';
 export function EffectsOverlay() {
   const active = useEffectStore((s) => s.active);
   const clear = useEffectStore((s) => s.clear);
-  const { play } = useSfx();
 
   useEffect(() => {
     if (!active) return;
-    if (active.kind === 'BOMB') play('bomb');
-    else if (active.kind === 'STRAIGHT_FLUSH_BOMB') play('straight-flush');
     const remaining = Math.max(0, active.expiresAt - Date.now());
     const id = window.setTimeout(clear, remaining);
     return () => window.clearTimeout(id);
-  }, [active, clear, play]);
+  }, [active, clear]);
 
   if (!active) return null;
 
-  // D-241 — 옻칠 테마는 그림만 바꾼다(노출 시간·소리·해제는 위 그대로).
+  // D-241 — 옻칠 테마는 그림만 바꾼다(노출 시간·해제는 위 그대로).
   if (lacquerTheme) return <LacquerEffect key={active.id} effect={active} />;
 
   // 내 차례 — 작은 비차단 펄스 배지(화면 가운데, #5). 매 차례라 가볍게.
@@ -67,9 +63,8 @@ export function EffectsOverlay() {
     );
   }
 
-  // 매치 종료 연출 — 본인 기준 승(금빛 트로피 축하)/패(차분한 muted)/관전(중립=승리팀).
+  // 판 끝 축하(이긴 쪽·관전자) — 결과 카드 제목이 승패를 말하므로 글 없이 트로피만(D-394).
   if (active.kind === 'MATCH_VICTORY') {
-    const lose = active.tone === 'lose';
     return (
       <div
         key={active.id}
@@ -79,42 +74,21 @@ export function EffectsOverlay() {
           pointerEvents: 'none',
           zIndex: 9999,
           display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
+          alignItems: 'flex-start',
           justifyContent: 'center',
-          gap: 12,
-          background: lose
-            ? 'radial-gradient(ellipse at center, rgba(80,90,110,0.22) 0%, rgba(0,0,0,0) 60%)'
-            : 'radial-gradient(ellipse at center, rgba(240,192,0,0.18) 0%, rgba(0,0,0,0) 60%)',
+          paddingTop: '18vh',
+          background: 'radial-gradient(ellipse at center, rgba(240,192,0,0.18) 0%, rgba(0,0,0,0) 60%)',
         }}
       >
         <div
           style={{
-            fontSize: lose ? 64 : 96,
+            fontSize: 96,
             lineHeight: 1,
             animation: 'mirboard-fx-pop 3.5s ease-out forwards',
-            filter: lose ? 'none' : 'drop-shadow(0 0 24px rgba(255,200,0,0.8))',
+            filter: 'drop-shadow(0 0 24px rgba(255,200,0,0.8))',
           }}
         >
-          {lose ? '🙇' : '🏆'}
-        </div>
-        <div
-          style={{
-            padding: '16px 40px',
-            borderRadius: 16,
-            background: lose ? 'rgba(60, 68, 84, 0.92)' : 'rgba(240, 192, 0, 0.94)',
-            color: lose ? '#eef2f7' : '#1a1a1f',
-            fontSize: lose ? 32 : 40,
-            fontWeight: 900,
-            letterSpacing: 1,
-            textAlign: 'center',
-            boxShadow: lose
-              ? '0 0 24px 4px rgba(0, 0, 0, 0.4)'
-              : '0 0 40px 8px rgba(255, 200, 0, 0.7)',
-            animation: 'mirboard-fx-pop 3.5s ease-out forwards',
-          }}
-        >
-          {active.text ?? '승리!'}
+          🏆
         </div>
       </div>
     );
