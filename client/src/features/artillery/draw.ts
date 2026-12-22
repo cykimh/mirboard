@@ -77,12 +77,25 @@ export function uiBoost(cssPerCell: number): { label: number; unit: number } {
   };
 }
 
-/** 전장 위 이름 — 작은 화면에서는 짧게(옆 포대 이름과 겹치지 않게). 전체 이름은 좌석 띠에 있다. */
+/** 이름표에 넣는 길이. 작은 화면은 글자 폭 어림(한글 2, 영문·숫자·기호 1)으로, 넓은 화면은 글자 수로 센다. */
+const LABEL_MAX = 12;
+const glyphWidth = (ch: string) => (ch.charCodeAt(0) > 0x2e7f ? 2 : 1);
+
+/**
+ * 전장 위 이름 — 작은 화면에서는 짧게(옆 포대 이름과 겹치지 않게). 전체 이름은 좌석 띠에 있다. 자르는 기준은 글자 수가 아니라 폭이다
+ * (D-392 — 여섯 글자로 자르면 "bot_n…"·"bot_s…"처럼 누가 누군지 모른다). 손님은 모두 같은 앞머리 `guest-` 를 뗀다.
+ */
 export function canvasLabel(name: string, mine: boolean, compact: boolean): string {
-  const max = compact ? 6 : 12;
-  const short = [...name].length > max ? `${[...name].slice(0, max - 1).join('')}…` : name;
-  if (!mine) return short;
-  return compact ? '나' : `${short} (나)`;
+  if (mine && compact) return '나';
+  const widthOf = compact ? glyphWidth : () => 1;
+  const chars = [...(compact ? name.replace(/^guest-/, '') : name)];
+  let short = chars.join('');
+  if (chars.reduce((sum, ch) => sum + widthOf(ch), 0) > LABEL_MAX) {
+    let used = 0;
+    const cut = chars.findIndex((ch) => (used += widthOf(ch)) > LABEL_MAX - 1);
+    short = `${chars.slice(0, cut).join('')}…`;
+  }
+  return mine ? `${short} (나)` : short;
 }
 
 // 프레임마다 고쳐 쓰는 그리기 인자(할당 줄이기).

@@ -90,6 +90,13 @@ describe('OmokTable (S4)', () => {
     expect(useOmokStore.getState().pending).toEqual({ x: 7, y: 7 });
   });
 
+  it('좌석의 돌 색 점은 이름을 가진 그림이다 (D-392)', () => {
+    seed();
+    renderTable();
+    expect(screen.getByRole('img', { name: '흑' })).toHaveClass('om-dot-black');
+    expect(screen.getByRole('img', { name: '백' })).toHaveClass('om-dot-white');
+  });
+
   it('[여기에 두기]는 미리보기가 있을 때만 켜지고 짧게 누르면 보통으로 보낸다', () => {
     seed();
     const { svg } = renderTable();

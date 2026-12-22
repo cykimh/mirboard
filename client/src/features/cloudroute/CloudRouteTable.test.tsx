@@ -46,6 +46,13 @@ beforeEach(() => {
 });
 
 describe('CloudRouteTable — 결정 패널 (D-213)', () => {
+  it('주사위 한 벌은 눈을 읽어 주는 그림이다 (D-392)', () => {
+    seed(tableOf());
+    act(() => useCloudRouteStore.setState({ lastDice: [3, 5] }));
+    renderTable();
+    expect(screen.getByRole('img', { name: '주사위 3, 5' })).toHaveClass('cr-dice');
+  });
+
   it('내 차례 굴리기는 ROLL 하나를 보낸다', () => {
     seed(tableOf());
     renderTable();

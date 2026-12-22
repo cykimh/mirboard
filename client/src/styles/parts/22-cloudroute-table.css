@@ -187,6 +187,18 @@ button.cr-badge {
   text-overflow: ellipsis;
 }
 
+/* 긴 이름은 말줄임 — "(나)"와 계급은 줄지 않는다(D-392). */
+.cr-seat-name > * {
+  flex: none;
+}
+
+.cr-seat-name > strong {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .cr-seat-lands {
   font-size: 11px;
   color: var(--color-text-muted);

@@ -224,10 +224,10 @@ export function YutCardSlot({ hint }: { hint?: string }) {
  * 좌석 이름표의 손 — 장마다 뒷면에 갈래 색 + 갈래 글자(D-379, 이름은 비공개). 갈래를 모르면(구 서버) 무늬 뒷면 장수만.
  */
 export function YutCardBacks({ count, groups }: { count: number; groups?: YutCardGroup[] }) {
-  const known = groups && groups.length === count ? groups : null;
+  const known = groups && groups.length > 0 && groups.length === count ? groups : null;
   const label = known ? `카드 ${count}장 — ${known.map((g) => GROUP_LABEL[g]).join('·')}` : `카드 ${count}장`;
   return (
-    <span className="ym-card-backs" aria-label={label} title={count > 0 ? label : undefined}>
+    <span className="ym-card-backs" role="img" aria-label={label} title={count > 0 ? label : undefined}>
       {known
         ? known.map((g, i) => {
             const name = GROUP_LABEL[g];

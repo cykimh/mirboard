@@ -104,7 +104,8 @@ describe('YutMadangTable (S3)', () => {
       ],
     });
     const { container } = renderTable();
-    const backs = screen.getByLabelText('카드 2장 — 던지기·방해');
+    const backs = screen.getByRole('img', { name: '카드 2장 — 던지기·방해' });
+    expect(screen.getByRole('group', { name: '남은 결과' })).toBeInTheDocument();
     const chips = [...backs.querySelectorAll('.ym-card-back')];
     expect(chips.map((c) => c.textContent)).toEqual(['던지기', '방해']);
     expect(chips[0]).toHaveClass('ym-card-g-throw');

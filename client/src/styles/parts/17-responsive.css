@@ -3,9 +3,18 @@
     padding: var(--space-3);
   }
 
-  /* 헤더는 wrap 으로 줄바꿈. */
+  /* D-392 — 게임판의 최소 높이는 화면에서 #root 위아래 여백(12px 씩)을 뺀 만큼. 게임별 100vh 그대로면 내용이 짧아도 늘 24px 넘쳐 살짝 밀렸다. */
+  .sk-table,
+  .oc-table,
+  .yt-table,
+  .om-table,
+  .cr-table,
+  .ar-table:not(.ar-layout-landscape) {
+    min-height: calc(100dvh - 2 * var(--space-3));
+  }
+
+  /* 티츄 머리 줄 — 다른 게임과 같은 한 줄(24 의 `.gm-header`). 예전 줄바꿈 규칙이 360px 에서 [채팅]·⋮ 를 둘째 줄로 내렸다(D-392). */
   .game-table-header {
-    flex-wrap: wrap;
     gap: var(--space-2);
   }
 
@@ -20,6 +29,9 @@
    상대 위치가 사라졌다. absolute 원형 배치는 그대로 두고 좌석·중앙 트릭만
    컴팩트하게 축소해 어느 폭에서도 자리가 고정되게 한다. */
 @media (max-width: 768px) {
+  .sk-hand-cards {
+    --sk-hand-card: 54px;
+  }
   /* #1 — 중간 폭에선 카드를 한 단계만 축소(데스크톱 62 → 54). */
   .card-chip {
     width: 54px;
@@ -711,6 +723,69 @@
     min-width: 13px;
     transform: none;
   }
+
+  /* D-392 — 칸(약 45~50px)의 글자가 7px 라 읽을 수 없었다. 그림 띠를 낮추고 이름은 낱말마다 줄을 바꿔 두 줄, 값은 아랫줄에 크게.
+     `--cr-u` = 판 폭의 1%(360px 화면 ≈3.4px, 390px ≈3.7px). */
+  .cr-storybook .cr-tile .cr-tile-band {
+    height: 27%;
+  }
+
+  .cr-storybook .cr-tile-art {
+    height: 22%;
+    margin-top: 3%;
+  }
+
+  .cr-storybook .cr-tile-name {
+    margin-top: 4%;
+    padding: 0;
+    font-size: clamp(9.5px, calc(var(--cr-u) * 2.9), 12.5px);
+    line-height: 1.06;
+    letter-spacing: -0.06em;
+  }
+
+  .cr-storybook .cr-tile:not(.cr-kind-land) .cr-tile-band {
+    height: 46%;
+  }
+
+  .cr-storybook .cr-tile:not(.cr-kind-land) .cr-tile-art {
+    height: 36%;
+    margin-top: 6%;
+  }
+
+  .cr-storybook .cr-tile-foot {
+    height: 24%;
+  }
+
+  .cr-storybook .cr-tile-seatno {
+    min-width: 1.1em;
+    height: 1.1em;
+  }
+
+  /* 건물·축제 그림은 그림 띠 안에만 — 이름을 덮지 않게. */
+  .cr-storybook .cr-tile-bld {
+    width: 27%;
+  }
+
+  .cr-storybook .cr-tile-festival {
+    width: 22%;
+  }
+
+  .cr-storybook .cr-tile-price,
+  .cr-storybook .cr-tile-owner {
+    font-size: clamp(9.5px, calc(var(--cr-u) * 2.75), 12px);
+    letter-spacing: -0.03em;
+  }
+
+  /* "차례" 꼬리표는 좌석 칩 위 테두리에 걸친다 — 이름 줄 안에 두면 "(나)"를 덮었다(D-392). */
+  .cr-storybook .cr-seat.cr-seat-turn .cr-seat-name {
+    padding-right: 0;
+  }
+
+  .cr-storybook .cr-tag.cr-tag-turn {
+    top: -11px;
+    right: 10px;
+    z-index: 1;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -807,6 +882,17 @@
     grid-template-rows: auto auto 1fr auto;
   }
 
+  /* D-392 — 예측 중에는 손패를 보며 골라야 한다. 천의 최소 높이를 풀고 남는 자리만 채우게 해, 예측 칸 높이만큼 천이 줄고 손패가 화면
+     안에 든다. 예측 칸이 사라지는 플레이 단계에는 위 최소 높이로 돌아가 손패 자리가 거의 그대로다(①). */
+  .sk-table:has(> .sk-bid) .sk-felt {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .sk-hand-cards {
+    --sk-hand-card: 48px;
+  }
+
   .sk-me {
     box-sizing: border-box;
     min-height: 64px;
@@ -822,6 +908,83 @@
     flex-wrap: nowrap;
     overflow: hidden;
     white-space: nowrap;
+  }
+}
+
+/* D-392 — 낮은 휴대폰 화면(360×640 등)의 스컬킹 예측 단계: 좌석·내 줄·예측 칸을 한 단계 촘촘히 해 손패가 화면 안에 들게.
+   방향 표시는 플레이 단계에 다시 보인다. */
+@media (max-width: 480px) and (max-height: 700px) {
+  .sk-table:has(> .sk-bid) {
+    gap: 6px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+
+  .sk-table:has(> .sk-bid) .sk-felt {
+    gap: 4px;
+    padding: 8px 6px;
+  }
+
+  .sk-table:has(> .sk-bid) .sk-felt-center {
+    display: none;
+  }
+
+  .sk-table:has(> .sk-bid) .sk-felt-left,
+  .sk-table:has(> .sk-bid) .sk-felt-right {
+    gap: 6px;
+  }
+
+  .sk-table:has(> .sk-bid) .sk-seat {
+    gap: 1px;
+    padding: 3px 6px;
+  }
+
+  .sk-table:has(> .sk-bid) .sk-seat-avatar {
+    width: 20px;
+    height: 20px;
+    font-size: 12px;
+  }
+
+  .sk-table:has(> .sk-bid) .sk-me {
+    flex-wrap: nowrap;
+    gap: 6px;
+    min-height: 0;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .sk-table:has(> .sk-bid) .sk-me > strong {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .sk-table:has(> .sk-bid) .sk-hand-cards {
+    min-height: 0;
+  }
+
+  .sk-table:has(> .sk-bid) .sk-hand {
+    padding: 8px;
+  }
+
+  /* 씨앗포 — 좌석 띠가 두 줄이 된 만큼 줄 사이를 좁혀 조작부까지 한 화면에. */
+  .ar-table.ar-layout-portrait {
+    gap: 4px;
+    padding: 4px 10px 4px;
+  }
+}
+
+/* D-392 — 윷마당: 판 라벨(출발·모·뒷모·찌모·방)은 판 좌표 글자라 휴대폰에서 10px 남짓이었다. 넓은 화면은 판이 커 그대로 둔다. */
+@media (max-width: 480px) {
+  .ym-board .ym-node-label {
+    font-size: 3.5px;
+    font-weight: 800;
+    fill: var(--ym-ink);
+  }
+
+  /* 위쪽 두 이름(모·뒷모)은 커진 만큼 판 테두리에 닿아서 길 쪽으로 조금 내린다. */
+  .ym-board .ym-node-label[y='5.9'] {
+    transform: translateY(0.7px);
   }
 }
 
@@ -1006,6 +1169,66 @@
   }
   .tc-pass-head {
     font-size: 0.68rem;
+  }
+  /* D-392 — [선택 초기화]는 안내 줄 오른쪽에(따로 한 줄을 쓰면 붙어 있는 막대가 손패 아랫줄을 덮는다). */
+  .tc-theme-lacquer .action-bar.passing > .arena-pass:not(.tc-pass-sent) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .tc-theme-lacquer .arena-pass:not(.tc-pass-sent) > .pass-slots {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}
+
+/* D-392 — ①-1 낮은 휴대폰 화면(360×640 등): 그랜드 티츄는 첫 8장을 **다 보고** 정한다. 붙어 있는 선언 막대가 손패 둘째 줄을 덮지 않게
+   막대는 버튼 한 줄(글자는 두 줄까지), 칸 사이는 촘촘하게. 14장(작은 티츄·패 넘기기)은 카드를 줄여 일곱 장씩 두 줄. */
+@media (max-width: 480px) and (max-height: 700px) {
+  .tc-theme-lacquer.game-table {
+    gap: 8px;
+  }
+  .tc-theme-lacquer .my-hand {
+    padding: 14px 8px 8px;
+  }
+  .tc-theme-lacquer.game-table:has(> .action-bar.passing) .table-arena.tc-arena-setup {
+    min-height: 284px;
+  }
+  .tc-theme-lacquer .action-bar.passing {
+    padding: 6px 8px;
+  }
+  .tc-theme-lacquer .pass-slot {
+    padding: 4px;
+    gap: 3px;
+  }
+  .tc-theme-lacquer .pass-slot.tc-pass-partner {
+    margin-bottom: 4px;
+  }
+  .tc-pass-well {
+    height: 50px;
+  }
+  .tc-pass-well .card-chip.tc-card {
+    width: 36px;
+    height: 50px;
+  }
+  .tc-theme-lacquer .action-bar:not(.passing):not(.tc-bar-play) {
+    flex-wrap: nowrap;
+    padding: 8px;
+  }
+  .tc-theme-lacquer .action-bar:not(.passing):not(.tc-bar-play) > .tc-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 6px 8px;
+    line-height: 1.2;
+    white-space: normal;
+    word-break: keep-all;
+  }
+  .tc-theme-lacquer .my-hand .hand-cards:not(.overlap):has(> :nth-child(9)) {
+    gap: 4px;
+  }
+  .tc-theme-lacquer .my-hand .hand-cards:not(.overlap):has(> :nth-child(9)) .card-chip.tc-card {
+    width: 41px;
+    height: 58px;
   }
 }
 
@@ -1227,8 +1450,50 @@
   .sq-play {
     gap: 5px;
   }
+  /* D-392 — 두 대각선 합은 판 **안** 맨 아랫줄 양 모서리에(예전엔 판 밖으로 9px 나가 숫자판에 닿고 목표 합을 덮었다). 아래 여백을 그만큼
+     넓히고, 칸 크기의 높이 몫에도 더한다(+10px 와 #root 위아래 여백 24px). */
   .sq-play .sq-grid-wrap {
     --sq-out-w: 24px;
+    padding-bottom: 27px;
+    margin-bottom: 0;
+  }
+  .sq-play .sq-grid-wrap[data-n='3'] {
+    --sq-fit-h: calc((100dvh - 384px) / 3);
+  }
+  .sq-play .sq-grid-wrap[data-n='4'] {
+    --sq-fit-h: calc((100dvh - 436px) / 4);
+  }
+  .sq-play .sq-grid-wrap[data-n='5'] {
+    --sq-fit-h: calc((100dvh - 440px) / 5);
+  }
+  .sq-play .sq-sum-diag,
+  .sq-play .sq-sum-anti {
+    bottom: 4px;
+    height: 21px;
+    padding: 0 7px;
+    gap: 3px;
+    font-size: 12px;
+  }
+  .sq-play .sq-sum-diag {
+    right: 5px;
+  }
+  .sq-play .sq-sum-anti {
+    left: 5px;
+  }
+  .sq-play .sq-diag-label {
+    font-size: 12px;
+    opacity: 1;
+  }
+  .sq-play .sq-sum-mark,
+  .sq-play .sq-sum-diag .sq-sum-mark,
+  .sq-play .sq-sum-anti .sq-sum-mark {
+    font-size: 10px;
+  }
+  .sq-play .sq-sum-target-label {
+    font-size: 10px;
+  }
+  .sq-play .sq-sum-target-value {
+    font-size: 13px;
   }
   /* 머리 줄 — 아이콘·퍼즐 번호·시계·채팅·메뉴만 */
   .sq-header .gm-badge-title,

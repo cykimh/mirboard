@@ -228,6 +228,12 @@ describe('State Hiding — 입찰 (§5)', () => {
 });
 
 describe('액션 payload', () => {
+  it('손패 칸은 장수를 CSS 에 넘긴다 — 휴대폰에서 겹칠 폭의 기준 (D-392)', () => {
+    seed({ seatCount: 4, mySeat: 0, phase: 'BIDDING', hand: [suit('GREEN', 5), suit('GREEN', 6), suit('GREEN', 7)] });
+    const { container } = renderTable();
+    expect((container.querySelector('.sk-hand-cards') as HTMLElement).style.getPropertyValue('--sk-hand-n')).toBe('3');
+  });
+
   it('입찰 클릭이 PLACE_BID 를 보낸다', () => {
     seed({ seatCount: 4, mySeat: 0, phase: 'BIDDING', hand: [suit('GREEN', 5)] });
     renderTable();

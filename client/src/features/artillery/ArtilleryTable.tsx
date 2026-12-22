@@ -378,10 +378,8 @@ export function ArtilleryTable({
                   </span>
                 )}
                 {s.teams && <span className={`ar-team-chip ar-team-${u.seat % 2}`}>{teamName(u.seat % 2)}</span>}
-                <span className="ar-seat-label">
-                  {nameOf(u.seat)}
-                  {u.seat === mySeat ? ' (나)' : ''}
-                </span>
+                <span className="ar-seat-label">{nameOf(u.seat)}</span>
+                {u.seat === mySeat && <span className="ar-seat-me">(나)</span>}
               </span>
               {!picking && (
                 <span className="ar-seat-ammo" title={`남은 호박탄${u.special ? `·${SHELL_NAMES[u.special]}` : ''}·아이템`}>
